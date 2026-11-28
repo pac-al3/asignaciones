@@ -4,7 +4,7 @@ import * as S from "./store.js";
 import * as PDF from "./pdfs.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, elegirArchivo, leerBytes, descargar,
-  compartir, cargando, esMovil, b64 } from "./ui.js";
+  compartir, cargando, esMovil, b64, imprimirPdf } from "./ui.js";
 import { refrescar } from "./app.js";
 
 const estado = { a: null, m: null, i: 0, deshacer: null };
@@ -574,7 +574,7 @@ function menuPdf(p) {
   };
   $$("[data-h]", cuerpo).forEach((b) => b.onclick = () => { porHoja = Number(b.dataset.h); S.datos.cfg.por_hoja = porHoja; S.guardar("cfg"); pintar(); });
   dialogo({ titulo: t("PDF del programa"), cuerpo, ancho: true, pie: [
-    { texto: t("Imprimir"), icono: "imprimir", clase: "solo-escritorio", accion: () => bytes && imprimir(bytes) },
+    { texto: t("Imprimir"), icono: "imprimir", clase: "solo-escritorio", accion: () => bytes && imprimirPdf(bytes) },
     { texto: t("Descargar"), icono: "descargar", accion: () => bytes && descargar(bytes, nombrePdf(p)) },
     { texto: t("Compartir"), icono: "compartir", clase: "acento", accion: () => bytes && compartir(bytes, nombrePdf(p)) },
   ] });

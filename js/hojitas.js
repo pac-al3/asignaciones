@@ -3,7 +3,7 @@ import * as L from "./logica.js";
 import * as S from "./store.js";
 import * as PDF from "./pdfs.js";
 import { t, idiomaActual } from "./i18n.js";
-import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje } from "./ui.js";
+import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esMovil } from "./ui.js";
 import { refrescar } from "./app.js";
 
 const estado = { a: null, m: null };
@@ -138,7 +138,7 @@ async function hojitasSemana(delaSemana, idioma, fecha) {
     const hojas = PDF.agruparEnHojas(delaSemana);
     const bytes = await unir(await Promise.all(hojas.map((h) => pdfDeHoja(h, idioma))));
     const d = L.partes(fecha);
-    await compartir(bytes, `Hojitas ${d.d}-${d.m}-${d.a}.pdf`);
+    verPdf(bytes, `Hojitas ${d.d}-${d.m}-${d.a}.pdf`, t("Hojitas de esta semana"));
   } finally { fin(); }
 }
 async function todasLasHojitas(p, asigs, idioma) {
@@ -147,8 +147,29 @@ async function todasLasHojitas(p, asigs, idioma) {
   try {
     const hojas = PDF.agruparEnHojas(asigs);
     const bytes = await unir(await Promise.all(hojas.map((h) => pdfDeHoja(h, idioma))));
-    await compartir(bytes, `Hojitas ${L.may(L.mesTxt(p.mes, idioma))} ${p.anio}.pdf`);
+    verPdf(bytes, `Hojitas ${L.may(L.mesTxt(p.mes, idioma))} ${p.anio}.pdf`, t("Todas las hojitas"));
   } finally { fin(); }
+}
+/** Vista previa de las hojitas con Imprimir, Descargar y Compartir. */
+function verPdf(bytes, nombre, titulo) {
+  const cuerpo = el(`<div class="vista-pdf"><p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p></div>`);
+  const pie = [
+    { texto: t("Descargar"), icono: "descargar", accion: () => descargar(bytes, nombre) },
+    { texto: t("Compartir"), icono: "compartir", accion: () => compartir(bytes, nombre) },
+  ];
+  if (!esMovil()) pie.unshift({ texto: t("Imprimir"), icono: "imprimir", clase: "acento", accion: () => imprimirPdf(bytes) });
+  else pie[1].clase = "acento";
+  dialogo({ titulo, cuerpo, ancho: true, pie });
+  setTimeout(async () => {
+    try {
+      const lienzos = await PDF.renderizar(bytes, Math.min(1400, cuerpo.clientWidth * (window.devicePixelRatio || 1)));
+      cuerpo.innerHTML = "";
+      lienzos.forEach((c) => cuerpo.appendChild(c));
+    } catch (e) {
+      cuerpo.innerHTML = `<p class="suave">${esc(t("No he podido preparar la vista previa."))}</p>`;
+      throw e;
+    }
+  }, 30);
 }
 async function unir(lista) {
   const lib = await PDF.pdflib();

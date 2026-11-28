@@ -1,5 +1,6 @@
 // Textos de la app en valencià.
 export const VA = {
+  "No he podido preparar la vista previa.": "No he pogut preparar la vista prèvia.",
   "Añadir un hermano": "Afegir un germà",
   "Aquí tienes a todos los hermanos de la congregación. Empieza por aquí.": "Ací tens tots els germans de la congregació. Comença per ací.",
   "Para añadir a alguien: escribe su nombre y elige si es hermano o hermana y su privilegio.": "Per a afegir algú: escriu el seu nom i tria si és germà o germana i el seu privilegi.",

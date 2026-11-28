@@ -176,3 +176,12 @@ export function cargando(texto) {
   document.getElementById("avisos").appendChild(n);
   return () => n.remove();
 }
+
+/** Imprime un PDF (abre el diálogo de imprimir del navegador). */
+export function imprimirPdf(bytes) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  const f = el(`<iframe style="position:fixed;right:0;bottom:0;width:0;height:0;border:0" src="${url}"></iframe>`);
+  f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { window.open(url, "_blank"); } };
+  document.body.appendChild(f);
+  setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 120000);
+}
