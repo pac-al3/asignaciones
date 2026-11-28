@@ -100,7 +100,7 @@ export function menuOpciones(titulo, opciones) {
   return new Promise((ok) => {
     const cuerpo = el(`<div></div>`);
     for (const o of opciones) {
-      const b = el(`<button class="opcion" ${o.activo === false ? "disabled" : ""}>
+      const b = el(`<button class="opcion" data-v="${esc(o.valor)}" ${o.activo === false ? "disabled" : ""}>
         <span class="ico" style="background:${o.color || "var(--acento)"}">${ico(o.icono)}</span>
         <span><div class="t">${esc(o.titulo)}</div><div class="s">${esc(o.texto || "")}</div></span></button>`);
       b.addEventListener("click", () => d.cerrar(o.valor));

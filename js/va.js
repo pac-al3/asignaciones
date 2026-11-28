@@ -1,5 +1,21 @@
 // Textos de la app en valencià.
 export const VA = {
+  "Ejemplo del tutorial · tus datos no se tocan": "Exemple del tutorial · les teues dades no es toquen",
+  "Así es una ficha": "Així és una fitxa",
+  "Arriba eliges si es hermano o hermana, su privilegio, si de momento no quiere asignaciones y su situación. En «Qué puede hacer» marcas sus partes y en «Contacto», su teléfono.":
+    "Dalt tries si és germà o germana, el seu privilegi, si de moment no vol assignacions i la seua situació. En «Què pot fer» marques les seues parts i en «Contacte», el seu telèfon.",
+  "Aquí empieza cada mes. Mira las opciones:": "Ací comença cada mes. Mira les opcions:",
+  "Ves los números publicados en jw.org y eliges el del mes.": "Veus els números publicats en jw.org i tries el del mes.",
+  "Si ya la descargaste, elige el PDF y se ponen solas todas las semanas: lectura, canciones, partes y minutos.":
+    "Si ja el vas descarregar, tria el PDF i es posen a soles totes les setmanes: lectura, càntics, parts i minuts.",
+  "Crea un mes con las semanas vacías para escribir tú las partes y los nombres a mano.": "Crea un mes amb les setmanes buides per a escriure tu les parts i els noms a mà.",
+  "Toca una casilla y sale la lista de los que pueden hacer esa parte.": "Toca una casella i ix la llista dels qui poden fer eixa part.",
+  "Los puntos de colores": "Els punts de colors",
+  "Verde: libre · naranja: tiene parte 1 o 2 semanas antes o después · rojo: ya tiene algo esa semana. Los libres salen primero.":
+    "Verd: lliure · taronja: té part 1 o 2 setmanes abans o després · roig: ja té alguna cosa eixa setmana. Els lliures ixen primer.",
+  "Su última y su próxima parte": "La seua última i la seua pròxima part",
+  "Debajo de cada nombre ves cuándo fue su última parte y cuál es la próxima. Tócalo para ponerlo.":
+    "Davall de cada nom veus quan va ser la seua última part i quina és la pròxima. Toca'l per a posar-lo.",
   "No he podido preparar la vista previa.": "No he pogut preparar la vista prèvia.",
   "Añadir un hermano": "Afegir un germà",
   "Aquí tienes a todos los hermanos de la congregación. Empieza por aquí.": "Ací tens tots els germans de la congregació. Comença per ací.",

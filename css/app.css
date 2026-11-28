@@ -353,3 +353,6 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acento); }
 .guia-flecha { position: absolute; width: 16px; height: 16px; background: var(--carta); transform: rotate(45deg); }
 .guia-flecha.arriba { top: -7px; }
 .guia-flecha.abajo { bottom: -7px; }
+
+.banda-ejemplo { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 95; background: #f5b83d; color: #3a2a00;
+  font-weight: 600; font-size: 13px; padding: 5px 14px; border-radius: 0 0 10px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.15); white-space: nowrap; }

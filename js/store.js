@@ -35,7 +35,26 @@ export function cargar() {
 }
 const pendientes = new Set();
 let temporizador = null;
+
+// ---------------------------------------------------------------- modo ejemplo (tutorial): no se guarda nada
+let respaldo = null;
+export const enEjemplo = () => respaldo !== null;
+export function entrarEjemplo(ejemplo) {
+  guardarYa();
+  respaldo = {};
+  for (const k of ["hermanos", "programas", "historial", "servicios"]) {
+    respaldo[k] = datos[k];
+    datos[k] = ejemplo[k];
+  }
+}
+export function salirEjemplo() {
+  if (!respaldo) return;
+  for (const [k, v] of Object.entries(respaldo)) datos[k] = v;
+  respaldo = null;
+  pendientes.clear();
+}
 export function guardar(...claves) {
+  if (respaldo) { if (claves.includes("cfg")) { pendientes.add("cfg"); clearTimeout(temporizador); temporizador = setTimeout(guardarYa, 250); } return; }
   for (const k of claves.length ? claves : CLAVES) pendientes.add(k);
   clearTimeout(temporizador);
   temporizador = setTimeout(guardarYa, 250);
@@ -43,6 +62,7 @@ export function guardar(...claves) {
 export function guardarYa() {
   clearTimeout(temporizador);
   for (const k of pendientes) {
+    if (respaldo && k !== "cfg") continue;
     try {
       localStorage.setItem(PREFIJO + k, JSON.stringify(datos[k]));
     } catch (e) {

@@ -6,6 +6,11 @@ import * as S from "./store.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, esMovil } from "./ui.js";
 
+// ---------------------------------------------------------------- abrir y cerrar cosas durante el recorrido
+const pulsar = (sel) => () => { const e = [...document.querySelectorAll(sel)].find((x) => x.getBoundingClientRect().width > 0); if (e) e.click(); };
+const siNoHay = (hay, fn) => () => { if (!document.querySelector(hay)) fn(); };
+const cerrarVentanas = () => document.querySelectorAll("#capas .velo .cerrar").forEach((b) => b.click());
+
 // ---------------------------------------------------------------- los pasos
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
@@ -21,16 +26,30 @@ export const GUIA = [
     titulo: "Cambiar a varios a la vez", texto: "Marca a varios (o toca el título de un grupo) y cámbiales el privilegio o la situación, o bórralos." },
   { desde: "1.0.0", pagina: "hermanos", sel: [".lista li.toca:not(.grupo)"],
     titulo: "La ficha de cada uno", texto: "Toca un nombre para ver su ficha: privilegio, si de momento no quiere asignaciones, su teléfono…" },
+  { desde: "1.0.7", pagina: "hermanos", antes: siNoHay(".velo .pildoras", pulsar(".lista li.toca:not(.grupo)")), sel: [".velo .dialogo"],
+    despues: cerrarVentanas, titulo: "Así es una ficha",
+    texto: "Arriba eliges si es hermano o hermana, su privilegio, si de momento no quiere asignaciones y su situación. En «Qué puede hacer» marcas sus partes y en «Contacto», su teléfono." },
   { desde: "1.0.0", pagina: "hermanos", sel: ["[data-v=tabla]"],
     titulo: "Qué puede hacer cada uno", texto: "En «Responsabilidades» ves una tabla con todas las partes. Toca una casilla para marcarla o quitarla." },
   { desde: "1.0.0", pagina: "reunion", sel: ["#pestanas [data-pag=reunion]", "#nav [data-pag=reunion]"],
     titulo: "Reunión", texto: "Aquí preparas el programa de cada mes." },
-  { desde: "1.0.0", pagina: "reunion", sel: [".vacio [data-a=pdf]", "[data-a=importar]"],
-    titulo: "Importa la Guía", texto: "Elige el PDF de la Guía de actividades y se ponen solas todas las semanas: lectura, canciones, partes y minutos." },
+  { desde: "1.0.0", pagina: "reunion", sel: ["[data-a=importar]", ".vacio [data-a=pdf]"],
+    titulo: "Importa la Guía", texto: "Aquí empieza cada mes. Mira las opciones:" },
+  { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=jw]"],
+    titulo: "Buscar la Guía en jw.org", texto: "Ves los números publicados en jw.org y eliges el del mes." },
+  { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=pdf]"],
+    titulo: "Tengo el PDF de la Guía", texto: "Si ya la descargaste, elige el PDF y se ponen solas todas las semanas: lectura, canciones, partes y minutos." },
+  { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=vacio]"],
+    despues: cerrarVentanas, titulo: "Mes vacío", texto: "Crea un mes con las semanas vacías para escribir tú las partes y los nombres a mano." },
   { desde: "1.0.0", pagina: "reunion", sel: [".semana-nav"],
     titulo: "Cambia de semana", texto: "Con las flechas pasas de una semana a otra. Arriba eliges el mes." },
-  { desde: "1.0.0", pagina: "reunion", sel: [".elegir"],
-    titulo: "Elige quién hace cada parte", texto: "Toca una casilla: salen solo los que pueden hacer esa parte. Verde: libre · naranja: parte 1 o 2 semanas antes o después · rojo: ya tiene algo esa semana." },
+  { desde: "1.0.0", pagina: "reunion", sel: [".carta .elegir"],
+    titulo: "Elige quién hace cada parte", texto: "Toca una casilla y sale la lista de los que pueden hacer esa parte." },
+  { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".velo .leyenda", pulsar(".carta .elegir")), sel: [".velo .leyenda"],
+    titulo: "Los puntos de colores", texto: "Verde: libre · naranja: tiene parte 1 o 2 semanas antes o después · rojo: ya tiene algo esa semana. Los libres salen primero." },
+  { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".velo .leyenda", pulsar(".carta .elegir")), sel: [".velo .persona"],
+    despues: cerrarVentanas, titulo: "Su última y su próxima parte",
+    texto: "Debajo de cada nombre ves cuándo fue su última parte y cuál es la próxima. Tócalo para ponerlo." },
   { desde: "1.0.0", pagina: "reunion", sel: ["[data-a=rellenar]"],
     titulo: "O que la app lo rellene", texto: "Pone primero a quien lleva más tiempo sin parte, sin repetir la misma asignación ni la misma pareja. Puedes deshacerlo." },
   { desde: "1.0.0", pagina: "reunion", sel: [".revisa"],
@@ -160,15 +179,24 @@ function recorrido(pasos, { novedades = false } = {}) {
       $("[data-a=sig]", capa).textContent = i === pasos.length - 1 ? (novedades ? t("Entendido") : t("Terminar")) : t("Siguiente");
       $("[data-a=atras]", capa).style.visibility = i === 0 ? "hidden" : "visible";
     };
+    let anterior = null;
     const ir = async (n, dir = 1) => {
+      if (n < 0) return;
+      const p = pasos[n];
+      // lo que se abrió para el paso anterior se cierra (el siguiente lo vuelve a abrir si lo necesita)
+      if (anterior && (anterior.despues || !p || !p.antes)) {
+        cerrarVentanas();
+        await esperar(60);
+      }
       i = n;
-      if (i < 0) { i = 0; return; }
       if (i >= pasos.length) return fin(true);
-      const p = pasos[i];
+      anterior = p;
       if (!location.hash.startsWith("#" + p.pagina)) {
+        cerrarVentanas();
         location.hash = "#" + p.pagina;
         await esperar(150);
       }
+      if (p.antes) { p.antes(); await esperar(120); }
       const e = await buscar(p.sel);
       if (cancelado) return;
       if (!e) return ir(i + dir, dir);            // aquí no hay nada que señalar (por ejemplo, aún no hay programa)
@@ -187,6 +215,7 @@ function recorrido(pasos, { novedades = false } = {}) {
     };
     const fin = (completo) => {
       cancelado = true;
+      cerrarVentanas();
       capa.remove();
       window.removeEventListener("resize", colocar);
       window.removeEventListener("scroll", colocar, true);
@@ -194,27 +223,46 @@ function recorrido(pasos, { novedades = false } = {}) {
       ok(completo);
     };
     const teclas = (e) => {
-      if (e.key === "ArrowRight" || e.key === "Enter") ir(i + 1);
-      else if (e.key === "ArrowLeft") ir(i - 1, -1);
+      if (e.key === "ArrowRight" || e.key === "Enter") paso(i + 1, 1);
+      else if (e.key === "ArrowLeft") paso(i - 1, -1);
       else if (e.key === "Escape") fin(false);
     };
-    $("[data-a=sig]", capa).onclick = () => ir(i + 1);
-    $("[data-a=atras]", capa).onclick = () => ir(i - 1, -1);
+    let ocupado = false;
+    const paso = async (n, dir) => {             // si se pulsa muy rápido, se espera a que acabe el anterior
+      if (ocupado) return;
+      ocupado = true;
+      try { await ir(n, dir); } finally { ocupado = false; }
+    };
+    $("[data-a=sig]", capa).onclick = () => paso(i + 1, 1);
+    $("[data-a=atras]", capa).onclick = () => paso(i - 1, -1);
     $("[data-a=saltar]", capa).onclick = () => fin(false);
     // tocar fuera también avanza (como en las apps)
-    capa.addEventListener("click", (e) => { if (e.target === capa) ir(i + 1); });
+    capa.addEventListener("click", (e) => { if (e.target === capa) paso(i + 1, 1); });
     window.addEventListener("resize", colocar);
     window.addEventListener("scroll", colocar, true);
     document.addEventListener("keydown", teclas);
     document.getElementById("capas").appendChild(capa);
-    ir(0);
+    paso(0, 1);
   });
 }
 
 // ---------------------------------------------------------------- tutorial completo
+async function conEjemplo(fn) {
+  const { datosEjemplo } = await import("./ejemplo.js");
+  S.entrarEjemplo(datosEjemplo(idiomaActual()));
+  const banda = el(`<div class="banda-ejemplo">${esc(t("Ejemplo del tutorial · tus datos no se tocan"))}</div>`);
+  document.body.appendChild(banda);
+  try {
+    return await fn();
+  } finally {
+    banda.remove();
+    S.salirEjemplo();
+    (await import("./app.js")).refrescar();
+  }
+}
 export async function mostrar(pasos = GUIA, { novedades = false } = {}) {
   if (novedades) {
-    await recorrido(pasos, { novedades: true });
+    await conEjemplo(() => recorrido(pasos, { novedades: true }));
     marcarVisto();
     return;
   }
@@ -224,7 +272,7 @@ export async function mostrar(pasos = GUIA, { novedades = false } = {}) {
   marcarVisto();
   if (!seguir) return;
   const volver = location.hash;
-  const completo = await recorrido(pasos);
+  const completo = await conEjemplo(() => recorrido(pasos));
   if (completo) {
     await tarjeta({ icono: "hecho", color: "#2c7a4b", titulo: "¡Ya está!", saltar: false, boton: "Empezar",
       puntos: ["Tus datos se guardan solo en este dispositivo.",
