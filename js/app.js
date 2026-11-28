@@ -1,0 +1,183 @@
+// Arranque de la app: datos, idioma, navegación, actualizaciones y avisos de errores.
+import * as S from "./store.js";
+import { t, ponerIdioma } from "./i18n.js";
+import { el, esc, ico, toast, dialogo, $ } from "./ui.js";
+import { CONTACTO, VERSION } from "./config.js";
+import { paginaReunion } from "./reunion.js";
+import { paginaHojitas } from "./hojitas.js";
+import { paginaHermanos } from "./hermanos.js";
+import { paginaMas } from "./mas.js";
+
+// ---------------------------------------------------------------- errores: se guardan para el informe
+window.addEventListener("error", (e) => {
+  S.registrarError(e.error || e.message, "pantalla " + location.hash);
+  avisarError();
+});
+window.addEventListener("unhandledrejection", (e) => {
+  S.registrarError(e.reason, "pantalla " + location.hash);
+  avisarError();
+});
+let ultimoAviso = 0;
+function avisarError() {
+  if (Date.now() - ultimoAviso < 8000) return;
+  ultimoAviso = Date.now();
+  toast(t("Algo no ha ido bien."), { error: true, accion: { texto: t("Avisar"), fn: () => abrirFeedback(true) } });
+}
+window.addEventListener("sin-espacio", () => toast(t("No queda espacio para guardar. Haz una copia de seguridad."), { error: true }));
+
+// ---------------------------------------------------------------- páginas
+const PAGINAS = {
+  reunion: { titulo: "Reunión", icono: "reunion", fn: paginaReunion },
+  hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
+  hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
+  mas: { titulo: "Más", icono: "mas", fn: paginaMas },
+};
+export function ir(nombre, sub = "") {
+  const h = "#" + nombre + (sub ? "/" + sub : "");
+  if (location.hash !== h) location.hash = h;
+  else pintar();
+}
+function pintar() {
+  const [nombre, sub] = (location.hash.slice(1) || "reunion").split("/");
+  const p = PAGINAS[nombre] || PAGINAS.reunion;
+  for (const b of document.querySelectorAll("[data-pag]")) b.classList.toggle("activa", b.dataset.pag === (PAGINAS[nombre] ? nombre : "reunion"));
+  const cont = document.getElementById("pagina");
+  cont.innerHTML = "";
+  bandaActualizacion(cont);
+  try {
+    p.fn(cont, sub || "");
+  } catch (e) {
+    S.registrarError(e, "pintar " + nombre);
+    cont.appendChild(el(`<div class="carta pad"><h2>${esc(t("Algo no ha ido bien."))}</h2>
+      <p class="suave">${esc(t("Avísame y lo arreglo lo antes posible."))}</p></div>`));
+    avisarError();
+  }
+  window.scrollTo(0, 0);
+}
+export function refrescar() {
+  const y = window.scrollY;
+  pintar();
+  window.scrollTo(0, y);
+}
+function montarNavegacion() {
+  const nav = document.getElementById("nav"), pest = document.getElementById("pestanas");
+  nav.innerHTML = "";
+  pest.innerHTML = "";
+  for (const [k, p] of Object.entries(PAGINAS)) {
+    const b1 = el(`<button data-pag="${k}" class="${k === "mas" ? "derecha" : ""}">${esc(t(p.titulo))}</button>`);
+    b1.addEventListener("click", () => ir(k));
+    nav.appendChild(b1);
+    const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
+    b2.addEventListener("click", () => ir(k));
+    pest.appendChild(b2);
+  }
+  document.getElementById("congre").textContent = S.datos.cfg.congregacion
+    ? t("Congregación {c}", { c: S.datos.cfg.congregacion }) : t("Vida y Ministerio");
+}
+export function cambiarIdioma(i) {
+  S.datos.cfg.idioma = i;
+  S.guardar("cfg");
+  ponerIdioma(i);
+  montarNavegacion();
+  pintar();
+}
+export function rehacerCabecera() {
+  montarNavegacion();
+  pintar();
+}
+
+// ---------------------------------------------------------------- actualizaciones (service worker)
+let swEsperando = null;
+function bandaActualizacion(cont) {
+  if (!swEsperando) return;
+  const b = el(`<div class="banda">${ico("descargar")}<div class="esp"><b>${esc(t("Hay una versión nueva"))}</b>
+    <div class="peq">${esc(t("Se instala en un momento y no se pierde nada."))}</div></div>
+    <button class="btn peq">${esc(t("Actualizar"))}</button></div>`);
+  $("button", b).addEventListener("click", () => {
+    S.guardarYa();
+    swEsperando.postMessage("actualizar");
+  });
+  cont.appendChild(b);
+}
+async function registrarSW() {
+  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  try {
+    const reg = await navigator.serviceWorker.register("sw.js");
+    const vigilar = (w) => {
+      if (!w) return;
+      w.addEventListener("statechange", () => {
+        if (w.state === "installed" && navigator.serviceWorker.controller) { swEsperando = w; refrescar(); }
+      });
+    };
+    if (reg.waiting && navigator.serviceWorker.controller) swEsperando = reg.waiting;
+    reg.addEventListener("updatefound", () => vigilar(reg.installing));
+    let recargando = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (recargando) return;
+      recargando = true;
+      sessionStorage.setItem("asig.recien-actualizada", "1");
+      location.reload();
+    });
+    // se mira si hay versión nueva al abrir y cada vez que se vuelve a la app
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && reg.update().catch(() => {}));
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+  } catch (e) {
+    S.registrarError(e, "service worker");
+  }
+}
+
+// ---------------------------------------------------------------- avisar de un error o sugerencia
+export function abrirFeedback(porError = false) {
+  const cuerpo = el(`<div>
+    <p class="suave" style="margin:0 0 10px">${esc(t("Cuéntame qué ha pasado o qué te gustaría que tuviera la app. Lo reviso y, cuando esté arreglado, te llegará la actualización sola."))}</p>
+    <div class="segmento" style="margin-bottom:10px">
+      <button data-tipo="error" class="${porError ? "activa" : ""}">${esc(t("Un error"))}</button>
+      <button data-tipo="idea" class="${porError ? "" : "activa"}">${esc(t("Una sugerencia"))}</button>
+    </div>
+    <textarea placeholder="${esc(t("Por ejemplo: al importar la Guía de marzo no salen las canciones…"))}"></textarea>
+    <label class="check peq"><input type="checkbox" checked> ${esc(t("Incluir detalles técnicos (versión, móvil y errores; sin nombres de hermanos)"))}</label>
+  </div>`);
+  let tipo = porError ? "error" : "idea";
+  cuerpo.querySelectorAll("[data-tipo]").forEach((b) => b.addEventListener("click", () => {
+    tipo = b.dataset.tipo;
+    cuerpo.querySelectorAll("[data-tipo]").forEach((x) => x.classList.toggle("activa", x === b));
+  }));
+  const informe = () => {
+    const texto = $("textarea", cuerpo).value.trim();
+    const conDetalles = $("input", cuerpo).checked;
+    let r = `[Asignaciones web ${VERSION}] ${tipo === "error" ? "ERROR" : "SUGERENCIA"}\n\n${texto || "(sin descripción)"}`;
+    if (conDetalles) {
+      r += `\n\n--- Detalles ---\nPantalla: ${location.hash || "#reunion"}\nIdioma: ${S.datos.cfg.idioma}\n` +
+        `Navegador: ${navigator.userAgent}\nPantalla: ${screen.width}x${screen.height}\n` +
+        `Instalada: ${window.matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "sí" : "no"}\n` +
+        `Datos: ${S.datos.hermanos.lista.length} hermanos, ${Object.keys(S.datos.programas).length} meses\n`;
+      for (const e of S.errores.slice(-4)) r += `\n[${e.cuando}] ${e.donde}\n${e.txt}\n`;
+    }
+    return r.slice(0, 3500);
+  };
+  const pie = [{ texto: t("WhatsApp"), icono: "whatsapp", clase: "acento", accion: (d) => {
+    window.open(`https://wa.me/${CONTACTO.whatsapp}?text=${encodeURIComponent(informe())}`, "_blank");
+    d.cerrar();
+    toast(t("¡Gracias! Lo reviso en cuanto pueda."));
+  } }];
+  if (CONTACTO.correo) {
+    pie.unshift({ texto: t("Correo"), icono: "correo", accion: (d) => {
+      location.href = `mailto:${CONTACTO.correo}?subject=${encodeURIComponent(`Asignaciones ${VERSION}: ${tipo === "error" ? "error" : "sugerencia"}`)}&body=${encodeURIComponent(informe())}`;
+      d.cerrar();
+      toast(t("¡Gracias! Lo reviso en cuanto pueda."));
+    } });
+  }
+  dialogo({ titulo: t("Avisar de un error o sugerencia"), cuerpo, pie });
+}
+
+// ---------------------------------------------------------------- arranque
+S.cargar();
+ponerIdioma(S.datos.cfg.idioma);
+montarNavegacion();
+window.addEventListener("hashchange", pintar);
+pintar();
+registrarSW();
+if (sessionStorage.getItem("asig.recien-actualizada")) {
+  sessionStorage.removeItem("asig.recien-actualizada");
+  toast(t("App actualizada a la versión {v}.", { v: VERSION }));
+}

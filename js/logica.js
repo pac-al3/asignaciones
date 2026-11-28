@@ -1,0 +1,871 @@
+// Lógica de Asignaciones (igual que la app de Windows): fechas, reglas de quién puede hacer qué,
+// lectura de la Guía de actividades, reparto automático y avisos.
+// Funciona en el navegador y en Node (para las pruebas).
+
+// ---------------------------------------------------------------- textos base
+export const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
+  "octubre", "noviembre", "diciembre"];
+export const MESES_VA = ["gener", "febrer", "març", "abril", "maig", "juny", "juliol", "agost", "setembre", "octubre",
+  "novembre", "desembre"];
+const MESES_EN = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+  "november", "december"];
+export const DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+export const DIAS_VA = ["dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte", "diumenge"];
+
+// tipo -> [abreviatura en la hojita, nombre largo, ¿lleva ayudante?]
+export const TIPOS = {
+  lectura: ["Lectura de la Biblia", "la Lectura de la Biblia", false],
+  empiece: ["Empiece conv.", "Empecemos conversaciones", true],
+  revisitas: ["Haga revisitas", "Hagamos revisitas", true],
+  discipulos: ["Haga discípulos", "Hagamos discípulos", true],
+  creencias: ["Explique sus creen.", "Expliquemos nuestras creencias", true],
+  diria: ["¿Qué diría?", "¿Qué dirías?", false],
+  discurso: ["Discurso", "el Discurso", false],
+};
+export const TIPOS_VA = {
+  lectura: ["Lectura de la Bíblia", "la Lectura de la Bíblia", false],
+  empiece: ["Inicia conv.", "Inicia una conversació", true],
+  revisitas: ["Fes revisita", "Fes una revisita", true],
+  discipulos: ["Fes deixebles", "Fes deixebles", true],
+  creencias: ["Explica creences", "Explica les teues creences", true],
+  diria: ["Què diries?", "Què diries?", false],
+  discurso: ["Discurs", "el Discurs", false],
+};
+
+export function tipoTxt(tipo, i, idioma = "es") {
+  return (idioma === "va" ? TIPOS_VA : TIPOS)[tipo][i];
+}
+
+// ---------------------------------------------------------------- texto
+export function sinAcentos(s) {
+  return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
+}
+export function clave(s) {
+  return sinAcentos(s).toLowerCase().replace(/[^a-z]/g, "");
+}
+export function mesTxt(n, idioma = "es") {
+  return (idioma === "va" ? MESES_VA : MESES)[n - 1];
+}
+export function deMes(n, idioma = "es") {
+  const m = mesTxt(n, idioma);
+  return idioma === "va" && "aeiou".includes(m[0]) ? `d’${m}` : `de ${m}`;
+}
+export const may = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+const PARTICULAS = new Set(["de", "del", "la", "las", "los", "y"]);
+export function capitalizar(nombre) {
+  return nombre.trim().replace(/\s+/g, " ").split(" ").map((p, i) => {
+    if (i > 0 && PARTICULAS.has(p.toLowerCase())) return p.toLowerCase();
+    if (p[0] && p[0] === p[0].toLowerCase() && p[0] !== p[0].toUpperCase()) return p[0].toUpperCase() + p.slice(1);
+    return p;
+  }).join(" ");
+}
+
+export function detectarTipo(titulo) {
+  const t = sinAcentos(titulo).toLowerCase();
+  if (t.includes("lectura")) return "lectura";
+  if (/empec|empiece|inicia|conversac/.test(t)) return "empiece";
+  if (t.includes("revisita")) return "revisitas";
+  if (t.includes("discipulo") || t.includes("deixeble")) return "discipulos";
+  if (/creencia|expliq|creences|explica/.test(t)) return "creencias";
+  if (/dirias|diria|diries/.test(t)) return "diria";
+  if (t.includes("discurs")) return "discurso";
+  return null;
+}
+
+// ---------------------------------------------------------------- fechas (siempre «AAAA-MM-DD», sin horas)
+export function aFecha(iso) {
+  const [a, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d));
+}
+export function aIso(f) {
+  return f.toISOString().slice(0, 10);
+}
+export function masDias(iso, n) {
+  const f = aFecha(iso);
+  f.setUTCDate(f.getUTCDate() + n);
+  return aIso(f);
+}
+export function diaSemana(iso) {            // 0 lunes … 6 domingo
+  return (aFecha(iso).getUTCDay() + 6) % 7;
+}
+export function diasEntre(a, b) {           // b - a en días
+  return Math.round((aFecha(b) - aFecha(a)) / 86400000);
+}
+export function hoyIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+export function partes(iso) {
+  const [a, m, d] = iso.split("-").map(Number);
+  return { a, m, d };
+}
+function fechaValida(a, m, d) {
+  const f = new Date(Date.UTC(a, m - 1, d));
+  return f.getUTCMonth() === m - 1 && f.getUTCDate() === d ? aIso(f) : null;
+}
+
+// día de la reunión de esa semana (con visita del superintendente, el martes)
+export function diaReunion(miercoles, visita, diaNormal = 2) {
+  const lunes = masDias(miercoles, -diaSemana(miercoles));
+  return masDias(lunes, visita ? 1 : diaNormal);
+}
+export function nombreDia(visita, idioma = "es", diaNormal = 2) {
+  return (idioma === "va" ? DIAS_VA : DIAS)[visita ? 1 : diaNormal];
+}
+export function textoDia(miercoles, visita, { idioma = "es", mayuscula = false, mes = true, diaNormal = 2 } = {}) {
+  const d = partes(diaReunion(miercoles, visita, diaNormal));
+  const t = `${nombreDia(visita, idioma, diaNormal)} ${d.d}` + (mes ? ` ${deMes(d.m, idioma)}` : "");
+  return mayuscula ? may(t) : t;
+}
+export function fechaLarga(iso, idioma = "es") {
+  const d = partes(iso);
+  return `${d.d} ${deMes(d.m, idioma)} de ${d.a}`;
+}
+export function fechaCorta(iso, idioma = "es") {
+  const d = partes(iso);
+  return `${d.d} ${mesTxt(d.m, idioma).slice(0, 3)} ${d.a}`;
+}
+
+// ---------------------------------------------------------------- modelo del programa
+export function parte(titulo = "", min = 0, extra = {}) {
+  return { titulo, min, p: "", p2: "", a: "", a2: "", ...extra };
+}
+export function semanaVacia(fecha, idioma = "es") {
+  const va = idioma === "va";
+  return {
+    fecha, visita: false, lectura_semanal: "", presidente: "", consejero: "", limpieza: "",
+    oracion_inicial: "", oracion_final: "", canciones: ["", "", ""],
+    tesoros: [parte("", 10), parte(va ? "Joies espirituals" : "Busquemos perlas escondidas", 10),
+      parte(va ? "Lectura de la Bíblia" : "Lectura de la Biblia", 4)],
+    maestros: [parte(va ? "Inicia una conversació" : "Empiece conversaciones", 3), parte("", 4), parte("", 5)],
+    vida: [parte("", 15)],
+    estudio: { titulo: va ? "Estudi bíblic de congregació" : "Estudio bíblico de la congregación", min: 30,
+      conductor: "", lector: "" },
+  };
+}
+export function completarSemana(s) {
+  const base = semanaVacia(s.fecha);
+  for (const k of Object.keys(base)) if (!(k in s)) s[k] = base[k];
+  return s;
+}
+export function miercolesDelMes(anio, mes) {
+  // semanas cuyo lunes cae en ese mes
+  let lunes = `${anio}-${String(mes).padStart(2, "0")}-01`;
+  lunes = masDias(lunes, (7 - diaSemana(lunes)) % 7);
+  const res = [];
+  while (partes(lunes).m === mes) {
+    res.push(masDias(lunes, 2));
+    lunes = masDias(lunes, 7);
+  }
+  return res;
+}
+export function programaVacio(anio, mes, idioma = "es") {
+  return { anio, mes, idioma, semanas: miercolesDelMes(anio, mes).map((f) => semanaVacia(f, idioma)) };
+}
+export function mesDeSemana(miercoles) {
+  const l = partes(masDias(miercoles, -2));
+  return [l.a, l.m];
+}
+export function rangoSemana(miercoles, idioma = "es") {
+  const l = partes(masDias(miercoles, -2)), d = partes(masDias(miercoles, 4));
+  const m = (n) => may(mesTxt(n, idioma));
+  return l.m === d.m ? `${l.d} – ${d.d} ${m(d.m)}` : `${l.d} ${m(l.m)} – ${d.d} ${m(d.m)}`;
+}
+export function esPerlas(titulo) {
+  const t = sinAcentos(titulo).toLowerCase();
+  return t.includes("perlas") || t.includes("joies") || t.includes("gems");
+}
+export function esNecesidades(titulo) {
+  const t = sinAcentos(titulo).toLowerCase();
+  return t.includes("necesidades") || t.includes("necessitats");
+}
+export function conAyudante(titulo) {
+  const tipo = detectarTipo(titulo);
+  return tipo ? TIPOS[tipo][2] : true;
+}
+
+// ---------------------------------------------------------------- hermanos y privilegios
+export const CAMPOS_HERMANO = {
+  nombre: "", sexo: "M", lectura: false, discurso: false, demostracion: true, ayudante: true, contacto: "",
+  telefono: "", privilegio: "", lector: false, solo_auxiliar: false, solo_ayudante: false, puede: {},
+  situacion: "", activo: true, notas: "",
+};
+export function nuevoHermano(nombre, extra = {}) {
+  return { ...CAMPOS_HERMANO, puede: {}, nombre, ...extra };
+}
+export const GRUPOS = ["Ancianos", "Siervos ministeriales", "Publicadores bautizados", "Publicadores no bautizados",
+  "Hermanos sin clasificar", "Publicadoras bautizadas", "Publicadoras no bautizadas", "Hermanas sin clasificar",
+  "Estudiantes de la Biblia", "De momento sin asignaciones", "Se han ido de la congregación", "Censurados",
+  "Sacados de la congregación"];
+export const SITUACIONES = [["", "En la congregación"], ["se_fue", "Se ha ido"], ["censurado", "Censurado"],
+  ["sacado", "Sacado"]];
+export function grupo(h) {
+  const sit = h.situacion || "";
+  if (sit) return { se_fue: GRUPOS[10], censurado: GRUPOS[11], sacado: GRUPOS[12] }[sit] || GRUPOS[10];
+  if (h.activo === false) return GRUPOS[9];
+  const p = h.privilegio || "";
+  if (p === "estudiante") return GRUPOS[8];
+  if (h.sexo === "H") return { anciano: GRUPOS[0], siervo: GRUPOS[1], bautizado: GRUPOS[2], no_bautizado: GRUPOS[3] }[p] || GRUPOS[4];
+  return { bautizado: GRUPOS[5], no_bautizado: GRUPOS[6] }[p] || GRUPOS[7];
+}
+
+export const PARTES = [
+  ["presidente", "Presidente"], ["consejero", "Consejero de la sala auxiliar"], ["oracion", "Oración"],
+  ["tesoros", "Discurso de Tesoros"], ["perlas", "Busquemos perlas escondidas"], ["vida", "Partes de Vida cristiana"],
+  ["necesidades", "Necesidades de la congregación"], ["conductor", "Conductor del estudio"],
+  ["lector", "Lector del estudio"], ["lectura", "Lectura de la Biblia"], ["demostracion", "Demostraciones"],
+  ["discurso", "Discurso de estudiante"], ["diria", "¿Qué dirías?"], ["ayudante", "Ayudante"],
+];
+export const PARTES_VA = {
+  presidente: "President", consejero: "Conseller de la sala auxiliar", oracion: "Oració",
+  tesoros: "Discurs de Tresors", perlas: "Joies espirituals", vida: "Parts de Visquem com a cristians",
+  necesidades: "Necessitats de la congregació", conductor: "Conductor de l'estudi", lector: "Lector de l'estudi",
+  lectura: "Lectura de la Bíblia", demostracion: "Demostracions", discurso: "Discurs d'estudiant",
+  diria: "Què diries?", ayudante: "Ajudant",
+};
+export const ROLES = Object.fromEntries(PARTES);
+export function rolTxt(rol, idioma = "es") {
+  return idioma === "va" ? (PARTES_VA[rol] || rol) : (ROLES[rol] || rol);
+}
+export const ROLES_REUNION = ["presidente", "consejero", "oracion", "tesoros", "perlas", "vida", "necesidades",
+  "conductor", "lector"];
+export const ROLES_ESTUDIANTE = ["lectura", "demostracion", "discurso", "diria", "ayudante"];
+
+export function permitido(h, rol) {
+  const hombre = h.sexo === "H", p = h.privilegio || "";
+  if (["presidente", "consejero", "necesidades"].includes(rol)) return hombre && p === "anciano";
+  if (["tesoros", "perlas", "vida", "conductor"].includes(rol)) return hombre && ["anciano", "siervo"].includes(p);
+  if (rol === "oracion" || rol === "lector") return hombre && ["anciano", "siervo", "bautizado"].includes(p);
+  if (p === "anciano") return hombre && rol === "diria";
+  if (rol === "diria") return hombre && p === "siervo";
+  if (rol === "lectura" || rol === "discurso") return hombre;
+  return true;
+}
+export function porDefecto(h, rol) {
+  const p = h.privilegio || "";
+  if (ROLES_REUNION.includes(rol)) {
+    if (rol === "lector") return !!h.lector || ["siervo", "bautizado"].includes(p);
+    if (p === "anciano") return true;
+    if (p === "siervo") return ["oracion", "tesoros", "perlas", "vida"].includes(rol);
+    return rol === "oracion" && p === "bautizado";
+  }
+  if (rol === "diria") return ["anciano", "siervo"].includes(p);
+  if (rol === "discurso" && p === "siervo") return true;
+  return !!h[rol];
+}
+export function marcado(h, rol) {
+  if (!permitido(h, rol)) return false;
+  const v = (h.puede || {})[rol];
+  return v === undefined || v === null ? porDefecto(h, rol) : !!v;
+}
+export function puede(h, rol, sala = "P") {
+  if (!h || h.activo === false || h.situacion || !marcado(h, rol)) return false;
+  if (ROLES_ESTUDIANTE.includes(rol)) {
+    if (sala === "P" && h.solo_auxiliar) return false;
+    if (rol !== "ayudante" && h.solo_ayudante) return false;
+  }
+  return true;
+}
+export function ponerRol(h, rol, valor) {
+  if (ROLES_ESTUDIANTE.includes(rol)) h[rol] = valor;
+  if (rol === "lector") h.lector = false;
+  if ([...ROLES_REUNION, "diria", "discurso"].includes(rol)) {
+    const pu = { ...(h.puede || {}) };
+    delete pu[rol];
+    h.puede = pu;
+    if (valor !== porDefecto(h, rol)) pu[rol] = valor;
+  }
+}
+export function cambiarPrivilegio(h, privilegio) {
+  h.privilegio = privilegio;
+  const quitar = [...ROLES_REUNION, "diria", "discurso"];
+  h.puede = Object.fromEntries(Object.entries(h.puede || {}).filter(([k]) => !quitar.includes(k)));
+}
+
+// ---------------------------------------------------------------- nombres escritos de varias formas
+function ratio(a, b) {           // como difflib.SequenceMatcher.ratio
+  if (!a.length && !b.length) return 1;
+  const bloques = (a1, a2, b1, b2) => {
+    let mejor = [a1, b1, 0];
+    for (let i = a1; i < a2; i++) {
+      for (let j = b1; j < b2; j++) {
+        let k = 0;
+        while (i + k < a2 && j + k < b2 && a[i + k] === b[j + k]) k++;
+        if (k > mejor[2]) mejor = [i, j, k];
+      }
+    }
+    if (!mejor[2]) return 0;
+    const [i, j, k] = mejor;
+    return k + bloques(a1, i, b1, j) + bloques(i + k, a2, j + k, b2);
+  };
+  return (2 * bloques(0, a.length, 0, b.length)) / (a.length + b.length);
+}
+export function mismoNombre(a, b) {
+  const tok = (x) => sinAcentos(x).toLowerCase().split(/[\s.]+/).filter((t) => t && t !== "de");
+  const ta = tok(a), tb = tok(b);
+  if (!ta.length || !tb.length || ta.at(-1) !== tb.at(-1)) return false;
+  if (ta.join(" ") === tb.join(" ")) return true;
+  if (!(a.includes(".") || b.includes("."))) return false;
+  const ia = ta.slice(0, -1), ib = tb.slice(0, -1);
+  if (!ia.length || !ib.length || ia[0][0] !== ib[0][0]) return false;
+  if (ia.length === ib.length) {
+    return ia.every((x, i) => { const y = ib[i]; return x === y || (x.length === 1 && y.startsWith(x)) || (y.length === 1 && x.startsWith(y)); });
+  }
+  const [corto, largo] = ia.length < ib.length ? [ia, ib] : [ib, ia];
+  return corto[0].length === 1 || largo[0].length === 1 || corto[0] === largo[0];
+}
+// datos de hermanos: { lista: [...], correcciones: {mal: bien}, dudosos: [...] }
+export function buscarHermano(hs, nombre) {
+  const k = clave(nombre);
+  return hs.lista.find((h) => clave(h.nombre) === k) || null;
+}
+export function corregir(hs, bruto) {
+  if (!bruto || !bruto.trim()) return ["", ""];
+  const nombre = capitalizar(bruto), k = clave(nombre);
+  for (const [mal, bien] of Object.entries(hs.correcciones || {})) {
+    if (clave(mal) === k) return [bien, bien === nombre ? "" : "corregido"];
+  }
+  for (const h of hs.lista) if (clave(h.nombre) === k) return [h.nombre, h.nombre === nombre ? "" : "corregido"];
+  for (const d of hs.dudosos || []) if (clave(d) === k) return [nombre, "revisar"];
+  const pila = clave(nombre.split(" ")[0]);
+  let mejor = null;
+  for (const h of hs.lista) {
+    const total = ratio(k, clave(h.nombre)), p = ratio(pila, clave(h.nombre.split(" ")[0]));
+    if (total >= 0.86 && p >= 0.75 && (!mejor || total > mejor[0])) mejor = [total, h.nombre];
+  }
+  if (mejor) return [mejor[1], "corregido"];
+  for (const h of hs.lista) if (mismoNombre(nombre, h.nombre)) return [h.nombre, "corregido"];
+  return [nombre, "nuevo"];
+}
+
+// ---------------------------------------------------------------- Guía de actividades (texto del PDF)
+const COMBINAR = { "´": "́", "`": "̀", "¨": "̈", "ˆ": "̂", "˜": "̃", "¸": "̧" };
+export function juntarTildes(t) {
+  // el PDF guarda la tilde suelta antes de la letra: «oraci ´\no» -> «oració»
+  t = t.replace(/ ?([´`¨ˆ˜¸]) ?\n? ?([\p{L}\p{N}_ı])/gu, (_, marca, letra) => {
+    if (letra === "ı") letra = "i";
+    if (letra.normalize("NFD").length > 1 || !/\p{L}/u.test(letra)) return letra;   // ya llevaba tilde
+    return (letra + COMBINAR[marca]).normalize("NFC");
+  });
+  t = t.replace(/ ?[´˜¨`ˆ˘˙]\s*\n/g, "");
+  t = t.replace(/ ?[´˜¨`ˆ˙](?=\S)/g, "");
+  return t.replace(/ı/g, "i");
+}
+export function limpiarTextoGuia(t) {
+  t = juntarTildes(t.replace(/\r/g, ""));
+  t = t.replace(/(?<=[a-zñ])\n(?=[áéíóúüñ])/g, "");
+  t = t.replace(/(?<=[A-ZÑ])\n(?=[ÁÉÍÓÚÜÑ])/g, "");
+  return t.replace(/￾|­/g, "").replace(/ /g, " ");
+}
+export function idiomaDeTexto(t) {
+  return /\bSETMANA\b|C[aà]ntic|TRESORS DE|QUADERN D/i.test(t.slice(0, 6000)) ? "va" : "es";
+}
+export function mesDeNombre(nombre) {
+  const n = sinAcentos(nombre || "").toLowerCase().slice(0, 3);
+  if (!n) return null;
+  for (const lista of [MESES, MESES_EN, MESES_VA]) {
+    const i = lista.findIndex((m) => sinAcentos(m).slice(0, 3) === n);
+    if (i >= 0) return i + 1;
+  }
+  return null;
+}
+const L = "A-Za-zÁÉÍÓÚáéíóúÀ-Úà-úçÇñÑ";
+const RE_FECHA = new RegExp(`^\\s*(\\d{1,2})(?:\\s*(?:de\\s+)?([${L}]+)\\.?)?(?:\\s+de\\s+\\d{4})?\\s*(?:-|–|—|\\ba\\b|\\bal\\b)\\s*(\\d{1,2})\\s+(?:de\\s+)?([${L}]+)`, "i");
+const RE_FECHA_EN = /^\s*([A-Za-z]+)\s+(\d{1,2})\s*[-–]\s*(?:([A-Za-z]+)\s+)?(\d{1,2})\b/;
+const RE_FECHA_VA = /^\s*SETMANA\s+(?:DEL|DE\s+L[’']|DE)\s*(\d{1,2})(?:\s+(?:DE\s+|D[’'])\s*([A-ZÀ-Úa-zà-úç]+))?\s+(?:AL|A\s+L[’']|A)\s*(\d{1,2})\s+(?:DE\s+|D[’'])\s*([A-ZÀ-Úa-zà-úç]+)/i;
+const RE_PARTE = /^\s*(\d{1,2})\s*[.)]\s*(.+?)\s*\((\d+)\s*min[s]?\.?\)\s*[:.]?\s*(.*)$/i;
+const RE_CANCION = /\b(?:canci[oó]n|c[aà]ntic|song)\s+(\d{1,3})/gi;
+const RE_CITA = /([1-3]?\s?[A-ZÁÉÍÓÚ][a-záéíóúñ]{1,5}\.?\s*\d{1,3}:\d{1,3}(?:[-–]\d{1,3})?(?:,\s*\d{1,3})*)/;
+
+function fechaDeLinea(linea, anio, mesRef) {
+  let diaIni, mesIni;
+  const m = linea.match(RE_FECHA_VA) || linea.match(RE_FECHA);
+  if (m) {
+    const mesFin = mesDeNombre(m[4]);
+    diaIni = m[1];
+    mesIni = m[2] ? mesDeNombre(m[2]) : mesFin;
+  } else {
+    const e = linea.match(RE_FECHA_EN);
+    if (!e || !mesDeNombre(e[1])) return null;
+    diaIni = e[2];
+    mesIni = mesDeNombre(e[1]);
+  }
+  if (!mesIni) return null;
+  let a = anio;
+  if (mesIni === 12 && mesRef === 1) a -= 1;
+  else if (mesIni === 1 && mesRef === 12) a += 1;
+  const lunes = fechaValida(a, mesIni, Number(diaIni));
+  if (!lunes) return null;
+  return masDias(lunes, (2 - diaSemana(lunes) + 7) % 7);
+}
+function limpiarTitulo(t) {
+  t = t.replace(/\s+/g, " ").replace(/^[ :.\-–]+|[ :.\-–]+$/g, "");
+  if (t.length > 3 && t === t.toUpperCase() && t !== t.toLowerCase()) t = t[0] + t.slice(1).toLowerCase();
+  return t;
+}
+const capPalabras = (s) => s.split(/\s+/).map((w) => (/^\p{L}+$/u.test(w) ? may(w.toLowerCase()) : w)).join(" ");
+
+export function leerGuia(texto, anio, mes) {
+  const idioma = idiomaDeTexto(texto);
+  const lineas = texto.replace(/\r/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const unidas = [];
+  for (const l of lineas) {
+    const previa = unidas.length ? unidas[unidas.length - 1] : "";
+    if (/^\d{1,2}\s*[.)]$/.test(previa)) unidas[unidas.length - 1] += " " + l;
+    else if (/^\d{1,2}\s*[.)]/.test(previa) && !/\(\d+\s*min/i.test(previa) && !/^\d{1,2}\s*[.)]/.test(l)
+      && /\(\d+\s*min/i.test(l.slice(0, 90))) unidas[unidas.length - 1] += " " + l;
+    else unidas.push(l);
+  }
+  const semanas = [];
+  let s = null, seccion = null, vistas = [], canciones = [];
+  const cerrar = () => {
+    if (!s) return;
+    if (canciones.length) s.canciones = [...canciones, "", "", ""].slice(0, 3);
+    repartir(s, vistas);
+    semanas.push(s);
+  };
+  unidas.forEach((l, i) => {
+    const f = fechaDeLinea(l, anio, mes);
+    if (f && !RE_PARTE.test(l)) {
+      cerrar();
+      s = semanaVacia(f, idioma);
+      s.idioma = idioma;
+      seccion = null; vistas = []; canciones = [];
+      const m = l.match(/LECTURA SEMANAL DE LA BIBLIA\s*:?\s*(.+)$/i);
+      if (m) s.lectura_semanal = m[1].trim();
+      else {
+        const fm = l.match(RE_FECHA_VA) || l.match(RE_FECHA);
+        let resto = fm ? l.slice(fm.index + fm[0].length).replace(/^[ |]+|[ |]+$/g, "") : "";
+        resto = resto.replace(/(?<=\d)\s+\d{1,3}$/, "");
+        if (/^[0-9]?\s?[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ ]+\s+\d/.test(resto)) s.lectura_semanal = capPalabras(resto);
+      }
+      const sig = unidas[i + 1];
+      if (sig && /^[0-9]?\s?[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]+\s+\d/.test(sig) && !new RegExp(RE_CANCION.source, "i").test(sig)) {
+        s.lectura_semanal = capPalabras(sig);
+      }
+      return;
+    }
+    if (!s) return;
+    const m = l.match(/LECTURA SEMANAL DE LA BIBLIA\s*:?\s*(.+)$/i);
+    if (m && !s.lectura_semanal) s.lectura_semanal = m[1].trim();
+    for (const c of l.matchAll(RE_CANCION)) canciones.push(c[1]);
+    const u = sinAcentos(l).toUpperCase().replace(/[^A-Z ]/g, "").trim();
+    if (u === "TESOROS" || u.includes("TESOROS DE LA BIBLIA") || u.includes("TREASURES FROM") || u.startsWith("TRESORS")) { seccion = "tesoros"; return; }
+    if (u === "SEAMOS" || u.includes("SEAMOS MEJORES MAESTROS") || u.includes("APPLY YOURSELF") || u.startsWith("MILLORA EN")) { seccion = "maestros"; return; }
+    if (u === "NUESTRA" || u.includes("NUESTRA VIDA CRISTIANA") || u.includes("LIVING AS CHRISTIANS") || u.startsWith("VISQUEM")) { seccion = "vida"; return; }
+    const p = l.match(RE_PARTE);
+    if (p) {
+      vistas.push({ num: Number(p[1]), titulo: limpiarTitulo(p[2]), min: Number(p[3]),
+        resto: p[4] + " " + (unidas[i + 1] || ""), seccion, cancionesAntes: canciones.length });
+    }
+  });
+  cerrar();
+  return semanas;
+}
+function repartir(s, vistas) {
+  if (!vistas.length) return;
+  const tes = [], mae = [], vida = [];
+  let estudio = null;
+  for (const p of vistas) {
+    const t = sinAcentos(p.titulo).toLowerCase();
+    if (t.includes("estudio biblico de la congregacion") || t.includes("congregation bible study") || t.includes("estudi biblic de")) {
+      estudio = p;
+      continue;
+    }
+    let sec = p.seccion;
+    if (!sec) sec = p.num <= 3 ? "tesoros" : (p.cancionesAntes >= 2 ? "vida" : "maestros");
+    ({ tesoros: tes, maestros: mae, vida }[sec]).push(p);
+  }
+  if (tes.length) {
+    s.tesoros = tes.map((p) => {
+      let titulo = p.titulo;
+      if (sinAcentos(titulo).toLowerCase().includes("lectura de la biblia") || titulo.toLowerCase().includes("bible reading")) {
+        const cita = (p.resto || "").match(RE_CITA);
+        const base = titulo.includes("Bíblia") ? "Lectura de la Bíblia" : "Lectura de la Biblia";
+        titulo = base + (cita && !titulo.includes(":") ? `: ${cita[1].trim()}` : "");
+      }
+      return parte(titulo, p.min);
+    });
+  }
+  if (mae.length) s.maestros = mae.map((p) => parte(p.titulo, p.min));
+  if (vida.length) s.vida = vida.map((p) => parte(p.titulo, p.min));
+  if (estudio) {
+    s.estudio.min = estudio.min;
+    s.estudio.titulo = limpiarTitulo(estudio.titulo) || s.estudio.titulo;
+    let mat = (estudio.resto || "").replace(/˚/g, "¶").replace(/\s+/g, " ").trim();
+    mat = mat.split(/(?:Paraules de conclusi|Palabras de conclusi|Concluding|C[aà]ntic|Canci[oó]n)/)[0];
+    if (mat.length > 2 && mat.length <= 70) s.estudio.material = mat.replace(/^[ .]+|[ .]+$/g, "");
+  }
+}
+export function mesesDeLaGuia(texto, nombreArchivo = "", tituloPdf = "") {
+  let m = (nombreArchivo || "").match(/mwb_?[A-Z]*_?(20\d\d)(\d\d)/i);
+  if (m && +m[2] >= 1 && +m[2] <= 12) return [+m[1], +m[2]];
+  m = (tituloPdf || "").match(/mwb(\d\d)\.(\d\d)/i);
+  if (m && +m[2] >= 1 && +m[2] <= 12) return [2000 + +m[1], +m[2]];
+  const portada = sinAcentos(texto.slice(0, 1500)).toUpperCase().replace(/\s+/g, "");
+  m = portada.match(/([A-Z]+?)Y[A-Z]+?DE(\d{4})/);
+  if (m) {
+    for (let i = 0; i < 12; i++) if (m[1].endsWith(sinAcentos(MESES[i]).toUpperCase())) return [+m[2], i + 1];
+  }
+  const sa = sinAcentos(texto.slice(0, 3000)).toUpperCase();
+  m = sa.match(/([A-Z]+)\s+Y\s+[A-Z]+\s+DE\s+(\d{4})/);
+  if (m && mesDeNombre(m[1])) return [+m[2], mesDeNombre(m[1])];
+  m = sa.match(/([A-Z]+)\s+DE\s+(\d{4})/);
+  if (m && mesDeNombre(m[1])) return [+m[2], mesDeNombre(m[1])];
+  return [null, null];
+}
+// copia títulos, minutos, canciones y lectura sin borrar los nombres ya puestos
+export function aplicarGuia(prog, leidas) {
+  const hechas = [];
+  const porFecha = Object.fromEntries(prog.semanas.map((s) => [s.fecha, s]));
+  for (const n of leidas) {
+    const s = porFecha[n.fecha];
+    if (!s) continue;
+    if (n.lectura_semanal) s.lectura_semanal = n.lectura_semanal;
+    if (n.canciones.some(Boolean)) s.canciones = n.canciones;
+    for (const sec of ["tesoros", "maestros", "vida"]) {
+      s[sec] = n[sec].map((p, i) => ({ ...(s[sec][i] ? JSON.parse(JSON.stringify(s[sec][i])) : parte()), titulo: p.titulo, min: p.min }));
+    }
+    s.estudio.min = n.estudio.min;
+    s.estudio.titulo = n.estudio.titulo || s.estudio.titulo;
+    if (n.estudio.material) s.estudio.material = n.estudio.material;
+    hechas.push(n.fecha);
+  }
+  return hechas;
+}
+
+// ---------------------------------------------------------------- del programa a las hojitas
+export function aAsignaciones(prog, idioma = prog.idioma || "es") {
+  const res = [];
+  for (const s of prog.semanas) {
+    const num = s.tesoros.length;
+    const lista = s.tesoros.length ? [[s.tesoros.at(-1), num]] : [];
+    s.maestros.forEach((p, i) => lista.push([p, num + 1 + i]));
+    for (const [p, n] of lista) {
+      const tipo = detectarTipo(p.titulo);
+      if (!tipo) continue;
+      for (const [sala, est, ayu] of [["P", p.p, p.p2], ["A", p.a, p.a2]]) {
+        if (!est) continue;
+        res.push({ fecha: s.fecha, semana: Math.floor((partes(s.fecha).d - 1) / 7) + 1, sala, parte: n, tipo,
+          estudiante: est, ayudante: TIPOS[tipo][2] ? (ayu || "") : "", visita: !!s.visita, incluir: true });
+      }
+    }
+  }
+  for (const a of res) {
+    const abrev = tipoTxt(a.tipo, 0, idioma);
+    const mismas = new Set(res.filter((b) => b.fecha === a.fecha && b.tipo === a.tipo).map((b) => b.parte));
+    a.intervencion = mismas.size > 1 ? `${abrev} ${a.parte}` : abrev;
+  }
+  res.sort((x, y) => (x.fecha < y.fecha ? -1 : x.fecha > y.fecha ? 1 : (x.sala !== "P") - (y.sala !== "P") || x.parte - y.parte));
+  return res;
+}
+
+// ---------------------------------------------------------------- reparto automático
+export function huecos(s, conAux = true) {
+  const res = [[s, "presidente", "presidente", "", null]];
+  if (conAux) res.push([s, "consejero", "consejero", "", null]);
+  if (!s.visita) res.push([s.estudio, "conductor", "conductor", "", null]);
+  for (const p of s.tesoros) {
+    const t = sinAcentos(p.titulo).toLowerCase();
+    if (!t.includes("lectura")) res.push([p, "p", esPerlas(t) ? "perlas" : "tesoros", "", null]);
+  }
+  for (const p of s.vida) res.push([p, "p", esNecesidades(p.titulo) ? "necesidades" : "vida", "", null]);
+  res.push([s, "oracion_inicial", "oracion", "", null], [s, "oracion_final", "oracion", "", null]);
+  if (!s.visita) res.push([s.estudio, "lector", "lector", "", null]);
+  const salas = conAux ? [["P", "p", "p2"], ["A", "a", "a2"]] : [["P", "p", "p2"]];
+  for (const p of s.tesoros) {
+    if (sinAcentos(p.titulo).toLowerCase().includes("lectura")) for (const [sala, k] of salas) res.push([p, k, "lectura", sala, null]);
+  }
+  for (const p of s.maestros) {
+    const tipo = detectarTipo(p.titulo), ayud = conAyudante(p.titulo);
+    const rol = ayud ? "demostracion" : (tipo === "diria" ? "diria" : "discurso");
+    for (const [sala, k, k2] of salas) {
+      res.push([p, k, rol, sala, null]);
+      if (ayud) res.push([p, k2, "ayudante", sala, k]);
+    }
+  }
+  return res;
+}
+export function nombresSemana(s) {
+  const n = ["presidente", "consejero", "oracion_inicial", "oracion_final"].map((k) => s[k] || "");
+  n.push(s.estudio.conductor || "", s.estudio.lector || "");
+  for (const sec of ["tesoros", "maestros", "vida"]) for (const p of s[sec]) n.push(p.p, p.a, p.p2, p.a2);
+  return n.filter(Boolean);
+}
+export const GRUPO_ROL = { presidente: "presidir", consejero: "presidir", tesoros: "discurso_reunion",
+  perlas: "discurso_reunion", vida: "discurso_reunion", necesidades: "discurso_reunion", conductor: "estudio",
+  lector: "estudio", oracion: "oracion", lectura: "estudiante", discurso: "estudiante", demostracion: "estudiante",
+  diria: "estudiante", ayudante: "ayudante" };
+
+function claveAsig(dic, rol) {
+  return ["demostracion", "discurso", "diria"].includes(rol) ? (detectarTipo(dic.titulo || "") || rol) : rol;
+}
+function anotarSet(obj, k, v) {
+  (obj[k] ||= new Map()).set(JSON.stringify(v), v);
+}
+function cerrarSets(obj) {
+  return Object.fromEntries(Object.entries(obj).map(([k, m]) => [k, [...m.values()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : String(a[1]) < String(b[1]) ? -1 : 1))]));
+}
+// historial: [{fecha, estudiante, ayudante, tipo, …}]
+export function usoPorPersona(programas, historial = []) {
+  const uso = {};
+  const anotar = (n, f, g) => n && anotarSet(uso, clave(n), [f, g]);
+  for (const x of historial) { anotar(x.estudiante, x.fecha, "estudiante"); anotar(x.ayudante, x.fecha, "ayudante"); }
+  for (const prog of programas) for (const s of prog.semanas) for (const [dic, k, rol] of huecos(s, true)) anotar(dic[k], s.fecha, GRUPO_ROL[rol]);
+  return cerrarSets(uso);
+}
+export function rolesPorPersona(programas, historial = []) {
+  const res = {};
+  const anotar = (n, f, r) => n && anotarSet(res, clave(n), [f, r]);
+  for (const x of historial) {
+    const t = x.tipo || "";
+    anotar(x.estudiante, x.fecha, ["lectura", "diria", "discurso"].includes(t) ? t : "demostracion");
+    anotar(x.ayudante, x.fecha, "ayudante");
+  }
+  for (const prog of programas) for (const s of prog.semanas) for (const [dic, k, rol] of huecos(s, true)) anotar(dic[k], s.fecha, rol);
+  return cerrarSets(res);
+}
+export function detallePorPersona(programas, historial = []) {
+  const res = {};
+  const anotar = (n, f, asig, otro = "") => n && anotarSet(res, clave(n), [f, asig, otro ? clave(otro) : ""]);
+  for (const x of historial) {
+    anotar(x.estudiante, x.fecha, x.tipo || "demostracion", x.ayudante || "");
+    anotar(x.ayudante, x.fecha, "ayudante", x.estudiante || "");
+  }
+  for (const prog of programas) {
+    for (const s of prog.semanas) {
+      for (const [dic, k, rol, , comp] of huecos(s, true)) {
+        const n = dic[k];
+        if (!n) continue;
+        if (comp) anotar(n, s.fecha, "ayudante", dic[comp] || "");
+        else {
+          const pareja = { p: "p2", a: "a2" }[k];
+          anotar(n, s.fecha, claveAsig(dic, rol), pareja ? (dic[pareja] || "") : "");
+        }
+      }
+    }
+  }
+  return cerrarSets(res);
+}
+
+// servicios de una reunión: {oracion:[], acomodador:[], micros:[], audio:[], plataforma:[]}
+export const COLUMNAS_SERVICIO = { oracion: "Oración", acomodador: "Acomodador", micros: "Micros",
+  audio: "Audio / vídeo", plataforma: "Plataforma" };
+export const BLOQUEAN = ["audio", "plataforma"];
+export const MICROS_PUEDEN = ["tesoros", "perlas", "lectura"];
+export function limitesServicio(serv = {}) {
+  const nada = new Set(BLOQUEAN.flatMap((k) => (serv[k] || []).filter(Boolean).map(clave)));
+  const micros = new Set((serv.micros || []).filter(Boolean).map(clave).filter((k) => !nada.has(k)));
+  return [nada, micros];
+}
+export function permiteServicio(serv, nombre, rol) {
+  const [nada, micros] = limitesServicio(serv);
+  const k = clave(nombre);
+  if (nada.has(k)) return false;
+  if (micros.has(k)) return MICROS_PUEDEN.includes(rol);
+  return true;
+}
+export function ponerOraciones(s, serv) {
+  const ors = ((serv || {}).oracion || []).filter((n) => n && !n.toLowerCase().includes("circuito"));
+  ["oracion_inicial", "oracion_final"].forEach((k, i) => { if (ors[i] && !s[k]) s[k] = ors[i]; });
+}
+
+const mesDe = (iso) => iso.slice(0, 7);
+function mesAnterior(iso) {
+  const { a, m } = partes(iso);
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+}
+
+/**
+ * Pone hermanos en los huecos vacíos de las semanas `indices`. No toca lo ya puesto.
+ * Prioridad: 1.º quien lleva más tiempo sin ninguna parte; 2.º quien lleva más sin esa asignación.
+ * Se evita (y solo se salta si no queda nadie): dos cosas la misma semana, la semana de antes o después,
+ * pasarse en el mes, repetir la misma asignación o la misma pareja.
+ */
+export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}, roles = null, detalle = null, azar = Math.random } = {}) {
+  const hechos = [];
+  for (const i of indices) {
+    const s = prog.semanas[i];
+    const fecha = s.fecha;
+    const serv = servicios[s.fecha] || {};
+    ponerOraciones(s, serv);
+    const enSemana = new Set(nombresSemana(s).map(clave));
+    for (const [dic, k, rol, sala, comp] of huecos(s, conAux)) {
+      if ((dic[k] || "").trim()) continue;
+      const g = GRUPO_ROL[rol];
+      let sexo = null;
+      if (comp) {
+        if (!dic[comp]) continue;
+        sexo = (buscarHermano(hs, dic[comp]) || {}).sexo;
+      }
+      const estudiante = g === "estudiante" || g === "ayudante";
+      const asig = comp ? "ayudante" : claveAsig(dic, rol);
+      const companero = comp && dic[comp] ? clave(dic[comp]) : "";
+      let mejor = null, mejorP = null;
+      for (const h of hs.lista) {
+        if (!puede(h, rol, sala || "P")) continue;
+        if (Object.keys(serv).length && rol !== "oracion" && !permiteServicio(serv, h.nombre, rol)) continue;
+        if (sexo && h.sexo !== sexo) continue;
+        const kk = clave(h.nombre);
+        const ocupado = enSemana.has(kk);
+        if (ocupado && estudiante) continue;
+        const suyas = uso[kk] || [];
+        const parecidos = estudiante ? ["estudiante", "ayudante"] : [g];
+        const mismo = suyas.filter(([, gg]) => parecidos.includes(gg)).map(([f]) => Math.abs(diasEntre(fecha, f)));
+        const dMismo = mismo.length ? Math.min(...mismo) : 400;
+        const mes = mesDe(fecha), mesAnt = mesAnterior(fecha);
+        const nMes = suyas.filter(([f, gg]) => mesDe(f) === mes && f !== s.fecha && parecidos.includes(gg)).length;
+        const nAnt = suyas.filter(([f, gg]) => mesDe(f) === mesAnt && parecidos.includes(gg)).length;
+        const antes = suyas.filter(([f]) => f < s.fecha).map(([f]) => diasEntre(f, fecha));
+        let dCual = antes.length ? Math.min(...antes) : 400;
+        const antesRol = ((roles || {})[kk] || []).filter(([f, rr]) => rr === rol && f < s.fecha).map(([f]) => diasEntre(f, fecha));
+        const dRol = antesRol.length ? Math.min(...antesRol) : (roles ? 400 : dMismo);
+        const cerca = suyas.filter(([f]) => f > s.fecha).map(([f]) => Math.abs(diasEntre(fecha, f)));
+        if (cerca.length && Math.min(...cerca) < 21) dCual = Math.min(dCual, Math.min(...cerca));
+        let p = Math.floor(Math.min(dCual, 400) / 7) * 1000 + Math.min(dRol, 400) + azar();
+        const anciano = h.privilegio === "anciano";
+        if (estudiante && !anciano) {
+          if (nMes >= 1) p -= 1e6;
+          if (nAnt >= 2) p -= 1e6;
+        } else if (!estudiante) {
+          const todoMes = suyas.filter(([f]) => mesDe(f) === mes && f !== s.fecha).length;
+          const limite = anciano ? 4 : 2;
+          if (todoMes >= limite) p -= 1e6 * (todoMes - limite + 1);
+        }
+        if (suyas.some(([f]) => { const d = Math.abs(diasEntre(fecha, f)); return d > 0 && d <= 7; })) p -= 1e7;
+        if (detalle) {
+          const previas = (detalle[kk] || []).filter((x) => x[0] < s.fecha);
+          if (previas.length) {
+            const ultima = previas.reduce((a, b) => (JSON.stringify(b) > JSON.stringify(a) ? b : a));
+            if (ultima[1] === asig) p -= 1e5;
+            if (companero && ultima[2] === companero) p -= 1e5;
+          }
+          if (companero) {
+            const hacePoco = masDias(fecha, -183);
+            if (previas.some((x) => x[2] === companero && x[0] >= hacePoco)) p -= 3000;
+          }
+        }
+        if (ocupado) p -= 1e8;
+        if (mejorP === null || p > mejorP) { mejor = h; mejorP = p; }
+      }
+      if (!mejor) continue;
+      dic[k] = mejor.nombre;
+      const kk = clave(mejor.nombre);
+      enSemana.add(kk);
+      (uso[kk] ||= []).push([s.fecha, g]);
+      if (roles) (roles[kk] ||= []).push([s.fecha, rol]);
+      if (detalle) {
+        (detalle[kk] ||= []).push([s.fecha, asig, companero]);
+        if (companero) (detalle[companero] ||= []).push([s.fecha, claveAsig(dic, "demostracion"), kk]);
+      }
+      hechos.push([s.fecha, rol, sala, mejor.nombre]);
+    }
+  }
+  return hechos;
+}
+
+// ---------------------------------------------------------------- avisos de una semana
+const AV = {
+  es: {
+    servicio: "está en audio/vídeo o plataforma esta semana",
+    micros: "está en micros esta semana (solo puede Tesoros, Perlas o Lectura)",
+    noQuiere: "de momento no quiere asignaciones",
+    noMarcado: (r, aux) => `no tiene marcado «${r}»` + (aux ? " en la sala principal" : ""),
+    repite: (r, f, c) => `ya tiene «${r}» el ${f} (${c})`,
+    tambien: (r, f, c) => `también tiene «${r}» el ${f} (${c})`,
+    parte: (f, c) => `también tiene parte el ${f} (${c})`,
+    doble: (n, lista) => `tiene ${n} cosas esta semana: ${lista}`,
+    y: " y ", aux: " (sala auxiliar)",
+    semAnt: "la semana anterior", semSig: "la semana siguiente",
+    semanas: (n, antes) => `${n} semanas ${antes ? "antes" : "después"}`,
+    fecha: (d) => `${d.d} de ${MESES[d.m - 1]}`,
+  },
+  va: {
+    servicio: "està en àudio/vídeo o plataforma esta setmana",
+    micros: "està en micros esta setmana (només pot Tresors, Joies o Lectura)",
+    noQuiere: "de moment no vol assignacions",
+    noMarcado: (r, aux) => `no té marcat «${r}»` + (aux ? " en la sala principal" : ""),
+    repite: (r, f, c) => `ja té «${r}» el ${f} (${c})`,
+    tambien: (r, f, c) => `també té «${r}» el ${f} (${c})`,
+    parte: (f, c) => `també té part el ${f} (${c})`,
+    doble: (n, lista) => `té ${n} coses esta setmana: ${lista}`,
+    y: " i ", aux: " (sala auxiliar)",
+    semAnt: "la setmana anterior", semSig: "la setmana següent",
+    semanas: (n, antes) => `${n} setmanes ${antes ? "abans" : "després"}`,
+    fecha: (d) => `${d.d} ${deMes(d.m, "va")}`,
+  },
+};
+export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, idioma = "es" } = {}) {
+  const T = AV[idioma] || AV.es;
+  const [nada, micros] = limitesServicio(serv);
+  const res = [];
+  const fecha = s.fecha;
+  const estaSemana = new Map();
+  const cuando = (f) => {
+    const sem = Math.floor(Math.abs(diasEntre(fecha, f)) / 7);
+    if (sem === 1) return f < fecha ? T.semAnt : T.semSig;
+    return T.semanas(sem, f < fecha);
+  };
+  for (const [dic, k, rol, sala] of huecos(s, true)) {
+    const n = (dic[k] || "").trim();
+    if (!n) continue;
+    const kk = clave(n);
+    if (!estaSemana.has(kk)) estaSemana.set(kk, [n, []]);
+    estaSemana.get(kk)[1].push([rol, sala]);
+    if (rol !== "oracion") {
+      if (nada.has(kk)) res.push(["servicio", n, T.servicio]);
+      else if (micros.has(kk) && !MICROS_PUEDEN.includes(rol)) res.push(["servicio", n, T.micros]);
+    }
+    const h = hs ? buscarHermano(hs, n) : null;
+    if (h && !puede(h, rol, sala || "P")) {
+      if (h.activo === false) res.push(["ficha", n, T.noQuiere]);
+      else res.push(["ficha", n, T.noMarcado(rolTxt(rol, idioma), sala === "P" && h.solo_auxiliar)]);
+    }
+    let avisado = false;
+    if (roles && rol !== "oracion") {
+      const otras = ((roles[kk] || []).filter(([f]) => f !== s.fecha)).map(([f, r]) => [Math.abs(diasEntre(fecha, f)), f, r]);
+      const misma = otras.filter((x) => x[2] === rol && x[0] <= dias).sort((a, b) => a[0] - b[0]);
+      if (misma.length) {
+        res.push(["repite", n, T.repite(rolTxt(rol, idioma), T.fecha(partes(misma[0][1])), cuando(misma[0][1]))]);
+        avisado = true;
+      } else {
+        const junto = otras.filter((x) => x[0] <= 7 && x[2] !== "oracion").sort((a, b) => a[0] - b[0]);
+        if (junto.length) {
+          res.push(["seguido", n, T.tambien(rolTxt(junto[0][2], idioma), T.fecha(partes(junto[0][1])), cuando(junto[0][1]))]);
+          avisado = true;
+        }
+      }
+    }
+    if (avisado || !["estudiante", "ayudante"].includes(GRUPO_ROL[rol])) continue;
+    const cerca = (uso[kk] || []).filter(([f, g]) => ["estudiante", "ayudante"].includes(g) && f !== s.fecha)
+      .map(([f]) => [Math.abs(diasEntre(fecha, f)), f]).sort((a, b) => a[0] - b[0]);
+    if (cerca.length && cerca[0][0] <= dias) res.push(["seguido", n, T.parte(T.fecha(partes(cerca[0][1])), cuando(cerca[0][1]))]);
+  }
+  for (const [n, rs] of estaSemana.values()) {
+    if (rs.length > 1) {
+      const nombres = rs.map(([r, sala]) => rolTxt(r, idioma) + (sala === "A" ? T.aux : ""));
+      res.push(["doble", n, T.doble(rs.length, nombres.slice(0, -1).join(", ") + T.y + nombres.at(-1))]);
+    }
+  }
+  const orden = { doble: 0, servicio: 1, ficha: 2, repite: 3, seguido: 4 };
+  const vistos = new Set();
+  return res.filter((x) => { const k = x.join("|"); if (vistos.has(k)) return false; vistos.add(k); return true; })
+    .sort((a, b) => orden[a[0]] - orden[b[0]]);
+}
+
+// estado de un hermano respecto a una semana (para los símbolos al elegir)
+export function estadoPersona(nombre, s, roles, serv = {}, { dic = null, k = null } = {}) {
+  const kk = clave(nombre);
+  const aqui = huecos(s, true).filter(([d, kx]) => clave(d[kx] || "") === kk && !(d === dic && kx === k)).map((x) => x[2]);
+  const enServ = Object.keys(COLUMNAS_SERVICIO).filter((c) => (serv[c] || []).some((n) => clave(n) === kk));
+  const todas = (roles[kk] || []).filter(([f]) => f !== s.fecha);
+  const antes = todas.filter(([f]) => f < s.fecha);
+  const despues = todas.filter(([f]) => f > s.fecha);
+  const bloquea = enServ.some((c) => BLOQUEAN.includes(c));
+  const cerca = todas.some(([f]) => Math.abs(diasEntre(s.fecha, f)) <= 14);
+  const estado = aqui.length || bloquea ? "ocupado" : cerca ? "cerca" : "libre";
+  const hace365 = masDias(s.fecha, -365);
+  return { estado, aqui, enServ, ultima: antes.at(-1) || null, proxima: despues[0] || null,
+    n12: antes.filter(([f]) => f >= hace365).length };
+}

@@ -1,0 +1,177 @@
+// Piezas de interfaz: escapar texto, crear elementos, diálogos, avisos flotantes, iconos, archivos.
+import { t } from "./i18n.js";
+
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export function el(html) {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html.trim();
+  return tpl.content.firstElementChild;
+}
+export const $ = (sel, raiz = document) => raiz.querySelector(sel);
+export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
+
+// ---------------------------------------------------------------- iconos (trazos simples)
+const P = {
+  reunion: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>',
+  hojitas: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  hermanos: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.3 6-5.3s5.4 1.9 6 5.3"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.6.2 4.4 1.9 5 4.9"/>',
+  mas: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  descargar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  pdf: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/>',
+  texto: '<path d="M5 6h14M5 10h14M5 14h9M5 18h6"/>',
+  mas1: '<path d="M12 5v14M5 12h14"/>',
+  hecho: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  izq: '<path d="M15 5l-7 7 7 7"/>',
+  der: '<path d="M9 5l7 7-7 7"/>',
+  varita: '<path d="M4 20L15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M12 6.5l-1-1M18.5 12l-1-1"/>',
+  deshacer: '<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12h-2" transform="translate(0 -6)"/>',
+  escoba: '<path d="M14 4l6 6M9 9l6 6M4 20l5-11 6 6-11 5z"/>',
+  papelera: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  compartir: '<circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 11l7.6-3.8M8.2 13l7.6 3.8"/>',
+  whatsapp: '<path d="M4 20l1.2-3.8A8 8 0 1 1 8 19z"/><path d="M9 9.5c.3 2 2.4 4.2 4.6 4.6l1.2-1.1 1.6.8-.4 1.6c-3.4.6-8.2-4-7.6-7.6l1.6-.4.8 1.6z"/>',
+  ajustes: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  copia: '<path d="M4 7a3 3 0 0 1 3-3h7l6 6v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/><path d="M8 13l3 3 5-6"/>',
+  error: '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  movil: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
+  idioma: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  buscar: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  persona: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-4 3.6-6 7-6s6.2 2 7 6"/>',
+  tabla: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/>',
+  lista: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  imprimir: '<path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7"/>',
+  ojo: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  correo: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  subir: '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
+};
+export function ico(n, extra = "") {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${P[n] || ""}</svg>`;
+}
+
+// ---------------------------------------------------------------- diálogos
+const pila = [];
+export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alCerrar = null } = {}) {
+  const velo = el(`<div class="velo" role="dialog" aria-modal="true">
+    <div class="dialogo ${ancho ? "ancho" : ""}">
+      <div class="cab"><h2>${esc(titulo)}</h2><button class="cerrar" aria-label="${esc(t("Cerrar"))}">×</button></div>
+      <div class="cuerpo"></div>
+      <div class="pie"></div>
+    </div></div>`);
+  const cuerpoEl = $(".cuerpo", velo), pieEl = $(".pie", velo);
+  if (typeof cuerpo === "string") cuerpoEl.innerHTML = cuerpo;
+  else if (cuerpo) cuerpoEl.appendChild(cuerpo);
+  const cerrar = (valor) => {
+    if (!velo.isConnected) return;
+    velo.remove();
+    const i = pila.indexOf(d);
+    if (i >= 0) pila.splice(i, 1);
+    if (alCerrar) alCerrar(valor);
+  };
+  const d = { velo, cuerpo: cuerpoEl, pie: pieEl, cerrar };
+  for (const b of pie) {
+    const boton = el(`<button class="btn ${b.clase || ""}">${b.icono ? ico(b.icono) : ""}${esc(b.texto)}</button>`);
+    boton.addEventListener("click", () => (b.accion ? b.accion(d) : cerrar(b.valor)));
+    pieEl.appendChild(boton);
+  }
+  if (!pie.length) pieEl.remove();
+  $(".cerrar", velo).addEventListener("click", () => cerrar(null));
+  velo.addEventListener("mousedown", (e) => { if (e.target === velo) cerrar(null); });
+  document.getElementById("capas").appendChild(velo);
+  pila.push(d);
+  setTimeout(() => { const f = $("input, select, textarea", cuerpoEl); if (f && window.innerWidth > 860) f.focus(); }, 30);
+  return d;
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pila.length) pila[pila.length - 1].cerrar(null); });
+
+export function confirmar(titulo, texto, { si = t("Sí"), no = t("Cancelar"), peligro = false } = {}) {
+  return new Promise((ok) => {
+    dialogo({ titulo, cuerpo: `<p style="margin:0 0 6px">${esc(texto).replace(/\n/g, "<br>")}</p>`,
+      pie: [{ texto: no, valor: false }, { texto: si, clase: peligro ? "acento peligro" : "acento", valor: true }],
+      alCerrar: (v) => ok(!!v) });
+  });
+}
+export function mensaje(titulo, texto) {
+  return new Promise((ok) => dialogo({ titulo, cuerpo: `<p style="margin:0">${esc(texto).replace(/\n/g, "<br>")}</p>`,
+    pie: [{ texto: t("Entendido"), clase: "acento", valor: true }], alCerrar: ok }));
+}
+/** Menú de opciones con icono y una línea que explica cada una. */
+export function menuOpciones(titulo, opciones) {
+  return new Promise((ok) => {
+    const cuerpo = el(`<div></div>`);
+    for (const o of opciones) {
+      const b = el(`<button class="opcion" ${o.activo === false ? "disabled" : ""}>
+        <span class="ico" style="background:${o.color || "var(--acento)"}">${ico(o.icono)}</span>
+        <span><div class="t">${esc(o.titulo)}</div><div class="s">${esc(o.texto || "")}</div></span></button>`);
+      b.addEventListener("click", () => d.cerrar(o.valor));
+      cuerpo.appendChild(b);
+    }
+    const d = dialogo({ titulo, cuerpo, alCerrar: ok });
+  });
+}
+
+// ---------------------------------------------------------------- avisos flotantes
+export function toast(texto, { accion = null, error = false, ms = 3800 } = {}) {
+  const n = el(`<div class="toast ${error ? "error" : ""}"><span>${esc(texto)}</span></div>`);
+  if (accion) {
+    const b = el(`<button>${esc(accion.texto)}</button>`);
+    b.addEventListener("click", () => { n.remove(); accion.fn(); });
+    n.appendChild(b);
+  }
+  document.getElementById("avisos").appendChild(n);
+  setTimeout(() => n.remove(), accion ? ms + 3000 : ms);
+}
+
+// ---------------------------------------------------------------- archivos
+export function elegirArchivo(accept = "", varios = false) {
+  return new Promise((ok) => {
+    const i = el(`<input type="file" ${accept ? `accept="${accept}"` : ""} ${varios ? "multiple" : ""} style="display:none">`);
+    i.addEventListener("change", () => { ok(varios ? [...i.files] : i.files[0] || null); i.remove(); });
+    document.body.appendChild(i);
+    i.click();
+  });
+}
+export async function leerBytes(archivo) {
+  return new Uint8Array(await archivo.arrayBuffer());
+}
+export function descargar(datos, nombre, tipo = "application/pdf") {
+  const blob = datos instanceof Blob ? datos : new Blob([datos], { type: tipo });
+  const url = URL.createObjectURL(blob);
+  const a = el(`<a download="${esc(nombre)}" href="${url}" style="display:none"></a>`);
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
+}
+/** Comparte un archivo (en el móvil abre WhatsApp, correo…); si no se puede, lo descarga. */
+export async function compartir(datos, nombre, tipo = "application/pdf", texto = "") {
+  const blob = datos instanceof Blob ? datos : new Blob([datos], { type: tipo });
+  const archivo = new File([blob], nombre, { type: tipo });
+  if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+    try {
+      await navigator.share({ files: [archivo], text: texto || undefined });
+      return true;
+    } catch (e) {
+      if (e && e.name === "AbortError") return false;
+    }
+  }
+  descargar(blob, nombre, tipo);
+  return true;
+}
+export const b64 = {
+  de(bytes) {
+    let s = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  },
+  a(texto) {
+    const s = atob(texto);
+    const b = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+    return b;
+  },
+};
+export const esMovil = () => window.matchMedia("(max-width: 860px)").matches;
+export function cargando(texto) {
+  const n = el(`<div class="toast"><span>${esc(texto)}</span></div>`);
+  document.getElementById("avisos").appendChild(n);
+  return () => n.remove();
+}

@@ -1,0 +1,186 @@
+// Hojitas: las asignaciones de estudiantes del mes, sus hojitas S-89 y los mensajes de WhatsApp.
+import * as L from "./logica.js";
+import * as S from "./store.js";
+import * as PDF from "./pdfs.js";
+import { t, idiomaActual } from "./i18n.js";
+import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje } from "./ui.js";
+import { refrescar } from "./app.js";
+
+const estado = { a: null, m: null };
+const dia = () => Number(S.datos.cfg.dia_reunion ?? 2);
+
+function mesElegido() {
+  const meses = S.meses();
+  if (!meses.length) return null;
+  if (estado.a === null || !S.programa(estado.a, estado.m)) {
+    const hoy = L.partes(L.hoyIso());
+    [estado.a, estado.m] = meses.find(([a, m]) => a > hoy.a || (a === hoy.a && m >= hoy.m)) || meses[meses.length - 1];
+  }
+  return S.programa(estado.a, estado.m);
+}
+export function normalizarTelefono(tel) {
+  let c = String(tel || "").replace(/\D/g, "");
+  if (String(tel || "").trim().startsWith("00")) c = c.slice(2);
+  if (c.length === 9) c = "34" + c;
+  return c;
+}
+function enlaceWhatsapp(nombre, texto) {
+  const h = L.buscarHermano(S.datos.hermanos, nombre);
+  const num = h && h.telefono ? normalizarTelefono(h.telefono) : "";
+  return `https://wa.me/${num}?text=${encodeURIComponent(texto)}`;
+}
+function mensajeSemanal(a, idioma) {
+  const d = L.partes(L.diaReunion(a.fecha, a.visita, dia()));
+  const pila = a.estudiante.split(" ")[0];
+  const largo = L.tipoTxt(a.tipo, 1, idioma);
+  const diaTxt = L.nombreDia(a.visita, idioma, dia());
+  const con = L.TIPOS[a.tipo][2] && a.ayudante;
+  if (idioma === "va") {
+    return `Bones, ${pila}, et recorde que la setmana que ve, el ${diaTxt} ${d.d} ${L.deMes(d.m, "va")}, tens ${largo} (n.º ${a.parte})` +
+      (con ? ` amb ${a.ayudante}` : "") + ` a la sala ${a.sala === "P" ? "principal" : "auxiliar"}. Una salutació!`;
+  }
+  return `Buenas, ${pila}, te recuerdo que la semana que viene, el ${diaTxt} ${d.d} de ${L.MESES[d.m - 1]}, tienes ${largo} (n.º ${a.parte})` +
+    (con ? ` con ${a.ayudante}` : "") + ` en la sala ${a.sala === "P" ? "principal" : "auxiliar"}. ¡Un saludo!`;
+}
+function mensajeMensual(a, idioma) {
+  const m = L.partes(a.fecha).m;
+  return idioma === "va" ? `Bones, ací tens la teua assignació per a ${L.mesTxt(m, "va")}.` : `Buenas, aquí tienes tu asignación para ${L.MESES[m - 1]}.`;
+}
+function plantilla(idioma) {
+  const f = S.datos.archivos[`plantilla_${idioma}`] || S.datos.archivos.plantilla_es;
+  return f ? b64.a(f.b64) : null;
+}
+export async function anadirPlantilla(idioma) {
+  const f = await elegirArchivo("application/pdf,.pdf");
+  if (!f) return false;
+  const bytes = await leerBytes(f);
+  try {
+    const lib = await PDF.pdflib();
+    const doc = await lib.PDFDocument.load(bytes);
+    const campos = doc.getForm().getFields().map((x) => x.getName());
+    if (!campos.includes("900_1_Text_SanSerif")) throw new Error("no es la S-89");
+  } catch {
+    mensaje(t("Plantilla de las hojitas"), t("Ese PDF no parece la hojita S-89 rellenable (la de 4 hojitas por página)."));
+    return false;
+  }
+  S.datos.archivos[`plantilla_${idioma}`] = { nombre: f.name, b64: b64.de(bytes) };
+  S.guardar("archivos");
+  toast(t("Plantilla guardada."));
+  return true;
+}
+
+export function paginaHojitas(cont) {
+  const p = mesElegido();
+  if (!p) {
+    cont.appendChild(el(`<div class="carta vacio"><h2>${esc(t("Primero prepara el programa"))}</h2>
+      <p>${esc(t("Las hojitas salen de las partes de estudiantes que pongas en «Reunión»."))}</p>
+      <div class="fila-botones"><a class="btn acento" href="#reunion">${esc(t("Ir a Reunión"))}</a></div></div>`));
+    return;
+  }
+  const idioma = p.idioma || "es";
+  const asigs = L.aAsignaciones(p, idioma);
+  const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Hojitas"))}</h1></div>
+    <select style="width:auto;min-width:150px"></select><div class="esp"></div>
+    <button class="btn acento" data-a="todas" ${asigs.length ? "" : "disabled"}>${ico("pdf")}<span>${esc(t("Todas las hojitas (PDF)"))}</span></button></div>`);
+  const sel = $("select", barra);
+  for (const [a, m] of S.meses()) sel.appendChild(el(`<option value="${a}-${m}" ${a === estado.a && m === estado.m ? "selected" : ""}>${esc(L.may(L.mesTxt(m, idiomaActual())))} ${a}</option>`));
+  sel.onchange = () => { [estado.a, estado.m] = sel.value.split("-").map(Number); refrescar(); };
+  $("[data-a=todas]", barra).onclick = () => todasLasHojitas(p, asigs, idioma);
+  cont.appendChild(barra);
+
+  if (!plantilla(idioma)) {
+    const aviso = el(`<div class="carta pad" style="margin-bottom:14px;border-left:4px solid #e0a526">
+      <h3>${esc(t("Falta la plantilla de las hojitas"))}</h3>
+      <p class="suave" style="margin:4px 0 10px">${esc(t("Añade una vez el PDF rellenable S-89 que usa tu congregación (el de 4 hojitas por página). Se queda guardado en este dispositivo."))}</p>
+      <button class="btn acento">${ico("subir")}${esc(t("Elegir la plantilla (PDF)"))}</button></div>`);
+    $("button", aviso).onclick = async () => { if (await anadirPlantilla(idioma)) refrescar(); };
+    cont.appendChild(aviso);
+  }
+  if (!asigs.length) {
+    cont.appendChild(el(`<div class="carta vacio"><h2>${esc(t("Aún no hay estudiantes puestos"))}</h2>
+      <p>${esc(t("Pon los nombres de la Lectura y de «Seamos mejores maestros» en «Reunión» y aparecerán aquí."))}</p></div>`));
+    return;
+  }
+  const hoy = L.hoyIso();
+  const zona = el(`<div class="semanas-hojitas"></div>`);
+  const fechas = [...new Set(asigs.map((a) => a.fecha))].sort();
+  for (const f of fechas) {
+    const delaSemana = asigs.filter((a) => a.fecha === f);
+    const visita = delaSemana[0].visita;
+    const pasada = L.diaReunion(f, visita, dia()) < hoy;
+    const caja = el(`<div class="carta semana" style="${pasada ? "opacity:.6" : ""}"><h3>${esc(L.textoDia(f, visita, { idioma: idiomaActual(), mayuscula: true, diaNormal: dia() }))}
+      <span class="esp"></span><button class="btn peq">${ico("pdf")}${esc(t("Hojitas de esta semana"))}</button></h3></div>`);
+    $("h3 button", caja).onclick = () => hojitasSemana(delaSemana, idioma, f);
+    for (const a of delaSemana) {
+      const fila = el(`<div class="asig"><div class="n">${a.parte}</div>
+        <div><div><b>${esc(a.estudiante)}</b>${a.ayudante ? ` <span class="suave">${esc(t("con"))} ${esc(a.ayudante)}</span>` : ""}</div>
+          <div class="sala">${esc(a.intervencion)} · ${esc(a.sala === "P" ? t("Sala principal") : t("Sala auxiliar"))}</div></div>
+        <div class="acciones"><a class="btn peq" target="_blank" rel="noopener" title="${esc(t("Recordatorio por WhatsApp"))}">${ico("whatsapp")}<span>${esc(t("Recordar"))}</span></a>
+          <button class="btn peq" title="${esc(t("Mandar su hojita"))}">${ico("compartir")}<span>${esc(t("Hojita"))}</span></button></div></div>`);
+      $("a", fila).href = enlaceWhatsapp(a.estudiante, mensajeSemanal(a, idioma));
+      $("button", fila).onclick = () => mandarHojita(a, delaSemana, idioma);
+      caja.appendChild(fila);
+    }
+    zona.appendChild(caja);
+  }
+  cont.appendChild(zona);
+}
+
+async function pdfDeHoja(hoja, idioma) {
+  const pl = plantilla(idioma);
+  if (!pl) throw new Error("sin plantilla");
+  return await PDF.rellenarHojita(pl, hoja.grupo, idioma, dia());
+}
+function faltaPlantilla(idioma) {
+  if (plantilla(idioma)) return false;
+  mensaje(t("Falta la plantilla de las hojitas"), t("Añade primero el PDF S-89 en la parte de arriba de esta pantalla."));
+  return true;
+}
+async function hojitasSemana(delaSemana, idioma, fecha) {
+  if (faltaPlantilla(idioma)) return;
+  const fin = cargando(t("Preparando las hojitas…"));
+  try {
+    const hojas = PDF.agruparEnHojas(delaSemana);
+    const bytes = await unir(await Promise.all(hojas.map((h) => pdfDeHoja(h, idioma))));
+    const d = L.partes(fecha);
+    await compartir(bytes, `Hojitas ${d.d}-${d.m}-${d.a}.pdf`);
+  } finally { fin(); }
+}
+async function todasLasHojitas(p, asigs, idioma) {
+  if (faltaPlantilla(idioma)) return;
+  const fin = cargando(t("Preparando las hojitas…"));
+  try {
+    const hojas = PDF.agruparEnHojas(asigs);
+    const bytes = await unir(await Promise.all(hojas.map((h) => pdfDeHoja(h, idioma))));
+    await compartir(bytes, `Hojitas ${L.may(L.mesTxt(p.mes, idioma))} ${p.anio}.pdf`);
+  } finally { fin(); }
+}
+async function unir(lista) {
+  const lib = await PDF.pdflib();
+  const doc = await lib.PDFDocument.create();
+  for (const b of lista) {
+    const otro = await lib.PDFDocument.load(b);
+    try { otro.getForm().flatten(); } catch {}
+    const pags = await doc.copyPages(otro, otro.getPageIndices());
+    pags.forEach((x) => doc.addPage(x));
+  }
+  return await doc.save();
+}
+async function mandarHojita(a, delaSemana, idioma) {
+  if (faltaPlantilla(idioma)) return;
+  const fin = cargando(t("Preparando su hojita…"));
+  try {
+    const hoja = PDF.agruparEnHojas(delaSemana).find((h) => h.grupo.includes(a));
+    const bytes = await pdfDeHoja({ ...hoja, grupo: [a] }, idioma);
+    const [img] = await PDF.recortes(bytes);
+    const blob = await PDF.aBlob(img);
+    const nombre = `${a.estudiante} - ${a.intervencion}.png`.replace(/[\\/:*?"<>|]/g, "");
+    const vista = el(`<div><img alt="" style="width:100%;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15)">
+      <p class="suave peq" style="margin:10px 0 0">${esc(t("Pulsa «Enviar» y elige a {n} en WhatsApp.", { n: a.estudiante }))}</p></div>`);
+    $("img", vista).src = URL.createObjectURL(blob);
+    dialogo({ titulo: a.estudiante, cuerpo: vista, pie: [
+      { texto: t("Descargar"), icono: "descargar", accion: () => descargar(blob, nombre, "image/png") },
+      { texto: t("Enviar"), icono: "compartir", clase: "acento", accion: (d) => { compartir(blob, nombre, "image/png", mensajeMensual(a, idioma)); d.cerrar(); } },
+    ] });
+  } finally { fin(); }
+}

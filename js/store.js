@@ -1,0 +1,119 @@
+// Datos de la app: se guardan en este dispositivo (navegador). Copia de seguridad en un archivo.
+import * as L from "./logica.js";
+
+const PREFIJO = "asig.";
+const CLAVES = ["cfg", "hermanos", "programas", "historial", "servicios", "archivos"];
+
+export const datos = {
+  cfg: { congregacion: "", idioma: "es", dia_reunion: 2, sala_auxiliar: true, por_hoja: 2, ultima_copia: "" },
+  hermanos: { lista: [], correcciones: {}, dudosos: [] },
+  programas: {},          // "AAAA-MM": programa
+  historial: [],          // asignaciones de estudiante ya repartidas (de la app de Windows)
+  servicios: {},          // "AAAA-MM-DD" (miércoles): {oracion, acomodador, micros, audio, plataforma}
+  archivos: {},           // plantilla_es, plantilla_va, logo: {nombre, b64}
+};
+
+function leer(clave) {
+  try {
+    const v = localStorage.getItem(PREFIJO + clave);
+    return v ? JSON.parse(v) : null;
+  } catch {
+    return null;
+  }
+}
+export function cargar() {
+  for (const k of CLAVES) {
+    const v = leer(k);
+    if (v !== null) datos[k] = k === "cfg" ? { ...datos.cfg, ...v } : v;
+  }
+  datos.hermanos.lista = (datos.hermanos.lista || []).map((h) => ({ ...L.CAMPOS_HERMANO, puede: {}, ...h }));
+  datos.hermanos.correcciones ||= {};
+  datos.hermanos.dudosos ||= [];
+  for (const p of Object.values(datos.programas)) p.semanas.forEach(L.completarSemana);
+  // que el navegador no borre los datos si el móvil va justo de espacio
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+const pendientes = new Set();
+let temporizador = null;
+export function guardar(...claves) {
+  for (const k of claves.length ? claves : CLAVES) pendientes.add(k);
+  clearTimeout(temporizador);
+  temporizador = setTimeout(guardarYa, 250);
+}
+export function guardarYa() {
+  clearTimeout(temporizador);
+  for (const k of pendientes) {
+    try {
+      localStorage.setItem(PREFIJO + k, JSON.stringify(datos[k]));
+    } catch (e) {
+      registrarError(e, "guardar " + k);
+      window.dispatchEvent(new CustomEvent("sin-espacio"));
+    }
+  }
+  pendientes.clear();
+}
+window.addEventListener("pagehide", guardarYa);
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && guardarYa());
+
+// ---------------------------------------------------------------- programas
+export const claveMes = (a, m) => `${a}-${String(m).padStart(2, "0")}`;
+export function meses() {
+  return Object.keys(datos.programas).sort().map((k) => k.split("-").map(Number));
+}
+export function programa(a, m) {
+  return datos.programas[claveMes(a, m)] || null;
+}
+export function guardarPrograma(p) {
+  datos.programas[claveMes(p.anio, p.mes)] = p;
+  guardar("programas");
+}
+export function borrarPrograma(a, m) {
+  delete datos.programas[claveMes(a, m)];
+  guardar("programas");
+}
+export function todosLosProgramas() {
+  return Object.values(datos.programas);
+}
+
+// ---------------------------------------------------------------- copia de seguridad
+export function copia() {
+  guardarYa();
+  return { app: "Asignaciones", formato: 1, fecha: new Date().toISOString(),
+    ...Object.fromEntries(CLAVES.map((k) => [k, datos[k]])) };
+}
+/** Acepta una copia de esta app o el archivo «Pasar a la app web» de la app de Windows. */
+export function restaurar(obj) {
+  if (!obj || typeof obj !== "object") throw new Error("archivo no válido");
+  if (obj.app !== "Asignaciones") throw new Error("no es una copia de Asignaciones");
+  const cfgVieja = datos.cfg;
+  if (obj.hermanos) {
+    const h = obj.hermanos;
+    datos.hermanos = { lista: (h.lista || h.hermanos || []).map((x) => ({ ...L.CAMPOS_HERMANO, puede: {}, ...x })),
+      correcciones: h.correcciones || {}, dudosos: h.dudosos || [] };
+  }
+  if (obj.programas) {
+    datos.programas = {};
+    const lista = Array.isArray(obj.programas) ? obj.programas : Object.values(obj.programas);
+    for (const p of lista) {
+      p.semanas.forEach(L.completarSemana);
+      datos.programas[claveMes(p.anio, p.mes)] = p;
+    }
+  }
+  if (obj.historial) datos.historial = obj.historial;
+  if (obj.servicios) datos.servicios = obj.servicios;
+  if (obj.archivos) datos.archivos = { ...datos.archivos, ...obj.archivos };
+  if (obj.visitas) {
+    for (const p of Object.values(datos.programas)) for (const s of p.semanas) if (obj.visitas.includes(s.fecha)) s.visita = true;
+  }
+  if (obj.cfg) datos.cfg = { ...cfgVieja, ...obj.cfg };
+  guardar();
+  guardarYa();
+}
+
+// ---------------------------------------------------------------- errores (para el informe)
+export const errores = [];
+export function registrarError(e, donde = "") {
+  const txt = e && e.stack ? e.stack : String(e && e.message ? e.message : e);
+  errores.push({ cuando: new Date().toISOString(), donde, txt: txt.slice(0, 1200) });
+  if (errores.length > 8) errores.shift();
+}

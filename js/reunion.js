@@ -1,0 +1,593 @@
+// Reunión: el programa del mes (importar la Guía, poner nombres, rellenar solo, avisos y PDF).
+import * as L from "./logica.js";
+import * as S from "./store.js";
+import * as PDF from "./pdfs.js";
+import { t, idiomaActual } from "./i18n.js";
+import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, elegirArchivo, leerBytes, descargar,
+  compartir, cargando, esMovil, b64 } from "./ui.js";
+import { refrescar } from "./app.js";
+
+const estado = { a: null, m: null, i: 0, deshacer: null };
+
+function progActual() {
+  const meses = S.meses();
+  if (!meses.length) return null;
+  if (estado.a === null || !S.programa(estado.a, estado.m)) {
+    const hoy = L.partes(L.hoyIso());
+    const sig = meses.find(([a, m]) => a > hoy.a || (a === hoy.a && m >= hoy.m)) || meses[meses.length - 1];
+    [estado.a, estado.m] = sig;
+    const p = S.programa(estado.a, estado.m);
+    // la semana de hoy (o la primera que aún no ha pasado)
+    const i = p.semanas.findIndex((s) => L.masDias(s.fecha, 4) >= L.hoyIso());
+    estado.i = i >= 0 ? i : 0;
+  }
+  const p = S.programa(estado.a, estado.m);
+  estado.i = Math.min(Math.max(0, estado.i), p.semanas.length - 1);
+  return p;
+}
+const etiquetaMes = (a, m) => `${L.may(L.mesTxt(m, idiomaActual()))} ${a}`;
+const idiomaProg = (p) => p.idioma || "es";
+
+// ---------------------------------------------------------------- página
+export function paginaReunion(cont) {
+  const p = progActual();
+  if (!p) {
+    cont.appendChild(el(`<div class="carta vacio">
+      <h2>${esc(t("Aún no hay ningún programa"))}</h2>
+      <p>${esc(t("Empieza con la Guía de actividades del mes: la app pone todas las partes y tú solo eliges quién las hace."))}</p>
+      <div class="fila-botones">
+        <button class="btn acento" data-a="jw">${ico("descargar")}${esc(t("Buscar la Guía en jw.org"))}</button>
+        <button class="btn" data-a="pdf">${ico("pdf")}${esc(t("Tengo el PDF de la Guía"))}</button>
+        <button class="btn enlace" data-a="vacio">${esc(t("Mes vacío"))}</button>
+      </div></div>`));
+    $("[data-a=jw]", cont).onclick = buscarEnJw;
+    $("[data-a=pdf]", cont).onclick = importarPdf;
+    $("[data-a=vacio]", cont).onclick = mesVacio;
+    return;
+  }
+  const s = p.semanas[estado.i];
+  const va = idiomaProg(p);
+  // ---- barra superior
+  const barra = el(`<div class="barra">
+    <div class="titulo-pag"><h1>${esc(t("Reunión"))}</h1></div>
+    <select class="mes" style="width:auto;min-width:150px" aria-label="${esc(t("Mes"))}"></select>
+    <div class="esp"></div>
+    <button class="btn" data-a="importar">${ico("descargar")}<span>${esc(t("Importar"))}</span></button>
+    <button class="btn acento" data-a="pdf">${ico("pdf")}<span>${esc(t("PDF del programa"))}</span></button>
+  </div>`);
+  const sel = $(".mes", barra);
+  for (const [a, m] of S.meses()) sel.appendChild(el(`<option value="${a}-${m}" ${a === estado.a && m === estado.m ? "selected" : ""}>${esc(etiquetaMes(a, m))}</option>`));
+  sel.onchange = () => { const [a, m] = sel.value.split("-").map(Number); estado.a = a; estado.m = m; estado.i = 0; refrescar(); };
+  $("[data-a=importar]", barra).onclick = menuImportar;
+  $("[data-a=pdf]", barra).onclick = () => menuPdf(p);
+  cont.appendChild(barra);
+
+  const barra2 = el(`<div class="barra" style="margin-top:-4px">
+    <button class="btn peq" data-a="limpiar">${ico("escoba")}${esc(t("Limpiar mes"))}</button>
+    <button class="btn peq" data-a="borrar">${ico("papelera")}${esc(t("Borrar meses…"))}</button>
+    <div class="esp"></div>
+    ${estado.deshacer ? `<button class="btn peq enlace" data-a="deshacer">${esc(t("Deshacer"))}</button>` : ""}
+    <button class="btn peq" data-a="rellenar">${ico("varita")}${esc(t("Rellenar automáticamente"))}</button>
+  </div>`);
+  $("[data-a=limpiar]", barra2).onclick = () => limpiarMes(p);
+  $("[data-a=borrar]", barra2).onclick = borrarMeses;
+  $("[data-a=rellenar]", barra2).onclick = () => rellenar(p);
+  const bd = $("[data-a=deshacer]", barra2);
+  if (bd) bd.onclick = deshacer;
+  cont.appendChild(barra2);
+
+  // ---- semana
+  const nav = el(`<div class="semana-nav">
+    <button class="btn icono" data-a="ant" aria-label="${esc(t("Semana anterior"))}" ${estado.i === 0 ? "disabled" : ""}>${ico("izq")}</button>
+    <div class="info"><div class="fecha">${esc(L.rangoSemana(s.fecha, idiomaActual()))}</div>
+      <div class="suave peq">${esc(t("Semana {n} de {t}", { n: estado.i + 1, t: p.semanas.length }))} · ${esc(t("reunión el {d}", { d: L.textoDia(s.fecha, s.visita, { idioma: idiomaActual(), diaNormal: dia() }) }))}</div></div>
+    <button class="btn icono" data-a="sig" aria-label="${esc(t("Semana siguiente"))}" ${estado.i >= p.semanas.length - 1 ? "disabled" : ""}>${ico("der")}</button>
+  </div>`);
+  $("[data-a=ant]", nav).onclick = () => { estado.i--; refrescar(); };
+  $("[data-a=sig]", nav).onclick = () => { estado.i++; refrescar(); };
+  cont.appendChild(nav);
+  const visita = el(`<label class="check" style="margin:-6px 0 10px"><input type="checkbox" ${s.visita ? "checked" : ""}> ${esc(t("Visita del superintendente de circuito"))}</label>`);
+  $("input", visita).onchange = (e) => { s.visita = e.target.checked; guardarProg(p); refrescar(); };
+  cont.appendChild(visita);
+
+  cont.appendChild(revisa(p, s));
+  cont.appendChild(formulario(p, s, va));
+}
+const dia = () => Number(S.datos.cfg.dia_reunion ?? 2);
+function guardarProg(p) {
+  S.guardarPrograma(p);
+}
+
+// ---------------------------------------------------------------- avisos («Revisa esta semana»)
+const TIPOS_AVISO = { doble: "Dos cosas", servicio: "Servicios", ficha: "Su ficha", repite: "Repite parte", seguido: "Muy seguido" };
+function revisa(p, s) {
+  const progs = S.todosLosProgramas();
+  const avisos = L.avisosSemana(s, L.usoPorPersona(progs, S.datos.historial), S.datos.hermanos,
+    { serv: S.datos.servicios[s.fecha] || {}, roles: L.rolesPorPersona(progs, S.datos.historial), idioma: idiomaActual() });
+  if (!avisos.length) {
+    if (!L.nombresSemana(s).length) return el("<div></div>");
+    return el(`<div class="revisa ok">✓ ${esc(t("Esta semana está todo en orden"))}</div>`);
+  }
+  const n = {};
+  for (const [tipo] of avisos) n[tipo] = (n[tipo] || 0) + 1;
+  const caja = el(`<div class="revisa"><h3>${esc(t("Revisa esta semana"))}
+    <span class="suave peq" style="font-weight:400">${Object.entries(n).map(([k, v]) => `${v} ${esc(t(TIPOS_AVISO[k]).toLowerCase())}`).join(" · ")}</span></h3></div>`);
+  const max = 5;
+  avisos.forEach(([tipo, nombre, texto], i) => {
+    const f = el(`<div class="aviso-fila ${i >= max ? "oculto mas-av" : ""}"><span class="chip ${tipo}">${esc(t(TIPOS_AVISO[tipo]))}</span>
+      <b>${esc(nombre)}</b> <span class="suave">${esc(texto)}</span></div>`);
+    caja.appendChild(f);
+  });
+  if (avisos.length > max) {
+    const b = el(`<button class="btn enlace peq">${esc(t("Ver los {n} avisos", { n: avisos.length }))}</button>`);
+    b.onclick = () => { $$(".mas-av", caja).forEach((x) => x.classList.remove("oculto")); b.remove(); };
+    caja.appendChild(b);
+  }
+  return caja;
+}
+
+// ---------------------------------------------------------------- formulario de la semana
+function formulario(p, s, va) {
+  const f = el(`<div class="carta pad"></div>`);
+  const guardar = () => guardarProg(p);
+  const entrada = (dic, k, { tipo = "text", ancho = "" } = {}) => {
+    const i = el(`<input type="${tipo}" value="${esc(dic[k] ?? "")}" ${ancho ? `style="width:${ancho}"` : ""}>`);
+    i.oninput = () => { dic[k] = tipo === "number" ? Number(i.value || 0) : i.value; guardar(); };
+    return i;
+  };
+  // datos generales
+  const arriba = el(`<div class="rejilla"></div>`);
+  const campo = (etq, nodo) => { const c = el(`<label class="campo"><span>${esc(etq)}</span></label>`); c.appendChild(nodo); return c; };
+  arriba.appendChild(campo(t("Lectura semanal"), entrada(s, "lectura_semanal")));
+  arriba.appendChild(campo(t("Presidente"), elegir(p, s, s, "presidente", "presidente", "")));
+  arriba.appendChild(campo(t("Oración inicial"), elegir(p, s, s, "oracion_inicial", "oracion", "")));
+  arriba.appendChild(campo(t("Consejero de la sala auxiliar"), elegir(p, s, s, "consejero", "consejero", "")));
+  arriba.appendChild(campo(t("Oración final"), elegir(p, s, s, "oracion_final", "oracion", "")));
+  const can = el(`<div style="display:flex;gap:8px"></div>`);
+  ["inicio", "mitad", "final"].forEach((n, k) => {
+    const i = el(`<input type="text" inputmode="numeric" value="${esc(s.canciones[k] || "")}" placeholder="${esc(t(n))}" aria-label="${esc(t(n))}">`);
+    i.oninput = () => { s.canciones[k] = i.value.trim(); guardar(); };
+    can.appendChild(i);
+  });
+  arriba.appendChild(campo(t("Canciones (inicio, mitad y final)"), can));
+  arriba.appendChild(campo(t("Limpieza"), entrada(s, "limpieza")));
+  f.appendChild(arriba);
+
+  const cabecera = () => el(`<div class="cab-partes"><span>Nº</span><span>${esc(t("Parte"))}</span><span>${esc(t("Min"))}</span>
+    <span>${esc(t("Auditorio principal"))}</span><span>${esc(t("Sala auxiliar"))}</span></div>`);
+  let num = 0;
+  const filaParte = (sec, part, rol, conAux, ayud) => {
+    num += 1;
+    const fila = el(`<div class="parte"><div class="num">${num}.</div></div>`);
+    const tit = el(`<input type="text" value="${esc(part.titulo)}" aria-label="${esc(t("Título"))}">`);
+    tit.oninput = () => { part.titulo = tit.value; guardar(); };
+    fila.appendChild(tit);
+    const min = el(`<input type="number" min="0" value="${esc(part.min)}" aria-label="${esc(t("Minutos"))}">`);
+    min.oninput = () => { part.min = Number(min.value || 0); guardar(); };
+    fila.appendChild(min);
+    const colP = el(`<div class="nombres"></div>`);
+    if (esMovil() && conAux) colP.appendChild(el(`<div class="etq">${esc(t("Auditorio principal"))}</div>`));
+    colP.appendChild(elegir(p, s, part, "p", rol, conAux ? "P" : ""));
+    if (ayud) colP.appendChild(elegir(p, s, part, "p2", "ayudante", "P", "p"));
+    fila.appendChild(colP);
+    const colA = el(`<div class="nombres aux"></div>`);
+    if (conAux) {
+      if (esMovil()) colA.appendChild(el(`<div class="etq">${esc(t("Sala auxiliar"))}</div>`));
+      colA.appendChild(elegir(p, s, part, "a", rol, "A"));
+      if (ayud) colA.appendChild(elegir(p, s, part, "a2", "ayudante", "A", "a"));
+    } else if (esMovil()) colA.classList.add("oculto");
+    fila.appendChild(colA);
+    sec.appendChild(fila);
+  };
+  const seccion = (titulo, color) => {
+    f.appendChild(el(`<div class="seccion" style="--c:${color}">${esc(titulo)}</div>`));
+    if (!esMovil()) f.appendChild(cabecera());
+    const caja = el(`<div></div>`);
+    f.appendChild(caja);
+    return caja;
+  };
+  const tx = va === "va" ? { tes: "TRESORS DE LA PARAULA DE DÉU", mae: "MILLORA EN LA PREDICACIÓ", vida: "VISQUEM COM A CRISTIANS" }
+    : { tes: "TESOROS DE LA BIBLIA", mae: "SEAMOS MEJORES MAESTROS", vida: "NUESTRA VIDA CRISTIANA" };
+  const c1 = seccion(tx.tes, "var(--tes)");
+  for (const part of s.tesoros) {
+    const ti = L.sinAcentos(part.titulo).toLowerCase();
+    if (ti.includes("lectura")) filaParte(c1, part, "lectura", true, false);
+    else filaParte(c1, part, L.esPerlas(ti) ? "perlas" : "tesoros", false, false);
+  }
+  const c2 = seccion(tx.mae, "var(--mae)");
+  for (const part of s.maestros) {
+    const ayud = L.conAyudante(part.titulo);
+    const tipo = L.detectarTipo(part.titulo);
+    filaParte(c2, part, ayud ? "demostracion" : (tipo === "diria" ? "diria" : "discurso"), true, ayud);
+  }
+  const bm = el(`<div class="barra" style="margin:6px 0 0"><button class="btn peq enlace">${ico("mas1")}${esc(t("Añadir parte"))}</button>
+    ${s.maestros.length > 1 ? `<button class="btn peq enlace peligro">${esc(t("Quitar la última"))}</button>` : ""}</div>`);
+  $$("button", bm)[0].onclick = () => { s.maestros.push(L.parte("", 4)); guardar(); refrescar(); };
+  const bq = $$("button", bm)[1];
+  if (bq) bq.onclick = () => { s.maestros.pop(); guardar(); refrescar(); };
+  c2.appendChild(bm);
+  const c3 = seccion(tx.vida, "var(--vida)");
+  for (const part of s.vida) filaParte(c3, part, L.esNecesidades(part.titulo) ? "necesidades" : "vida", false, false);
+  const bv = el(`<div class="barra" style="margin:6px 0 0"><button class="btn peq enlace">${ico("mas1")}${esc(t("Añadir parte"))}</button>
+    ${s.vida.length > 1 ? `<button class="btn peq enlace peligro">${esc(t("Quitar la última"))}</button>` : ""}</div>`);
+  $$("button", bv)[0].onclick = () => { s.vida.push(L.parte("", 10)); guardar(); refrescar(); };
+  const bq2 = $$("button", bv)[1];
+  if (bq2) bq2.onclick = () => { s.vida.pop(); guardar(); refrescar(); };
+  c3.appendChild(bv);
+  if (!s.visita) {
+    const e = s.estudio;
+    const est = el(`<div class="rejilla" style="margin-top:12px"></div>`);
+    const tit = el(`<input type="text" value="${esc(e.titulo)}">`);
+    tit.oninput = () => { e.titulo = tit.value; guardar(); };
+    est.appendChild(campo(t("Estudio bíblico de la congregación"), tit));
+    const mat = el(`<input type="text" value="${esc(e.material || "")}">`);
+    mat.oninput = () => { e.material = mat.value; guardar(); };
+    est.appendChild(campo(t("Material"), mat));
+    est.appendChild(campo(t("Conductor"), elegir(p, s, e, "conductor", "conductor", "")));
+    est.appendChild(campo(t("Lector"), elegir(p, s, e, "lector", "lector", "")));
+    f.appendChild(est);
+  } else {
+    f.appendChild(el(`<p class="suave" style="margin:12px 0 0">${esc(t("Esta semana, en lugar del estudio, el superintendente de circuito da su discurso."))}</p>`));
+  }
+  return f;
+}
+
+// ---------------------------------------------------------------- elegir hermano (con símbolos e información)
+function candidatos(rol, sala, sexo) {
+  const hs = S.datos.hermanos.lista;
+  let res = hs.filter((h) => L.puede(h, rol, sala || "P") && (!sexo || h.sexo === sexo));
+  if (!res.length) {
+    const hombre = L.ROLES_REUNION.includes(rol) || ["lectura", "discurso", "diria"].includes(rol);
+    res = hs.filter((h) => h.activo !== false && !h.situacion && (!hombre || h.sexo === "H") && (!sexo || h.sexo === sexo));
+  }
+  return res;
+}
+function infoPersona(info) {
+  const va = idiomaActual();
+  const T = (r) => L.rolTxt(r, va);
+  const fc = (iso) => { const d = L.partes(iso); return `${d.d} ${L.mesTxt(d.m, va).slice(0, 3)}`; };
+  const trozos = [];
+  if (info.aqui.length) trozos.push(t("Esta semana: {r}", { r: info.aqui.map(T).join(", ") }));
+  if (info.enServ.length) trozos.push(t("Servicio: {r}", { r: info.enServ.map((c) => t(L.COLUMNAS_SERVICIO[c])).join(", ") }));
+  if (info.ultima) {
+    const sem = Math.floor(L.diasEntre(info.ultima[0], estado._fecha) / 7);
+    trozos.push(t("Última: {r} · {f} (hace {n} sem.)", { r: T(info.ultima[1]), f: fc(info.ultima[0]), n: sem }));
+  } else trozos.push(t("Aún no ha tenido ninguna parte"));
+  if (info.proxima) trozos.push(t("Próxima: {r} · {f}", { r: T(info.proxima[1]), f: fc(info.proxima[0]) }));
+  return trozos.join(" · ");
+}
+function elegir(p, s, dic, k, rol, sala, compDe = null) {
+  const b = el(`<button type="button" class="elegir"></button>`);
+  const pintar = () => {
+    const n = dic[k] || "";
+    b.innerHTML = n ? `<span class="nom">${esc(n)}</span><span class="flecha">▾</span>`
+      : `<span class="nom vacio-txt">${esc(rol === "ayudante" ? t("Ayudante") : t("Elegir…"))}</span><span class="flecha">▾</span>`;
+  };
+  pintar();
+  b.onclick = () => {
+    const sexo = compDe && dic[compDe] ? (L.buscarHermano(S.datos.hermanos, dic[compDe]) || {}).sexo : null;
+    elegirPersona(p, s, dic, k, rol, sala, sexo).then((v) => {
+      if (v === undefined) return;
+      dic[k] = v;
+      S.guardarPrograma(p);
+      refrescar();
+    });
+  };
+  return b;
+}
+function elegirPersona(p, s, dic, k, rol, sala, sexo) {
+  return new Promise((ok) => {
+    const progs = S.todosLosProgramas();
+    const roles = L.rolesPorPersona(progs, S.datos.historial);
+    const serv = S.datos.servicios[s.fecha] || {};
+    estado._fecha = s.fecha;
+    const orden = { libre: 0, cerca: 1, ocupado: 2 };
+    const lista = candidatos(rol, sala, sexo).map((h) => {
+      const info = L.estadoPersona(h.nombre, s, roles, serv, { dic, k });
+      const ult = info.ultima ? L.diasEntre(info.ultima[0], s.fecha) : 9999;
+      return { h, info, ult };
+    }).sort((x, y) => orden[x.info.estado] - orden[y.info.estado] || y.ult - x.ult || x.h.nombre.localeCompare(y.h.nombre));
+    const cuerpo = el(`<div>
+      <input type="search" placeholder="${esc(t("Buscar o escribir un nombre"))}" style="margin-bottom:8px">
+      <div class="leyenda"><span><i class="punto libre"></i>${esc(t("Libre"))}</span><span><i class="punto cerca"></i>${esc(t("Parte 1 o 2 semanas antes o después"))}</span><span><i class="punto ocupado"></i>${esc(t("Ya tiene algo esta semana"))}</span></div>
+      <div class="res"></div></div>`);
+    const res = $(".res", cuerpo), q = $("input", cuerpo);
+    const pintar = () => {
+      const txt = L.clave(q.value);
+      res.innerHTML = "";
+      const vis = lista.filter((x) => !txt || L.clave(x.h.nombre).includes(txt));
+      for (const x of vis) {
+        const fila = el(`<button class="persona ${L.clave(dic[k] || "") === L.clave(x.h.nombre) ? "actual" : ""}"><i class="punto ${x.info.estado}"></i>
+          <span><div class="t">${esc(x.h.nombre)}</div><div class="s">${esc(infoPersona(x.info))}</div></span></button>`);
+        fila.onclick = () => d.cerrar(x.h.nombre);
+        res.appendChild(fila);
+      }
+      if (q.value.trim() && !vis.some((x) => L.clave(x.h.nombre) === txt)) {
+        const otro = el(`<button class="persona"><span style="width:10px"></span><span><div class="t">${esc(t("Usar «{n}»", { n: q.value.trim() }))}</div>
+          <div class="s">${esc(t("No está en la lista de quienes pueden hacer esta parte"))}</div></span></button>`);
+        otro.onclick = () => d.cerrar(L.capitalizar(q.value.trim()));
+        res.appendChild(otro);
+      }
+      if (!res.children.length) res.appendChild(el(`<p class="suave">${esc(t("Nadie puede hacer esta parte. Revisa en Hermanos quién puede hacer cada cosa."))}</p>`));
+    };
+    q.oninput = pintar;
+    q.onkeydown = (e) => { if (e.key === "Enter") { const pr = $(".persona", res); if (pr) pr.click(); } };
+    pintar();
+    const pie = [];
+    if (dic[k]) pie.push({ texto: t("Dejar vacío"), clase: "peligro", accion: (dd) => dd.cerrar("") });
+    const titulo = L.rolTxt(rol, idiomaActual()) + (sala === "A" ? ` · ${t("Sala auxiliar")}` : "");
+    const d = dialogo({ titulo, cuerpo, pie, alCerrar: (v) => ok(v === null ? undefined : v) });
+  });
+}
+
+// ---------------------------------------------------------------- importar
+async function menuImportar() {
+  const v = await menuOpciones(t("Importar"), [
+    { valor: "jw", icono: "descargar", color: "#2c5aa0", titulo: t("Buscar la Guía en jw.org"), texto: t("Elige el número y se descarga e importa sola.") },
+    { valor: "pdf", icono: "pdf", color: "#2e6b78", titulo: t("Tengo el PDF de la Guía"), texto: t("Si ya la has descargado de jw.org.") },
+    { valor: "vacio", icono: "mas1", color: "#5c6b73", titulo: t("Mes vacío"), texto: t("Para rellenarlo todo a mano.") },
+  ]);
+  if (v === "jw") buscarEnJw();
+  else if (v === "pdf") importarPdf();
+  else if (v === "vacio") mesVacio();
+}
+async function importarPdf() {
+  const f = await elegirArchivo("application/pdf,.pdf");
+  if (!f) return;
+  await importarBytes(await leerBytes(f), f.name);
+}
+async function importarBytes(bytes, nombre) {
+  const fin = cargando(t("Leyendo la Guía…"));
+  let leido;
+  try {
+    leido = await PDF.leerGuia(bytes, nombre);
+  } catch (e) {
+    S.registrarError(e, "leer guía");
+    leido = { semanas: [] };
+  } finally {
+    fin();
+  }
+  if (!leido.semanas.length) {
+    mensaje(t("Importar la Guía"), t("No he encontrado ninguna semana en ese PDF. Tiene que ser la «Guía de actividades para la reunión Vida y Ministerio Cristianos» descargada en PDF desde jw.org."));
+    return;
+  }
+  const porMes = {};
+  for (const s of leido.semanas) {
+    const [a, m] = L.mesDeSemana(s.fecha);
+    (porMes[`${a}-${m}`] ||= []).push(s);
+  }
+  const hechos = [];
+  for (const [k, semanas] of Object.entries(porMes)) {
+    const [a, m] = k.split("-").map(Number);
+    let p = S.programa(a, m);
+    const nuevo = !p;
+    if (!p) p = L.programaVacio(a, m, leido.idioma);
+    p.idioma = leido.idioma;
+    L.aplicarGuia(p, semanas);
+    S.guardarPrograma(p);
+    hechos.push(`${etiquetaMes(a, m)}: ${t("{n} semanas", { n: semanas.length })}${nuevo ? "" : " " + t("(se han conservado los nombres que ya tenías)")}`);
+  }
+  const primero = Object.keys(porMes).sort()[0].split("-").map(Number);
+  [estado.a, estado.m] = primero;
+  estado.i = 0;
+  refrescar();
+  toast(t("Guía importada.") + " " + hechos.join("; "), { ms: 6000 });
+}
+async function mesVacio() {
+  const hoy = L.partes(L.hoyIso());
+  const cuerpo = el(`<div class="rejilla"><label class="campo"><span>${esc(t("Mes"))}</span><select></select></label>
+    <label class="campo"><span>${esc(t("Año"))}</span><input type="number" value="${hoy.m === 12 ? hoy.a + 1 : hoy.a}"></label></div>`);
+  const sel = $("select", cuerpo);
+  for (let m = 1; m <= 12; m++) sel.appendChild(el(`<option value="${m}" ${m === (hoy.m % 12) + 1 ? "selected" : ""}>${esc(L.may(L.mesTxt(m, idiomaActual())))}</option>`));
+  dialogo({ titulo: t("Mes vacío"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Crear"), clase: "acento", accion: (d) => {
+    const m = Number(sel.value), a = Number($("input", cuerpo).value);
+    if (S.programa(a, m)) { toast(t("Ese mes ya existe.")); return; }
+    S.guardarPrograma(L.programaVacio(a, m, idiomaActual()));
+    estado.a = a; estado.m = m; estado.i = 0;
+    d.cerrar();
+    refrescar();
+  } }] });
+}
+// ---- jw.org
+const API = "https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS";
+const PAGINA_JW = { es: "https://www.jw.org/es/biblioteca/guia-actividades-reunion-testigos-jehova/",
+  va: "https://www.jw.org/ca-x-vlc/biblioteca/jw-quadern-activitats/" };
+const LANG_JW = { es: "S", va: "VLC" };
+function numerosCercanos() {
+  const hoy = L.partes(L.hoyIso());
+  const base = hoy.a * 12 + Math.floor((hoy.m - 1) / 2) * 2;
+  const res = [];
+  for (let k = 3; k >= -1; k--) {
+    const n = base + 2 * k;
+    res.push(`${Math.floor(n / 12)}${String((n % 12) + 1).padStart(2, "0")}`);
+  }
+  return res;
+}
+async function infoNumero(numero, idioma) {
+  const lang = LANG_JW[idioma];
+  const q = new URLSearchParams({ pub: "mwb", issue: numero, output: "json", fileformat: "PDF", alllangs: "0", langwritten: lang, txtCMSLang: lang });
+  const r = await fetch(`${API}?${q}`);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("jw.org " + r.status);
+  const d = await r.json();
+  const f = (((d.files || {})[lang] || {}).PDF || [])[0];
+  if (!f) return null;
+  const url = f.file.url;
+  return { numero, url, archivo: url.split("/").pop().split("?")[0] || `mwb_${lang}_${numero}.pdf` };
+}
+function buscarEnJw() {
+  let idioma = idiomaActual();
+  const cuerpo = el(`<div>
+    <p class="suave" style="margin:0 0 10px">${esc(t("Elige el número y se descarga e importa sola."))}</p>
+    <div class="segmento" style="margin-bottom:12px"><button data-i="es">Castellano</button><button data-i="va">Valencià</button></div>
+    <div class="res carta" style="box-shadow:none"></div>
+    <p class="estado suave peq" style="margin:10px 0 0"></p></div>`);
+  const res = $(".res", cuerpo), est = $(".estado", cuerpo);
+  let elegido = null;
+  const buscar = async () => {
+    $$("[data-i]", cuerpo).forEach((b) => b.classList.toggle("activa", b.dataset.i === idioma));
+    res.innerHTML = "";
+    est.textContent = t("Buscando en jw.org…");
+    elegido = null;
+    const yo = idioma;
+    try {
+      const lista = (await Promise.all(numerosCercanos().map((n) => infoNumero(n, yo).catch((e) => { if (e.message && e.message.startsWith("jw")) return null; throw e; })))).filter(Boolean);
+      if (yo !== idioma) return;
+      const hoy = L.partes(L.hoyIso());
+      const actual = `${hoy.a}${String(Math.floor((hoy.m - 1) / 2) * 2 + 1).padStart(2, "0")}`;
+      const ya = new Set(S.meses().map(([a, m]) => `${a}${String(m).padStart(2, "0")}`));
+      const ul = el(`<ul class="lista"></ul>`);
+      for (const g of lista) {
+        const a = Number(g.numero.slice(0, 4)), m = Number(g.numero.slice(4));
+        const tit = `${L.may(L.mesTxt(m, idiomaActual()))} ${idiomaActual() === "va" ? "i" : "y"} ${L.mesTxt(m % 12 + 1, idiomaActual())} ${a}`;
+        const marca = ya.has(g.numero) ? t("ya importada") : g.numero === actual ? t("la de ahora") : "";
+        const li = el(`<li class="toca"><input type="radio" name="num"><div class="princ"><div class="t">${esc(tit)}</div></div><span class="marca-dcha">${esc(marca)}</span></li>`);
+        li.onclick = () => { $$("li", ul).forEach((x) => x.classList.remove("sel")); li.classList.add("sel"); $("input", li).checked = true; elegido = g; };
+        ul.appendChild(li);
+      }
+      res.appendChild(ul);
+      const pendiente = [...lista].sort((x, y) => (x.numero < y.numero ? -1 : 1)).find((g) => g.numero >= actual && !ya.has(g.numero));
+      const i = lista.indexOf(pendiente || lista.find((g) => g.numero === actual) || lista[0]);
+      if (i >= 0) $$("li", ul)[i].click();
+      est.textContent = lista.length ? t("{n} números publicados.", { n: lista.length }) : t("No he encontrado ninguna Guía publicada.");
+    } catch (e) {
+      S.registrarError(e, "jw.org");
+      est.innerHTML = esc(t("No he podido conectar con jw.org desde aquí. Abre la página de jw.org, descarga el PDF y luego usa «Tengo el PDF de la Guía»."));
+    }
+  };
+  $$("[data-i]", cuerpo).forEach((b) => b.onclick = () => { idioma = b.dataset.i; buscar(); });
+  const d = dialogo({ titulo: t("Guía de actividades en jw.org"), cuerpo, pie: [
+    { texto: t("Abrir jw.org"), clase: "enlace", accion: () => window.open(PAGINA_JW[idioma], "_blank") },
+    { texto: t("Descargar e importar"), clase: "acento", accion: async () => {
+      if (!elegido) return;
+      est.textContent = t("Descargando…");
+      try {
+        const r = await fetch(elegido.url);
+        if (!r.ok) throw new Error("descarga " + r.status);
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        d.cerrar();
+        await importarBytes(bytes, elegido.archivo);
+      } catch (e) {
+        S.registrarError(e, "descargar guía");
+        est.innerHTML = esc(t("jw.org no deja descargarlo desde la app. Te abro el PDF: guárdalo y luego usa «Tengo el PDF de la Guía»."));
+        window.open(elegido.url, "_blank");
+      }
+    } },
+  ] });
+  buscar();
+}
+
+// ---------------------------------------------------------------- limpiar, borrar, rellenar
+async function limpiarMes(p) {
+  const mes = etiquetaMes(p.anio, p.mes);
+  if (!(await confirmar(t("Limpiar mes"), t("¿Quitar todos los nombres de {m}?\nLas partes se quedan; solo se vacían los nombres. Puedes deshacerlo justo después.", { m: mes }), { si: t("Limpiar") }))) return;
+  estado.deshacer = JSON.parse(JSON.stringify(p));
+  for (const s of p.semanas) {
+    for (const [dic, k] of L.huecos(s, true)) dic[k] = "";
+    s.estudio.conductor = ""; s.estudio.lector = "";
+    for (const part of [...s.tesoros, ...s.maestros, ...s.vida]) { part.p = ""; part.p2 = ""; part.a = ""; part.a2 = ""; }
+  }
+  S.guardarPrograma(p);
+  refrescar();
+  toast(t("He quitado los nombres de {m}.", { m: mes }), { accion: { texto: t("Deshacer"), fn: deshacer } });
+}
+function deshacer() {
+  if (!estado.deshacer) return;
+  S.guardarPrograma(estado.deshacer);
+  estado.deshacer = null;
+  refrescar();
+  toast(t("Hecho: está como antes."));
+}
+function borrarMeses() {
+  const cuerpo = el(`<div><p class="suave" style="margin:0 0 8px">${esc(t("Marca los meses que quieres borrar. Se pueden volver a importar cuando quieras."))}</p><div class="l"></div></div>`);
+  for (const [a, m] of S.meses()) cuerpo.querySelector(".l").appendChild(el(`<label class="check"><input type="checkbox" value="${a}-${m}"> ${esc(etiquetaMes(a, m))}</label>`));
+  dialogo({ titulo: t("Borrar meses"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Borrar"), clase: "acento peligro", accion: async (d) => {
+    const marcados = $$("input:checked", cuerpo).map((i) => i.value.split("-").map(Number));
+    if (!marcados.length) return;
+    d.cerrar();
+    if (!(await confirmar(t("Borrar meses"), t("¿Borrar {n} mes(es)? No se puede deshacer.", { n: marcados.length }), { si: t("Borrar"), peligro: true }))) return;
+    for (const [a, m] of marcados) S.borrarPrograma(a, m);
+    estado.a = null;
+    refrescar();
+  } }] });
+}
+function rellenar(p) {
+  const cuerpo = el(`<div>
+    <p class="suave" style="margin:0 0 10px">${esc(t("Pongo a quien lleva más tiempo sin parte, sin repetir la misma asignación ni la misma pareja, y respetando quién puede hacer cada cosa. No toco lo que ya está puesto."))}</p>
+    <div class="segmento" style="margin-bottom:12px"><button data-q="semana" class="activa">${esc(t("Esta semana"))}</button><button data-q="mes">${esc(t("Todo el mes"))}</button></div>
+    <label class="check"><input type="checkbox" ${S.datos.cfg.sala_auxiliar !== false ? "checked" : ""}> ${esc(t("Hay sala auxiliar"))}</label></div>`);
+  let que = "semana";
+  $$("[data-q]", cuerpo).forEach((b) => b.onclick = () => { que = b.dataset.q; $$("[data-q]", cuerpo).forEach((x) => x.classList.toggle("activa", x === b)); });
+  dialogo({ titulo: t("Rellenar automáticamente"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Rellenar"), clase: "acento", accion: (d) => {
+    const conAux = $("input", cuerpo).checked;
+    S.datos.cfg.sala_auxiliar = conAux;
+    S.guardar("cfg");
+    d.cerrar();
+    estado.deshacer = JSON.parse(JSON.stringify(p));
+    const progs = S.todosLosProgramas().filter((x) => !(x.anio === p.anio && x.mes === p.mes)).concat([p]);
+    const hist = S.datos.historial;
+    const indices = que === "mes" ? p.semanas.map((_, i) => i) : [estado.i];
+    const hechos = L.rellenar(p, indices, S.datos.hermanos, L.usoPorPersona(progs, hist), { conAux,
+      servicios: S.datos.servicios, roles: L.rolesPorPersona(progs, hist), detalle: L.detallePorPersona(progs, hist) });
+    S.guardarPrograma(p);
+    const vacios = indices.reduce((n, i) => n + L.huecos(p.semanas[i], conAux).filter(([dic, k]) => !(dic[k] || "").trim()).length, 0);
+    refrescar();
+    if (!S.datos.hermanos.lista.length) {
+      mensaje(t("Rellenar automáticamente"), t("Primero añade a los hermanos en «Hermanos» y marca qué puede hacer cada uno."));
+      return;
+    }
+    toast(t("He puesto {n} nombres.", { n: hechos.length }) + (vacios ? " " + t("Quedan {n} huecos sin nadie disponible.", { n: vacios }) : ""),
+      { accion: { texto: t("Deshacer"), fn: deshacer }, ms: 6000 });
+  } }] });
+}
+
+// ---------------------------------------------------------------- PDF del programa
+async function hacerPdf(p, porHoja) {
+  const logo = S.datos.archivos.logo ? { bytes: b64.a(S.datos.archivos.logo.b64), tipo: S.datos.archivos.logo.tipo } : null;
+  return await PDF.generarPrograma(p, { congregacion: S.datos.cfg.congregacion || "", porHoja, logo, diaNormal: dia() });
+}
+function nombrePdf(p) {
+  const va = idiomaProg(p) === "va";
+  return `${va ? "vida i ministeri" : "vida y ministerio"} ${L.may(L.mesTxt(p.mes, idiomaProg(p)))} ${p.anio}.pdf`;
+}
+function menuPdf(p) {
+  let porHoja = Number(S.datos.cfg.por_hoja || 2);
+  let bytes = null;
+  const cuerpo = el(`<div>
+    <div class="barra"><span class="suave">${esc(t("Semanas por hoja:"))}</span>
+      <div class="segmento"><button data-h="1">${esc(t("1 semana"))}</button><button data-h="2">${esc(t("2 semanas"))}</button></div></div>
+    <div class="vista-pdf"><p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p></div></div>`);
+  const vista = $(".vista-pdf", cuerpo);
+  const pintar = async () => {
+    $$("[data-h]", cuerpo).forEach((b) => b.classList.toggle("activa", Number(b.dataset.h) === porHoja));
+    vista.innerHTML = `<p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p>`;
+    try {
+      bytes = await hacerPdf(p, porHoja);
+      const lienzos = await PDF.renderizar(bytes, Math.min(1400, vista.clientWidth * (window.devicePixelRatio || 1)));
+      vista.innerHTML = "";
+      lienzos.forEach((c) => vista.appendChild(c));
+    } catch (e) {
+      S.registrarError(e, "pdf programa");
+      vista.innerHTML = `<p class="suave">${esc(t("No he podido preparar el PDF."))}</p>`;
+      throw e;
+    }
+  };
+  $$("[data-h]", cuerpo).forEach((b) => b.onclick = () => { porHoja = Number(b.dataset.h); S.datos.cfg.por_hoja = porHoja; S.guardar("cfg"); pintar(); });
+  dialogo({ titulo: t("PDF del programa"), cuerpo, ancho: true, pie: [
+    { texto: t("Imprimir"), icono: "imprimir", clase: "solo-escritorio", accion: () => bytes && imprimir(bytes) },
+    { texto: t("Descargar"), icono: "descargar", accion: () => bytes && descargar(bytes, nombrePdf(p)) },
+    { texto: t("Compartir"), icono: "compartir", clase: "acento", accion: () => bytes && compartir(bytes, nombrePdf(p)) },
+  ] });
+  setTimeout(pintar, 30);
+}
+function imprimir(bytes) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  const f = el(`<iframe style="position:fixed;right:0;bottom:0;width:0;height:0;border:0" src="${url}"></iframe>`);
+  f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { window.open(url, "_blank"); } };
+  document.body.appendChild(f);
+  setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 120000);
+}
+export function mesReunion() {
+  const p = progActual();
+  return p;
+}
