@@ -326,3 +326,30 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acento); }
   .tuto-caja { border-radius: 0; width: 100%; padding-top: env(safe-area-inset-top, 0px); }
   .tuto-cuerpo { flex: 1; padding: 54px 22px 10px; }
 }
+
+/* ---------------------------------------------------------------- recorrido guiado */
+.guia { position: fixed; inset: 0; z-index: 90; }
+.guia-foco {
+  position: fixed; border-radius: 12px; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 9999px rgba(20, 22, 26, .62); transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease, opacity .2s;
+}
+.guia.lista .guia-foco { opacity: 1; }
+.guia-foco::after {
+  content: ""; position: absolute; inset: -4px; border-radius: 14px; border: 3px solid #f5b83d;
+  animation: latido 1.4s ease-in-out infinite;
+}
+@keyframes latido { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.06); opacity: .55; } }
+.guia-globo {
+  position: fixed; background: var(--carta); border-radius: 14px; padding: 14px 16px 12px; opacity: 0;
+  box-shadow: 0 12px 40px rgba(0,0,0,.28); transition: left .3s ease, top .3s ease;
+}
+.guia.lista .guia-globo { opacity: 1; }
+.guia-globo.entra { animation: subir .25s ease-out; }
+.guia-globo h3 { font-size: 17px; margin: 2px 0 6px; }
+.guia-globo p { margin: 0 0 12px; color: #3b3f45; }
+.guia-num { font-size: 12px; color: var(--suave); font-weight: 600; letter-spacing: .04em; }
+.guia-globo .tuto-etq { margin-bottom: 6px; }
+.guia-botones { display: flex; gap: 6px; align-items: center; }
+.guia-flecha { position: absolute; width: 16px; height: 16px; background: var(--carta); transform: rotate(45deg); }
+.guia-flecha.arriba { top: -7px; }
+.guia-flecha.abajo { bottom: -7px; }

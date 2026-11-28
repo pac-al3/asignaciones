@@ -12,7 +12,7 @@ export function paginaMas(cont, sub) {
   if (sub === "ajustes") return ajustes(cont);
   cont.appendChild(el(`<div class="barra"><h1>${esc(t("Más"))}</h1></div>`));
   const opcion = (icono, color, titulo, texto, fn) => {
-    const b = el(`<button class="opcion"><span class="ico" style="background:${color}">${ico(icono)}</span>
+    const b = el(`<button class="opcion" data-op="${icono}"><span class="ico" style="background:${color}">${ico(icono)}</span>
       <span><div class="t">${esc(titulo)}</div><div class="s">${esc(texto)}</div></span></button>`);
     b.onclick = fn;
     return b;

@@ -1,59 +1,54 @@
-// Tutorial: se enseña la primera vez y está siempre en «Más › Tutorial».
-// Cada paso lleva la versión en la que apareció («desde»): cuando la app se actualiza, a quien ya lo vio
-// solo se le enseñan los pasos nuevos (como «Novedades»). Al añadir algo a la app, se añade aquí su paso.
+// Tutorial guiado: después de la bienvenida, recorre las pantallas de verdad señalando cada botón
+// (se oscurece todo menos lo que se explica, con un círculo y un globo con flecha).
+// Cada paso lleva la versión en la que apareció («desde»): tras una actualización, a quien ya lo vio
+// solo se le enseñan los pasos nuevos. Al añadir algo a la app, se añade aquí su paso.
 import * as S from "./store.js";
 import { t, idiomaActual } from "./i18n.js";
-import { el, esc, ico, $, $$ } from "./ui.js";
+import { el, esc, ico, $, $$, esMovil } from "./ui.js";
 
-export const PASOS = [
-  { id: "bienvenida", desde: "1.0.0", icono: "reunion", color: "#2c5aa0", titulo: "Bienvenido a Asignaciones",
-    texto: "Prepara la reunión Vida y Ministerio Cristianos en pocos minutos: el programa, quién hace cada parte, el PDF, las hojitas y los recordatorios por WhatsApp.",
-    ajustes: true },
-  { id: "privado", desde: "1.0.0", icono: "copia", color: "#2c7a4b", titulo: "Tus datos son solo tuyos",
-    puntos: ["Todo se guarda en este dispositivo. No se envía a ningún sitio.",
-      "Cada persona que usa la app tiene sus propios datos.",
-      "Haz de vez en cuando una copia en «Más › Copia de seguridad»: sirve para no perder nada y para pasarlo a otro móvil u ordenador."] },
-  { id: "hermanos", desde: "1.0.0", icono: "hermanos", color: "#5b3a99", titulo: "1. Añade a los hermanos",
-    puntos: ["En «Hermanos», pulsa «Añadir» o «Añadir varios» para pegar una lista de nombres de golpe.",
-      "Si usas la app de Windows: «Más › Pasar datos a la app web» y luego aquí «Más › Copia de seguridad › Abrir una copia».",
-      "Toca a un hermano para su ficha: hermano o hermana, privilegio y si de momento no quiere asignaciones."] },
-  { id: "varios", desde: "1.0.3", icono: "hecho", color: "#5b3a99", titulo: "Cambia a muchos a la vez",
-    puntos: ["Los botones de arriba filtran: ancianos, siervos, hermanos, hermanas, no bautizados, estudiantes…",
-      "«Seleccionar varios»: marca a los que quieras (o toca el título de un grupo) y cámbiales el privilegio, la situación… o bórralos."] },
-  { id: "responsabilidades", desde: "1.0.0", icono: "tabla", color: "#5b3a99", titulo: "Qué puede hacer cada uno",
-    puntos: ["En «Hermanos › Responsabilidades» ves una tabla con todas las partes.",
-      "Toca una casilla para marcarla o quitarla: ✓ la hace · ○ podría · – no le corresponde por su privilegio.",
-      "Lo normal ya viene marcado según el privilegio; solo cambia lo que sea distinto."] },
-  { id: "guia", desde: "1.0.0", icono: "descargar", color: "#2e6b78", titulo: "2. Importa la Guía del mes",
-    puntos: ["En «Reunión › Importar» elige «Tengo el PDF de la Guía» (o búscala en jw.org).",
-      "Se ponen solas todas las semanas: lectura, canciones, partes y minutos. En castellano o en valenciano.",
-      "Si vuelves a importar un mes, los nombres que ya habías puesto se conservan."] },
-  { id: "nombres", desde: "1.0.0", icono: "persona", color: "#2e6b78", titulo: "3. Elige quién hace cada parte",
-    puntos: ["Toca una casilla y elige de la lista: solo salen los que pueden hacer esa parte.",
-      "El punto de color te ayuda: verde libre, naranja tiene parte 1 o 2 semanas antes o después, rojo ya tiene algo esa semana.",
-      "Debajo de cada nombre ves su última parte y la próxima."] },
-  { id: "rellenar", desde: "1.0.0", icono: "varita", color: "#a8770f", titulo: "O deja que la app lo rellene",
-    puntos: ["«Rellenar automáticamente» pone primero a quien lleva más tiempo sin parte.",
-      "No repite la misma asignación ni la misma pareja y respeta quién puede hacer cada cosa. No toca lo que ya pusiste.",
-      "Si no te convence, pulsa «Deshacer»."] },
-  { id: "revisa", desde: "1.0.0", icono: "error", color: "#a86b00", titulo: "Revisa esta semana",
-    puntos: ["Arriba de cada semana te avisa si alguien tiene dos cosas, repite parte, va muy seguido o no tiene marcada esa parte en su ficha.",
-      "Cuando todo está bien, sale «Esta semana está todo en orden»."] },
-  { id: "pdf", desde: "1.0.0", icono: "pdf", color: "#8b2824", titulo: "4. El PDF del programa",
-    puntos: ["«PDF del programa»: elige 1 o 2 semanas por hoja y mira la vista previa.",
-      "Descárgalo, imprímelo o compártelo por WhatsApp desde el móvil.",
-      "En castellano sale el diseño de siempre y en valenciano, el de la Guía."] },
-  { id: "hojitas", desde: "1.0.1", icono: "hojitas", color: "#8b2824", titulo: "5. Hojitas y recordatorios",
-    puntos: ["En «Hojitas» salen los estudiantes del mes. Las hojitas S-89 en castellano y valenciano ya vienen incluidas.",
-      "«Hojita»: manda a cada uno la imagen de su hojita. «Recordar»: abre WhatsApp con el mensaje ya escrito.",
-      "Si en su ficha está su teléfono, va directo a su chat."] },
-  { id: "instalar", desde: "1.0.0", icono: "movil", color: "#2c5aa0", titulo: "Instálala en el móvil",
-    puntos: ["iPhone o iPad: en Safari, Compartir › «Añadir a pantalla de inicio».",
-      "Android: en Chrome, menú ⋮ › «Instalar aplicación».",
-      "Cuando haya una versión nueva, saldrá arriba «Actualizar». No se pierde nada."] },
-  { id: "ayuda", desde: "1.0.0", icono: "error", color: "#6b6a66", titulo: "¿Algo no funciona?",
-    puntos: ["En «Más › Avisar de un error o sugerencia» me lo cuentas y lo arreglo.",
-      "Este tutorial está siempre en «Más › Tutorial»."], final: true },
+// ---------------------------------------------------------------- los pasos
+// pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
+export const GUIA = [
+  { desde: "1.0.0", pagina: "hermanos", sel: ["#pestanas [data-pag=hermanos]", "#nav [data-pag=hermanos]"],
+    titulo: "Hermanos", texto: "Aquí tienes a todos los hermanos de la congregación. Empieza por aquí." },
+  { desde: "1.0.0", pagina: "hermanos", sel: ["[data-a=nuevo]"],
+    titulo: "Añadir un hermano", texto: "Para añadir a alguien: escribe su nombre y elige si es hermano o hermana y su privilegio." },
+  { desde: "1.0.0", pagina: "hermanos", sel: ["[data-a=varios]"],
+    titulo: "Añadir varios de golpe", texto: "Pega una lista de nombres (uno por línea) y elige qué son todos: ancianos, siervos, bautizados…" },
+  { desde: "1.0.3", pagina: "hermanos", sel: [".filtros"],
+    titulo: "Filtrar por grupo", texto: "Toca un grupo para ver solo a los ancianos, siervos, hermanos, hermanas, no bautizados o estudiantes." },
+  { desde: "1.0.3", pagina: "hermanos", sel: ["[data-a=elegir]"],
+    titulo: "Cambiar a varios a la vez", texto: "Marca a varios (o toca el título de un grupo) y cámbiales el privilegio o la situación, o bórralos." },
+  { desde: "1.0.0", pagina: "hermanos", sel: [".lista li.toca:not(.grupo)"],
+    titulo: "La ficha de cada uno", texto: "Toca un nombre para ver su ficha: privilegio, si de momento no quiere asignaciones, su teléfono…" },
+  { desde: "1.0.0", pagina: "hermanos", sel: ["[data-v=tabla]"],
+    titulo: "Qué puede hacer cada uno", texto: "En «Responsabilidades» ves una tabla con todas las partes. Toca una casilla para marcarla o quitarla." },
+  { desde: "1.0.0", pagina: "reunion", sel: ["#pestanas [data-pag=reunion]", "#nav [data-pag=reunion]"],
+    titulo: "Reunión", texto: "Aquí preparas el programa de cada mes." },
+  { desde: "1.0.0", pagina: "reunion", sel: [".vacio [data-a=pdf]", "[data-a=importar]"],
+    titulo: "Importa la Guía", texto: "Elige el PDF de la Guía de actividades y se ponen solas todas las semanas: lectura, canciones, partes y minutos." },
+  { desde: "1.0.0", pagina: "reunion", sel: [".semana-nav"],
+    titulo: "Cambia de semana", texto: "Con las flechas pasas de una semana a otra. Arriba eliges el mes." },
+  { desde: "1.0.0", pagina: "reunion", sel: [".elegir"],
+    titulo: "Elige quién hace cada parte", texto: "Toca una casilla: salen solo los que pueden hacer esa parte. Verde: libre · naranja: parte 1 o 2 semanas antes o después · rojo: ya tiene algo esa semana." },
+  { desde: "1.0.0", pagina: "reunion", sel: ["[data-a=rellenar]"],
+    titulo: "O que la app lo rellene", texto: "Pone primero a quien lleva más tiempo sin parte, sin repetir la misma asignación ni la misma pareja. Puedes deshacerlo." },
+  { desde: "1.0.0", pagina: "reunion", sel: [".revisa"],
+    titulo: "Revisa esta semana", texto: "Te avisa si alguien tiene dos cosas, repite parte o va muy seguido. Si todo está bien, sale en verde." },
+  { desde: "1.0.0", pagina: "reunion", sel: [".barra [data-a=pdf]"],
+    titulo: "El PDF del programa", texto: "Vista previa con 1 o 2 semanas por hoja. Descárgalo, imprímelo o compártelo por WhatsApp." },
+  { desde: "1.0.1", pagina: "hojitas", sel: ["#pestanas [data-pag=hojitas]", "#nav [data-pag=hojitas]"],
+    titulo: "Hojitas", texto: "Aquí salen los estudiantes del mes con sus hojitas S-89, que ya vienen incluidas en castellano y valenciano." },
+  { desde: "1.0.0", pagina: "hojitas", sel: [".asig .acciones"],
+    titulo: "Recordar y mandar la hojita", texto: "«Recordar» abre WhatsApp con el mensaje ya escrito. «Hojita» manda la imagen de su hojita." },
+  { desde: "1.0.0", pagina: "hojitas", sel: ["[data-a=todas]"],
+    titulo: "Todas las hojitas", texto: "Un PDF con todas las hojitas del mes, listo para imprimir." },
+  { desde: "1.0.0", pagina: "mas", sel: ["[data-op=copia]"],
+    titulo: "Copia de seguridad", texto: "Tus datos están solo en este dispositivo. Haz copias de vez en cuando y úsalas para pasarlos a otro móvil u ordenador." },
+  { desde: "1.0.0", pagina: "mas", sel: ["[data-op=error]"],
+    titulo: "¿Algo no funciona?", texto: "Avísame desde aquí y lo arreglo. Te llegará la actualización sola." },
+  { desde: "1.0.0", pagina: "mas", sel: ["[data-op=libro]"],
+    titulo: "Vuelve a verlo cuando quieras", texto: "Este tutorial está siempre aquí." },
 ];
 
 const cmp = (a, b) => {
@@ -61,56 +56,41 @@ const cmp = (a, b) => {
   for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
   return 0;
 };
+const ultimaVersion = () => GUIA.map((p) => p.desde).sort(cmp).at(-1);
+function marcarVisto() {
+  S.datos.cfg.tutorial_visto = ultimaVersion();
+  S.guardar("cfg");
+}
 /** ¿Qué hay que enseñar al abrir? Todo la primera vez; si ya lo vio, solo los pasos nuevos. */
 export function pendiente() {
   const visto = S.datos.cfg.tutorial_visto;
-  if (!visto) return { pasos: PASOS, nuevo: true };
-  const nuevos = PASOS.filter((p) => cmp(p.desde, visto) > 0);
+  if (!visto) return { pasos: GUIA, nuevo: true };
+  const nuevos = GUIA.filter((p) => cmp(p.desde, visto) > 0);
   return nuevos.length ? { pasos: nuevos, nuevo: false } : null;
 }
-function ultimaVersion() {
-  return PASOS.map((p) => p.desde).sort(cmp).at(-1);
-}
 
-/** Enseña el tutorial a pantalla completa. Devuelve una promesa que se cumple al terminar. */
-export function mostrar(pasos = PASOS, { novedades = false } = {}) {
+// ---------------------------------------------------------------- tarjetas (bienvenida y final)
+function tarjeta({ icono, color, titulo, texto, puntos = [], ajustes = false, boton, saltar = true }) {
   return new Promise((ok) => {
-    let i = 0;
     const capa = el(`<div class="tuto" role="dialog" aria-modal="true"><div class="tuto-caja">
-      <button class="tuto-saltar">${esc(t("Saltar"))}</button>
+      ${saltar ? `<button class="tuto-saltar">${esc(t("Saltar"))}</button>` : ""}
       <div class="tuto-cuerpo"></div>
-      <div class="tuto-pie"><div class="tuto-puntos"></div>
-        <button class="btn" data-a="atras">${esc(t("Atrás"))}</button>
-        <button class="btn acento" data-a="sig"></button></div></div></div>`);
-    const cuerpo = $(".tuto-cuerpo", capa), puntos = $(".tuto-puntos", capa);
-    const terminar = () => {
-      S.datos.cfg.tutorial_visto = ultimaVersion();
-      S.guardar("cfg");
-      capa.remove();
-      document.removeEventListener("keydown", teclas);
-      ok();
-    };
+      <div class="tuto-pie"><div class="esp" style="flex:1"></div><button class="btn acento" data-a="sig"></button></div></div></div>`);
+    const cuerpo = $(".tuto-cuerpo", capa);
     const pintar = () => {
-      const p = pasos[i];
-      const ultimo = i === pasos.length - 1;
-      cuerpo.innerHTML = `
-        ${novedades && i === 0 ? `<div class="tuto-etq">${esc(t("Novedades de esta versión"))}</div>` : ""}
-        <div class="tuto-ico" style="background:${p.color}">${ico(p.icono)}</div>
-        <h2>${esc(t(p.titulo))}</h2>
-        ${p.texto ? `<p class="tuto-texto">${esc(t(p.texto))}</p>` : ""}
-        ${p.puntos ? `<ul>${p.puntos.map((x) => `<li>${esc(t(x))}</li>`).join("")}</ul>` : ""}`;
-      if (p.ajustes) {
+      cuerpo.innerHTML = `<div class="tuto-ico" style="background:${color}">${ico(icono)}</div>
+        <h2>${esc(t(titulo))}</h2>${texto ? `<p class="tuto-texto">${esc(t(texto))}</p>` : ""}
+        ${puntos.length ? `<ul>${puntos.map((x) => `<li>${esc(t(x))}</li>`).join("")}</ul>` : ""}`;
+      $("[data-a=sig]", capa).textContent = t(boton);
+      if (saltar) $(".tuto-saltar", capa).textContent = t("Saltar");
+      if (ajustes) {
         const f = el(`<div class="tuto-ajustes">
           <div class="segmento"><button data-i="es">Castellano</button><button data-i="va">Valencià</button></div>
           <label class="campo"><span>${esc(t("Nombre de la congregación"))}</span>
             <input type="text" value="${esc(S.datos.cfg.congregacion || "")}" placeholder="${esc(t("Por ejemplo: La Torre"))}"></label></div>`);
         $$("[data-i]", f).forEach((b) => {
           b.classList.toggle("activa", b.dataset.i === idiomaActual());
-          b.onclick = async () => {
-            const { cambiarIdioma } = await import("./app.js");
-            cambiarIdioma(b.dataset.i);
-            pintar();
-          };
+          b.onclick = async () => { (await import("./app.js")).cambiarIdioma(b.dataset.i); pintar(); };
         });
         $("input", f).oninput = (e) => {
           S.datos.cfg.congregacion = e.target.value.trim();
@@ -119,34 +99,138 @@ export function mostrar(pasos = PASOS, { novedades = false } = {}) {
         };
         cuerpo.appendChild(f);
       }
-      puntos.innerHTML = pasos.map((_, k) => `<i class="${k === i ? "activo" : ""}"></i>`).join("");
-      $("[data-a=atras]", capa).style.visibility = i === 0 ? "hidden" : "visible";
-      $("[data-a=sig]", capa).textContent = ultimo ? (novedades ? t("Entendido") : t("Empezar")) : (i === 0 && !novedades ? t("Ver cómo funciona") : t("Siguiente"));
-      $(".tuto-saltar", capa).style.visibility = ultimo ? "hidden" : "visible";
-      $(".tuto-saltar", capa).textContent = t("Saltar");
+    };
+    pintar();
+    $("[data-a=sig]", capa).onclick = () => { capa.remove(); ok(true); };
+    if (saltar) $(".tuto-saltar", capa).onclick = () => { capa.remove(); ok(false); };
+    document.getElementById("capas").appendChild(capa);
+  });
+}
+
+// ---------------------------------------------------------------- recorrido señalando la pantalla
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+function visible(e) {
+  const r = e.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden";
+}
+async function buscar(sel) {
+  for (let intento = 0; intento < 8; intento++) {
+    for (const s of sel) {
+      const e = [...document.querySelectorAll(s)].find(visible);
+      if (e) return e;
+    }
+    await esperar(80);
+  }
+  return null;
+}
+function recorrido(pasos, { novedades = false } = {}) {
+  return new Promise((ok) => {
+    let i = 0, objetivo = null, cancelado = false;
+    const capa = el(`<div class="guia" role="dialog" aria-modal="true">
+      <div class="guia-foco"></div>
+      <div class="guia-globo"><div class="guia-flecha"></div>
+        ${novedades ? `<div class="tuto-etq">${esc(t("Novedades de esta versión"))}</div>` : ""}
+        <div class="guia-num"></div><h3></h3><p></p>
+        <div class="guia-botones"><button class="btn enlace peq" data-a="saltar"></button><div style="flex:1"></div>
+          <button class="btn peq" data-a="atras"></button><button class="btn acento peq" data-a="sig"></button></div></div></div>`);
+    const foco = $(".guia-foco", capa), globo = $(".guia-globo", capa), flecha = $(".guia-flecha", capa);
+    const colocar = () => {
+      if (!objetivo || !objetivo.isConnected) return;
+      const r = objetivo.getBoundingClientRect();
+      const m = 6;
+      Object.assign(foco.style, { left: `${r.left - m}px`, top: `${r.top - m}px`, width: `${r.width + 2 * m}px`, height: `${r.height + 2 * m}px` });
+      const W = window.innerWidth, H = window.innerHeight;
+      const gw = Math.min(360, W - 24);
+      globo.style.width = `${gw}px`;
+      const gh = globo.offsetHeight;
+      const abajo = r.bottom + m + 14, arriba = r.top - m - 14 - gh;
+      const ponerAbajo = abajo + gh < H - 8 || arriba < 8;
+      let top = ponerAbajo ? abajo : arriba;
+      top = Math.max(8, Math.min(top, H - gh - 8));
+      let left = r.left + r.width / 2 - gw / 2;
+      left = Math.max(12, Math.min(left, W - gw - 12));
+      Object.assign(globo.style, { left: `${left}px`, top: `${top}px` });
+      const fx = Math.max(18, Math.min(r.left + r.width / 2 - left, gw - 18));
+      flecha.className = "guia-flecha " + (ponerAbajo ? "arriba" : "abajo");
+      flecha.style.left = `${fx - 8}px`;
+    };
+    const textos = () => {
+      $("[data-a=saltar]", capa).textContent = t("Saltar");
       $("[data-a=atras]", capa).textContent = t("Atrás");
+      $("[data-a=sig]", capa).textContent = i === pasos.length - 1 ? (novedades ? t("Entendido") : t("Terminar")) : t("Siguiente");
+      $("[data-a=atras]", capa).style.visibility = i === 0 ? "hidden" : "visible";
+    };
+    const ir = async (n, dir = 1) => {
+      i = n;
+      if (i < 0) { i = 0; return; }
+      if (i >= pasos.length) return fin(true);
+      const p = pasos[i];
+      if (!location.hash.startsWith("#" + p.pagina)) {
+        location.hash = "#" + p.pagina;
+        await esperar(150);
+      }
+      const e = await buscar(p.sel);
+      if (cancelado) return;
+      if (!e) return ir(i + dir, dir);            // aquí no hay nada que señalar (por ejemplo, aún no hay programa)
+      objetivo = e;
+      e.scrollIntoView({ block: "center", behavior: "instant" });
+      await esperar(60);
+      $(".guia-num", capa).textContent = `${i + 1} / ${pasos.length}`;
+      $("h3", capa).textContent = t(p.titulo);
+      $("p", capa).textContent = t(p.texto);
+      textos();
+      capa.classList.add("lista");
+      colocar();
+      globo.classList.remove("entra");
+      void globo.offsetWidth;
+      globo.classList.add("entra");
+    };
+    const fin = (completo) => {
+      cancelado = true;
+      capa.remove();
+      window.removeEventListener("resize", colocar);
+      window.removeEventListener("scroll", colocar, true);
+      document.removeEventListener("keydown", teclas);
+      ok(completo);
     };
     const teclas = (e) => {
-      if (e.key === "ArrowRight") sig();
-      else if (e.key === "ArrowLeft" && i > 0) { i--; pintar(); }
-      else if (e.key === "Escape") terminar();
+      if (e.key === "ArrowRight" || e.key === "Enter") ir(i + 1);
+      else if (e.key === "ArrowLeft") ir(i - 1, -1);
+      else if (e.key === "Escape") fin(false);
     };
-    const sig = () => { if (i < pasos.length - 1) { i++; pintar(); } else terminar(); };
-    $("[data-a=sig]", capa).onclick = sig;
-    $("[data-a=atras]", capa).onclick = () => { if (i > 0) { i--; pintar(); } };
-    $(".tuto-saltar", capa).onclick = terminar;
-    // deslizar con el dedo
-    let x0 = null;
-    capa.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
-    capa.addEventListener("touchend", (e) => {
-      if (x0 === null) return;
-      const dx = e.changedTouches[0].clientX - x0;
-      if (dx < -60) sig();
-      else if (dx > 60 && i > 0) { i--; pintar(); }
-      x0 = null;
-    });
+    $("[data-a=sig]", capa).onclick = () => ir(i + 1);
+    $("[data-a=atras]", capa).onclick = () => ir(i - 1, -1);
+    $("[data-a=saltar]", capa).onclick = () => fin(false);
+    // tocar fuera también avanza (como en las apps)
+    capa.addEventListener("click", (e) => { if (e.target === capa) ir(i + 1); });
+    window.addEventListener("resize", colocar);
+    window.addEventListener("scroll", colocar, true);
     document.addEventListener("keydown", teclas);
     document.getElementById("capas").appendChild(capa);
-    pintar();
+    ir(0);
   });
+}
+
+// ---------------------------------------------------------------- tutorial completo
+export async function mostrar(pasos = GUIA, { novedades = false } = {}) {
+  if (novedades) {
+    await recorrido(pasos, { novedades: true });
+    marcarVisto();
+    return;
+  }
+  const seguir = await tarjeta({ icono: "reunion", color: "#2c5aa0", titulo: "Bienvenido a Asignaciones",
+    texto: "Prepara la reunión Vida y Ministerio Cristianos en pocos minutos: el programa, quién hace cada parte, el PDF, las hojitas y los recordatorios por WhatsApp.",
+    ajustes: true, boton: "Ver cómo funciona" });
+  marcarVisto();
+  if (!seguir) return;
+  const volver = location.hash;
+  const completo = await recorrido(pasos);
+  if (completo) {
+    await tarjeta({ icono: "hecho", color: "#2c7a4b", titulo: "¡Ya está!", saltar: false, boton: "Empezar",
+      puntos: ["Tus datos se guardan solo en este dispositivo.",
+        esMovil() ? "Instálala: en iPhone, Compartir › «Añadir a pantalla de inicio»; en Android, menú ⋮ › «Instalar aplicación»."
+          : "Puedes instalarla desde el icono de la barra de direcciones del navegador.",
+        "Este tutorial está siempre en «Más › Tutorial»."] });
+  }
+  location.hash = S.datos.hermanos.lista.length ? (volver || "#reunion") : "#hermanos";
 }
