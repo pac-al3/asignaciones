@@ -6,6 +6,7 @@ import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera } from "./app.js";
 import { anadirPlantilla } from "./hojitas.js";
 import { VERSION } from "./config.js";
 import * as L from "./logica.js";
+import * as Tutorial from "./tutorial.js";
 
 export function paginaMas(cont, sub) {
   if (sub === "ajustes") return ajustes(cont);
@@ -26,6 +27,7 @@ export function paginaMas(cont, sub) {
   g2.appendChild(opcion("movil", "#2c5aa0", t("Instalar en el móvil o el ordenador"), t("Para abrirla como una app, con su icono."), instalar));
   menu.appendChild(g2);
   const g3 = el(`<div class="carta"></div>`);
+  g3.appendChild(opcion("libro", "#2c5aa0", t("Tutorial"), t("Cómo funciona la app, paso a paso."), () => Tutorial.mostrar()));
   g3.appendChild(opcion("error", "#a86b00", t("Avisar de un error o sugerencia"), t("Me llega a mí y, cuando esté arreglado, la app se actualiza sola."), () => abrirFeedback(false)));
   g3.appendChild(opcion("info", "#6b6a66", t("Acerca de"), t("Versión {v}", { v: VERSION }), acerca));
   menu.appendChild(g3);

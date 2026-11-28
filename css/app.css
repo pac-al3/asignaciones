@@ -300,3 +300,29 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acento); }
 @media (max-width: 860px) { .barra-sel { bottom: calc(80px + var(--abajo)); } }
 .barra-sel .btn:not(.enlace) { color: var(--tinta); }
 .barra-sel .btn.peligro { color: var(--rojo); }
+
+/* ---------------------------------------------------------------- tutorial */
+.tuto { position: fixed; inset: 0; z-index: 90; background: rgba(245, 243, 239, .97); display: flex; align-items: center; justify-content: center; padding: 20px; animation: aparecer .2s; }
+.tuto-caja { position: relative; width: min(560px, 100%); max-height: 100%; background: var(--carta); border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.15); display: flex; flex-direction: column; }
+.tuto-saltar { position: absolute; top: 14px; right: 14px; border: 0; background: none; color: var(--suave); cursor: pointer; padding: 6px 10px; border-radius: 8px; }
+.tuto-saltar:hover { background: var(--hover); }
+.tuto-cuerpo { padding: 40px 30px 10px; overflow: auto; text-align: center; min-height: 360px; }
+.tuto-cuerpo h2 { font-size: 22px; margin: 16px 0 10px; }
+.tuto-etq { display: inline-block; background: #fdf0d2; color: #8a5a00; border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 600; margin-bottom: 14px; }
+.tuto-ico { width: 72px; height: 72px; border-radius: 22px; display: grid; place-items: center; color: #fff; margin: 0 auto; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.tuto-ico svg { width: 36px; height: 36px; }
+.tuto-texto { color: var(--suave); font-size: 16px; margin: 0 0 6px; }
+.tuto-cuerpo ul { text-align: left; margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.tuto-cuerpo li { position: relative; padding: 10px 12px 10px 38px; background: #f8f7f4; border-radius: 12px; }
+.tuto-cuerpo li::before { content: "✓"; position: absolute; left: 13px; top: 9px; color: var(--acento); font-weight: 700; }
+.tuto-ajustes { display: grid; gap: 12px; margin-top: 18px; text-align: left; justify-items: center; }
+.tuto-ajustes .campo { width: 100%; }
+.tuto-pie { display: flex; align-items: center; gap: 10px; padding: 14px 20px calc(16px + var(--abajo)); border-top: 1px solid var(--linea); }
+.tuto-puntos { flex: 1; display: flex; gap: 4px; flex-wrap: nowrap; overflow: hidden; }
+.tuto-puntos i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--linea-2); transition: width .2s; }
+.tuto-puntos i.activo { width: 16px; border-radius: 4px; background: var(--acento); }
+@media (max-width: 860px) {
+  .tuto { padding: 0; align-items: stretch; }
+  .tuto-caja { border-radius: 0; width: 100%; padding-top: env(safe-area-inset-top, 0px); }
+  .tuto-cuerpo { flex: 1; padding: 54px 22px 10px; }
+}

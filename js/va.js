@@ -1,5 +1,73 @@
 // Textos de la app en valencià.
 export const VA = {
+  "Tutorial": "Tutorial", "Cómo funciona la app, paso a paso.": "Com funciona l'app, pas a pas.",
+  "Saltar": "Ometre", "Atrás": "Arrere", "Siguiente": "Següent", "Empezar": "Començar", "Ver cómo funciona": "Vore com funciona",
+  "Novedades de esta versión": "Novetats d'esta versió", "Por ejemplo: La Torre": "Per exemple: La Torre",
+  "Bienvenido a Asignaciones": "Benvingut a Assignacions",
+  "Prepara la reunión Vida y Ministerio Cristianos en pocos minutos: el programa, quién hace cada parte, el PDF, las hojitas y los recordatorios por WhatsApp.":
+    "Prepara la reunió El viure cristià i la predicació en pocs minuts: el programa, qui fa cada part, el PDF, les fulletes i els recordatoris per WhatsApp.",
+  "Tus datos son solo tuyos": "Les teues dades són només teues",
+  "Todo se guarda en este dispositivo. No se envía a ningún sitio.": "Tot es guarda en este dispositiu. No s'envia enlloc.",
+  "Cada persona que usa la app tiene sus propios datos.": "Cada persona que usa l'app té les seues pròpies dades.",
+  "Haz de vez en cuando una copia en «Más › Copia de seguridad»: sirve para no perder nada y para pasarlo a otro móvil u ordenador.":
+    "Fes de tant en tant una còpia en «Més › Còpia de seguretat»: servix per a no perdre res i per a passar-ho a un altre mòbil o ordinador.",
+  "1. Añade a los hermanos": "1. Afig els germans",
+  "En «Hermanos», pulsa «Añadir» o «Añadir varios» para pegar una lista de nombres de golpe.":
+    "En «Germans», prem «Afegir» o «Afegir-ne diversos» per a apegar una llista de noms de colp.",
+  "Si usas la app de Windows: «Más › Pasar datos a la app web» y luego aquí «Más › Copia de seguridad › Abrir una copia».":
+    "Si uses l'app de Windows: «Més › Passar dades a l'app web» i després ací «Més › Còpia de seguretat › Obrir una còpia».",
+  "Toca a un hermano para su ficha: hermano o hermana, privilegio y si de momento no quiere asignaciones.":
+    "Toca un germà per a vore la seua fitxa: germà o germana, privilegi i si de moment no vol assignacions.",
+  "Cambia a muchos a la vez": "Canvia'n molts alhora",
+  "Los botones de arriba filtran: ancianos, siervos, hermanos, hermanas, no bautizados, estudiantes…":
+    "Els botons de dalt filtren: ancians, servents, germans, germanes, no batejats, estudiants…",
+  "«Seleccionar varios»: marca a los que quieras (o toca el título de un grupo) y cámbiales el privilegio, la situación… o bórralos.":
+    "«Seleccionar-ne diversos»: marca els que vulgues (o toca el títol d'un grup) i canvia'ls el privilegi, la situació… o esborra'ls.",
+  "Qué puede hacer cada uno": "Què pot fer cadascú",
+  "En «Hermanos › Responsabilidades» ves una tabla con todas las partes.": "En «Germans › Responsabilitats» veus una taula amb totes les parts.",
+  "Toca una casilla para marcarla o quitarla: ✓ la hace · ○ podría · – no le corresponde por su privilegio.":
+    "Toca una casella per a marcar-la o llevar-la: ✓ la fa · ○ podria · – no li correspon pel seu privilegi.",
+  "Lo normal ya viene marcado según el privilegio; solo cambia lo que sea distinto.":
+    "El normal ja ve marcat segons el privilegi; només canvia el que siga diferent.",
+  "2. Importa la Guía del mes": "2. Importa el Quadern del mes",
+  "En «Reunión › Importar» elige «Tengo el PDF de la Guía» (o búscala en jw.org).":
+    "En «Reunió › Importar» tria «Tinc el PDF del Quadern» (o busca'l en jw.org).",
+  "Se ponen solas todas las semanas: lectura, canciones, partes y minutos. En castellano o en valenciano.":
+    "Es posen a soles totes les setmanes: lectura, càntics, parts i minuts. En castellà o en valencià.",
+  "Si vuelves a importar un mes, los nombres que ya habías puesto se conservan.":
+    "Si tornes a importar un mes, els noms que ja havies posat es conserven.",
+  "3. Elige quién hace cada parte": "3. Tria qui fa cada part",
+  "Toca una casilla y elige de la lista: solo salen los que pueden hacer esa parte.":
+    "Toca una casella i tria de la llista: només ixen els qui poden fer eixa part.",
+  "El punto de color te ayuda: verde libre, naranja tiene parte 1 o 2 semanas antes o después, rojo ya tiene algo esa semana.":
+    "El punt de color t'ajuda: verd lliure, taronja té part 1 o 2 setmanes abans o després, roig ja té alguna cosa eixa setmana.",
+  "Debajo de cada nombre ves su última parte y la próxima.": "Davall de cada nom veus la seua última part i la pròxima.",
+  "O deja que la app lo rellene": "O deixa que l'app l'omplga",
+  "«Rellenar automáticamente» pone primero a quien lleva más tiempo sin parte.":
+    "«Omplir automàticament» posa primer qui porta més temps sense part.",
+  "No repite la misma asignación ni la misma pareja y respeta quién puede hacer cada cosa. No toca lo que ya pusiste.":
+    "No repetix la mateixa assignació ni la mateixa parella i respecta qui pot fer cada cosa. No toca el que ja vas posar.",
+  "Si no te convence, pulsa «Deshacer».": "Si no et convenç, prem «Desfer».",
+  "Arriba de cada semana te avisa si alguien tiene dos cosas, repite parte, va muy seguido o no tiene marcada esa parte en su ficha.":
+    "Dalt de cada setmana t'avisa si algú té dues coses, repetix part, va massa seguit o no té marcada eixa part en la seua fitxa.",
+  "Cuando todo está bien, sale «Esta semana está todo en orden».": "Quan tot està bé, ix «Esta setmana està tot en orde».",
+  "4. El PDF del programa": "4. El PDF del programa",
+  "«PDF del programa»: elige 1 o 2 semanas por hoja y mira la vista previa.": "«PDF del programa»: tria 1 o 2 setmanes per full i mira la vista prèvia.",
+  "Descárgalo, imprímelo o compártelo por WhatsApp desde el móvil.": "Descarrega'l, imprimeix-lo o comparteix-lo per WhatsApp des del mòbil.",
+  "En castellano sale el diseño de siempre y en valenciano, el de la Guía.": "En castellà ix el disseny de sempre i en valencià, el del Quadern.",
+  "5. Hojitas y recordatorios": "5. Fulletes i recordatoris",
+  "En «Hojitas» salen los estudiantes del mes. Las hojitas S-89 en castellano y valenciano ya vienen incluidas.":
+    "En «Fulletes» ixen els estudiants del mes. Les fulletes S-89 en castellà i valencià ja vénen incloses.",
+  "«Hojita»: manda a cada uno la imagen de su hojita. «Recordar»: abre WhatsApp con el mensaje ya escrito.":
+    "«Fulleta»: envia a cadascú la imatge de la seua fulleta. «Recordar»: obri WhatsApp amb el missatge ja escrit.",
+  "Si en su ficha está su teléfono, va directo a su chat.": "Si en la seua fitxa està el seu telèfon, va directe al seu xat.",
+  "Instálala en el móvil": "Instal·la-la en el mòbil",
+  "iPhone o iPad: en Safari, Compartir › «Añadir a pantalla de inicio».": "iPhone o iPad: en Safari, Compartir › «Afegir a la pantalla d'inici».",
+  "Android: en Chrome, menú ⋮ › «Instalar aplicación».": "Android: en Chrome, menú ⋮ › «Instal·lar l'aplicació».",
+  "Cuando haya una versión nueva, saldrá arriba «Actualizar». No se pierde nada.": "Quan hi haja una versió nova, eixirà dalt «Actualitzar». No es perd res.",
+  "¿Algo no funciona?": "Alguna cosa no funciona?",
+  "En «Más › Avisar de un error o sugerencia» me lo cuentas y lo arreglo.": "En «Més › Avisar d'un error o suggeriment» m'ho contes i ho arregle.",
+  "Este tutorial está siempre en «Más › Tutorial».": "Este tutorial està sempre en «Més › Tutorial».",
   "Seleccionar varios": "Seleccionar-ne diversos", "Terminar": "Acabar", "seleccionados": "seleccionats",
   "Quitar todos": "Llevar-los tots", "Elegir todos": "Triar-los tots", "Más cambios": "Més canvis",
   "No bautizados": "No batejats",

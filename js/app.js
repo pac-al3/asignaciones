@@ -7,6 +7,7 @@ import { paginaReunion } from "./reunion.js";
 import { paginaHojitas } from "./hojitas.js";
 import { paginaHermanos } from "./hermanos.js";
 import { paginaMas } from "./mas.js";
+import * as Tutorial from "./tutorial.js";
 
 // ---------------------------------------------------------------- errores: se guardan para el informe
 window.addEventListener("error", (e) => {
@@ -228,7 +229,14 @@ registrarSW();
   montarNavegacion();
   window.addEventListener("hashchange", pintar);
   pintar();
+  // la primera vez, el tutorial; después de una actualización, solo lo nuevo
+  const tuto = Tutorial.pendiente();
+  if (tuto) await Tutorial.mostrar(tuto.pasos, { novedades: !tuto.nuevo });
 })();
+window.addEventListener("congregacion", () => {
+  document.getElementById("congre").textContent = S.datos.cfg.congregacion
+    ? t("Congregación {c}", { c: S.datos.cfg.congregacion }) : t("Vida y Ministerio");
+});
 if (sessionStorage.getItem("asig.recien-actualizada")) {
   sessionStorage.removeItem("asig.recien-actualizada");
   toast(t("App actualizada a la versión {v}.", { v: VERSION }));
