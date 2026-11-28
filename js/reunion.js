@@ -6,6 +6,7 @@ import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, elegirArchivo, leerBytes, descargar,
   compartir, cargando, esMovil, b64, imprimirPdf } from "./ui.js";
 import { refrescar } from "./app.js";
+import { importarHecho } from "./hecho.js";
 
 const estado = { a: null, m: null, i: 0, deshacer: null };
 
@@ -325,11 +326,22 @@ async function menuImportar() {
   const v = await menuOpciones(t("Importar"), [
     { valor: "jw", icono: "descargar", color: "#2c5aa0", titulo: t("Buscar la Guía en jw.org"), texto: t("Elige el número y se descarga e importa sola.") },
     { valor: "pdf", icono: "pdf", color: "#2e6b78", titulo: t("Tengo el PDF de la Guía"), texto: t("Si ya la has descargado de jw.org.") },
+    { valor: "hecho", icono: "hecho", color: "#a8770f", titulo: t("Programa ya hecho"), texto: t("El PDF del mes con los nombres puestos: para sacar las hojitas.") },
     { valor: "vacio", icono: "mas1", color: "#5c6b73", titulo: t("Mes vacío"), texto: t("Para rellenarlo todo a mano.") },
   ]);
   if (v === "jw") buscarEnJw();
   else if (v === "pdf") importarPdf();
   else if (v === "vacio") mesVacio();
+  else if (v === "hecho") programaHecho();
+}
+async function programaHecho() {
+  const meses = await importarHecho();
+  if (!meses.length) return;
+  [estado.a, estado.m] = meses[0];
+  estado.i = 0;
+  refrescar();
+  toast(t("Programa guardado: {m}.", { m: meses.map(([a, m]) => etiquetaMes(a, m)).join(", ") }),
+    { accion: { texto: t("Ver hojitas"), fn: () => { location.hash = "#hojitas"; } }, ms: 8000 });
 }
 async function importarPdf() {
   const f = await elegirArchivo("application/pdf,.pdf");

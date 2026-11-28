@@ -24,7 +24,7 @@ export function paginaMas(cont, sub) {
   menu.appendChild(g1);
   const g2 = el(`<div class="carta"></div>`);
   g2.appendChild(opcion("copia", "#2c7a4b", t("Copia de seguridad"), t("Guarda todo en un archivo o pásalo a otro dispositivo."), copiaSeguridad));
-  g2.appendChild(opcion("movil", "#2c5aa0", t("Instalar en el móvil o el ordenador"), t("Para abrirla como una app, con su icono."), instalar));
+  g2.appendChild(opcion("movil", "#2c5aa0", t("Descargar la app"), t("Windows (.exe), iPhone, iPad, Mac y Android."), instalar));
   menu.appendChild(g2);
   const g3 = el(`<div class="carta"></div>`);
   g3.appendChild(opcion("libro", "#2c5aa0", t("Tutorial"), t("Cómo funciona la app, paso a paso."), () => Tutorial.mostrar()));
@@ -132,23 +132,58 @@ function copiaSeguridad() {
   };
 }
 
-function instalar() {
+const EXE = "descargas/Asignaciones-Windows.exe";
+function plataforma() {
   const ua = navigator.userAgent;
-  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const android = /Android/.test(ua);
-  const pasos = ios
-    ? [t("Abre esta página en Safari."), t("Pulsa el botón Compartir (el cuadrado con la flecha)."), t("Elige «Añadir a pantalla de inicio» y pulsa «Añadir».")]
-    : android
-      ? [t("Abre esta página en Chrome."), t("Pulsa el menú ⋮ de arriba a la derecha."), t("Elige «Instalar aplicación» o «Añadir a pantalla de inicio».")]
-      : [t("En Chrome o Edge, pulsa el icono de instalar que sale a la derecha de la barra de direcciones."), t("O abre el menú del navegador y elige «Instalar Asignaciones».")];
-  const cuerpo = el(`<div><ol style="margin:0;padding-left:20px;display:grid;gap:8px">${pasos.map((p) => `<li>${esc(p)}</li>`).join("")}</ol>
-    <p class="suave peq" style="margin:14px 0 0">${esc(t("Ya instalada, se abre como una app y las actualizaciones llegan solas."))}</p></div>`);
-  if (window.__instalar) {
-    const b = el(`<button class="btn acento" style="margin-top:14px">${ico("descargar")}${esc(t("Instalar ahora"))}</button>`);
-    b.onclick = async () => { window.__instalar.prompt(); window.__instalar = null; d.cerrar(); };
-    cuerpo.appendChild(b);
-  }
-  const d = dialogo({ titulo: t("Instalar en el móvil o el ordenador"), cuerpo });
+  if (/iPhone|iPod/.test(ua)) return "iphone";
+  if (/iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "iphone";
+  if (/Android/.test(ua)) return "android";
+  if (/Mac/.test(navigator.platform || ua)) return "mac";
+  return "windows";
+}
+export function instalar() {
+  const PL = [["windows", "Windows"], ["iphone", "iPhone / iPad"], ["mac", "Mac"], ["android", "Android"]];
+  let actual = plataforma();
+  const cuerpo = el(`<div><div class="segmento" style="display:flex;flex-wrap:wrap;margin-bottom:14px">${PL.map(([k, n]) =>
+    `<button data-p="${k}">${esc(n)}</button>`).join("")}</div><div class="zona"></div></div>`);
+  const zona = $(".zona", cuerpo);
+  const pasos = (lista) => `<ol style="margin:0;padding-left:20px;display:grid;gap:8px">${lista.map((p) => `<li>${esc(p)}</li>`).join("")}</ol>`;
+  const nota = (txt) => `<p class="suave peq" style="margin:14px 0 0">${esc(txt)}</p>`;
+  const pintar = () => {
+    $$("[data-p]", cuerpo).forEach((b) => b.classList.toggle("activa", b.dataset.p === actual));
+    zona.innerHTML = "";
+    if (actual === "windows") {
+      zona.appendChild(el(`<div><p style="margin-top:0">${esc(t("El programa de escritorio para Windows, con instalador."))}</p>
+        <a class="btn acento" href="${EXE}" download>${ico("descargar")}<span>${esc(t("Descargar para Windows (.exe)"))}</span></a>
+        ${pasos([t("Abre el archivo descargado."), t("Si Windows avisa («Windows protegió su PC»), pulsa «Más información» y «Ejecutar de todas formas»."), t("Sigue el instalador: queda un acceso directo en el escritorio.")])}
+        ${nota(t("El programa de Windows guarda sus datos aparte. También puedes usar esta app web en el ordenador: instálala desde Chrome o Edge con el icono de instalar de la barra de direcciones."))}</div>`));
+      if (window.__instalar) {
+        const b = el(`<button class="btn" style="margin-top:12px">${ico("movil")}<span>${esc(t("Instalar esta app web"))}</span></button>`);
+        b.onclick = () => { window.__instalar.prompt(); window.__instalar = null; d.cerrar(); };
+        zona.appendChild(b);
+      }
+    } else if (actual === "iphone") {
+      zona.appendChild(el(`<div>${pasos([t("Abre esta página en Safari."), t("Pulsa el botón Compartir (el cuadrado con la flecha hacia arriba)."),
+        t("Baja y elige «Añadir a pantalla de inicio»."), t("Pulsa «Añadir»: sale el icono de Asignaciones como una app más.")])}
+        ${nota(t("Ya instalada, se abre como una app y las actualizaciones llegan solas."))}</div>`));
+    } else if (actual === "mac") {
+      zona.appendChild(el(`<div>${pasos([t("Abre esta página en Safari."), t("En el menú Archivo, elige «Añadir al Dock»."),
+        t("Con Chrome: pulsa el icono de instalar a la derecha de la barra de direcciones.")])}
+        ${nota(t("Ya instalada, se abre como una app y las actualizaciones llegan solas."))}</div>`));
+    } else {
+      zona.appendChild(el(`<div>${pasos([t("Abre esta página en Chrome."), t("Pulsa el menú ⋮ de arriba a la derecha."),
+        t("Elige «Instalar aplicación» o «Añadir a pantalla de inicio».")])}
+        ${nota(t("Ya instalada, se abre como una app y las actualizaciones llegan solas."))}</div>`));
+      if (window.__instalar) {
+        const b = el(`<button class="btn acento" style="margin-top:12px">${ico("descargar")}<span>${esc(t("Instalar ahora"))}</span></button>`);
+        b.onclick = () => { window.__instalar.prompt(); window.__instalar = null; d.cerrar(); };
+        zona.appendChild(b);
+      }
+    }
+  };
+  $$("[data-p]", cuerpo).forEach((b) => { b.onclick = () => { actual = b.dataset.p; pintar(); }; });
+  pintar();
+  const d = dialogo({ titulo: t("Descargar la app"), cuerpo });
 }
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__instalar = e; });
 

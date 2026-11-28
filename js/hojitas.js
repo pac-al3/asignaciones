@@ -5,6 +5,7 @@ import * as PDF from "./pdfs.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esMovil } from "./ui.js";
 import { refrescar } from "./app.js";
+import { importarHecho } from "./hecho.js";
 
 const estado = { a: null, m: null };
 const dia = () => Number(S.datos.cfg.dia_reunion ?? 2);
@@ -75,23 +76,37 @@ export async function anadirPlantilla(idioma) {
   return true;
 }
 
+async function anadirHecho() {
+  const meses = await importarHecho();
+  if (!meses.length) return;
+  [estado.a, estado.m] = meses[0];
+  refrescar();
+  toast(t("Listo: ya puedes sacar las hojitas de {m}.", { m: meses.map(([a, m]) => `${L.mesTxt(m, idiomaActual())} ${a}`).join(", ") }), { ms: 6000 });
+}
+
 export function paginaHojitas(cont) {
   const p = mesElegido();
   if (!p) {
-    cont.appendChild(el(`<div class="carta vacio"><h2>${esc(t("Primero prepara el programa"))}</h2>
+    const vacio = el(`<div class="carta vacio"><h2>${esc(t("Primero prepara el programa"))}</h2>
       <p>${esc(t("Las hojitas salen de las partes de estudiantes que pongas en «Reunión»."))}</p>
-      <div class="fila-botones"><a class="btn acento" href="#reunion">${esc(t("Ir a Reunión"))}</a></div></div>`));
+      <p>${esc(t("¿Ya tienes el PDF del mes con los nombres puestos? Añádelo y saca las hojitas directamente."))}</p>
+      <div class="fila-botones"><button class="btn acento" data-a="hecho">${ico("hecho")}<span>${esc(t("Añadir programa ya hecho"))}</span></button>
+      <a class="btn" href="#reunion">${esc(t("Ir a Reunión"))}</a></div></div>`);
+    $("[data-a=hecho]", vacio).onclick = anadirHecho;
+    cont.appendChild(vacio);
     return;
   }
   const idioma = p.idioma || "es";
   const asigs = L.aAsignaciones(p, idioma);
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Hojitas"))}</h1></div>
     <select style="width:auto;min-width:150px"></select><div class="esp"></div>
+    <button class="btn" data-a="hecho" title="${esc(t("El PDF del mes con los nombres puestos"))}">${ico("subir")}<span>${esc(t("Añadir programa ya hecho"))}</span></button>
     <button class="btn acento" data-a="todas" ${asigs.length ? "" : "disabled"}>${ico("pdf")}<span>${esc(t("Todas las hojitas (PDF)"))}</span></button></div>`);
   const sel = $("select", barra);
   for (const [a, m] of S.meses()) sel.appendChild(el(`<option value="${a}-${m}" ${a === estado.a && m === estado.m ? "selected" : ""}>${esc(L.may(L.mesTxt(m, idiomaActual())))} ${a}</option>`));
   sel.onchange = () => { [estado.a, estado.m] = sel.value.split("-").map(Number); refrescar(); };
   $("[data-a=todas]", barra).onclick = () => todasLasHojitas(p, asigs, idioma);
+  $("[data-a=hecho]", barra).onclick = anadirHecho;
   cont.appendChild(barra);
 
   if (!asigs.length) {
