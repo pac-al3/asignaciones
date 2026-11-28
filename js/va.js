@@ -1,5 +1,9 @@
 // Textos de la app en valencià.
 export const VA = {
+  "Esta app es privada. Escribe el código de acceso que te han dado.": "Esta app és privada. Escriu el codi d'accés que t'han donat.",
+  "Código de acceso": "Codi d'accés",
+  "Entrar": "Entrar",
+  "Ese código no es correcto.": "Eixe codi no és correcte.",
   "La que viene incluida": "La que ve inclosa",
   "Las hojitas S-89 en castellano y en valenciano ya vienen incluidas. Solo hace falta elegir otra si tu congregación usa una distinta.":
     "Les fulletes S-89 en castellà i en valencià ja vénen incloses. Només cal triar-ne una altra si la teua congregació en fa servir una de diferent.",

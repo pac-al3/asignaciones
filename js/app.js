@@ -2,7 +2,7 @@
 import * as S from "./store.js";
 import { t, ponerIdioma } from "./i18n.js";
 import { el, esc, ico, toast, dialogo, $ } from "./ui.js";
-import { CONTACTO, VERSION } from "./config.js";
+import { CONTACTO, VERSION, ACCESO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
 import { paginaHojitas } from "./hojitas.js";
 import { paginaHermanos } from "./hermanos.js";
@@ -112,8 +112,9 @@ async function registrarSW() {
     if (reg.waiting && navigator.serviceWorker.controller) swEsperando = reg.waiting;
     reg.addEventListener("updatefound", () => vigilar(reg.installing));
     let recargando = false;
+    const habiaVersion = !!navigator.serviceWorker.controller;   // la primera vez no es una actualización
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (recargando) return;
+      if (recargando || !habiaVersion) return;
       recargando = true;
       sessionStorage.setItem("asig.recien-actualizada", "1");
       location.reload();
@@ -170,13 +171,64 @@ export function abrirFeedback(porError = false) {
   dialogo({ titulo: t("Avisar de un error o sugerencia"), cuerpo, pie });
 }
 
+// ---------------------------------------------------------------- acceso (app privada: solo con el código o el enlace)
+const normalizar = (c) => String(c || "").toUpperCase().replace(/\s+/g, "");
+async function huella(c) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalizar(c)));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function tieneAcceso() {
+  if (!ACCESO) return true;
+  const url = new URL(location.href);
+  const c = url.searchParams.get("c");
+  if (c) {
+    url.searchParams.delete("c");
+    history.replaceState(null, "", url.pathname + url.search + url.hash);   // el código no se queda a la vista
+    if ((await huella(c)) === ACCESO) localStorage.setItem("asig.acceso", ACCESO);
+  }
+  return localStorage.getItem("asig.acceso") === ACCESO;
+}
+function pantallaAcceso() {
+  return new Promise((ok) => {
+    document.querySelector(".cabecera").classList.add("oculto");
+    document.getElementById("pestanas").classList.add("oculto");
+    const cont = document.getElementById("pagina");
+    cont.innerHTML = "";
+    const c = el(`<div class="carta acceso">
+      <img src="iconos/icono-192.png" alt="" width="64" height="64">
+      <h1>Asignaciones</h1>
+      <p class="suave">${esc(t("Esta app es privada. Escribe el código de acceso que te han dado."))}</p>
+      <form><input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t("Código de acceso"))}">
+      <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>
+      <p class="error-acceso oculto">${esc(t("Ese código no es correcto."))}</p></div>`);
+    cont.appendChild(c);
+    const i = $("input", c);
+    setTimeout(() => i.focus(), 50);
+    $("form", c).onsubmit = async (e) => {
+      e.preventDefault();
+      if ((await huella(i.value)) === ACCESO) {
+        localStorage.setItem("asig.acceso", ACCESO);
+        document.querySelector(".cabecera").classList.remove("oculto");
+        document.getElementById("pestanas").classList.remove("oculto");
+        ok();
+      } else {
+        $(".error-acceso", c).classList.remove("oculto");
+        i.select();
+      }
+    };
+  });
+}
+
 // ---------------------------------------------------------------- arranque
 S.cargar();
 ponerIdioma(S.datos.cfg.idioma);
-montarNavegacion();
-window.addEventListener("hashchange", pintar);
-pintar();
 registrarSW();
+(async () => {
+  if (!(await tieneAcceso())) await pantallaAcceso();
+  montarNavegacion();
+  window.addEventListener("hashchange", pintar);
+  pintar();
+})();
 if (sessionStorage.getItem("asig.recien-actualizada")) {
   sessionStorage.removeItem("asig.recien-actualizada");
   toast(t("App actualizada a la versión {v}.", { v: VERSION }));

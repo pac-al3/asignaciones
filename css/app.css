@@ -273,3 +273,10 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acento); }
   .asig .acciones .btn { padding: 8px; min-width: 40px; }
   .barra h1 { font-size: 20px; }
 }
+
+.acceso { max-width: 420px; margin: 8vh auto 0; padding: 32px 26px; text-align: center; }
+.acceso img { border-radius: 16px; margin-bottom: 10px; }
+.acceso h1 { margin-bottom: 6px; }
+.acceso form { display: flex; gap: 8px; margin-top: 18px; }
+.acceso input { text-align: center; letter-spacing: .08em; text-transform: uppercase; }
+.error-acceso { color: var(--rojo); margin: 12px 0 0; }
