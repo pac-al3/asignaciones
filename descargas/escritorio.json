@@ -1,0 +1,10 @@
+{
+  "version": "4.10.0",
+  "fecha": "2026-11-28",
+  "novedades": [
+    "Actualizaciones por internet: el programa se actualiza solo en cualquier ordenador, también sin OneDrive",
+    "«Buscar actualizaciones» mira en la carpeta de OneDrive y en internet"
+  ],
+  "zip": "Asignaciones-4.10.0.zip",
+  "sha256": "37e88315780ebd5303bfa9b9d784f35d24a6ea0bd1e5d10fa55327bf9fe38154"
+}
