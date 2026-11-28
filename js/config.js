@@ -4,4 +4,4 @@ export const CONTACTO = {
   whatsapp: "34664699498",      // con prefijo de país, sin «+»
   correo: "",                   // si se deja vacío, solo se ofrece WhatsApp
 };
-export const VERSION = "1.0.0";
+export const VERSION = "1.0.1";

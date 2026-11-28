@@ -1,5 +1,5 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const CACHE = "asignaciones-" + VERSION;
 const ARCHIVOS = [
   "./", "index.html", "manifest.webmanifest", "css/app.css",
@@ -7,6 +7,7 @@ const ARCHIVOS = [
   "js/reunion.js", "js/hojitas.js", "js/hermanos.js", "js/mas.js",
   "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs", "vendor/pdf-lib.min.js", "vendor/fontkit.umd.min.js",
   "fuentes/AsignacionesSans-Regular.ttf", "fuentes/AsignacionesSans-Semibold.ttf", "fuentes/AsignacionesSans-Bold.ttf",
+  "plantillas/S-89-S.pdf", "plantillas/S-89-VLC.pdf",
   "iconos/icono-32.png", "iconos/icono-180.png", "iconos/icono-192.png", "iconos/icono-512.png", "iconos/icono-maskable-512.png",
 ];
 self.addEventListener("install", (e) => {

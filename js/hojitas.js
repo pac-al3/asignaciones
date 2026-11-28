@@ -46,9 +46,15 @@ function mensajeMensual(a, idioma) {
   const m = L.partes(a.fecha).m;
   return idioma === "va" ? `Bones, ací tens la teua assignació per a ${L.mesTxt(m, "va")}.` : `Buenas, aquí tienes tu asignación para ${L.MESES[m - 1]}.`;
 }
-function plantilla(idioma) {
-  const f = S.datos.archivos[`plantilla_${idioma}`] || S.datos.archivos.plantilla_es;
-  return f ? b64.a(f.b64) : null;
+// La S-89 viene incluida (castellano y valenciano). Si alguien añade la suya en Ajustes, se usa esa.
+const INCLUIDA = { es: "plantillas/S-89-S.pdf", va: "plantillas/S-89-VLC.pdf" };
+const cacheIncluida = {};
+async function plantilla(idioma) {
+  const f = S.datos.archivos[`plantilla_${idioma}`];
+  if (f) return b64.a(f.b64);
+  const ruta = INCLUIDA[idioma] || INCLUIDA.es;
+  if (!cacheIncluida[ruta]) cacheIncluida[ruta] = new Uint8Array(await (await fetch(ruta)).arrayBuffer());
+  return cacheIncluida[ruta];
 }
 export async function anadirPlantilla(idioma) {
   const f = await elegirArchivo("application/pdf,.pdf");
@@ -88,14 +94,6 @@ export function paginaHojitas(cont) {
   $("[data-a=todas]", barra).onclick = () => todasLasHojitas(p, asigs, idioma);
   cont.appendChild(barra);
 
-  if (!plantilla(idioma)) {
-    const aviso = el(`<div class="carta pad" style="margin-bottom:14px;border-left:4px solid #e0a526">
-      <h3>${esc(t("Falta la plantilla de las hojitas"))}</h3>
-      <p class="suave" style="margin:4px 0 10px">${esc(t("Añade una vez el PDF rellenable S-89 que usa tu congregación (el de 4 hojitas por página). Se queda guardado en este dispositivo."))}</p>
-      <button class="btn acento">${ico("subir")}${esc(t("Elegir la plantilla (PDF)"))}</button></div>`);
-    $("button", aviso).onclick = async () => { if (await anadirPlantilla(idioma)) refrescar(); };
-    cont.appendChild(aviso);
-  }
   if (!asigs.length) {
     cont.appendChild(el(`<div class="carta vacio"><h2>${esc(t("Aún no hay estudiantes puestos"))}</h2>
       <p>${esc(t("Pon los nombres de la Lectura y de «Seamos mejores maestros» en «Reunión» y aparecerán aquí."))}</p></div>`));
@@ -127,14 +125,11 @@ export function paginaHojitas(cont) {
 }
 
 async function pdfDeHoja(hoja, idioma) {
-  const pl = plantilla(idioma);
-  if (!pl) throw new Error("sin plantilla");
+  const pl = await plantilla(idioma);
   return await PDF.rellenarHojita(pl, hoja.grupo, idioma, dia());
 }
-function faltaPlantilla(idioma) {
-  if (plantilla(idioma)) return false;
-  mensaje(t("Falta la plantilla de las hojitas"), t("Añade primero el PDF S-89 en la parte de arriba de esta pantalla."));
-  return true;
+function faltaPlantilla() {
+  return false;
 }
 async function hojitasSemana(delaSemana, idioma, fecha) {
   if (faltaPlantilla(idioma)) return;

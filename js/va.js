@@ -1,5 +1,8 @@
 // Textos de la app en valencià.
 export const VA = {
+  "La que viene incluida": "La que ve inclosa",
+  "Las hojitas S-89 en castellano y en valenciano ya vienen incluidas. Solo hace falta elegir otra si tu congregación usa una distinta.":
+    "Les fulletes S-89 en castellà i en valencià ja vénen incloses. Només cal triar-ne una altra si la teua congregació en fa servir una de diferent.",
   "(se han conservado los nombres que ya tenías)": "(s'han conservat els noms que ja tenies)",
   "1 semana": "1 setmana",
   "2 semanas": "2 setmanes",

@@ -67,7 +67,8 @@ function ajustes(cont) {
     const k = caja.dataset.f;
     const pintar = () => {
       const a = S.datos.archivos[k];
-      caja.innerHTML = `<span class="suave">${a ? esc(a.nombre) : esc(t("Sin elegir"))}</span>
+      const vacio = k.startsWith("plantilla") ? t("La que viene incluida") : t("Sin elegir");
+      caja.innerHTML = `<span class="suave">${a ? esc(a.nombre) : esc(vacio)}</span>
         <button class="btn peq">${esc(a ? t("Cambiar") : t("Elegir"))}</button>${a ? `<button class="btn peq enlace peligro">${esc(t("Quitar"))}</button>` : ""}`;
       $$("button", caja)[0].onclick = async () => {
         if (k.startsWith("plantilla")) { if (await anadirPlantilla(k.slice(-2))) pintar(); return; }
@@ -84,7 +85,7 @@ function ajustes(cont) {
     pintar();
   }
   cont.appendChild(f);
-  cont.appendChild(el(`<p class="suave peq" style="margin-top:12px">${esc(t("La plantilla S-89 es el PDF rellenable que usa tu congregación. No se publica en ningún sitio: solo se guarda en este dispositivo y en tus copias de seguridad."))}</p>`));
+  cont.appendChild(el(`<p class="suave peq" style="margin-top:12px">${esc(t("Las hojitas S-89 en castellano y en valenciano ya vienen incluidas. Solo hace falta elegir otra si tu congregación usa una distinta."))}</p>`));
 }
 
 function copiaSeguridad() {
