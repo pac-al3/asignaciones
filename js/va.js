@@ -1,5 +1,13 @@
 // Textos de la app en valencià.
 export const VA = {
+  "Seleccionar varios": "Seleccionar-ne diversos", "Terminar": "Acabar", "seleccionados": "seleccionats",
+  "Quitar todos": "Llevar-los tots", "Elegir todos": "Triar-los tots", "Más cambios": "Més canvis",
+  "No bautizados": "No batejats",
+  "¿Borrar a {n} hermanos de la lista?\n{l}\n\nSi se han ido de la congregación, mejor márcalos en «Más cambios › Situación».":
+    "Esborrar {n} germans de la llista?\n{l}\n\nSi se n'han anat de la congregació, millor marca-ho en «Més canvis › Situació».",
+  "Borrados {n} hermanos.": "Esborrats {n} germans.",
+  "({n} hermanas no pueden ser ancianos ni siervos.)": "({n} germanes no poden ser ancians ni servents.)",
+  "Cambiados {n} hermanos.": "Canviats {n} germans.", "{n} seleccionados": "{n} seleccionats",
   "Esta app es privada. Escribe el código de acceso que te han dado.": "Esta app és privada. Escriu el codi d'accés que t'han donat.",
   "Código de acceso": "Codi d'accés",
   "Entrar": "Entrar",

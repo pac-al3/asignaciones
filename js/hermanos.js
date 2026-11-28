@@ -5,7 +5,9 @@ import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast } from "./ui.js";
 import { refrescar } from "./app.js";
 
-const estado = { vista: "lista", filtro: "todos", q: "" };
+const estado = { vista: "lista", filtro: "todos", q: "", eligiendo: false, sel: new Set() };
+const FILTROS = [["todos", "Todos"], ["anciano", "Ancianos"], ["siervo", "Siervos ministeriales"], ["hermanos", "Hermanos"],
+  ["hermanas", "Hermanas"], ["no_bautizado", "No bautizados"], ["estudiante", "Estudiantes de la Biblia"], ["sin", "Sin asignaciones"], ["fuera", "Ya no están"]];
 const CABECERA = { presidente: "Pres.", consejero: "Cons.", oracion: "Orac.", tesoros: "Tes.", perlas: "Perlas", vida: "Vida",
   necesidades: "Nec.", conductor: "Est.", lector: "Lector", lectura: "Lect.", demostracion: "Demo", discurso: "Disc.",
   diria: "Diría", ayudante: "Ayud." };
@@ -16,6 +18,7 @@ function filtrados() {
   return S.datos.hermanos.lista.filter((h) => {
     if (q && !L.clave(h.nombre).includes(q)) return false;
     const f = estado.filtro;
+    if (["anciano", "siervo", "no_bautizado", "estudiante"].includes(f) && (h.privilegio || "") !== f) return false;
     if (f === "hermanos" && h.sexo !== "H") return false;
     if (f === "hermanas" && h.sexo !== "M") return false;
     if (f === "sin" && (h.activo !== false || h.situacion)) return false;
@@ -53,17 +56,21 @@ export function paginaHermanos(cont) {
   const herr = el(`<div class="barra">
     <div class="segmento"><button data-v="lista">${esc(t("Lista"))}</button><button data-v="tabla">${esc(t("Responsabilidades"))}</button></div>
     <input type="search" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
-    <select style="width:auto">
-      <option value="todos">${esc(t("Todos"))}</option><option value="hermanos">${esc(t("Hermanos"))}</option>
-      <option value="hermanas">${esc(t("Hermanas"))}</option><option value="sin">${esc(t("Sin asignaciones"))}</option>
-      <option value="fuera">${esc(t("Ya no están"))}</option></select></div>`);
+    <div class="esp"></div>
+    <button class="btn ${estado.eligiendo ? "acento" : ""}" data-a="elegir">${ico("hecho")}<span>${esc(estado.eligiendo ? t("Terminar") : t("Seleccionar varios"))}</span></button></div>`);
   $$("[data-v]", herr).forEach((b) => { b.classList.toggle("activa", b.dataset.v === estado.vista); b.onclick = () => { estado.vista = b.dataset.v; refrescar(); }; });
   const q = $("input", herr);
   q.oninput = () => { estado.q = q.value; pintarCuerpo(); };
-  const sel = $("select", herr);
-  sel.value = estado.filtro;
-  sel.onchange = () => { estado.filtro = sel.value; pintarCuerpo(); };
+  $("[data-a=elegir]", herr).onclick = () => { estado.eligiendo = !estado.eligiendo; estado.sel.clear(); if (estado.eligiendo) estado.vista = "lista"; refrescar(); };
   cont.appendChild(herr);
+  const chips = el(`<div class="filtros"></div>`);
+  for (const [k, txt] of FILTROS) {
+    const n = k === "todos" ? hs.filter((h) => !h.situacion).length : null;
+    const b = el(`<button class="filtro ${estado.filtro === k ? "activa" : ""}">${esc(t(txt))}${n !== null ? ` <span>${n}</span>` : ""}</button>`);
+    b.onclick = () => { estado.filtro = k; refrescar(); };
+    chips.appendChild(b);
+  }
+  cont.appendChild(chips);
 
   const cuerpo = el(`<div></div>`);
   cont.appendChild(cuerpo);
@@ -74,29 +81,41 @@ export function paginaHermanos(cont) {
         <p>${esc(t("Añádelos uno a uno, pega una lista de nombres o pasa los datos desde la app de Windows (Más › Copia de seguridad)."))}</p></div>`));
       return;
     }
-    cuerpo.appendChild(estado.vista === "tabla" ? tabla() : lista());
+    cuerpo.appendChild(estado.vista === "tabla" ? tabla() : lista(pintarCuerpo));
+    if (estado.eligiendo) cuerpo.appendChild(barraSeleccion(pintarCuerpo));
   };
   pintarCuerpo();
 }
 
-function lista() {
+function lista(repintar) {
   const usos = L.usoPorPersona(S.todosLosProgramas(), S.datos.historial);
   const hoy = L.hoyIso(), hace = L.masDias(hoy, -365), mes = hoy.slice(0, 7);
   const c = el(`<div class="carta"><ul class="lista"></ul></div>`);
   const ul = $("ul", c);
   for (const [g, hs] of porGrupo(filtrados())) {
-    ul.appendChild(el(`<li class="grupo">${esc(t(g))} <span class="suave" style="font-weight:400">· ${hs.length}</span></li>`));
+    const cab = el(`<li class="grupo ${estado.eligiendo ? "toca" : ""}">${estado.eligiendo ? `<input type="checkbox" ${hs.every((h) => estado.sel.has(h)) ? "checked" : ""}>` : ""}${esc(t(g))} <span class="suave" style="font-weight:400">· ${hs.length}</span></li>`);
+    if (estado.eligiendo) cab.onclick = () => {
+      const todos = hs.every((h) => estado.sel.has(h));
+      hs.forEach((h) => (todos ? estado.sel.delete(h) : estado.sel.add(h)));
+      repintar();
+    };
+    ul.appendChild(cab);
     for (const h of hs) {
       const u = usos[L.clave(h.nombre)] || [];
       const pasadas = u.filter(([f]) => f <= hoy).map(([f]) => f);
       const ult = pasadas.length ? pasadas.sort().at(-1) : null;
       const n12 = u.filter(([f]) => f >= hace && f <= hoy).length, nMes = u.filter(([f]) => f.slice(0, 7) === mes).length;
       const est = estadoTxt(h);
-      const li = el(`<li class="toca ${h.activo === false || h.situacion ? "fuera" : ""}">
-        <span class="punto" style="background:${h.sexo === "H" ? "#9db4d9" : "#e3b3c4"}"></span>
+      const marcado = estado.sel.has(h);
+      const li = el(`<li class="toca ${h.activo === false || h.situacion ? "fuera" : ""} ${marcado ? "sel" : ""}">
+        ${estado.eligiendo ? `<input type="checkbox" ${marcado ? "checked" : ""}>` : `<span class="punto" style="background:${h.sexo === "H" ? "#9db4d9" : "#e3b3c4"}"></span>`}
         <div class="princ"><div class="t">${esc(h.nombre)}</div><div class="s">${esc([est, ult ? t("última: {f}", { f: L.fechaCorta(ult, idiomaActual()) }) : t("sin partes aún")].filter(Boolean).join(" · "))}</div></div>
         <div class="marca-dcha">${nMes ? esc(t("{n} este mes", { n: nMes })) + "<br>" : ""}${esc(t("{n} en 12 meses", { n: n12 }))}</div></li>`);
-      li.onclick = () => ficha(h);
+      li.onclick = () => {
+        if (!estado.eligiendo) return ficha(h);
+        marcado ? estado.sel.delete(h) : estado.sel.add(h);
+        repintar();
+      };
       ul.appendChild(li);
     }
   }
@@ -285,4 +304,77 @@ function anadirVarios() {
     refrescar();
     toast(t("{a} añadidos y {b} actualizados.", { a: nuevos, b: act }));
   } }] });
+}
+
+// ---------------------------------------------------------------- varios a la vez
+function barraSeleccion(repintar) {
+  const hs = [...estado.sel];
+  const visibles = filtrados();
+  const b = el(`<div class="barra-sel">
+    <div class="cuenta"><b>${hs.length}</b> ${esc(t("seleccionados"))}
+      <button class="btn enlace peq" data-a="todos">${esc(visibles.every((h) => estado.sel.has(h)) && visibles.length ? t("Quitar todos") : t("Elegir todos"))}</button></div>
+    <div class="acciones">
+      <button class="btn peq" data-a="priv" ${hs.length ? "" : "disabled"}>${esc(t("Privilegio"))}</button>
+      <button class="btn peq" data-a="mas" ${hs.length ? "" : "disabled"}>${esc(t("Más cambios"))}</button>
+      <button class="btn peq peligro" data-a="borrar" ${hs.length ? "" : "disabled"}>${ico("papelera")}<span>${esc(t("Borrar"))}</span></button>
+    </div></div>`);
+  $("[data-a=todos]", b).onclick = () => {
+    const todos = visibles.every((h) => estado.sel.has(h));
+    visibles.forEach((h) => (todos ? estado.sel.delete(h) : estado.sel.add(h)));
+    repintar();
+  };
+  $("[data-a=priv]", b).onclick = () => cambiarVarios(hs, "priv", repintar);
+  $("[data-a=mas]", b).onclick = () => cambiarVarios(hs, "mas", repintar);
+  $("[data-a=borrar]", b).onclick = async () => {
+    const nombres = hs.slice(0, 6).map((h) => h.nombre).join(", ") + (hs.length > 6 ? "…" : "");
+    if (!(await confirmar(t("Borrar"), t("¿Borrar a {n} hermanos de la lista?\n{l}\n\nSi se han ido de la congregación, mejor márcalos en «Más cambios › Situación».", { n: hs.length, l: nombres }), { si: t("Borrar"), peligro: true }))) return;
+    S.datos.hermanos.lista = S.datos.hermanos.lista.filter((h) => !estado.sel.has(h));
+    S.guardar("hermanos");
+    estado.sel.clear();
+    estado.eligiendo = false;
+    refrescar();
+    toast(t("Borrados {n} hermanos.", { n: hs.length }));
+  };
+  return b;
+}
+function cambiarVarios(hs, que, repintar) {
+  const cuerpo = el(`<div></div>`);
+  const aplicar = (fn, texto) => {
+    let saltados = 0;
+    for (const h of hs) if (fn(h) === false) saltados++;
+    S.guardar("hermanos");
+    d.cerrar();
+    estado.sel.clear();
+    estado.eligiendo = false;
+    refrescar();
+    toast(texto + (saltados ? " " + t("({n} hermanas no pueden ser ancianos ni siervos.)", { n: saltados }) : ""));
+  };
+  const grupo = (titulo, opciones) => {
+    const g = el(`<div style="margin-bottom:12px"><div style="font-weight:600;margin-bottom:6px">${esc(titulo)}</div><div class="pildoras"></div></div>`);
+    for (const [txt, fn] of opciones) {
+      const b = el(`<button class="pildora">${esc(txt)}</button>`);
+      b.onclick = () => aplicar(fn, t("Cambiados {n} hermanos.", { n: hs.length }));
+      $(".pildoras", g).appendChild(b);
+    }
+    cuerpo.appendChild(g);
+  };
+  const priv = (p) => (h) => {
+    if (["anciano", "siervo"].includes(p) && h.sexo !== "H") return false;
+    L.cambiarPrivilegio(h, p);
+  };
+  if (que === "priv") {
+    grupo(t("Privilegio"), [[t("Ancianos"), priv("anciano")], [t("Siervos ministeriales"), priv("siervo")],
+      [t("Publicadores bautizados"), priv("bautizado")], [t("Publicadores no bautizados"), priv("no_bautizado")],
+      [t("Estudiantes de la Biblia"), priv("estudiante")]]);
+  } else {
+    grupo(t("Son"), [[t("Hermanos"), (h) => { h.sexo = "H"; }], [t("Hermanas"), (h) => {
+      h.sexo = "M";
+      if (["anciano", "siervo"].includes(h.privilegio)) L.cambiarPrivilegio(h, "bautizado");
+    }]]);
+    grupo(t("Asignaciones"), [[t("Disponible"), (h) => { h.activo = true; }], [t("De momento no"), (h) => { h.activo = false; }]]);
+    grupo(t("Sala"), [[t("Ambas salas"), (h) => { h.solo_auxiliar = false; }], [t("Solo sala auxiliar"), (h) => { h.solo_auxiliar = true; }]]);
+    grupo(t("Situación"), [[t("En la congregación"), (h) => { h.situacion = ""; }], [t("Se ha ido"), (h) => { h.situacion = "se_fue"; }],
+      [t("Censurado"), (h) => { h.situacion = "censurado"; }], [t("Sacado"), (h) => { h.situacion = "sacado"; }]]);
+  }
+  const d = dialogo({ titulo: t("{n} seleccionados", { n: hs.length }), cuerpo });
 }
