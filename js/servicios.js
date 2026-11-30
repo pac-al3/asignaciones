@@ -59,6 +59,11 @@ function textoFecha(mier, cual, mesTabla) {
   return txt;
 }
 function guardar() { S.guardar("servicios"); }
+/** En pantalla, los nombres largos se acortan («S. Guillem»), sin cambiar el nombre guardado. */
+function corto(nombre, max = 15) {
+  const formas = L.formasCortas(nombre);
+  return formas.find((f) => f.length <= max) || formas.at(-1);
+}
 const dosMeses = () => cfg().serv_meses !== 1;
 const siguiente = ([a, m]) => (m === 12 ? [a + 1, 1] : [a, m + 1]);
 /** Los meses que se ven (uno o dos seguidos). */
@@ -87,8 +92,8 @@ function poner(mier, cual, pu, i, v) {
   r[pu] ||= [];
   while (r[pu].length <= i) r[pu].push("");
   r[pu][i] = v;
-  const h = v && L.buscarHermano(S.datos.hermanos, v);
-  if (h && (h.servicios || {})[pu] === undefined && !L.puedePuesto(h, pu)) { L.ponerPuesto(h, pu, true); S.guardar("hermanos"); }
+  const h = v && L.buscarHermano(S.datos.hermanos, v), cap = L.capacidad(pu, i);
+  if (h && (h.servicios || {})[cap] === undefined && L.puedeSerPuesto(h, cap) && !L.puedePuesto(h, cap)) { L.ponerPuesto(h, cap, true); S.guardar("hermanos"); }
   if (cual === "entre" && pu === "oracion") {
     const p = programaDe(mier), s = semanaDe(mier);
     if (p && s) { s[i === 0 ? "oracion_inicial" : "oracion_final"] = v; S.guardarPrograma(p); }
@@ -127,7 +132,7 @@ export function paginaServicios(cont) {
   cont.appendChild(barra);
 
   const n = L.cuantos(cfg());
-  const nadie = L.ORDEN_PUESTOS.filter((pu) => n[pu] > 0 && !S.datos.hermanos.lista.some((h) => L.puedePuesto(h, pu)));
+  const nadie = L.CAPACIDADES.filter((pu) => (n[pu] ?? 1) > 0 && !S.datos.hermanos.lista.some((h) => L.puedePuesto(h, pu)));
   cont.appendChild(el(`<div class="info-serv">${ico("info")}<div>${esc(t("Toca un nombre para cambiarlo y la fecha para marcar una semana de asamblea. Quien tiene parte en la reunión no lleva vídeo/audio ni plataforma, y quien lleva micros no hace partes donde se usan."))}
     ${nadie.length ? `<div class="aviso-txt" style="margin-top:4px">${esc(t("Nadie puede hacer: {p}. Márcalo en «Quién puede».", { p: nadie.map((x) => PT(x, true)).join(", ") }))}</div>` : ""}</div></div>`));
   for (const [aa, mm] of mesesVisibles()) cont.appendChild(tablaMes(aa, mm));
@@ -145,11 +150,18 @@ function tablaMes(a, m) {
     const lista = nombres(mier, cual, pu);
     const huecos = Math.max(cual === "entre" || cual === "finde" || cual === "semana" ? n[pu] : 0, lista.filter(Boolean).length);
     const s = semanaDe(mier);
+    if (huecos > 1 && pu !== "oracion") td.classList.add("con-linea");
     for (let i = 0; i < Math.max(1, huecos); i++) {
       const nombre = (lista[i] || "").trim();
-      const choque = nombre && cual !== "finde" ? L.choqueConReunion(nombre, s, pu) : null;
-      const b = el(`<button type="button" class="n ${nombre ? "" : "vacia"} ${choque && choque.duro ? "choque" : ""}">${nombre ? esc(nombre) : "+"}</button>`);
-      b.title = choque ? t("{n} tiene «{r}» esta semana", { n: nombre, r: L.rolTxt(choque.rol, idiomaActual()) }) : `${PT(pu, true)} · ${textoFecha(mier, cual === "semana" ? "entre" : cual, m)}`;
+      let choque = nombre && cual !== "finde" ? L.choqueConReunion(nombre, s, pu) : null;
+      const hh = nombre && pu === "acomodador" ? L.buscarHermano(S.datos.hermanos, nombre) : null;
+      const noAcomoda = hh && !L.puedeSerPuesto(hh, "acomodador");
+      if (noAcomoda && !(choque && choque.duro)) choque = { duro: true, rol: null };
+      const etq = pu === "audio" ? `<small>${esc(PT(L.capacidad(pu, i)))}</small>` : "";
+      const b = el(`<button type="button" class="n ${nombre ? "" : "vacia"} ${choque && choque.duro ? "choque" : ""}">${etq}${nombre ? esc(corto(nombre)) : "+"}</button>`);
+      b.title = noAcomoda && !choque.rol ? t("Acomodador: solo siervos ministeriales y ancianos")
+        : choque ? t("{n} tiene «{r}» esta semana", { n: nombre, r: L.rolTxt(choque.rol, idiomaActual()) })
+        : `${nombre ? nombre + " · " : ""}${PT(L.capacidad(pu, i), true)} · ${textoFecha(mier, cual === "semana" ? "entre" : cual, m)}`;
       b.onclick = () => elegir(mier, cual, pu, i);
       td.appendChild(b);
     }
@@ -209,7 +221,7 @@ function elegir(mier, cual, pu, i) {
   const sv = S.datos.servicios[mier] || {};
   const actual = (nombres(mier, cual, pu)[i] || "").trim();
   const fecha = cual === "semana" ? mier : fechaReunion(mier, cual);
-  const uso = L.usoServicios(S.datos.servicios, diaF(), diaE()).filter((u) => !(u[3] === mier && u[1] === pu && u[4] === cual));
+  const uso = L.usoServicios(S.datos.servicios, diaF(), diaE()).filter((u) => !(u[3] === mier && u[1] === L.capacidad(pu, i) && u[4] === cual));
   const enEsta = new Set();
   if (pu === "oracion") nombres(mier, cual, "oracion").forEach((x, j) => { if (x && j !== i) enEsta.add(L.clave(x)); });
   else if (cual !== "semana") {
@@ -218,7 +230,8 @@ function elegir(mier, cual, pu, i) {
     nombres(mier, cual, pu).forEach((y, j) => y && j !== i && enEsta.add(L.clave(y)));
   }
   const fc = (iso) => { const d = L.partes(iso); return `${d.d} ${L.mesTxt(d.m, idiomaActual()).slice(0, 3)}`; };
-  const lista = S.datos.hermanos.lista.filter((h) => L.puedePuesto(h, pu)).map((h) => {
+  const cap = L.capacidad(pu, i);
+  const lista = S.datos.hermanos.lista.filter((h) => L.puedePuesto(h, cap)).map((h) => {
     const kk = L.clave(h.nombre);
     const suyos = uso.filter((u) => u[2] === kk);
     const choque = cual !== "finde" ? L.choqueConReunion(h.nombre, s, pu) : null;
@@ -230,7 +243,7 @@ function elegir(mier, cual, pu, i) {
     if (choque) { if (choque.duro) est = "ocupado"; else if (est === "libre") est = "cerca"; info.push(t("Esta semana tiene: {r}", { r: L.rolTxt(choque.rol, idiomaActual()) })); }
     if (estaSemana.length && pu !== "oracion") { if (est === "libre") est = "cerca"; info.push(t("Esta semana ya hace: {p}", { p: [...new Set(estaSemana.map((u) => PT(u[1], true)))].join(", ") })); }
     else if (cerca && est === "libre" && pu !== "oracion") est = "cerca";
-    const ult = suyos.filter((u) => u[1] === pu && u[0] < fecha).sort((x, y) => (x[0] < y[0] ? 1 : -1))[0];
+    const ult = suyos.filter((u) => u[1] === cap && u[0] < fecha).sort((x, y) => (x[0] < y[0] ? 1 : -1))[0];
     info.push(ult ? t("Última vez: {f}", { f: fc(ult[0]) }) : t("Aún no lo ha hecho"));
     return { h, est, info, dias: ult ? L.diasEntre(ult[0], fecha) : 9999 };
   });
@@ -255,7 +268,7 @@ function elegir(mier, cual, pu, i) {
       const guardado = L.buscarHermano(S.datos.hermanos, escrito);
       const nombre = guardado ? guardado.nombre : L.capitalizar(escrito);
       const otro = el(`<button class="persona"><span style="width:10px"></span><span><div class="t">${esc(t("Usar «{n}»", { n: nombre }))}</div>
-        <div class="s">${esc(guardado ? t("Está en Hermanos, pero no marcado para esto") : t("No está en Hermanos (por ejemplo, «S. Circuito»)"))}</div></span></button>`);
+        <div class="s">${esc(guardado ? (L.puedeSerPuesto(guardado, cap) ? t("Está en Hermanos, pero no marcado para esto") : t("Acomodador: solo siervos ministeriales y ancianos")) : t("No está en Hermanos (por ejemplo, «S. Circuito»)"))}</div></span></button>`);
       otro.onclick = () => d.cerrar(nombre);
       res.appendChild(otro);
     }
@@ -264,7 +277,7 @@ function elegir(mier, cual, pu, i) {
   q.oninput = pintar;
   pintar();
   const pie = actual ? [{ texto: t("Dejar vacío"), clase: "peligro", accion: (dd) => dd.cerrar("") }] : [];
-  const titulo = `${PT(pu, true)} · ${cual === "semana" ? L.rangoSemana(mier, idiomaActual()) : textoFecha(mier, cual, L.partes(mier).m)}`;
+  const titulo = `${PT(cap, true)} · ${cual === "semana" ? L.rangoSemana(mier, idiomaActual()) : textoFecha(mier, cual, L.partes(mier).m)}`;
   const d = dialogo({ titulo, cuerpo, pie, alCerrar: (v) => {
     if (v === null || v === undefined) return;
     poner(mier, cual, pu, i, v);
@@ -310,13 +323,14 @@ function quienPuede() {
   const cuerpo = el(`<div>
     <div style="font-weight:600;margin-bottom:6px">${esc(t("Cuántos en cada reunión"))}</div>
     <div class="rejilla serv-cuantos"></div>
+    <p class="suave peq" style="margin:4px 0 0">${esc(t("Oración: 2. Vídeo/audio: 2 (uno al sonido y otro al vídeo)."))}</p>
     <label class="campo" style="max-width:220px;margin:10px 0 12px"><span>${esc(t("Día de la reunión del fin de semana"))}</span><select class="dia"></select></label>
-    <p class="suave peq" style="margin:0 0 8px">${esc(t("Toca una casilla para marcarla o quitarla."))}</p>
-    <div class="carta tabla-resp"><table><thead><tr><th>${esc(t("Nombre"))}</th>${L.ORDEN_PUESTOS.map((pu) => `<th>${esc(PT(pu, true))}</th>`).join("")}</tr></thead><tbody></tbody></table></div></div>`);
+    <p class="suave peq" style="margin:0 0 8px">${esc(t("Toca una casilla para marcarla o quitarla. Acomodador: solo siervos ministeriales y ancianos."))}</p>
+    <div class="carta tabla-resp"><table><thead><tr><th>${esc(t("Nombre"))}</th>${L.CAPACIDADES.map((pu) => `<th>${esc(PT(pu, true))}</th>`).join("")}</tr></thead><tbody></tbody></table></div></div>`);
   const zc = $(".serv-cuantos", cuerpo);
-  for (const pu of L.ORDEN_PUESTOS.filter((x) => x !== "oracion")) {
+  for (const pu of ["acomodador", "micros", "plataforma", "atalaya"]) {
     const c = el(`<label class="campo"><span>${esc(PT(pu, true))}</span><input type="number" min="0" max="4" value="${n[pu]}"></label>`);
-    $("input", c).onchange = (e) => { cfg().puestos = { ...(cfg().puestos || {}), [pu]: Math.max(0, Math.min(4, Number(e.target.value) || 0)) }; S.guardar("cfg"); };
+    $("input", c).onchange = (e) => { cfg().puestos2 = { ...(cfg().puestos2 || {}), [pu]: Math.max(0, Math.min(4, Number(e.target.value) || 0)) }; S.guardar("cfg"); };
     zc.appendChild(c);
   }
   const sd = $(".dia", cuerpo);
@@ -328,8 +342,9 @@ function quienPuede() {
     .sort((x, y) => x.nombre.localeCompare(y.nombre));
   for (const h of hs) {
     const tr = el(`<tr><td>${esc(h.nombre)}</td></tr>`);
-    for (const pu of L.ORDEN_PUESTOS) {
+    for (const pu of L.CAPACIDADES) {
       const td = el(`<td class="c"></td>`);
+      if (!L.puedeSerPuesto(h, pu)) { td.className = "c no"; td.textContent = "—"; td.title = t("Solo siervos ministeriales y ancianos"); tr.appendChild(td); continue; }
       const pintar = () => { const si = L.puedePuesto(h, pu); td.className = "c " + (si ? "si" : "no"); td.textContent = si ? "✓" : "○"; };
       pintar();
       td.onclick = () => { L.ponerPuesto(h, pu, !L.puedePuesto(h, pu)); S.guardar("hermanos"); pintar(); };
@@ -337,7 +352,7 @@ function quienPuede() {
     }
     tb.appendChild(tr);
   }
-  if (!hs.length) tb.appendChild(el(`<tr><td colspan="7" class="suave">${esc(t("Aún no hay hermanos en la lista."))}</td></tr>`));
+  if (!hs.length) tb.appendChild(el(`<tr><td colspan="8" class="suave">${esc(t("Aún no hay hermanos en la lista."))}</td></tr>`));
   dialogo({ titulo: t("Quién puede"), cuerpo, ancho: true, pie: [{ texto: t("Listo"), clase: "acento" }], alCerrar: () => refrescar() });
 }
 
@@ -350,6 +365,7 @@ function textoMes() {
     const pl = (sv.plataforma || []).filter(Boolean);
     for (const cual of ["entre", "finde"]) {
       const trozos = L.PUESTOS_REUNION[cual].map((pu) => {
+        if (pu === "audio") return nombres(mier, cual, pu).map((x, i) => (x ? `${PT(L.capacidad(pu, i), true)}: ${x}` : "")).filter(Boolean).join("\n");
         const ns = nombres(mier, cual, pu).filter(Boolean);
         return ns.length ? `${PT(pu, true)}: ${ns.join(", ")}` : "";
       }).filter(Boolean);
@@ -386,42 +402,40 @@ async function pdfServicios() {
   for (const pu of L.ORDEN_PUESTOS) { xDe[pu] = xx; xx += ancho[pu]; }
   const semanas = meses.reduce((n, [a, m]) => n + L.miercolesServicios(a, m).length, 0);
   const cabH = 34, hueco = 16;
-  const filaH = Math.min(40, Math.floor((H - 2 * M - meses.length * (cabH + hueco)) / (semanas * 2)));
+  // los dos meses en una hoja si la letra sale grande; si no, cada mes en su hoja
+  let filaH = Math.min(56, Math.floor((H - 2 * M - meses.length * (cabH + hueco)) / (semanas * 2)));
+  const unaPorHoja = meses.length > 1 && filaH < 38;
+  if (unaPorHoja) filaH = Math.min(64, Math.floor((H - 2 * M - cabH) / (2 * Math.max(...meses.map(([a, m]) => L.miercolesServicios(a, m).length)))));
   const negro = lib.rgb(0.08, 0.08, 0.08), blanco = lib.rgb(1, 1, 1);
   const anchoTxt = (txt, f, tam) => f.widthOfTextAtSize(txt, tam);
   const caja = (pg, x, y, w, h, color) => pg.drawRectangle({ x, y, width: w, height: h, color: color ? hex(lib, color) : blanco, borderColor: negro, borderWidth: 1 });
   const texto = (pg, txt, f, tam, x, y, w) => pg.drawText(txt, { x: x + (w - anchoTxt(txt, f, tam)) / 2, y, size: tam, font: f, color: negro });
-  // líneas de un nombre: en una línea si cabe; si no, en dos (nombre / apellidos); si aún no, se reduce un poco
-  const partir = (nn, tam, w) => {
-    if (anchoTxt(nn, F.N, tam) <= w) return [nn];
-    const ps = nn.split(" ");
-    let mejor = null;
-    for (let i = 1; i < ps.length; i++) {
-      const l = [ps.slice(0, i).join(" "), ps.slice(i).join(" ")];
-      const ma = Math.max(...l.map((x) => anchoTxt(x, F.N, tam)));
-      if (!mejor || ma < mejor[0]) mejor = [ma, l];
-    }
-    return mejor ? mejor[1] : [nn];
+  // cada nombre en una línea; si es largo se acorta («S. Guillem») sin cambiarlo; varios nombres, separados por una línea
+  const ajustar = (nn, tam, w) => {
+    for (const f of L.formasCortas(nn)) if (anchoTxt(f, F.N, tam) <= w) return [f, tam];
+    const f = L.formasCortas(nn).at(-1);
+    let ts = tam;
+    while (ts > 7 && anchoTxt(f, F.N, ts) > w) ts -= 0.25;
+    return [f, ts];
   };
-  const nombresEn = (pg, ns, x, y, w, h) => {
-    const lista = ns.filter(Boolean);
-    if (!lista.length) return;
-    let tam = lista.length > 1 ? 12 : 13;
-    let lineas;
-    for (;;) {
-      lineas = lista.length > 1 ? lista.map((nn) => [nn]) : [partir(lista[0], tam, w - 8)];
-      const plano = lineas.flat();
-      const caben = plano.every((l) => anchoTxt(l, F.N, tam) <= w - 8) && plano.length * tam * 1.12 <= h - 2;
-      if (caben || tam <= 7) break;
-      tam -= 0.5;
-    }
-    const plano = lineas.flat();
-    const alto = plano.length * tam * 1.12;
-    plano.forEach((l, k) => texto(pg, l, F.N, tam, x, y + h / 2 + alto / 2 - (k + 1) * tam * 1.12 + tam * 0.22, w));
+  const nombresEn = (pg, ns, x, y, w, h, conLinea = true) => {
+    const lista = ns.filter((v, i) => v || ns.length > 1);
+    if (!lista.some(Boolean)) return;
+    const partes = lista.length;
+    const paso = h / partes;
+    const tam = Math.min(13, paso * 0.62);
+    lista.forEach((nn, k) => {
+      const yy = y + h - paso * (k + 1);
+      if (conLinea && k > 0) pg.drawLine({ start: { x, y: yy + paso }, end: { x: x + w, y: yy + paso }, thickness: 0.8, color: negro });
+      if (!nn) return;
+      const [f, ts] = ajustar(nn, tam, w - 8);
+      texto(pg, f, F.N, ts, x, yy + paso / 2 - ts * 0.35, w);
+    });
   };
-  const pg = doc.addPage([W, H]);
+  let pg = doc.addPage([W, H]);
   let y = H - M;
   for (const [aa, mm] of meses) {
+    if (unaPorHoja && y < H - M) { pg = doc.addPage([W, H]); y = H - M; }
     caja(pg, M, y - cabH, anchoF, cabH, null);
     texto(pg, L.mesTxt(mm, idiomaActual()).toUpperCase(), F.B, 14.5, M, y - cabH / 2 - 5, anchoF);
     for (const pu of L.ORDEN_PUESTOS) {
@@ -445,7 +459,7 @@ async function pdfServicios() {
         caja(pg, xDe.oracion, yy, ancho.oracion, filaH, COLORES.oracion);
         caja(pg, xDe.atalaya, yy, ancho.atalaya, filaH, COLORES.atalaya);
         if (sv.asamblea) return;
-        nombresEn(pg, nombres(mier, cual, "oracion"), xDe.oracion, yy, ancho.oracion, filaH);
+        nombresEn(pg, nombres(mier, cual, "oracion"), xDe.oracion, yy, ancho.oracion, filaH, false);
         if (cual === "finde") nombresEn(pg, nombres(mier, "finde", "atalaya"), xDe.atalaya, yy, ancho.atalaya, filaH);
         for (const pu of ["acomodador", "micros", "audio"]) {
           caja(pg, xDe[pu], yy, ancho[pu], filaH, COLORES[pu]);

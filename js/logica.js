@@ -682,33 +682,47 @@ export function permiteServicio(serv, nombre, rol, dic = null) {
 //   finde: {oracion:[2], acomodador:[], micros:[], audio:[], atalaya:[]},
 //   asamblea: "" | "ASAMBLEA DE CIRCUITO" }               ← semana sin reuniones
 export const PUESTOS = { oracion: "Oración", acomodador: "Acomodador", micros: "Micros", audio: "Vídeo / audio",
-  plataforma: "Plataforma", atalaya: "Lec. Atalaya" };
+  plataforma: "Plataforma", atalaya: "Lec. Atalaya", sonido: "Sonido", video: "Vídeo" };
 export const PUESTOS_VA = { oracion: "Oració", acomodador: "Acomodador", micros: "Micros", audio: "Vídeo / àudio",
-  plataforma: "Plataforma", atalaya: "Lec. Talaia" };
+  plataforma: "Plataforma", atalaya: "Lec. Talaia", sonido: "So", video: "Vídeo" };
 export const PUESTOS_LARGO = { oracion: "Oración", acomodador: "Acomodador", micros: "Micrófonos", audio: "Vídeo y audio",
-  plataforma: "Plataforma", atalaya: "Lector de La Atalaya" };
+  plataforma: "Plataforma", atalaya: "Lector de La Atalaya", sonido: "Sonido", video: "Vídeo" };
 export const PUESTOS_LARGO_VA = { oracion: "Oració", acomodador: "Acomodador", micros: "Micròfons", audio: "Vídeo i àudio",
-  plataforma: "Plataforma", atalaya: "Lector de La Talaia" };
+  plataforma: "Plataforma", atalaya: "Lector de La Talaia", sonido: "So", video: "Vídeo" };
+// Lo que cada hermano puede hacer (la columna Vídeo/audio son dos: uno al sonido y otro al vídeo)
+export const CAPACIDADES = ["oracion", "acomodador", "micros", "sonido", "video", "plataforma", "atalaya"];
+/** Qué capacidad hace falta para el hueco i de un puesto. */
+export const capacidad = (pu, i) => (pu === "audio" ? (i === 0 ? "sonido" : "video") : pu);
 export const ORDEN_PUESTOS = ["oracion", "acomodador", "micros", "audio", "plataforma", "atalaya"];
 export const PUESTOS_REUNION = { entre: ["oracion", "acomodador", "micros", "audio"],
   finde: ["oracion", "acomodador", "micros", "audio", "atalaya"] };
 export const PUESTOS_SEMANA = ["plataforma"];
-export const CUANTOS = { oracion: 2, acomodador: 1, micros: 1, audio: 1, plataforma: 1, atalaya: 1 };
+export const CUANTOS = { oracion: 2, acomodador: 2, micros: 2, audio: 2, plataforma: 1, atalaya: 1 };
 export function puestoTxt(k, idioma = "es", largo = false) {
   return (largo ? (idioma === "va" ? PUESTOS_LARGO_VA : PUESTOS_LARGO) : (idioma === "va" ? PUESTOS_VA : PUESTOS))[k] || k;
 }
 export function cuantos(cfg = {}) {
-  return { ...CUANTOS, ...(cfg.puestos || {}), oracion: 2 };
+  return { ...CUANTOS, ...(cfg.puestos2 || {}), oracion: 2, audio: 2 };
 }
 export function puestoPorDefecto(h, puesto) {
   if (h.sexo !== "H" || h.activo === false || h.situacion) return false;
   if (puesto === "oracion") return marcado(h, "oracion");
+  if (puesto === "acomodador") return ["anciano", "siervo"].includes(h.privilegio || "");
   if (!["anciano", "siervo", "bautizado"].includes(h.privilegio || "")) return false;
-  return ["plataforma", "micros", "acomodador"].includes(puesto);
+  return ["plataforma", "micros"].includes(puesto);
+}
+/** Los acomodadores solo pueden ser siervos ministeriales o ancianos. */
+export function puedeSerPuesto(h, puesto) {
+  if (puesto === "acomodador") return h.sexo === "H" && ["anciano", "siervo"].includes(h.privilegio || "");
+  return true;
 }
 export function puedePuesto(h, puesto) {
   if (h.activo === false || h.situacion) return false;
-  const v = (h.servicios || {})[puesto];
+  if (puesto === "audio") return puedePuesto(h, "sonido") || puedePuesto(h, "video");
+  if (!puedeSerPuesto(h, puesto)) return false;
+  const sv = h.servicios || {};
+  let v = sv[puesto];
+  if ((v === undefined || v === null) && (puesto === "sonido" || puesto === "video")) v = sv.audio;   // antes era uno solo
   return v === undefined || v === null ? puestoPorDefecto(h, puesto) : !!v;
 }
 /** Quien ya aparece haciendo un puesto en los servicios guardados, queda marcado como que puede (si no se había decidido). */
@@ -716,9 +730,15 @@ export function aprenderPuestos(hs, servicios) {
   let n = 0;
   for (const sv of Object.values(servicios || {})) {
     if (!sv) continue;
-    const ver = (r, lista) => { for (const pu of lista) for (const nom of (r || {})[pu] || []) {
+    const marcar = (nom, cap) => {
       const h = nom && buscarHermano(hs, nom);
-      if (h && ((h.servicios || {})[pu] === undefined)) { ponerPuesto(h, pu, true); n++; }
+      if (h && ((h.servicios || {})[cap] === undefined) && puedeSerPuesto(h, cap) && !puedePuesto(h, cap)) { ponerPuesto(h, cap, true); n++; }
+    };
+    const ver = (r, lista) => { for (const pu of lista) {
+      const ns = (r || {})[pu] || [];
+      // en las tablas antiguas, uno solo llevaba vídeo y audio: sabe hacer las dos cosas
+      if (pu === "audio" && ns.filter(Boolean).length === 1) { const u = ns.find(Boolean); marcar(u, "sonido"); marcar(u, "video"); continue; }
+      ns.forEach((nom, i) => marcar(nom, capacidad(pu, i)));
     } };
     ver(sv, [...PUESTOS_REUNION.entre, ...PUESTOS_SEMANA]);
     ver(sv.finde, PUESTOS_REUNION.finde);
@@ -727,6 +747,22 @@ export function aprenderPuestos(hs, servicios) {
 }
 export function ponerPuesto(h, puesto, si) {
   h.servicios = { ...(h.servicios || {}), [puesto]: !!si };
+}
+/** Formas cada vez más cortas de un nombre, sin cambiarlo: «Sebastian Guillem» → «S. Guillem». */
+export function formasCortas(nombre) {
+  const ps = (nombre || "").trim().split(/\s+/);
+  if (ps.length < 2) return [nombre];
+  const ini = (w) => (w.endsWith(".") ? w : w[0].toUpperCase() + ".");
+  const formas = [ps.join(" ")];
+  // el nombre de pila (y las iniciales que ya hay) se acortan; los apellidos se quedan
+  let k = 1;
+  while (k < ps.length - 1 && ps[k].endsWith(".")) k++;
+  const nombrePila = ps.slice(0, k), apellidos = ps.slice(k);
+  const iniciales = nombrePila.map(ini).join("");
+  formas.push(`${iniciales} ${apellidos.join(" ")}`);
+  const sinPreps = apellidos.filter((w) => !/^(de|del|la|y)$/i.test(w));
+  if (sinPreps.length > 1) formas.push(`${iniciales} ${sinPreps[0]}`);
+  return [...new Set(formas)];
 }
 export function diaFinde(miercoles, dia = 5) {
   return masDias(miercoles, dia - 2);
@@ -764,7 +800,7 @@ export function usoServicios(servicios, diaF = 5, diaE = 2) {
     for (const cual of ["entre", "finde"]) {
       const r = reunionServicio(sv, cual);
       const f = cual === "entre" ? masDias(mier, diaE - 2) : diaFinde(mier, diaF);
-      for (const pu of PUESTOS_REUNION[cual]) for (const n of r[pu] || []) if (n) res.push([f, pu, clave(n), mier, cual]);
+      for (const pu of PUESTOS_REUNION[cual]) (r[pu] || []).forEach((n, i) => { if (n) res.push([f, capacidad(pu, i), clave(n), mier, cual]); });
     }
     for (const n of sv.plataforma || []) if (n) res.push([mier, "plataforma", clave(n), mier, "semana"]);
   }
@@ -807,8 +843,9 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
         const yaAqui = new Set(pu === "oracion" ? (r.oracion || []).filter(Boolean).map(clave)
           : cual === "semana" ? [] : [...enReunion(cual), ...(sv.plataforma || []).filter(Boolean).map(clave)]);
         let mejor = null, mejorP = null;
+        const cap = capacidad(pu, i);
         for (const h of hs.lista) {
-          if (!puedePuesto(h, pu)) continue;
+          if (!puedePuesto(h, cap)) continue;
           const kk = clave(h.nombre);
           if (yaAqui.has(kk)) continue;
           let p = 0;
@@ -818,7 +855,7 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
             if (c) p -= 30000;
           }
           const suyos = uso.filter((u) => u[2] === kk);
-          const mismo = suyos.filter((u) => u[1] === pu).map((u) => Math.abs(diasEntre(fecha, u[0])));
+          const mismo = suyos.filter((u) => u[1] === cap).map((u) => Math.abs(diasEntre(fecha, u[0])));
           const otros = suyos.filter((u) => u[1] !== "oracion");
           const cualquiera = otros.map((u) => Math.abs(diasEntre(fecha, u[0])));
           const dMismo = mismo.length ? Math.min(...mismo) : 400;
@@ -837,7 +874,7 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
         }
         if (!mejor) continue;
         lista[i] = mejor.nombre;
-        uso.push([fecha, pu, clave(mejor.nombre), mier, cual]);
+        uso.push([fecha, cap, clave(mejor.nombre), mier, cual]);
         puestos += 1;
         if (cual === "entre" && pu === "oracion" && s) {
           if (i === 0 && !s.oracion_inicial) s.oracion_inicial = mejor.nombre;

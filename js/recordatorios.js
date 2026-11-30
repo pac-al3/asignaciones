@@ -77,7 +77,7 @@ export function personasSemana(mier, { ayudantes = !!cfg().rec_ayudantes, servic
         for (const pu of L.PUESTOS_REUNION[cual]) {
           let ns = r[pu] || [];
           if (cual === "entre" && pu === "oracion" && s) ns = [s.oracion_inicial || ns[0] || "", s.oracion_final || ns[1] || ""];
-          for (const n of ns.filter(Boolean)) anotar(n, pu, [fecha]);
+          ns.forEach((n, i) => { if (n) anotar(n, L.capacidad(pu, i), [fecha]); });
         }
       }
       for (const n of (sv.plataforma || []).filter(Boolean)) anotar(n, "plataforma", [fE, fF]);

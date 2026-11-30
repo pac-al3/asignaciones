@@ -596,4 +596,8 @@ export const VA = {
   "Un solo botón: ves el PDF igual que la tabla y desde ahí lo imprimes, lo descargas, lo compartes o copias el texto para WhatsApp.": "Un sol botó: veus el PDF igual que la taula i des d'ací l'imprimixes, el descarregues, el compartixes o copies el text per a WhatsApp.",
   "Uno o dos meses": "Un o dos mesos",
   "Ve y rellena un mes o dos seguidos de una vez, como en la tabla de siempre.": "Veu i ompli un mes o dos seguits d'una vegada, com en la taula de sempre.",
+  "Oración: 2. Vídeo/audio: 2 (uno al sonido y otro al vídeo).": "Oració: 2. Vídeo/àudio: 2 (un al so i un altre al vídeo).",
+  "Toca una casilla para marcarla o quitarla. Acomodador: solo siervos ministeriales y ancianos.": "Toca una casella per a marcar-la o llevar-la. Acomodador: només servents ministerials i ancians.",
+  "Solo siervos ministeriales y ancianos": "Només servents ministerials i ancians",
+  "Acomodador: solo siervos ministeriales y ancianos": "Acomodador: només servents ministerials i ancians",
 };

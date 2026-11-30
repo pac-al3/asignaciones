@@ -455,3 +455,8 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acento); }
   .tabla-serv th { font-size: 12.5px; }
   .tabla-serv th.mes, .tabla-serv td.fecha { width: 112px; }
 }
+
+/* varios nombres en una casilla, separados por una línea */
+.tabla-serv td.nombre-c.con-linea { padding: 0; }
+.tabla-serv td.nombre-c.con-linea .n + .n { border-top: 1.5px solid #2b2b2b; }
+.tabla-serv td.nombre-c .n small { display: block; font-size: 10.5px; line-height: 1.1; opacity: .6; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }

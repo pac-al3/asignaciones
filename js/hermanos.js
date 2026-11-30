@@ -208,7 +208,8 @@ function ficha(h) {
       zona.appendChild(bloque(t("En la reunión"), L.ROLES_REUNION));
       zona.appendChild(bloque(t("Como estudiante"), L.ROLES_ESTUDIANTE));
       const bs = el(`<div style="margin-bottom:12px"><div style="font-weight:600;margin-bottom:4px">${esc(t("Servicios"))}</div><div class="pildoras"></div></div>`);
-      for (const pu of L.ORDEN_PUESTOS) {
+      for (const pu of L.CAPACIDADES) {
+        if (!L.puedeSerPuesto(x, pu)) continue;
         const c = el(`<label class="check"><input type="checkbox" ${L.puedePuesto(x, pu) ? "checked" : ""}> ${esc(L.puestoTxt(pu, idiomaActual(), true))}</label>`);
         $("input", c).onchange = (e) => { L.ponerPuesto(x, pu, e.target.checked); guardar(); };
         $(".pildoras", bs).appendChild(c);
