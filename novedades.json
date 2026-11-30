@@ -121,6 +121,18 @@
    "va": [
     "Acomodadors: ara també poden ser-ho els germans batejats, a més de servents ministerials i ancians."
    ]
+  },
+  "1.0.21": {
+   "es": [
+    "Servicios más variados: al rellenar se prueban muchos repartos y se queda el más equilibrado (que nadie sirva semanas seguidas y que cada uno haga puestos distintos).",
+    "Lectura de La Atalaya: también los siervos ministeriales, no solo los ancianos.",
+    "Si hay pocos hermanos marcados para un puesto, te avisa para que marques a más en «Quién puede»."
+   ],
+   "va": [
+    "Serveis més variats: en omplir es proven molts repartiments i es queda el més equilibrat (que ningú servisca setmanes seguides i que cadascú faça llocs diferents).",
+    "Lectura de La Talaia: també els servents ministerials, no només els ancians.",
+    "Si hi ha pocs germans marcats per a un lloc, t'avisa perquè en marques més en «Qui pot»."
+   ]
   }
  }
 }

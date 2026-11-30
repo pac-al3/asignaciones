@@ -813,4 +813,7 @@ export const VA = {
   "Con «Cambiar» pones a otro hermano o hermana. Arriba salen los que llevan más tiempo sin parte.": "Amb «Canviar» poses un altre germà o germana. Dalt ixen els que porten més temps sense part.",
   "En las tres rayitas añades los meses que ya pasaron. Así la app sabe quién hizo qué y reparte mejor, sin repetir siempre los mismos.": "En les tres ratlletes afiges els mesos que ja han passat. Així l'aplicació sap qui va fer què i reparteix millor, sense repetir sempre els mateixos.",
   "Te avisa de quién sirve semanas seguidas, quién tiene ya una parte esa semana o dos servicios a la vez. Toca un nombre de «Cambiar por» y queda cambiado.": "T'avisa de qui servix setmanes seguides, qui ja té una part eixa setmana o dos serveis alhora. Toca un nom de «Canviar per» i queda canviat.",
+  "Buscando el reparto más variado…": "Buscant el repartiment més variat…",
+  "Pocos": "Pocs",
+  "Hay pocos que puedan hacer {p}, así que repetirán. Marca a más hermanos en «Quién puede».": "Hi ha pocs que puguen fer {p}, així que repetiran. Marca més germans en «Qui pot».",
 };

@@ -743,6 +743,7 @@ export function puestoPorDefecto(h, puesto) {
   if (puesto === "oracion") return marcado(h, "oracion");
   if (puesto === "acomodador") return ["anciano", "siervo", "bautizado"].includes(h.privilegio || "");
   if (!["anciano", "siervo", "bautizado"].includes(h.privilegio || "")) return false;
+  if (puesto === "atalaya") return ["anciano", "siervo"].includes(h.privilegio || "");   // leen ancianos y siervos ministeriales
   return ["plataforma", "micros"].includes(puesto);
 }
 /** Los acomodadores: varones bautizados, siervos ministeriales o ancianos. */
@@ -920,13 +921,16 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
           const cualquiera = otros.map((u) => Math.abs(diasEntre(fecha, u[0])));
           const dMismo = mismo.length ? Math.min(...mismo) : 400;
           const dCual = cualquiera.length ? Math.min(...cualquiera) : 400;
-          p += Math.min(dMismo, 400) * 10 + Math.min(dCual, 400) + azar() * 50;
+          p += Math.min(dMismo, 400) * 10 + Math.min(dCual, 400) + azar() * 1.6e5;
           // variar: lo que más pesa es no repetir en el mismo mes, luego no servir semanas seguidas
           const mes = fecha.slice(0, 7);
           const hace8 = masDias(fecha, -56);
           if (pu !== "oracion") {
             const enMes = otros.filter((u) => u[0].slice(0, 7) === mes).length;
             p -= 1e6 * enMes;
+            // repartir parejo entre todos: lo que lleva en las últimas 4 semanas y en los últimos 3 meses
+            p -= 6e5 * otros.filter((u) => Math.abs(diasEntre(fecha, u[0])) < 28).length;
+            p -= 1.5e5 * otros.filter((u) => Math.abs(diasEntre(fecha, u[0])) < 90).length;
             p -= 2e4 * otros.filter((u) => u[0] >= hace8 && u[0] <= fecha).length;
             if (otros.some((u) => u[3] === mier)) p -= 5e6;               // ya sirve esta semana
             if (dCual < 7) p -= 2e6;
@@ -959,6 +963,51 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
     }
   }
   return puestos;
+}
+
+/** Un número al azar repetible (para poder volver a hacer el mejor intento). */
+function azarSemilla(a) {
+  return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+/** Lo «mal repartido» que queda: quien sirve mucho, semanas seguidas, el mismo puesto seguido, huecos sin nadie. */
+export function notaReparto(miercoles, servicios, cfg = {}) {
+  const diaF = Number(cfg.dia_finde ?? 5), diaE = Number(cfg.dia_reunion ?? 2);
+  const desde = masDias(miercoles[0], -120), hasta = masDias(miercoles.at(-1), 7);
+  const uso = usoServicios(servicios, diaF, diaE).filter((u) => u[1] !== "oracion" && u[0] >= desde && u[0] <= hasta);
+  const porP = {};
+  for (const u of uso) (porP[u[2]] ||= []).push(u);
+  let nota = 0;
+  const dentro = new Set(miercoles);
+  for (const us of Object.values(porP)) {
+    const enRango = us.filter((u) => dentro.has(u[3]));
+    nota += enRango.length ** 2 * 3;
+    const meses = {};
+    for (const u of enRango) meses[u[0].slice(0, 7)] = (meses[u[0].slice(0, 7)] || 0) + 1;
+    for (const v of Object.values(meses)) nota += v * v * 4;
+    const ws = new Set(us.map((u) => u[3]));
+    for (const w of ws) if (dentro.has(masDias(w, 7)) && ws.has(masDias(w, 7))) nota += 25;
+    for (const u of enRango) if (us.some((x) => x[1] === u[1] && x[3] === masDias(u[3], 7))) nota += 60;
+    const caps = {};
+    for (const u of enRango) caps[u[1]] = (caps[u[1]] || 0) + 1;
+    for (const v of Object.values(caps)) nota += v * v * 2;          // mejor que vaya pasando por puestos distintos
+  }
+  return nota;
+}
+/** Prueba muchos repartos y se queda con el más variado. */
+export function rellenarServiciosVariado(miercoles, servicios, semanaDe, hs, cfg = {}, intentos = 40) {
+  let mejor = null, mejorNota = Infinity;
+  const huecosQuedan = (sv) => miercoles.reduce((n, m) => n + PUESTOS_SEMANA.reduce((k, pu) => k + ((sv[m] || {})[pu] || []).filter((x) => !(x || "").trim()).length, 0), 0);
+  for (let i = 0; i < intentos; i++) {
+    const semilla = 1000 + i * 7919;
+    const copia = JSON.parse(JSON.stringify(servicios));
+    const cache = {};
+    const sd = (m) => (m in cache ? cache[m] : (cache[m] = semanaDe(m) ? JSON.parse(JSON.stringify(semanaDe(m))) : null));
+    rellenarServicios(miercoles, copia, sd, hs, cfg, azarSemilla(semilla));
+    const nota = notaReparto(miercoles, copia, cfg) + huecosQuedan(copia) * 500;
+    if (nota < mejorNota) { mejorNota = nota; mejor = semilla; }
+  }
+  const r = rellenarServicios(miercoles, servicios, semanaDe, hs, cfg, azarSemilla(mejor ?? 1));
+  return r;
 }
 
 export function ponerOraciones(s, serv) {

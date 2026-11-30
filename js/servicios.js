@@ -317,13 +317,22 @@ function panelRevisa() {
   const { avisos, huecos } = revisar();
   const n = L.cuantos(cfg());
   const nadie = L.CAPACIDADES.filter((pu) => (n[pu] ?? 1) > 0 && !S.datos.hermanos.lista.some((h) => L.puedePuesto(h, pu)));
-  if (!avisos.length && !nadie.length) {
+  // con muy pocos para un puesto, repetirán por fuerza
+  const MIN = { acomodador: 8, micros: 8, sonido: 4, video: 4, plataforma: 4, atalaya: 5 };
+  const pocos = L.CAPACIDADES.filter((pu) => MIN[pu] && !nadie.includes(pu)).map((pu) => [pu, S.datos.hermanos.lista.filter((h) => L.puedePuesto(h, pu)).length]).filter(([pu, k]) => k < MIN[pu]);
+  if (!avisos.length && !nadie.length && !pocos.length) {
     return el(`<div class="revisa ok">✓ ${esc(huecos.length ? t("Sin choques ni repeticiones. Faltan {n} huecos: «Rellenar» los completa.", { n: huecos.length }) : t("Todo en orden: sin choques ni repeticiones."))}</div>`);
   }
   const caja = el(`<div class="revisa revisa-serv"><h3>${esc(t("Revisa los servicios"))} <span class="suave peq" style="font-weight:400">${esc(t("{n} avisos", { n: avisos.length }))}${huecos.length ? " · " + esc(t("faltan {n} huecos", { n: huecos.length })) : ""}</span></h3></div>`);
   if (nadie.length) {
     const f = el(`<div class="aviso-fila"><span class="chip ficha">${esc(t("Quién puede"))}</span> <span>${esc(t("Nadie puede hacer: {p}.", { p: nadie.map((x) => PT(x, true)).join(", ") }))}</span>
       <button class="btn peq">${esc(t("Marcar quién puede"))}</button></div>`);
+    $("button", f).onclick = quienPuede;
+    caja.appendChild(f);
+  }
+  if (pocos.length) {
+    const f = el(`<div class="aviso-fila"><span class="chip repite">${esc(t("Pocos"))}</span> <span>${esc(t("Hay pocos que puedan hacer {p}, así que repetirán. Marca a más hermanos en «Quién puede».", { p: pocos.map(([pu, k]) => `${PT(pu, true)} (${k})`).join(", ") }))}</span>
+      <button class="btn peq">${esc(t("Quién puede"))}</button></div>`);
     $("button", f).onclick = quienPuede;
     caja.appendChild(f);
   }
@@ -689,7 +698,11 @@ async function rellenarMes() {
   Sem.sincronizar();
   // solo hermanos guardados en la app; quien ya hace un puesto en la tabla queda como que puede hacerlo
   if (L.aprenderPuestos(S.datos.hermanos, S.datos.servicios)) S.guardar("hermanos");
-  const n = L.rellenarServicios(mierc, S.datos.servicios, semanaDe, S.datos.hermanos, cfg());
+  const fin = cargando(t("Buscando el reparto más variado…"));
+  await new Promise((ok) => setTimeout(ok, 50));
+  let n;
+  try { n = L.rellenarServiciosVariado(mierc, S.datos.servicios, semanaDe, S.datos.hermanos, cfg(), mierc.length > 6 ? 25 : 40); }
+  finally { fin(); }
   for (const p of new Set(mierc.map(programaDe).filter(Boolean))) S.guardarPrograma(p);
   guardar();
   refrescar();
