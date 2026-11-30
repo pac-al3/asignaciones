@@ -98,11 +98,11 @@ export function personasSemana(mier, { ayudantes = !!cfg().rec_ayudantes, servic
 }
 
 const enviados = (mier) => new Set(((cfg().recordados || {})[mier]) || []);
-function marcar(mier, id) {
+function marcar(mier, id, si = true) {
   const r = cfg().recordados || {};
   const limite = L.masDias(L.hoyIso(), -60);
   for (const k of Object.keys(r)) if (k < limite) delete r[k];
-  r[mier] = [...new Set([...(r[mier] || []), id])];
+  r[mier] = si ? [...new Set([...(r[mier] || []), id])] : (r[mier] || []).filter((x) => x !== id);
   cfg().recordados = r;
   S.guardar("cfg");
 }
@@ -148,36 +148,50 @@ export function abrirRecordatorios(mierInicial = semanaQueViene()) {
       lista.appendChild(el(`<p class="suave">${esc(t("No hay nadie a quien recordar esa semana. Pon los nombres en «Reunión»."))}</p>`));
       return;
     }
-    for (const x of personas) {
+    // primero los que faltan; los enviados, abajo
+    const orden = [...personas.filter((x) => !hechos.has(x.id)), ...personas.filter((x) => hechos.has(x.id))];
+    for (const x of orden) {
       const h = L.buscarHermano(S.datos.hermanos, x.nombre);
       const tel = h && h.telefono ? normalizarTelefono(h.telefono) : "";
       const hecho = hechos.has(x.id);
-      const fila = el(`<div class="rec-fila ${hecho ? "hecho" : ""}"><div class="rec-txt"><div><b>${esc(x.nombre)}</b>${hecho ? ` <span class="rec-ok">${ico("check")}${esc(t("Enviado"))}</span>` : ""}</div>
-        <div class="suave peq">${esc(x.que)}</div></div><div class="rec-acc"></div></div>`);
+      const fila = el(`<div class="rec-fila ${hecho ? "hecho" : ""}">
+        <button class="check-hoj" title="${esc(hecho ? t("Enviado. Toca para quitar la marca") : t("Marcar como enviado"))}">${ico("check")}</button>
+        <div class="rec-txt"><div><b>${esc(x.nombre)}</b> <span class="suave peq">· ${esc(x.que)}</span></div>
+        ${hecho ? "" : `<div class="rec-msg">${esc(x.texto)}</div>`}
+        <div class="rec-acc"></div></div></div>`);
+      $(".check-hoj", fila).onclick = () => { marcar(mier, x.id, !hecho); pintar(); };
       const acc = $(".rec-acc", fila);
-      if (tel) {
-        const a = el(`<a class="btn ${hecho ? "" : "verde"} peq" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${encodeURIComponent(x.texto)}">${ico("whatsapp")}<span>${esc(hecho ? t("Otra vez") : t("Enviar"))}</span></a>`);
-        a.onclick = () => { marcar(mier, x.id); setTimeout(pintar, 400); };
-        acc.appendChild(a);
-      } else {
-        const f = el(`<div class="rec-tel"><input type="tel" placeholder="${esc(t("Su teléfono"))}"><button class="btn peq">${esc(t("Guardar"))}</button></div>`);
-        $("button", f).onclick = () => {
-          const v = $("input", f).value.trim();
-          if (normalizarTelefono(v).length < 9) { toast(t("Escribe un teléfono válido.")); return; }
-          if (h) { h.telefono = v; S.guardar("hermanos"); }
-          else { toast(t("{n} no está en Hermanos: añádelo para guardar su teléfono.", { n: x.nombre })); return; }
-          pintar();
+      if (!hecho) {
+        const copiar = el(`<button class="btn peq acento">${ico("copia")}<span>${esc(t("Copiar mensaje"))}</span></button>`);
+        copiar.onclick = async () => {
+          try { await navigator.clipboard.writeText(x.texto); } catch { const ta = el(`<textarea>${esc(x.texto)}</textarea>`); document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+          copiar.innerHTML = `${ico("check")}<span>${esc(t("Copiado"))}</span>`;
+          toast(t("Mensaje copiado. Pégalo en su chat y luego marca el ✓."));
         };
-        acc.appendChild(f);
+        acc.appendChild(copiar);
+        // con su teléfono se abre su chat; sin él, WhatsApp deja elegir a quién
+        const wa = el(`<a class="btn peq" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${encodeURIComponent(x.texto)}">${ico("whatsapp")}<span>${esc(tel ? t("Abrir su chat") : t("Abrir WhatsApp"))}</span></a>`);
+        acc.appendChild(wa);
+        if (!tel && h) {
+          const ponTel = el(`<button class="btn peq enlace">${esc(t("Guardar su teléfono"))}</button>`);
+          ponTel.onclick = () => {
+            const f = el(`<div class="rec-tel"><input type="tel" placeholder="${esc(t("Su teléfono (opcional)"))}"><button class="btn peq">${esc(t("Guardar"))}</button></div>`);
+            $("button", f).onclick = () => {
+              const v = $("input", f).value.trim();
+              if (normalizarTelefono(v).length < 9) { toast(t("Escribe un teléfono válido.")); return; }
+              h.telefono = v; S.guardar("hermanos"); pintar();
+            };
+            ponTel.replaceWith(f);
+            $("input", f).focus();
+          };
+          acc.appendChild(ponTel);
+        }
       }
-      const ver = el(`<button class="btn peq enlace" title="${esc(t("Ver el mensaje"))}">${ico("ojo")}</button>`);
-      ver.onclick = () => { const p = fila.querySelector(".rec-msg"); if (p) p.remove(); else fila.appendChild(el(`<div class="rec-msg">${esc(x.texto)}</div>`)); };
-      acc.appendChild(ver);
       lista.appendChild(fila);
     }
   }
   pintar();
-  dialogo({ titulo: t("Recordatorios por WhatsApp"), cuerpo, pie: [{ texto: t("Listo"), clase: "acento" }], alCerrar: () => refrescar() });
+  dialogo({ titulo: t("Recordatorios"), cuerpo, pie: [{ texto: t("Cerrar"), clase: "acento" }], alCerrar: () => refrescar() });
 }
 
 // ---------------------------------------------------------------- aviso el día elegido

@@ -122,9 +122,36 @@ function mesesAnteriores() {
   pintar();
   d = dialogo({ titulo: t("Meses anteriores"), cuerpo, pie: [{ texto: t("Listo"), clase: "acento" }], alCerrar: () => refrescar() });
 }
+/** El mes que toca (el actual si aún le quedan reuniones, si no el siguiente) y el siguiente. */
+function mesesQueTocan(despuesDe = null) {
+  const sig = ([a, m]) => (m === 12 ? [a + 1, 1] : [a, m + 1]);
+  let [a, m] = despuesDe ? sig(despuesDe) : [L.partes(L.hoyIso()).a, L.partes(L.hoyIso()).m];
+  if (!despuesDe && esPasado([a, m])) [a, m] = sig([a, m]);
+  return [[a, m], sig([a, m])];
+}
+function anadirMeses(lista) {
+  for (const [a, m] of lista) if (!cfg().serv_lista.includes(`${a}-${m}`)) cfg().serv_lista.push(`${a}-${m}`);
+  cfg().serv_meses = 2;
+  S.guardar("cfg");
+  [estado.a, estado.m] = lista[0];
+  deshacer = null;
+  refrescar();
+}
+const nombreDos = (lista) => lista.map(([, m]) => L.may(L.mesTxt(m, idiomaActual()))).join(t(" y "));
+/** Pantalla de inicio de Servicios (cuando no hay nada): un botón para empezar con los dos meses que tocan. */
+function inicioServicios(cont) {
+  const dos = mesesQueTocan();
+  const c = el(`<div class="carta serv-inicio"><div class="si-ico">${ico("servicios")}</div>
+    <h2>${esc(t("Empieza los servicios"))}</h2>
+    <p class="suave">${esc(t("Prepara los dos meses que tocan. Luego pulsa «Rellenar» y la app reparte a todos sin chocar con la reunión; lo que quieras cambiar, lo tocas."))}</p>
+    <button class="btn acento grande">${ico("mas1")}<span>${esc(t("Preparar {m}", { m: nombreDos(dos) }))}</span></button>
+    <ol class="si-pasos"><li>${esc(t("Elige los meses"))}</li><li>${esc(t("Rellenar"))}</li><li>${esc(t("Revisa y cambia lo que quieras"))}</li><li>${esc(t("PDF para imprimir"))}</li></ol></div>`);
+  $("button", c).onclick = () => anadirMeses(dos);
+  cont.appendChild(c);
+}
 function elegirMes() {
-  let meses = mesesPosibles();
-  if (!meses.length) { const h = L.partes(L.hoyIso()); cfg().serv_lista = [`${h.a}-${h.m}`]; S.guardar("cfg"); meses = mesesPosibles(); }
+  const meses = mesesPosibles();
+  if (!meses.length) return meses;
   const esta = estado.a !== null && meses.some(([a, m]) => a === estado.a && m === estado.m);
   if (!esta) {
     const hoy = L.hoyIso();
@@ -206,10 +233,26 @@ function poner(mier, cual, pu, i, v) {
 // ---------------------------------------------------------------- página
 export function paginaServicios(cont) {
   const meses = elegirMes();
+  if (!meses.some((x) => !esPasado(x))) {
+    const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Servicios"))}</h1></div><div class="esp"></div>
+      ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}</div>`);
+    if (deshacer) $("[data-a=deshacer]", b).onclick = () => {
+      S.datos.servicios = deshacer.servicios;
+      if (deshacer.lista) cfg().serv_lista = deshacer.lista;
+      for (const p of deshacer.programas) S.guardarPrograma(p);
+      deshacer = null; guardar(); S.guardar("cfg"); refrescar(); toast(t("Deshecho."));
+    };
+    cont.appendChild(b);
+    inicioServicios(cont);
+    return;
+  }
   const { a, m } = estado;
+  const ultimo = meses.filter((x) => !esPasado(x)).at(-1);
+  const siguientes = mesesQueTocan(ultimo);
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Servicios"))}</h1></div>
     <select style="width:auto;min-width:150px" aria-label="${esc(t("Mes"))}"></select><div class="esp"></div>
     ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
+    <button class="btn" data-a="mas-meses" title="${esc(t("Añadir {m}", { m: nombreDos(siguientes) }))}">${ico("mas1")}<span>${esc(nombreDos(siguientes))}</span></button>
     <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar"))}</span></button>
     <button class="btn" data-a="pdf" title="${esc(t("Imprimir o compartir"))}">${ico("imprimir")}<span>${esc(t("PDF"))}</span></button>
     <button class="btn icono-solo" data-a="opciones" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
@@ -224,6 +267,7 @@ export function paginaServicios(cont) {
   $("[data-a=opciones]", barra).onclick = opcionesServicios;
   $("[data-a=pdf]", barra).onclick = verServicios;
   $("[data-a=rellenar]", barra).onclick = rellenarMes;
+  $("[data-a=mas-meses]", barra).onclick = () => anadirMeses(siguientes);
 
   if (deshacer) $("[data-a=deshacer]", barra).onclick = () => {
     S.datos.servicios = deshacer.servicios;
@@ -587,51 +631,20 @@ async function opcionesServicios() {
     { valor: "quien", icono: "persona", color: "#2e6b78", titulo: t("Quién puede"), texto: t("Quién lleva el sonido, el vídeo, lee La Atalaya…") },
     { valor: "reparto", icono: "tabla", color: "#2c7a4b", titulo: t("Cómo va el reparto"), texto: t("Cuántas veces ha hecho cada uno cada puesto.") },
     { valor: "foto", icono: "subir", color: "#2c5aa0", titulo: t("Añadir tabla hecha"), texto: t("Una foto o captura de una tabla de servicios ya hecha.") },
-    { valor: "anteriores", icono: "menu", color: "#5c6b73", titulo: t("Meses anteriores"), texto: t("Para que tenga en cuenta quién hizo qué.") },
-    { valor: "verMeses", icono: "reunion", color: "#5c6b73", titulo: dosMeses() ? t("Ver un solo mes") : t("Ver dos meses"), texto: dosMeses() ? t("Ahora ves dos meses seguidos.") : t("Ahora ves un mes.") },
-    { valor: "meses", icono: "reunion", color: "#5c6b73", titulo: t("Meses"), texto: t("Añadir o borrar meses.") },
-    { valor: "limpiar", icono: "escoba", color: "#a86b00", titulo: t("Limpiar lo que ves"), texto: t("Quita los nombres de los meses que estás viendo.") },
-    { valor: "cero", icono: "papelera", color: "#b3261e", titulo: t("Empezar de cero"), texto: t("Borra todos los servicios. Los hermanos y los programas no se tocan.") },
+    { valor: "cero", icono: "papelera", color: "#b3261e", titulo: t("Borrar todo"), texto: t("Empezar de cero. Los hermanos y los programas no se tocan.") },
   ]);
   if (v === "quien") quienPuede();
   else if (v === "reparto") verReparto();
   else if (v === "foto") anadirTablaHecha();
-  else if (v === "anteriores") mesesAnteriores();
-  else if (v === "verMeses") { cfg().serv_meses = dosMeses() ? 1 : 2; S.guardar("cfg"); refrescar(); }
-  else if (v === "meses") gestionarMeses();
-  else if (v === "limpiar") limpiarMes();
   else if (v === "cero") empezarDeCero();
-}
-/** Cómo va el reparto: veces por puesto en los últimos meses y los que meses que se ven. */
-function verReparto() {
-  const vis = mesesVisibles();
-  const hasta = L.diaFinde(L.miercolesServicios(...vis.at(-1)).at(-1) || L.hoyIso(), diaF());
-  const desde = L.masDias(hasta, -150);
-  const uso = L.usoServicios(S.datos.servicios, diaF(), diaE()).filter((u) => u[0] >= desde && u[0] <= hasta);
-  const caps = ["oracion", "acomodador", "micros", "video", "sonido", "plataforma", "atalaya"];
-  const pueden = S.datos.hermanos.lista.filter((h) => caps.some((c) => L.puedePuesto(h, c)));
-  const filas = pueden.map((h) => {
-    const k = L.clave(h.nombre);
-    const suyos = uso.filter((u) => u[2] === k);
-    const por = Object.fromEntries(caps.map((c) => [c, suyos.filter((u) => u[1] === c).length]));
-    const ult = suyos.map((u) => u[0]).sort().at(-1);
-    return { h, por, total: suyos.length, ult };
-  }).sort((a, b) => a.total - b.total || a.h.nombre.localeCompare(b.h.nombre));
-  const max = Math.max(1, ...filas.map((f) => f.total));
-  const cuerpo = el(`<div><p class="suave peq" style="margin-top:0">${esc(t("Los últimos 5 meses. Arriba, los que menos han hecho: son los primeros a los que les toca. Un guion es que ese puesto no lo puede hacer."))}</p>
-    <div class="previa-tabla reparto"><table><thead><tr><th>${esc(t("Hermano"))}</th>${caps.map((c) => `<th style="background:${COLORES[c === "video" || c === "sonido" ? "audio" : c]}">${esc(PT(c))}</th>`).join("")}<th>${esc(t("Total"))}</th></tr></thead><tbody>
-    ${filas.map((f) => `<tr class="${f.total ? "" : "sin-nada"}"><td><b>${esc(f.h.nombre)}</b><div class="suave peq">${esc(f.ult ? t("Último: {f}", { f: L.fechaCorta(f.ult, idiomaActual()) }) : t("Sin servicios"))}</div></td>
-      ${caps.map((c) => `<td class="num">${L.puedePuesto(f.h, c) ? (f.por[c] || "·") : "–"}</td>`).join("")}
-      <td class="num"><span class="barrita" style="--p:${Math.round((f.total / max) * 100)}%"></span>${f.total}</td></tr>`).join("")}
-    </tbody></table></div></div>`);
-  dialogo({ titulo: t("Cómo va el reparto"), cuerpo, ancho: true, pie: [{ texto: t("Quién puede"), accion: (d) => { d.cerrar(); quienPuede(); } }, { texto: t("Listo"), clase: "acento" }] });
 }
 async function empezarDeCero() {
   if (!(await confirmar(t("Empezar de cero"), t("¿Borrar todos los servicios de todos los meses (también las oraciones)?\nLos hermanos, las demás partes de la reunión y los eventos no se tocan."), { si: t("Borrar todo"), peligro: true }))) return;
   const todas = Object.keys(S.datos.servicios);
   deshacer = copiaParaDeshacer(todas);
+  deshacer.lista = [...(cfg().serv_lista || [])];
   for (const mier of todas) vaciarSemana(mier);
-  delete cfg().serv_lista;
+  cfg().serv_lista = [];            // sin meses: sale la pantalla de inicio
   S.guardar("cfg");
   estado.a = null;
   guardar();

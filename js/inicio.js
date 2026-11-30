@@ -6,6 +6,7 @@ import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $ } from "./ui.js";
 import { ir, veo, perfil } from "./app.js";
 import { abrirRecordatorios, pendientes, semanaQueViene } from "./recordatorios.js";
+import { hojitaHecha } from "./hojitas.js";
 
 const cfg = () => S.datos.cfg;
 const diaE = () => Number(cfg().dia_reunion ?? 2);
@@ -68,6 +69,16 @@ function porHacer(hoy) {
   }
   if (partes && veo("reunion") && perfil() !== "hojitas") items.push({ ico: "varita", color: "#a8770f", tit: t("Faltan {n} partes por asignar", { n: partes }), txt: t("En las próximas semanas. «Rellenar» lo hace por ti."), fn: () => ir("reunion") });
   if (serv && veo("servicios")) items.push({ ico: "servicios", color: "#2e6b78", tit: t("Faltan {n} servicios", { n: serv }), txt: t("Acomodadores, micros, vídeo, sonido…"), fn: () => ir("servicios") });
+  if (veo("hojitas")) {
+    // hojitas sin mandar de las reuniones de las próximas 3 semanas
+    let nh = 0;
+    const lim = L.masDias(hoy, 21);
+    for (const p of S.todosLosProgramas()) for (const x of L.aAsignaciones(p, p.idioma || "es")) {
+      const f = L.diaReunion(x.fecha, x.visita, diaE());
+      if (f >= hoy && f <= lim && !hojitaHecha(x)) nh++;
+    }
+    if (nh) items.push({ ico: "hojitas", color: "#2c7a4b", tit: t("{n} hojitas por mandar", { n: nh }), txt: t("De las próximas tres semanas."), fn: () => ir("hojitas") });
+  }
   const rec = veo("hojitas") ? pendientes(semanaQueViene(hoy)) : 0;
   if (rec) items.push({ ico: "whatsapp", color: "#2c7a4b", tit: t("{n} recordatorios por mandar", { n: rec }), txt: t("Para la semana que viene."), fn: () => abrirRecordatorios() });
   if (!S.datos.hermanos.lista.length) items.unshift({ ico: "hermanos", color: "#5b3a99", tit: t("Añade a los hermanos"), txt: t("Es lo primero: con ellos se reparte todo."), fn: () => ir("hermanos") });

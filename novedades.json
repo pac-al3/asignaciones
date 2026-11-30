@@ -187,6 +187,22 @@
    "va": [
     "Inici: en la sala auxiliar ix també el conseller."
    ]
+  },
+  "1.0.26": {
+   "es": [
+    "Hojitas → Sustituciones: ves quién tiene parte en cada reunión; si alguien no puede, tocas «No puede» y eliges a otro (primero los que están libres y llevan más tiempo sin parte) o dejas que lo elija la app.",
+    "Hojitas: marca con ✓ las que ya has mandado (al copiarlas se marcan solas). Las que faltan salen arriba; las mandadas y las semanas pasadas, recogidas abajo.",
+    "Recordatorios: cada mensaje se ve y se copia con un botón; luego marcas el ✓. El teléfono ya no hace falta.",
+    "Servicios: pantalla de inicio para empezar con los dos meses que tocan, botón visible para añadir los dos siguientes y menos opciones en «⋯».",
+    "PDF: «Imprimir» funciona también en el móvil."
+   ],
+   "va": [
+    "Fulletes → Substitucions: veus qui té part en cada reunió; si algú no pot, toques «No pot» i tries un altre (primer els que estan lliures i porten més temps sense part) o deixes que ho trie l'aplicació.",
+    "Fulletes: marca amb ✓ les que ja has enviat (en copiar-les es marquen soles). Les que falten ixen dalt; les enviades i les setmanes passades, recollides baix.",
+    "Recordatoris: cada missatge es veu i es copia amb un botó; després marques el ✓. El telèfon ja no fa falta.",
+    "Serveis: pantalla d'inici per a començar amb els dos mesos que toquen, botó visible per a afegir els dos següents i menys opcions en «⋯».",
+    "PDF: «Imprimir» funciona també en el mòbil."
+   ]
   }
  }
 }

@@ -188,10 +188,33 @@ export function cargando(texto) {
 }
 
 /** Imprime un PDF (abre el diálogo de imprimir del navegador). */
-export function imprimirPdf(bytes) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-  const f = el(`<iframe style="position:fixed;right:0;bottom:0;width:0;height:0;border:0" src="${url}"></iframe>`);
-  f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { window.open(url, "_blank"); } };
-  document.body.appendChild(f);
-  setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 120000);
+export async function imprimirPdf(bytes) {
+  // En el ordenador se imprime el PDF tal cual. En el móvil (que no sabe imprimir un PDF dentro de la página)
+  // se imprimen las páginas como imágenes: funciona en Android, iPhone y iPad.
+  const ua = navigator.userAgent;
+  const movil = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+  if (!movil) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    const f = el(`<iframe style="position:fixed;right:0;bottom:0;width:0;height:0;border:0" src="${url}"></iframe>`);
+    f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { window.open(url, "_blank"); } };
+    document.body.appendChild(f);
+    setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 120000);
+    return;
+  }
+  const fin = cargando(t("Preparando para imprimir…"));
+  try {
+    const PDF = await import("./pdfs.js");
+    const lienzos = await PDF.renderizar(bytes, 1600);
+    const imgs = lienzos.map((c) => `<img src="${c.toDataURL("image/jpeg", 0.92)}">`).join("");
+    const f = el(`<iframe style="position:fixed;right:0;bottom:0;width:0;height:0;border:0"></iframe>`);
+    document.body.appendChild(f);
+    const d = f.contentWindow.document;
+    d.open();
+    d.write(`<!doctype html><html><head><style>@page{margin:0}html,body{margin:0}img{display:block;width:100%;page-break-after:always;break-after:page}img:last-child{page-break-after:auto;break-after:auto}</style></head><body>${imgs}</body></html>`);
+    d.close();
+    await new Promise((ok) => setTimeout(ok, 400));
+    f.contentWindow.focus();
+    f.contentWindow.print();
+    setTimeout(() => f.remove(), 120000);
+  } finally { fin(); }
 }

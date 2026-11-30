@@ -364,18 +364,22 @@ function elegir(p, s, dic, k, rol, sala, compDe = null) {
   };
   return b;
 }
+/** Quién puede hacer esa parte, de más a menos disponible (libre y que más tiempo lleva sin parte, primero). */
+export function rankingPersonas(s, dic, k, rol, sala, sexo) {
+  const progs = S.todosLosProgramas();
+  const roles = L.rolesPorPersona(progs, S.datos.historial);
+  const serv = S.datos.servicios[s.fecha] || {};
+  estado._fecha = s.fecha;
+  const orden = { libre: 0, cerca: 1, ocupado: 2 };
+  return candidatos(rol, sala, sexo).map((h) => {
+    const info = L.estadoPersona(h.nombre, s, roles, serv, { dic, k });
+    const ult = info.ultima ? L.diasEntre(info.ultima[0], s.fecha) : 9999;
+    return { h, info, ult, texto: infoPersona(info) };
+  }).sort((x, y) => orden[x.info.estado] - orden[y.info.estado] || y.ult - x.ult || x.h.nombre.localeCompare(y.h.nombre));
+}
 export function elegirPersona(p, s, dic, k, rol, sala, sexo) {
   return new Promise((ok) => {
-    const progs = S.todosLosProgramas();
-    const roles = L.rolesPorPersona(progs, S.datos.historial);
-    const serv = S.datos.servicios[s.fecha] || {};
-    estado._fecha = s.fecha;
-    const orden = { libre: 0, cerca: 1, ocupado: 2 };
-    const lista = candidatos(rol, sala, sexo).map((h) => {
-      const info = L.estadoPersona(h.nombre, s, roles, serv, { dic, k });
-      const ult = info.ultima ? L.diasEntre(info.ultima[0], s.fecha) : 9999;
-      return { h, info, ult };
-    }).sort((x, y) => orden[x.info.estado] - orden[y.info.estado] || y.ult - x.ult || x.h.nombre.localeCompare(y.h.nombre));
+    const lista = rankingPersonas(s, dic, k, rol, sala, sexo);
     const cuerpo = el(`<div>
       <input type="search" placeholder="${esc(t("Buscar o escribir un nombre"))}" style="margin-bottom:8px">
       <div class="leyenda"><span><i class="punto libre"></i>${esc(t("Libre"))}</span><span><i class="punto cerca"></i>${esc(t("Parte 1 o 2 semanas antes o después"))}</span><span><i class="punto ocupado"></i>${esc(t("Ya tiene algo esta semana"))}</span></div>

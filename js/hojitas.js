@@ -86,7 +86,32 @@ async function anadirHecho() {
   toast(t("Listo: ya puedes sacar las hojitas de {m}.", { m: meses.map(([a, m]) => `${L.mesTxt(m, idiomaActual())} ${a}`).join(", ") }), { ms: 6000 });
 }
 
-export function paginaHojitas(cont) {
+// ---------------------------------------------------------------- hojitas ya mandadas (check)
+const claveHojita = (a) => `${a.fecha}|${a.sala}|${a.parte}|${L.clave(a.estudiante)}`;
+const hechas = () => (S.datos.cfg.hojitas_hechas ||= {});
+export const hojitaHecha = (a) => !!hechas()[claveHojita(a)];
+export function marcarHojita(a, si = true) {
+  if (si) hechas()[claveHojita(a)] = L.hoyIso(); else delete hechas()[claveHojita(a)];
+  // lo antiguo se olvida
+  const lim = L.masDias(L.hoyIso(), -120);
+  for (const k of Object.keys(hechas())) if (k.slice(0, 10) < lim) delete hechas()[k];
+  S.guardar("cfg");
+}
+
+function segmento(cont, sub) {
+  const seg = el(`<div class="segmento seg-hojitas"><button data-s="" class="${sub ? "" : "activa"}">${ico("hojitas")}<span>${esc(t("Hojitas"))}</span></button>
+    <button data-s="sustituciones" class="${sub === "sustituciones" ? "activa" : ""}">${ico("persona")}<span>${esc(t("Sustituciones"))}</span></button></div>`);
+  for (const b of seg.querySelectorAll("button")) b.onclick = () => { location.hash = "#hojitas" + (b.dataset.s ? "/" + b.dataset.s : ""); };
+  cont.appendChild(seg);
+}
+
+export function paginaHojitas(cont, sub = "") {
+  if (sub === "sustituciones") {
+    cont.appendChild(el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Sustituciones"))}</h1></div></div>`));
+    segmento(cont, sub);
+    import("./sustituciones.js").then((M) => M.paginaSustituciones(cont));
+    return;
+  }
   const p = mesElegido();
   if (!p) {
     const vacio = el(`<div class="carta vacio"><h2>${esc(t("Primero prepara el programa"))}</h2>
@@ -103,8 +128,8 @@ export function paginaHojitas(cont) {
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Hojitas"))}</h1></div>
     <select style="width:auto;min-width:150px"></select><div class="esp"></div>
     <button class="btn" data-a="recordar">${ico("whatsapp")}<span>${esc(t("Recordatorios"))}</span></button>
-    <button class="btn" data-a="hecho" title="${esc(t("El PDF del mes con los nombres puestos"))}">${ico("subir")}<span>${esc(t("Añadir programa ya hecho"))}</span></button>
-    <button class="btn acento" data-a="todas" ${asigs.length ? "" : "disabled"}>${ico("pdf")}<span>${esc(t("Todas las hojitas (PDF)"))}</span></button></div>`);
+    <button class="btn" data-a="hecho" title="${esc(t("El PDF del mes con los nombres puestos"))}">${ico("subir")}<span>${esc(t("Añadir programa"))}</span></button>
+    <button class="btn acento" data-a="todas" ${asigs.length ? "" : "disabled"}>${ico("pdf")}<span>${esc(t("Todas (PDF)"))}</span></button></div>`);
   const sel = $("select", barra);
   for (const [a, m] of S.meses()) sel.appendChild(el(`<option value="${a}-${m}" ${a === estado.a && m === estado.m ? "selected" : ""}>${esc(L.may(L.mesTxt(m, idiomaActual())))} ${a}</option>`));
   sel.onchange = () => { [estado.a, estado.m] = sel.value.split("-").map(Number); refrescar(); };
@@ -112,6 +137,7 @@ export function paginaHojitas(cont) {
   $("[data-a=hecho]", barra).onclick = anadirHecho;
   $("[data-a=recordar]", barra).onclick = () => abrirRecordatorios();
   cont.appendChild(barra);
+  segmento(cont, "");
 
   if (!asigs.length) {
     cont.appendChild(el(`<div class="carta vacio"><h2>${esc(t("Aún no hay estudiantes puestos"))}</h2>
@@ -119,30 +145,52 @@ export function paginaHojitas(cont) {
     return;
   }
   const hoy = L.hoyIso();
-  const zona = el(`<div class="semanas-hojitas"></div>`);
   const fechas = [...new Set(asigs.map((a) => a.fecha))].sort();
+  const pendientesTot = asigs.filter((a) => !hojitaHecha(a) && L.diaReunion(a.fecha, a.visita, dia()) >= hoy).length;
+  const proxTot = asigs.filter((a) => L.diaReunion(a.fecha, a.visita, dia()) >= hoy).length;
+  // progreso del mes
+  if (proxTot) {
+    const hechasN = proxTot - pendientesTot;
+    cont.appendChild(el(`<div class="carta pad progreso-hoj"><div class="esp"><b>${esc(pendientesTot ? t("Faltan {n} hojitas por mandar", { n: pendientesTot }) : t("¡Todas las hojitas mandadas!"))}</b>
+      <div class="barra-prog"><span style="width:${Math.round((hechasN / proxTot) * 100)}%"></span></div></div><span class="prog-num">${hechasN}/${proxTot}</span></div>`));
+  }
+  const zona = el(`<div class="semanas-hojitas"></div>`);
+  const pasadas = el(`<details class="hoj-pasadas"><summary>${esc(t("Semanas que ya pasaron"))}</summary></details>`);
+  let nPasadas = 0;
   for (const f of fechas) {
     const delaSemana = asigs.filter((a) => a.fecha === f);
     const visita = delaSemana[0].visita;
     const pasada = L.diaReunion(f, visita, dia()) < hoy;
-    const caja = el(`<div class="carta semana" style="${pasada ? "opacity:.6" : ""}"><h3>${esc(L.textoDia(f, visita, { idioma: idiomaActual(), mayuscula: true, diaNormal: dia() }))}
-      <span class="esp"></span><button class="btn peq">${ico("pdf")}${esc(t("Hojitas de esta semana"))}</button></h3></div>`);
+    const faltan = delaSemana.filter((a) => !hojitaHecha(a));
+    const caja = el(`<div class="carta semana ${pasada ? "pasada" : ""}"><h3>${esc(L.textoDia(f, visita, { idioma: idiomaActual(), mayuscula: true, diaNormal: dia() }))}
+      ${!pasada ? (faltan.length ? `<span class="chip-mini">${esc(t("faltan {n}", { n: faltan.length }))}</span>` : `<span class="chip-ok">${ico("check")}${esc(t("Mandadas"))}</span>`) : ""}
+      <span class="esp"></span><button class="btn peq">${ico("pdf")}<span>${esc(t("PDF de la semana"))}</span></button></h3></div>`);
     $("h3 button", caja).onclick = () => hojitasSemana(delaSemana, idioma, f);
-    for (const a of delaSemana) {
-      const fila = el(`<div class="asig"><div class="n">${a.parte}</div>
-        <div><div><b>${esc(a.estudiante)}</b>${a.ayudante ? ` <span class="suave">${esc(t("con"))} ${esc(a.ayudante)}</span>` : ""}</div>
-          <div class="sala">${esc(a.intervencion)} · ${esc(a.sala === "P" ? t("Sala principal") : t("Sala auxiliar"))}</div></div>
-        <div class="acciones"><a class="btn peq" target="_blank" rel="noopener" title="${esc(t("Recordatorio por WhatsApp"))}">${ico("whatsapp")}<span>${esc(t("Recordar"))}</span></a>
-          <button class="btn peq" data-a="cambiar" title="${esc(t("Si no puede, pon a otro hermano o hermana"))}">${ico("persona")}<span>${esc(t("Cambiar"))}</span></button>
-          <button class="btn peq acento" data-a="hojita" title="${esc(t("Ver y copiar su hojita con el mensaje"))}">${ico("hojitas")}<span>${esc(t("Hojita"))}</span></button></div></div>`);
-      $("a", fila).href = enlaceWhatsapp(a.estudiante, mensajeSemanal(a, idioma));
-      $("[data-a=hojita]", fila).onclick = () => mandarHojita(a, delaSemana, idioma);
-      $("[data-a=cambiar]", fila).onclick = () => cambiarPersona(p, a);
-      caja.appendChild(fila);
-    }
-    zona.appendChild(caja);
+    const fila = (a) => {
+      const hecha = hojitaHecha(a);
+      const r = el(`<div class="asig ${hecha ? "hecha" : ""}">
+        <button class="check-hoj" title="${esc(hecha ? t("Mandada. Toca para quitar la marca") : t("Marcar como mandada"))}">${ico("check")}</button>
+        <div class="esp"><div><b>${esc(a.estudiante)}</b>${a.ayudante ? ` <span class="suave">${esc(t("con"))} ${esc(a.ayudante)}</span>` : ""}</div>
+          <div class="sala">${a.parte}. ${esc(a.intervencion)} · ${esc(a.sala === "P" ? t("Sala principal") : t("Sala auxiliar"))}</div></div>
+        <div class="acciones"><button class="btn peq icono" data-a="cambiar" title="${esc(t("Si no puede, pon a otro hermano o hermana"))}">${ico("persona")}</button>
+          <button class="btn peq ${hecha ? "" : "acento"}" data-a="hojita">${ico("hojitas")}<span>${esc(t("Hojita"))}</span></button></div></div>`);
+      $(".check-hoj", r).onclick = () => { marcarHojita(a, !hecha); refrescar(); };
+      $("[data-a=hojita]", r).onclick = () => mandarHojita(a, delaSemana, idioma);
+      $("[data-a=cambiar]", r).onclick = () => cambiarPersona(p, a);
+      return r;
+    };
+    for (const a of faltan) caja.appendChild(fila(a));
+    const hechasS = delaSemana.filter((a) => hojitaHecha(a));
+    if (hechasS.length && !pasada && faltan.length) {
+      const det = el(`<details class="hoj-hechas"><summary>${esc(t("Ya mandadas ({n})", { n: hechasS.length }))}</summary></details>`);
+      for (const a of hechasS) det.appendChild(fila(a));
+      caja.appendChild(det);
+    } else for (const a of hechasS) caja.appendChild(fila(a));
+    if (pasada) { pasadas.appendChild(caja); nPasadas++; }
+    else zona.appendChild(caja);
   }
   cont.appendChild(zona);
+  if (nPasadas) { $("summary", pasadas).textContent = t("Semanas que ya pasaron ({n})", { n: nPasadas }); cont.appendChild(pasadas); }
 }
 
 async function pdfDeHoja(hoja, idioma) {
@@ -177,9 +225,8 @@ export function verPdf(bytes, nombre, titulo, extra = []) {
   const movil = esMovil();
   const pie = [
     ...extra,
-    { texto: t("Imprimir"), icono: "imprimir", clase: movil ? "" : "acento", accion: () => imprimirPdf(bytes) },
-    { texto: t("Descargar"), icono: "descargar", accion: () => descargar(bytes, nombre) },
-    { texto: t("Compartir"), icono: "compartir", clase: movil ? "acento" : "", accion: () => compartir(bytes, nombre) },
+    { texto: movil ? t("Compartir") : t("Descargar"), icono: movil ? "compartir" : "descargar", accion: () => (movil ? compartir(bytes, nombre) : descargar(bytes, nombre)) },
+    { texto: t("Imprimir"), icono: "imprimir", clase: "acento", accion: () => imprimirPdf(bytes) },
   ];
   dialogo({ titulo, cuerpo, ancho: true, pie });
   setTimeout(async () => {
@@ -263,6 +310,9 @@ async function mandarHojita(a, delaSemana, idioma) {
       <p class="suave peq" style="margin:10px 0 0">${esc(t("En WhatsApp: abre su chat (el mensaje ya sale escrito) y pega la hojita con Ctrl+V o «Pegar»; el mensaje queda como texto de la foto."))}</p></div>`);
     $("img", vista).src = URL.createObjectURL(blob);
     const ta = $("textarea", vista);
+    let marcada = hojitaHecha(a);
+    const marcar = () => { if (!marcada) { marcada = true; marcarHojita(a, true); cambiado = true; } };
+    let cambiado = false;
     ta.value = mensajeMensual(a, idioma);
     const wa = $("[data-a=wa]", vista);
     const ponerEnlace = () => { wa.href = enlaceWhatsapp(a.estudiante, ta.value); };
@@ -270,16 +320,17 @@ async function mandarHojita(a, delaSemana, idioma) {
     ta.oninput = ponerEnlace;
     $("[data-a=copiar]", vista).onclick = async () => {
       const r = await copiarImagenYTexto(blob, ta.value, dataUrl);
+      marcar();
       toast(r === "todo" ? t("Copiadas la hojita y el mensaje. Pégalo en su chat.") : r === "imagen" ? t("Copiada la hojita (el mensaje cópialo aparte).") : r === "texto" ? t("Este navegador solo deja copiar el mensaje.") : t("No se ha podido copiar."));
     };
     $("[data-a=texto]", vista).onclick = async () => {
       try { await navigator.clipboard.writeText(ta.value); toast(t("Mensaje copiado.")); } catch { ta.select(); document.execCommand("copy"); toast(t("Mensaje copiado.")); }
     };
     // al abrir el chat, se copia la hojita para pegarla directamente
-    wa.addEventListener("click", () => { copiarImagenYTexto(blob, ta.value, dataUrl); });
-    dialogo({ titulo: a.estudiante, cuerpo: vista, pie: [
-      { texto: t("Descargar"), icono: "descargar", accion: () => descargar(blob, nombre, "image/png") },
-      { texto: t("Compartir"), icono: "compartir", accion: () => compartir(blob, nombre, "image/png", ta.value) },
+    wa.addEventListener("click", () => { copiarImagenYTexto(blob, ta.value, dataUrl); marcar(); });
+    dialogo({ titulo: a.estudiante, cuerpo: vista, alCerrar: () => { if (cambiado) refrescar(); }, pie: [
+      { texto: t("Compartir"), icono: "compartir", accion: () => { compartir(blob, nombre, "image/png", ta.value); marcar(); } },
+      { texto: marcada ? t("Ya mandada") : t("Marcar como mandada"), icono: "check", clase: "acento", accion: (d) => { marcar(); d.cerrar(); toast(t("Hojita marcada como mandada.")); } },
     ] });
   } finally { fin(); }
 }
