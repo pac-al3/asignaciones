@@ -5,6 +5,7 @@ import * as L from "./logica.js";
 import * as S from "./store.js";
 import * as PDF from "./pdfs.js";
 import { t, idiomaActual } from "./i18n.js";
+import { pantallaInicio } from "./ui.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, menuOpciones, esMovil, elegirArchivo, cargando, mensaje } from "./ui.js";
 import { refrescar } from "./app.js";
 import { verPdf } from "./hojitas.js";
@@ -141,13 +142,10 @@ const nombreDos = (lista) => lista.map(([, m]) => L.may(L.mesTxt(m, idiomaActual
 /** Pantalla de inicio de Servicios (cuando no hay nada): un botón para empezar con los dos meses que tocan. */
 function inicioServicios(cont) {
   const dos = mesesQueTocan();
-  const c = el(`<div class="carta serv-inicio"><div class="si-ico">${ico("servicios")}</div>
-    <h2>${esc(t("Empieza los servicios"))}</h2>
-    <p class="suave">${esc(t("Prepara los dos meses que tocan. Luego pulsa «Rellenar» y la app reparte a todos sin chocar con la reunión; lo que quieras cambiar, lo tocas."))}</p>
-    <button class="btn acento grande">${ico("mas1")}<span>${esc(t("Preparar {m}", { m: nombreDos(dos) }))}</span></button>
-    <ol class="si-pasos"><li>${esc(t("Elige los meses"))}</li><li>${esc(t("Rellenar"))}</li><li>${esc(t("Revisa y cambia lo que quieras"))}</li><li>${esc(t("PDF para imprimir"))}</li></ol></div>`);
-  $("button", c).onclick = () => anadirMeses(dos);
-  cont.appendChild(c);
+  cont.appendChild(pantallaInicio({ icono: "servicios", color: "#b5651d", titulo: t("Prepara los servicios"),
+    texto: t("Se preparan el mes que toca y el siguiente. Pulsa «Rellenar» y la app reparte a todos sin chocar con la reunión; lo que quieras cambiar, lo tocas."),
+    boton: t("Preparar"), fn: () => anadirMeses(dos),
+    pasos: [t("Preparar"), t("Rellenar"), t("Revisa y cambia lo que quieras"), t("PDF para imprimir")] }));
 }
 function elegirMes() {
   const meses = mesesPosibles();

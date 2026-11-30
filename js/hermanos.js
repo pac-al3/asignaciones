@@ -478,14 +478,14 @@ async function pasarHermanos() {
   if (v === "archivo") {
     const datos = JSON.stringify({ app: "Asignaciones", tipo: "hermanos", fecha: hoy, hermanos: S.datos.hermanos }, null, 1);
     const nombre = `Hermanos ${S.datos.cfg.congregacion || ""} ${hoy}.json`.replace(/\s+/g, " ");
-    if (esMovil()) await compartir(datos, nombre, "application/json", t("Hermanos de Asignaciones"));
+    if (esMovil()) await compartir(datos, nombre, "application/json", t("Hermanos de Atril"));
     else descargar(datos, nombre, "application/json");
     toast(t("Lleva nombres y teléfonos: pásalo solo por privado."));
   } else if (v === "abrir") {
     const f = await elegirArchivo("application/json,.json");
     if (!f) return;
     let obj;
-    try { obj = JSON.parse(await f.text()); } catch { toast(t("Ese archivo no es de Asignaciones.")); return; }
+    try { obj = JSON.parse(await f.text()); } catch { toast(t("Ese archivo no es de Atril.")); return; }
     const lista = (obj && obj.hermanos && obj.hermanos.lista) || [];
     if (!lista.length) { toast(t("Ese archivo no trae hermanos.")); return; }
     let nuevos = 0, actualizados = 0;

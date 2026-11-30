@@ -3,6 +3,7 @@ import * as L from "./logica.js";
 import * as S from "./store.js";
 import * as PDF from "./pdfs.js";
 import { t, idiomaActual } from "./i18n.js";
+import { pantallaInicio } from "./ui.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, elegirArchivo, leerBytes, descargar,
   compartir, cargando, esMovil, b64, imprimirPdf } from "./ui.js";
 import { refrescar } from "./app.js";
@@ -34,23 +35,20 @@ const etiquetaMes = (a, m) => `${L.may(L.mesTxt(m, idiomaActual()))} ${a}`;
 const idiomaProg = (p) => p.idioma || "es";
 
 // ---------------------------------------------------------------- página
+function barraVacia() {
+  const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Reunión"))}</h1></div><div class="esp"></div>
+    <button class="btn" data-a="deshacer" ${S.puedeDeshacer() ? "" : "disabled"}>${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button></div>`);
+  $("[data-a=deshacer]", b).onclick = deshacer;
+  return b;
+}
 export function paginaReunion(cont) {
   const p = progActual();
   if (!p) {
-    cont.appendChild(el(`<div class="carta vacio">
-      <h2>${esc(t("Aún no hay ningún programa"))}</h2>
-      <p>${esc(t("Empieza con la Guía de actividades del mes: la app pone todas las partes y tú solo eliges quién las hace."))}</p>
-      <div class="fila-botones">
-        <button class="btn acento" data-a="jw">${ico("descargar")}${esc(t("Buscar la Guía en jw.org"))}</button>
-        <button class="btn" data-a="pdf">${ico("pdf")}${esc(t("Tengo el PDF de la Guía"))}</button>
-        <button class="btn" data-a="hecho">${ico("hecho")}${esc(t("Añadir programa ya hecho"))}</button>
-        <button class="btn enlace" data-a="vacio">${esc(t("Mes vacío"))}</button>
-      </div>
-      <p class="suave peq" style="margin-top:12px">${esc(t("«Añadir programa ya hecho»: el PDF del mes con los nombres puestos. Se meten todas las partes y los nombres."))}</p></div>`));
-    $("[data-a=hecho]", cont).onclick = programaHecho;
-    $("[data-a=jw]", cont).onclick = buscarEnJw;
-    $("[data-a=pdf]", cont).onclick = importarPdf;
-    $("[data-a=vacio]", cont).onclick = mesVacio;
+    cont.appendChild(barraVacia());
+    cont.appendChild(pantallaInicio({ icono: "reunion", color: "#2c5aa0", titulo: t("Prepara la reunión"),
+      texto: t("Añade la Guía de actividades (o el programa ya hecho). La app pone todas las partes y tú eliges quién las hace, o pulsas «Rellenar»."),
+      boton: t("Preparar"), fn: menuImportar,
+      pasos: [t("Añade la Guía"), t("Rellenar"), t("Revisa y cambia lo que quieras"), t("PDF del programa")] }));
     return;
   }
   const s = p.semanas[estado.i];
@@ -60,7 +58,7 @@ export function paginaReunion(cont) {
     <div class="titulo-pag"><h1>${esc(t("Reunión"))}</h1></div>
     <select class="mes" style="width:auto;min-width:150px" aria-label="${esc(t("Mes"))}"></select>
     <div class="esp"></div>
-    ${estado.deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
+    <button class="btn" data-a="deshacer" ${S.puedeDeshacer() ? "" : "disabled"} title="${esc(t("Vuelve atrás el último cambio"))}">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>
     <button class="btn" data-a="importar">${ico("subir")}<span>${esc(t("Añadir programa"))}</span></button>
     <button class="btn" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar"))}</span></button>
     <button class="btn acento" data-a="pdf">${ico("pdf")}<span>${esc(t("PDF"))}</span></button>
@@ -208,9 +206,7 @@ function formulario(p, s, va) {
   const campo = (etq, nodo) => { const c = el(`<label class="campo"><span>${esc(etq)}</span></label>`); c.appendChild(nodo); return c; };
   arriba.appendChild(campo(t("Lectura semanal"), entrada(s, "lectura_semanal")));
   arriba.appendChild(campo(t("Presidente"), elegir(p, s, s, "presidente", "presidente", "")));
-  arriba.appendChild(campo(t("Oración inicial"), elegir(p, s, s, "oracion_inicial", "oracion", "")));
   arriba.appendChild(campo(t("Consejero de la sala auxiliar"), elegir(p, s, s, "consejero", "consejero", "")));
-  arriba.appendChild(campo(t("Oración final"), elegir(p, s, s, "oracion_final", "oracion", "")));
   const can = el(`<div style="display:flex;gap:8px"></div>`);
   ["inicio", "mitad", "final"].forEach((n, k) => {
     const i = el(`<input type="text" inputmode="numeric" value="${esc(s.canciones[k] || "")}" placeholder="${esc(t(n))}" aria-label="${esc(t(n))}">`);
@@ -597,7 +593,7 @@ async function limpiarMes(p) {
   if (!(await confirmar(t("Limpiar mes"), t("¿Quitar todos los nombres de {m}?\nLas partes se quedan; solo se vacían los nombres. Puedes deshacerlo justo después.", { m: mes }), { si: t("Limpiar") }))) return;
   estado.deshacer = JSON.parse(JSON.stringify(p));
   for (const s of p.semanas) {
-    for (const [dic, k] of L.huecos(s, true)) dic[k] = "";
+    for (const [dic, k, rol] of L.huecos(s, true)) if (rol !== "oracion") dic[k] = "";
     s.estudio.conductor = ""; s.estudio.lector = "";
     for (const part of [...s.tesoros, ...s.maestros, ...s.vida]) { part.p = ""; part.p2 = ""; part.a = ""; part.a2 = ""; }
   }
@@ -606,8 +602,7 @@ async function limpiarMes(p) {
   toast(t("He quitado los nombres de {m}.", { m: mes }), { accion: { texto: t("Deshacer"), fn: deshacer } });
 }
 function deshacer() {
-  if (!estado.deshacer) return;
-  S.guardarPrograma(estado.deshacer);
+  if (!S.deshacer()) return;
   estado.deshacer = null;
   refrescar();
   toast(t("Hecho: está como antes."));
@@ -644,7 +639,7 @@ function rellenar(p) {
     const hechos = L.rellenar(p, indices, S.datos.hermanos, L.usoPorPersona(progs, hist), { conAux,
       servicios: S.datos.servicios, roles: L.rolesPorPersona(progs, hist), detalle: L.detallePorPersona(progs, hist) });
     S.guardarPrograma(p);
-    const vacios = indices.reduce((n, i) => n + L.huecos(p.semanas[i], conAux).filter(([dic, k]) => !(dic[k] || "").trim()).length, 0);
+    const vacios = indices.reduce((n, i) => n + L.huecos(p.semanas[i], conAux).filter(([dic, k, rol]) => rol !== "oracion" && !(dic[k] || "").trim()).length, 0);
     refrescar();
     if (!S.datos.hermanos.lista.length) {
       mensaje(t("Rellenar automáticamente"), t("Primero añade a los hermanos en «Hermanos» y marca qué puede hacer cada uno."));

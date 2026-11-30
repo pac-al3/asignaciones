@@ -3,6 +3,7 @@ import * as L from "./logica.js";
 import * as S from "./store.js";
 import * as PDF from "./pdfs.js";
 import { t, idiomaActual } from "./i18n.js";
+import { pantallaInicio } from "./ui.js";
 import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esMovil, menuOpciones } from "./ui.js";
 import { elegirPersona } from "./reunion.js";
 import { refrescar } from "./app.js";
@@ -98,6 +99,15 @@ export function marcarHojita(a, si = true) {
   S.guardar("cfg");
 }
 
+function barraDeshacer(titulo) {
+  const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(titulo)}</h1></div><div class="esp"></div>
+    <button class="btn" data-a="deshacer" ${S.puedeDeshacer() ? "" : "disabled"}>${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button></div>`);
+  $("[data-a=deshacer]", b).onclick = deshacerHojitas;
+  return b;
+}
+function deshacerHojitas() {
+  if (S.deshacer()) { refrescar(); toast(t("Hecho: está como antes.")); }
+}
 function segmento(cont, sub) {
   const seg = el(`<div class="segmento seg-hojitas"><button data-s="" class="${sub ? "" : "activa"}">${ico("hojitas")}<span>${esc(t("Hojitas"))}</span></button>
     <button data-s="sustituciones" class="${sub === "sustituciones" ? "activa" : ""}">${ico("persona")}<span>${esc(t("Sustituciones"))}</span></button></div>`);
@@ -107,26 +117,26 @@ function segmento(cont, sub) {
 
 export function paginaHojitas(cont, sub = "") {
   if (sub === "sustituciones") {
-    cont.appendChild(el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Sustituciones"))}</h1></div></div>`));
+    cont.appendChild(barraDeshacer(t("Sustituciones")));
     segmento(cont, sub);
     import("./sustituciones.js").then((M) => M.paginaSustituciones(cont));
     return;
   }
   const p = mesElegido();
   if (!p) {
-    const vacio = el(`<div class="carta vacio"><h2>${esc(t("Primero prepara el programa"))}</h2>
-      <p>${esc(t("Las hojitas salen de las partes de estudiantes que pongas en «Reunión»."))}</p>
-      <p>${esc(t("¿Ya tienes el PDF del mes con los nombres puestos? Añádelo y saca las hojitas directamente."))}</p>
-      <div class="fila-botones"><button class="btn acento" data-a="hecho">${ico("hecho")}<span>${esc(t("Añadir programa ya hecho"))}</span></button>
-      <a class="btn" href="#reunion">${esc(t("Ir a Reunión"))}</a></div></div>`);
-    $("[data-a=hecho]", vacio).onclick = anadirHecho;
-    cont.appendChild(vacio);
+    cont.appendChild(barraDeshacer(t("Hojitas")));
+    segmento(cont, "");
+    cont.appendChild(pantallaInicio({ icono: "hojitas", color: "#2c7a4b", titulo: t("Prepara las hojitas"),
+      texto: t("Añade el PDF del programa con los nombres puestos y salen las hojitas de cada uno, listas para mandar."),
+      boton: t("Preparar"), fn: anadirHecho,
+      pasos: [t("Añade el programa"), t("Manda cada hojita"), t("Márcala con ✓"), t("Recordatorios")] }));
     return;
   }
   const idioma = p.idioma || "es";
   const asigs = L.aAsignaciones(p, idioma);
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Hojitas"))}</h1></div>
     <select style="width:auto;min-width:150px"></select><div class="esp"></div>
+    <button class="btn" data-a="deshacer" ${S.puedeDeshacer() ? "" : "disabled"}>${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>
     <button class="btn" data-a="recordar">${ico("whatsapp")}<span>${esc(t("Recordatorios"))}</span></button>
     <button class="btn" data-a="hecho" title="${esc(t("El PDF del mes con los nombres puestos"))}">${ico("subir")}<span>${esc(t("Añadir programa"))}</span></button>
     <button class="btn acento" data-a="todas" ${asigs.length ? "" : "disabled"}>${ico("pdf")}<span>${esc(t("Todas (PDF)"))}</span></button></div>`);
@@ -136,6 +146,7 @@ export function paginaHojitas(cont, sub = "") {
   $("[data-a=todas]", barra).onclick = () => todasLasHojitas(p, asigs, idioma);
   $("[data-a=hecho]", barra).onclick = anadirHecho;
   $("[data-a=recordar]", barra).onclick = () => abrirRecordatorios();
+  $("[data-a=deshacer]", barra).onclick = deshacerHojitas;
   cont.appendChild(barra);
   segmento(cont, "");
 

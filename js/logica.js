@@ -1026,6 +1026,7 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
     ponerOraciones(s, serv);
     const enSemana = new Set(nombresSemana(s).map(clave));
     for (const [dic, k, rol, sala, comp] of huecos(s, conAux)) {
+      if (rol === "oracion") continue;                       // las oraciones se ponen en Servicios
       if ((dic[k] || "").trim()) continue;
       const g = GRUPO_ROL[rol];
       let sexo = null;

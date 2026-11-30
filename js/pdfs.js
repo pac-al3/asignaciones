@@ -146,7 +146,7 @@ export async function prepararDoc(titulo) {
   };
   F.T = F.B;
   doc.setTitle(titulo);
-  doc.setCreator("Asignaciones");
+  doc.setCreator("Atril");
   return { lib, doc, F };
 }
 

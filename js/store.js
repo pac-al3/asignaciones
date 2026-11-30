@@ -30,6 +30,7 @@ export function cargar() {
   datos.hermanos.correcciones ||= {};
   datos.hermanos.dudosos ||= [];
   for (const p of Object.values(datos.programas)) p.semanas.forEach(L.completarSemana);
+  ultimo = foto();
   // que el navegador no borre los datos si el móvil va justo de espacio
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
@@ -53,7 +54,42 @@ export function salirEjemplo() {
   respaldo = null;
   pendientes.clear();
 }
+// ---------------------------------------------------------------- deshacer (lo último que se cambió: programa, servicios, marcas)
+const CFG_DESHACER = ["hojitas_hechas", "recordados", "sustituciones", "eventos", "serv_lista", "limpieza"];
+const foto = () => JSON.stringify({ programas: datos.programas, servicios: datos.servicios,
+  cfg: Object.fromEntries(CFG_DESHACER.map((k) => [k, datos.cfg[k]])) });
+let ultimo = null;
+const pila = [];
+let revisando = false;
+function anotarCambio() {
+  if (revisando || respaldo) return;
+  revisando = true;
+  setTimeout(() => {
+    revisando = false;
+    const f = foto();
+    if (ultimo !== null && f !== ultimo) { pila.push(ultimo); if (pila.length > 20) pila.shift(); }
+    ultimo = f;
+  }, 0);
+}
+export function puedeDeshacer() {
+  if (respaldo || ultimo === null) return false;
+  return pila.length > 0 || foto() !== ultimo;
+}
+export function deshacer() {
+  if (!puedeDeshacer()) return false;
+  const actual = foto();
+  const volver = actual !== ultimo ? ultimo : pila.pop();
+  const o = JSON.parse(volver);
+  datos.programas = o.programas;
+  datos.servicios = o.servicios;
+  for (const k of CFG_DESHACER) { if (o.cfg[k] === undefined) delete datos.cfg[k]; else datos.cfg[k] = o.cfg[k]; }
+  ultimo = volver;
+  for (const k of ["programas", "servicios", "cfg"]) pendientes.add(k);
+  guardarYa();
+  return true;
+}
 export function guardar(...claves) {
+  anotarCambio();
   if (respaldo) { if (claves.includes("cfg")) { pendientes.add("cfg"); clearTimeout(temporizador); temporizador = setTimeout(guardarYa, 250); } return; }
   for (const k of claves.length ? claves : CLAVES) pendientes.add(k);
   clearTimeout(temporizador);

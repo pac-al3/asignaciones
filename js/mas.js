@@ -32,7 +32,7 @@ export function paginaMas(cont, sub) {
   g2.appendChild(opcion("movil", "#2c5aa0", t("Descargar la app"), t("Windows (.exe), iPhone, iPad, Mac y Android."), instalar));
   menu.appendChild(g2);
   const g3 = el(`<div class="carta"></div>`);
-  g3.appendChild(opcion("libro", "#2c5aa0", t("Tutorial"), t("Cómo funciona la app, paso a paso."), () => Tutorial.mostrar(Tutorial.GUIA.filter((p) => veo(p.pagina)))));
+  g3.appendChild(opcion("libro", "#2c5aa0", t("Tutorial"), t("Elige qué quieres saber y te lo enseño."), () => Tutorial.porTemas(Tutorial.GUIA.filter((p) => veo(p.pagina.split("/")[0])))));
   g3.appendChild(opcion("error", "#a86b00", t("Avisar de un error o sugerencia"), t("Me llega a mí y, cuando esté arreglado, la app se actualiza sola."), () => abrirFeedback(false)));
   g3.appendChild(opcion("info", "#6b6a66", t("Acerca de"), t("Versión {v}", { v: VERSION }), acerca));
   menu.appendChild(g3);
@@ -123,7 +123,7 @@ function copiaSeguridad() {
   $("[data-a=guardar]", cuerpo).onclick = async () => {
     const txt = JSON.stringify(S.copia());
     const hoy = L.hoyIso();
-    await compartir(new Blob([txt], { type: "application/json" }), `Asignaciones copia ${hoy}.json`, "application/json");
+    await compartir(new Blob([txt], { type: "application/json" }), `Atril copia ${hoy}.json`, "application/json");
     S.datos.cfg.ultima_copia = new Date().toISOString();
     S.guardar("cfg");
     toast(t("Copia guardada."));
@@ -135,7 +135,7 @@ function copiaSeguridad() {
     try {
       obj = JSON.parse(await f.text());
     } catch {
-      mensaje(t("Copia de seguridad"), t("Ese archivo no es una copia de Asignaciones."));
+      mensaje(t("Copia de seguridad"), t("Ese archivo no es una copia de Atril."));
       return;
     }
     if (obj && obj.app === "Asignaciones" && obj.servicios && !obj.hermanos && !obj.programas) {
@@ -161,7 +161,7 @@ function copiaSeguridad() {
     try {
       S.restaurar(obj);
     } catch (e) {
-      mensaje(t("Copia de seguridad"), t("Ese archivo no es una copia de Asignaciones."));
+      mensaje(t("Copia de seguridad"), t("Ese archivo no es una copia de Atril."));
       return;
     }
     d.cerrar();
@@ -202,7 +202,7 @@ export function instalar() {
       }
     } else if (actual === "iphone") {
       zona.appendChild(el(`<div>${pasos([t("Abre esta página en Safari."), t("Pulsa el botón Compartir (el cuadrado con la flecha hacia arriba)."),
-        t("Baja y elige «Añadir a pantalla de inicio»."), t("Pulsa «Añadir»: sale el icono de Asignaciones como una app más.")])}
+        t("Baja y elige «Añadir a pantalla de inicio»."), t("Pulsa «Añadir»: sale el icono de Atril como una app más.")])}
         ${nota(t("Ya instalada, se abre como una app y las actualizaciones llegan solas."))}</div>`));
     } else if (actual === "mac") {
       zona.appendChild(el(`<div>${pasos([t("Abre esta página en Safari."), t("En el menú Archivo, elige «Añadir al Dock»."),
@@ -226,5 +226,5 @@ export function instalar() {
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__instalar = e; });
 
 function acerca() {
-  mensaje(t("Acerca de"), t("Asignaciones {v}\nPara preparar la reunión Vida y Ministerio Cristianos: programa, hojitas y recordatorios.\nLos datos se guardan solo en este dispositivo.", { v: VERSION }));
+  mensaje(t("Acerca de"), t("Atril {v}\nPara preparar la reunión Vida y Ministerio Cristianos: programa, hojitas y recordatorios.\nLos datos se guardan solo en este dispositivo.", { v: VERSION }));
 }

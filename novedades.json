@@ -203,6 +203,24 @@
     "Serveis: pantalla d'inici per a començar amb els dos mesos que toquen, botó visible per a afegir els dos següents i menys opcions en «⋯».",
     "PDF: «Imprimir» funciona també en el mòbil."
    ]
+  },
+  "1.0.27": {
+   "es": [
+    "Nuevo nombre: Atril.",
+    "Reunión, Hojitas y Servicios tienen una pantalla de inicio con un botón «Preparar» cuando aún no hay nada.",
+    "«Deshacer» siempre a la vista en Reunión y Hojitas: vuelve atrás el último cambio.",
+    "En Reunión ya no salen la oración inicial y la final (se ponen en Servicios).",
+    "Diseño más sobrio y limpio.",
+    "Tutorial por temas: eliges qué quieres saber (la reunión, las hojitas, si alguien no puede, los servicios…)."
+   ],
+   "va": [
+    "Nou nom: Atril.",
+    "Reunió, Fulletes i Serveis tenen una pantalla d'inici amb un botó «Preparar» quan encara no hi ha res.",
+    "«Desfer» sempre a la vista en Reunió i Fulletes: torna arrere l'últim canvi.",
+    "En Reunió ja no ixen l'oració inicial i la final (es posen en Serveis).",
+    "Disseny més sobri i net.",
+    "Tutorial per temes: tries què vols saber (la reunió, les fulletes, si algú no pot, els serveis…)."
+   ]
   }
  }
 }

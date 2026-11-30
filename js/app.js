@@ -216,7 +216,7 @@ export function abrirFeedback(porError = false) {
   const informe = () => {
     const texto = $("textarea", cuerpo).value.trim();
     const conDetalles = $("input", cuerpo).checked;
-    let r = `[Asignaciones web ${VERSION}] ${tipo === "error" ? "ERROR" : "SUGERENCIA"}\n\n${texto || "(sin descripción)"}`;
+    let r = `[Atril ${VERSION}] ${tipo === "error" ? "ERROR" : "SUGERENCIA"}\n\n${texto || "(sin descripción)"}`;
     if (conDetalles) {
       r += `\n\n--- Detalles ---\nPantalla: ${location.hash || "#reunion"}\nIdioma: ${S.datos.cfg.idioma}\n` +
         `Navegador: ${navigator.userAgent}\nPantalla: ${screen.width}x${screen.height}\n` +
@@ -233,7 +233,7 @@ export function abrirFeedback(porError = false) {
   } }];
   if (CONTACTO.correo) {
     pie.unshift({ texto: t("Correo"), icono: "correo", accion: (d) => {
-      location.href = `mailto:${CONTACTO.correo}?subject=${encodeURIComponent(`Asignaciones ${VERSION}: ${tipo === "error" ? "error" : "sugerencia"}`)}&body=${encodeURIComponent(informe())}`;
+      location.href = `mailto:${CONTACTO.correo}?subject=${encodeURIComponent(`Atril ${VERSION}: ${tipo === "error" ? "error" : "sugerencia"}`)}&body=${encodeURIComponent(informe())}`;
       d.cerrar();
       toast(t("¡Gracias! Lo reviso en cuanto pueda."));
     } });
@@ -266,7 +266,7 @@ function pantallaAcceso() {
     cont.innerHTML = "";
     const c = el(`<div class="carta acceso">
       <img src="iconos/icono-192.png" alt="" width="64" height="64">
-      <h1>Asignaciones</h1>
+      <h1>Atril</h1>
       <p class="suave">${esc(t("Esta app es privada. Escribe el código de acceso que te han dado."))}</p>
       <form><input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t("Código de acceso"))}">
       <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>
@@ -303,7 +303,7 @@ registrarSW();
   if (!S.datos.cfg.perfil && !S.enEjemplo()) { await elegirPerfil({ primeraVez: true }); pintar(); }
   const tuto = Tutorial.pendiente();
   if (tuto) {
-    const pasos = tuto.pasos.filter((p) => veo(p.pagina));
+    const pasos = tuto.pasos.filter((p) => veo(p.pagina.split("/")[0]));
     if (pasos.length) await Tutorial.mostrar(pasos, { novedades: !tuto.nuevo });
   }
 })();

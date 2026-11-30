@@ -4,7 +4,7 @@
 // solo se le enseñan los pasos nuevos. Al añadir algo a la app, se añade aquí su paso.
 import * as S from "./store.js";
 import { t, idiomaActual } from "./i18n.js";
-import { el, esc, ico, $, $$, esMovil } from "./ui.js";
+import { el, esc, ico, $, $$, esMovil, dialogo } from "./ui.js";
 
 // ---------------------------------------------------------------- abrir y cerrar cosas durante el recorrido
 const pulsar = (sel) => () => { const e = [...document.querySelectorAll(sel)].find((x) => x.getBoundingClientRect().width > 0); if (e) e.click(); };
@@ -41,7 +41,7 @@ export const GUIA = [
     titulo: "Qué puede hacer cada uno", texto: "En «Responsabilidades» ves una tabla con todas las partes. Toca una casilla para marcarla o quitarla." },
   { desde: "1.0.0", pagina: "reunion", sel: ["#pestanas [data-pag=reunion]", "#nav [data-pag=reunion]"],
     titulo: "Reunión", texto: "Aquí preparas el programa de cada mes." },
-  { desde: "1.0.0", pagina: "reunion", sel: ["[data-a=importar]", ".vacio [data-a=pdf]"],
+  { desde: "1.0.0", pagina: "reunion", sel: ["[data-a=importar]", ".pantalla-inicio [data-a=preparar]"],
     titulo: "Importa la Guía", texto: "Aquí empieza cada mes. Mira las opciones:" },
   { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=jw]"],
     titulo: "Buscar la Guía en jw.org", texto: "Ves los números publicados en jw.org y eliges el del mes." },
@@ -82,11 +82,15 @@ export const GUIA = [
     titulo: "Ya mandada", texto: "Marca con ✓ las hojitas que ya has mandado: las que faltan quedan arriba." },
   { desde: "1.0.26", pagina: "hojitas", sel: [".seg-hojitas [data-s=sustituciones]"],
     titulo: "Sustituciones", texto: "Sustituciones: mira quién tiene parte en cada reunión. Si alguien no puede, toca «No puede» y elige a otro o deja que lo elija la app." },
+  { desde: "1.0.27", pagina: "hojitas/sustituciones", sel: [".sus-dias"],
+    titulo: "Elige el día", texto: "Arriba están las próximas reuniones. Toca una y ves a todos los que tienen algo ese día." },
+  { desde: "1.0.27", pagina: "hojitas/sustituciones", sel: [".sus-fila .no-puede"],
+    titulo: "«No puede»", texto: "Si alguien no puede, toca aquí. Te digo quién está libre y lleva más tiempo sin parte, o lo elijo yo. Abajo quedan apuntados los cambios para que avises." },
   { desde: "1.0.19", pagina: "hojitas", sel: [".asig [data-a=cambiar]"],
     titulo: "Si alguien no puede", texto: "Con «Cambiar» pones a otro hermano o hermana. Arriba salen los que llevan más tiempo sin parte." },
   { desde: "1.0.9", pagina: "hojitas", sel: [".barra [data-a=recordar]"],
     titulo: "Recordatorios por WhatsApp", texto: "Todos los de la semana que viene con su mensaje ya escrito: tocas «Enviar» en cada uno y queda marcado. El día que elijas, la app te avisa si faltan." },
-  { desde: "1.0.8", pagina: "hojitas", sel: [".barra [data-a=hecho]", ".vacio [data-a=hecho]"],
+  { desde: "1.0.8", pagina: "hojitas", sel: [".barra [data-a=hecho]", ".pantalla-inicio [data-a=preparar]"],
     titulo: "Añadir programa ya hecho", texto: "También desde aquí: elige uno o varios PDF del programa con los nombres y salen sus hojitas." },
   { desde: "1.0.0", pagina: "hojitas", sel: ["[data-a=todas]"],
     titulo: "Todas las hojitas", texto: "Un PDF con todas las hojitas del mes, listo para imprimir." },
@@ -243,7 +247,7 @@ function recorrido(pasos, { novedades = false } = {}) {
       i = n;
       if (i >= pasos.length) return fin(true);
       anterior = p;
-      if (!location.hash.startsWith("#" + p.pagina)) {
+      if ((location.hash || "#inicio") !== "#" + p.pagina) {
         cerrarVentanas();
         location.hash = "#" + p.pagina;
         await esperar(150);
@@ -312,19 +316,65 @@ async function conEjemplo(fn) {
     (await import("./app.js")).refrescar();
   }
 }
+// ---------------------------------------------------------------- por temas: «¿qué quieres saber?»
+export const TEMAS = [
+  { id: "inicio", titulo: "Lo primero", texto: "La pantalla de Inicio, lo que falta por hacer y cómo se usa la app.", icono: "inicio", color: "#2b4f9e",
+    es: (p) => p.pagina === "inicio" || p.pagina === "mas" },
+  { id: "hermanos", titulo: "Hermanos", texto: "Añadir hermanos y decir qué puede hacer cada uno.", icono: "hermanos", color: "#7a4cb0",
+    es: (p) => p.pagina === "hermanos" },
+  { id: "reunion", titulo: "Preparar la reunión", texto: "Añadir la Guía, poner quién hace cada parte, rellenar solo y el PDF.", icono: "reunion", color: "#2c5aa0",
+    es: (p) => p.pagina === "reunion" },
+  { id: "hojitas", titulo: "Hojitas y recordatorios", texto: "Sacar las hojitas, mandarlas, marcarlas y recordar a cada uno.", icono: "hojitas", color: "#2c7a4b",
+    es: (p) => p.pagina === "hojitas" && !/sustituciones/.test(p.sel.join(" ")) },
+  { id: "sustituciones", titulo: "Si alguien no puede", texto: "Buscar a otro hermano o hermana para una parte.", icono: "persona", color: "#a8770f",
+    es: (p) => p.pagina === "hojitas/sustituciones" || (p.pagina === "hojitas" && /sustituciones/.test(p.sel.join(" "))) },
+  { id: "servicios", titulo: "Servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#b5651d",
+    es: (p) => p.pagina === "servicios" },
+  { id: "eventos", titulo: "Eventos especiales", texto: "Asambleas, visita del superintendente y Conmemoración.", icono: "estrella", color: "#5b3a99",
+    es: (p) => p.pagina === "eventos" },
+];
+/** Elige qué tema ver (o todo). `pasos`: los que se pueden enseñar (los de lo que ve este perfil). */
+export function elegirTema(pasos = GUIA) {
+  return new Promise((ok) => {
+    const temas = TEMAS.map((x) => ({ ...x, pasos: pasos.filter(x.es) })).filter((x) => x.pasos.length);
+    const cuerpo = el(`<div class="temas-tuto"><p class="suave" style="margin-top:0">${esc(t("Elige lo que quieras ver. Cada tema dura un minuto o dos y se hace con un ejemplo: tus datos no se tocan."))}</p></div>`);
+    let d;
+    const todo = el(`<button class="perfil-op tema-todo"><span class="ini-ico" style="--c:#2b4f9e">${ico("libro")}</span>
+      <span class="esp"><b>${esc(t("Todo, de principio a fin"))}</b><span class="suave peq">${esc(t("{n} pasos", { n: pasos.length }))}</span></span>${ico("der")}</button>`);
+    todo.onclick = () => d.cerrar(pasos);
+    cuerpo.appendChild(todo);
+    for (const x of temas) {
+      const b = el(`<button class="perfil-op"><span class="ini-ico" style="--c:${x.color}">${ico(x.icono)}</span>
+        <span class="esp"><b>${esc(t(x.titulo))}</b><span class="suave peq">${esc(t(x.texto))} · ${esc(t("{n} pasos", { n: x.pasos.length }))}</span></span>${ico("der")}</button>`);
+      b.onclick = () => d.cerrar(x.pasos);
+      cuerpo.appendChild(b);
+    }
+    d = dialogo({ titulo: t("¿Qué quieres saber?"), cuerpo, alCerrar: (v) => ok(v || null) });
+  });
+}
+/** Desde «Más › Tutorial»: se elige el tema y se enseña. */
+export async function porTemas(pasos = GUIA) {
+  const elegidos = await elegirTema(pasos);
+  if (!elegidos || !elegidos.length) return;
+  const volver = location.hash;
+  await conEjemplo(() => recorrido(elegidos));
+  location.hash = volver || "#inicio";
+}
 export async function mostrar(pasos = GUIA, { novedades = false } = {}) {
   if (novedades) {
     await conEjemplo(() => recorrido(pasos, { novedades: true }));
     marcarVisto();
     return;
   }
-  const seguir = await tarjeta({ icono: "reunion", color: "#2c5aa0", titulo: "Bienvenido a Asignaciones",
-    texto: "Prepara la reunión Vida y Ministerio Cristianos en pocos minutos: el programa, quién hace cada parte, el PDF, las hojitas y los recordatorios por WhatsApp.",
+  const seguir = await tarjeta({ icono: "reunion", color: "#2b4f9e", titulo: "Bienvenido a Atril",
+    texto: "Aquí preparas la reunión de entre semana sin papeles: el programa, quién hace cada parte, las hojitas, los recordatorios y los servicios. Te lo enseño con un ejemplo, sin tocar tus datos.",
     ajustes: true, boton: "Ver cómo funciona" });
   marcarVisto();
   if (!seguir) return;
+  const elegidos = await elegirTema(pasos);
+  if (!elegidos) return;
   const volver = location.hash;
-  const completo = await conEjemplo(() => recorrido(pasos));
+  const completo = await conEjemplo(() => recorrido(elegidos));
   if (completo) {
     await tarjeta({ icono: "hecho", color: "#2c7a4b", titulo: "¡Ya está!", saltar: false, boton: "Empezar",
       puntos: ["Tus datos se guardan solo en este dispositivo.",
@@ -332,5 +382,5 @@ export async function mostrar(pasos = GUIA, { novedades = false } = {}) {
           : "Puedes instalarla desde el icono de la barra de direcciones del navegador.",
         "Este tutorial está siempre en «Más › Tutorial»."] });
   }
-  location.hash = S.datos.hermanos.lista.length ? (volver || "#reunion") : "#hermanos";
+  location.hash = S.datos.hermanos.lista.length ? (volver || "#inicio") : "#hermanos";
 }

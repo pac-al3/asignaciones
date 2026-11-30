@@ -59,7 +59,7 @@ function porHacer(hoy) {
     const mier = L.masDias(Sem.miercolesDe(hoy), 7 * i);
     if (Sem.asamblea(mier) || L.diaFinde(mier, diaF()) < hoy) continue;
     const s = Sem.semanaDe(mier);
-    if (s) for (const [dic, k] of L.huecos(s, true)) if (!(dic[k] || "").trim()) partes++;
+    if (s) for (const [dic, k, rol] of L.huecos(s, true)) if (rol !== "oracion" && !(dic[k] || "").trim()) partes++;
     const sv = S.datos.servicios[mier] || {};
     for (const pu of L.PUESTOS_SEMANA) {
       if (pu === "atalaya" && sv.sin_atalaya) continue;
@@ -95,7 +95,7 @@ export function paginaInicio(cont) {
   const cong = cfg().congregacion ? t("Congregación {c}", { c: cfg().congregacion }) : t("Vida y Ministerio");
 
   const hero = el(`<section class="hero">
-    <div class="hero-txt"><div class="hero-saludo">${esc(saludo())} 👋</div>
+    <div class="hero-txt"><div class="hero-saludo">${esc(saludo())}</div>
       <h1>${esc(t("Próxima reunión"))}: ${esc(diaTxt(proxima))}</h1>
       <div class="hero-sub">${esc(cuandoTxt(proxima, hoy))} · ${esc(cong)}${evs.length ? ` · <b>${esc(evs.join(", "))}</b>` : ""}</div></div>
     <div class="hero-cal"><span>${esc(L.mesTxt(L.partes(proxima).m, id).slice(0, 3).toUpperCase())}</span><b>${L.partes(proxima).d}</b></div></section>`);

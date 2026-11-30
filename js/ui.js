@@ -218,3 +218,13 @@ export async function imprimirPdf(bytes) {
     setTimeout(() => f.remove(), 120000);
   } finally { fin(); }
 }
+
+/** Pantalla de inicio de una sección vacía: icono, qué es, un botón «Preparar» y los pasos. */
+export function pantallaInicio({ icono, color = "var(--acento)", titulo, texto, boton, fn, pasos = [], extra = "" }) {
+  const c = el(`<div class="carta pantalla-inicio"><div class="pi-ico" style="--c:${color}">${ico(icono)}</div>
+    <h2>${esc(titulo)}</h2><p class="suave">${esc(texto)}</p>
+    <button class="btn acento grande" data-a="preparar">${ico("mas1")}<span>${esc(boton)}</span></button>
+    ${pasos.length ? `<ol class="pi-pasos">${pasos.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}${extra}</div>`);
+  $("[data-a=preparar]", c).onclick = fn;
+  return c;
+}
