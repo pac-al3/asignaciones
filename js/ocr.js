@@ -108,6 +108,19 @@ function paraLeer(cv) {
   return c;
 }
 
+/** Borra los restos de las líneas de la tabla que quedan en el borde de una casilla recortada. */
+function limpiarBordes(cv) {
+  const x = cv.getContext("2d");
+  const { width: w, height: h } = cv;
+  const im = x.getImageData(0, 0, w, h), d = im.data;
+  const negro = (px, py) => d[(py * w + px) * 4] < 128;
+  const borrarFila = (py) => { for (let px = 0; px < w; px++) d[(py * w + px) * 4] = d[(py * w + px) * 4 + 1] = d[(py * w + px) * 4 + 2] = 255; };
+  const borrarCol = (px) => { for (let py = 0; py < h; py++) d[(py * w + px) * 4] = d[(py * w + px) * 4 + 1] = d[(py * w + px) * 4 + 2] = 255; };
+  for (let py = 0; py < h; py++) { let n = 0; for (let px = 0; px < w; px++) n += negro(px, py); if (n > w * 0.6) borrarFila(py); }
+  for (let px = 0; px < w; px++) { let n = 0; for (let py = 0; py < h; py++) n += negro(px, py); if (n > h * 0.6) borrarCol(px); }
+  x.putImageData(im, 0, 0);
+}
+
 // ---------------------------------------------------------------- qué dice cada casilla
 const COLUMNAS = [
   [/ORAC/i, "oracion"], [/ACOMOD/i, "acomodador"], [/MICRO/i, "micros"], [/V[IÍ]DEO|AUDIO|SONIDO/i, "audio"],
@@ -166,7 +179,7 @@ export function casarNombre(txt, hs) {
  * Lee la tabla. Devuelve {semanas: {miércoles: {oracion, finde:{oracion}, acomodador, micros, audio, plataforma, atalaya}},
  * asambleas: [miércoles], dudas: [texto leído sin casar], meses: [[año, mes]]}.
  */
-export async function leerTablaServicios(archivo, hs, { progreso, hoy = L.hoyIso() } = {}) {
+export async function leerTablaServicios(archivo, hs, { progreso, hoy = L.hoyIso(), diaFinde = 5, alias = {} } = {}) {
   const img = await imagenDe(archivo);
   const cv = lienzo(img, Math.min(2000, Math.max(1400, img.naturalWidth * 1.6)));
   const cajas = casillas(cv);
@@ -188,6 +201,33 @@ export async function leerTablaServicios(archivo, hs, { progreso, hoy = L.hoyIso
     c.lineasY = lin.map((l) => ({ t: l.p.sort((a, b) => a.x - b.x).map((p) => p.t).join(" ").trim(), y: l.y })).filter((l) => l.t);
     c.lineas = c.lineasY.map((l) => l.t);
     c.texto = c.lineas.join(" ");
+  }
+  // segunda lectura, casilla a casilla y más grande: así no se pierden nombres pequeños o pegados a las líneas
+  const nombresCasillas = cajas.filter((c) => c.c > 0 && !COLUMNAS.some(([re]) => re.test(c.texto)) && !/ASAMBLEA|ASSEMBLEA/i.test(c.texto));
+  if (nombresCasillas.length) {
+    await w.setParameters({ tessedit_pageseg_mode: "6" });
+    const bn = paraLeer(cv);
+    try {
+      for (const [i, c] of nombresCasillas.entries()) {
+        if (progreso) progreso(i / nombresCasillas.length);
+        const m = 4, k = 2.5;
+        const cw = c.x1 - c.x0 - 2 * m, ch = c.y1 - c.y0 - 2 * m;
+        if (cw < 10 || ch < 10) continue;
+        const r = document.createElement("canvas");
+        r.width = Math.round(cw * k) + 20; r.height = Math.round(ch * k) + 20;
+        const x = r.getContext("2d");
+        x.fillStyle = "#fff"; x.fillRect(0, 0, r.width, r.height);
+        x.imageSmoothingQuality = "high";
+        x.drawImage(bn, c.x0 + m, c.y0 + m, cw, ch, 10, 10, cw * k, ch * k);
+        limpiarBordes(r);
+        const { data: dd } = await w.recognize(r);
+        const lin = (dd.lines || []).map((l) => ({ t: l.text.replace(/\s+/g, " ").trim(), y: c.y0 + m + ((l.bbox.y0 + l.bbox.y1) / 2 - 10) / k }))
+          .filter((l) => l.t.replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñ]/g, "").length >= 2);
+        if (lin.length >= c.lineasY.length) { c.lineasY = lin; c.lineas = lin.map((l) => l.t); c.texto = c.lineas.join(" "); }
+      }
+    } finally {
+      await w.setParameters({ tessedit_pageseg_mode: "11" });
+    }
   }
   // qué es cada columna (por su cabecera)
   const colPuesto = {};
@@ -213,7 +253,12 @@ export async function leerTablaServicios(archivo, hs, { progreso, hoy = L.hoyIso
     const m = DIA_RE.exec(L.sinAcentos(c.texto).toLowerCase().replace(/[^a-z0-9\s]/g, " "));
     if (!m) {
       const mm = mesDeTexto(c.texto);
-      if (mm) mesActual = mm;
+      if (mm) { mesActual = mm; continue; }
+      // casilla de día sin leer justo debajo de un miércoles: es el fin de semana de esa semana
+      const ant = filas.at(-1);
+      if (ant && ant.cual === "entre" && Math.abs(c.y0 - ant.y1) < 6 && (c.y1 - c.y0) > (ant.y1 - ant.y0) * 0.6) {
+        filas.push({ y0: c.y0, y1: c.y1, fecha: L.diaFinde(ant.mier, diaFinde), mier: ant.mier, cual: "finde" });
+      }
       continue;
     }
     if (!mesActual) continue;
@@ -241,8 +286,11 @@ export async function leerTablaServicios(archivo, hs, { progreso, hoy = L.hoyIso
   // los nombres de cada fila
   const semanas = {}, asambleas = new Set(), dudas = new Set();
   const nombre = (txt) => {
+    if (/circuit/i.test(txt)) return txt.replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñ.\s]/g, "").trim();
+    const limpio = txt.replace(/^[^A-Za-zÁÉÍÓÚáéíóúÑñ]+/, "").trim();
+    if (alias[L.clave(limpio)]) return alias[L.clave(limpio)];
     const n = casarNombre(txt, hs);
-    if (!n && txt.replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñ]/g, "").length >= 3) dudas.add(txt);
+    if (!n && limpio.replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñ]/g, "").length >= 3) { dudas.add(limpio); return "?" + limpio; }
     return n;
   };
   for (const f of filas) {
@@ -253,9 +301,16 @@ export async function leerTablaServicios(archivo, hs, { progreso, hoy = L.hoyIso
       const pu = colPuesto[c.c];
       if (!pu || pu === "limpieza") continue;
       // las líneas de texto que caen en esta fila (una casilla puede abarcar las dos reuniones)
-      const deFila = c.lineasY.filter((l) => l.y >= f.y0 && l.y < f.y1).map((l) => l.t);
-      const ns = deFila.map(nombre).filter(Boolean);
+      const deFilaY = c.lineasY.filter((l) => l.y >= f.y0 && l.y < f.y1);
+      const ns = deFilaY.map((l) => nombre(l.t)).filter(Boolean);
       if (!ns.length) continue;
+      if (pu === "audio") {
+        // vídeo arriba, sonido abajo (en la app: [sonido, vídeo])
+        const mitad = (c.y0 + c.y1) / 2;
+        const lista = (sv._audio ||= []);
+        deFilaY.forEach((l) => { const n = nombre(l.t); if (n && !lista.some((x) => L.clave(x.n) === L.clave(n))) lista.push({ n, y: l.y, arriba: l.y < mitad }); });
+        continue;
+      }
       if (pu === "oracion") {
         const r = f.cual === "finde" ? sv.finde : sv;
         r.oracion = ns.slice(0, 2);
@@ -266,6 +321,12 @@ export async function leerTablaServicios(archivo, hs, { progreso, hoy = L.hoyIso
     }
   }
   for (const sv of Object.values(semanas)) {
+    if (sv._audio) {
+      const a = sv._audio.sort((x, y) => x.y - y.y);
+      if (a.length >= 2) sv.audio = [a[1].n, a[0].n];
+      else sv.audio = a[0].arriba ? ["", a[0].n] : [a[0].n, ""];
+      delete sv._audio;
+    }
     for (const pu of ["acomodador", "micros", "audio"]) if (sv[pu]) sv[pu] = sv[pu].slice(0, 2);
     for (const pu of ["plataforma", "atalaya"]) if (sv[pu]) sv[pu] = sv[pu].slice(0, 1);
   }

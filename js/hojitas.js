@@ -3,7 +3,8 @@ import * as L from "./logica.js";
 import * as S from "./store.js";
 import * as PDF from "./pdfs.js";
 import { t, idiomaActual } from "./i18n.js";
-import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esMovil } from "./ui.js";
+import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esMovil, menuOpciones } from "./ui.js";
+import { elegirPersona } from "./reunion.js";
 import { refrescar } from "./app.js";
 import { importarHecho } from "./hecho.js";
 import { abrirRecordatorios } from "./recordatorios.js";
@@ -132,9 +133,11 @@ export function paginaHojitas(cont) {
         <div><div><b>${esc(a.estudiante)}</b>${a.ayudante ? ` <span class="suave">${esc(t("con"))} ${esc(a.ayudante)}</span>` : ""}</div>
           <div class="sala">${esc(a.intervencion)} · ${esc(a.sala === "P" ? t("Sala principal") : t("Sala auxiliar"))}</div></div>
         <div class="acciones"><a class="btn peq" target="_blank" rel="noopener" title="${esc(t("Recordatorio por WhatsApp"))}">${ico("whatsapp")}<span>${esc(t("Recordar"))}</span></a>
-          <button class="btn peq" title="${esc(t("Mandar su hojita"))}">${ico("compartir")}<span>${esc(t("Hojita"))}</span></button></div></div>`);
+          <button class="btn peq" data-a="cambiar" title="${esc(t("Si no puede, pon a otro hermano o hermana"))}">${ico("persona")}<span>${esc(t("Cambiar"))}</span></button>
+          <button class="btn peq acento" data-a="hojita" title="${esc(t("Ver y copiar su hojita con el mensaje"))}">${ico("hojitas")}<span>${esc(t("Hojita"))}</span></button></div></div>`);
       $("a", fila).href = enlaceWhatsapp(a.estudiante, mensajeSemanal(a, idioma));
-      $("button", fila).onclick = () => mandarHojita(a, delaSemana, idioma);
+      $("[data-a=hojita]", fila).onclick = () => mandarHojita(a, delaSemana, idioma);
+      $("[data-a=cambiar]", fila).onclick = () => cambiarPersona(p, a);
       caja.appendChild(fila);
     }
     zona.appendChild(caja);
@@ -201,6 +204,46 @@ async function unir(lista) {
   }
   return await doc.save();
 }
+/** Cambiar al estudiante o al ayudante de una parte (si no puede hacerla). */
+async function cambiarPersona(p, a) {
+  const r = a.ref;
+  if (!r) return;
+  let cual = "est";
+  if (a.ayudante || L.TIPOS[a.tipo][2]) {
+    cual = await menuOpciones(t("¿A quién cambias?"), [
+      { valor: "est", icono: "persona", color: "#2c5aa0", titulo: a.estudiante, texto: t("Estudiante") },
+      { valor: "ayu", icono: "persona", color: "#7a5aa8", titulo: a.ayudante || t("Sin ayudante"), texto: t("Ayudante") },
+    ]);
+    if (!cual) return;
+  }
+  const k = cual === "est" ? r.k : r.k2;
+  const rol = cual === "est" ? r.rol : "ayudante";
+  const sexo = cual === "ayu" && r.p[r.k] ? (L.buscarHermano(S.datos.hermanos, r.p[r.k]) || {}).sexo : null;
+  const antes = r.p[k] || "";
+  const v = await elegirPersona(p, r.s, r.p, k, rol, a.sala, sexo);
+  if (v === undefined || v === antes) return;
+  r.p[k] = v;
+  S.guardarPrograma(p);
+  refrescar();
+  toast(v ? t("Cambiado: {a} → {b}", { a: antes || "—", b: v }) : t("Quitado: {a}", { a: antes }));
+}
+
+/** Copia la hojita (imagen) y el mensaje a la vez. */
+async function copiarImagenYTexto(blob, texto, dataUrl) {
+  const html = `<img src="${dataUrl}"><p>${esc(texto)}</p>`;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      "image/png": blob,
+      "text/plain": new Blob([texto], { type: "text/plain" }),
+      "text/html": new Blob([html], { type: "text/html" }),
+    })]);
+    return "todo";
+  } catch {
+    try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); return "imagen"; } catch {}
+    try { await navigator.clipboard.writeText(texto); return "texto"; } catch {}
+    return null;
+  }
+}
 async function mandarHojita(a, delaSemana, idioma) {
   if (faltaPlantilla(idioma)) return;
   const fin = cargando(t("Preparando su hojita…"));
@@ -209,13 +252,34 @@ async function mandarHojita(a, delaSemana, idioma) {
     const bytes = await pdfDeHoja({ ...hoja, grupo: [a] }, idioma);
     const [img] = await PDF.recortes(bytes);
     const blob = await PDF.aBlob(img);
+    const dataUrl = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(blob); });
     const nombre = `${a.estudiante} - ${a.intervencion}.png`.replace(/[\\/:*?"<>|]/g, "");
-    const vista = el(`<div><img alt="" style="width:100%;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15)">
-      <p class="suave peq" style="margin:10px 0 0">${esc(t("Pulsa «Enviar» y elige a {n} en WhatsApp.", { n: a.estudiante }))}</p></div>`);
+    const vista = el(`<div class="hojita-ver"><img alt="" style="display:block;max-width:100%;max-height:46vh;margin:0 auto;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15)">
+      <label class="campo" style="margin-top:12px"><span>${esc(t("Mensaje"))}</span><textarea rows="2"></textarea></label>
+      <div class="fila-botones" style="margin-top:10px">
+        <button class="btn acento" data-a="copiar">${ico("copia")}<span>${esc(t("Copiar hojita y mensaje"))}</span></button>
+        <button class="btn" data-a="texto">${ico("texto")}<span>${esc(t("Copiar solo el mensaje"))}</span></button>
+        <a class="btn" data-a="wa" target="_blank" rel="noopener">${ico("whatsapp")}<span>${esc(t("Abrir su chat"))}</span></a></div>
+      <p class="suave peq" style="margin:10px 0 0">${esc(t("En WhatsApp: abre su chat (el mensaje ya sale escrito) y pega la hojita con Ctrl+V o «Pegar»; el mensaje queda como texto de la foto."))}</p></div>`);
     $("img", vista).src = URL.createObjectURL(blob);
+    const ta = $("textarea", vista);
+    ta.value = mensajeMensual(a, idioma);
+    const wa = $("[data-a=wa]", vista);
+    const ponerEnlace = () => { wa.href = enlaceWhatsapp(a.estudiante, ta.value); };
+    ponerEnlace();
+    ta.oninput = ponerEnlace;
+    $("[data-a=copiar]", vista).onclick = async () => {
+      const r = await copiarImagenYTexto(blob, ta.value, dataUrl);
+      toast(r === "todo" ? t("Copiadas la hojita y el mensaje. Pégalo en su chat.") : r === "imagen" ? t("Copiada la hojita (el mensaje cópialo aparte).") : r === "texto" ? t("Este navegador solo deja copiar el mensaje.") : t("No se ha podido copiar."));
+    };
+    $("[data-a=texto]", vista).onclick = async () => {
+      try { await navigator.clipboard.writeText(ta.value); toast(t("Mensaje copiado.")); } catch { ta.select(); document.execCommand("copy"); toast(t("Mensaje copiado.")); }
+    };
+    // al abrir el chat, se copia la hojita para pegarla directamente
+    wa.addEventListener("click", () => { copiarImagenYTexto(blob, ta.value, dataUrl); });
     dialogo({ titulo: a.estudiante, cuerpo: vista, pie: [
       { texto: t("Descargar"), icono: "descargar", accion: () => descargar(blob, nombre, "image/png") },
-      { texto: t("Enviar"), icono: "compartir", clase: "acento", accion: (d) => { compartir(blob, nombre, "image/png", mensajeMensual(a, idioma)); d.cerrar(); } },
+      { texto: t("Compartir"), icono: "compartir", accion: () => compartir(blob, nombre, "image/png", ta.value) },
     ] });
   } finally { fin(); }
 }

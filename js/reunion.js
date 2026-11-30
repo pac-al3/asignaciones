@@ -364,7 +364,7 @@ function elegir(p, s, dic, k, rol, sala, compDe = null) {
   };
   return b;
 }
-function elegirPersona(p, s, dic, k, rol, sala, sexo) {
+export function elegirPersona(p, s, dic, k, rol, sala, sexo) {
   return new Promise((ok) => {
     const progs = S.todosLosProgramas();
     const roles = L.rolesPorPersona(progs, S.datos.historial);

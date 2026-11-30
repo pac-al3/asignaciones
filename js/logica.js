@@ -550,8 +550,13 @@ export function aAsignaciones(prog, idioma = prog.idioma || "es") {
       if (!tipo) continue;
       for (const [sala, est, ayu] of [["P", p.p, p.p2], ["A", p.a, p.a2]]) {
         if (!est) continue;
-        res.push({ fecha: s.fecha, semana: Math.floor((partes(s.fecha).d - 1) / 7) + 1, sala, parte: n, tipo,
-          estudiante: est, ayudante: TIPOS[tipo][2] ? (ayu || "") : "", visita: !!s.visita, incluir: true });
+        const lect = sinAcentos(p.titulo).toLowerCase().includes("lectura") && s.tesoros.includes(p);
+        const rol = lect ? "lectura" : conAyudante(p.titulo) ? "demostracion" : (tipo === "diria" ? "diria" : "discurso");
+        const a = { fecha: s.fecha, semana: Math.floor((partes(s.fecha).d - 1) / 7) + 1, sala, parte: n, tipo,
+          estudiante: est, ayudante: TIPOS[tipo][2] ? (ayu || "") : "", visita: !!s.visita, incluir: true };
+        // para poder cambiar a la persona desde Hojitas (no se copian al PDF)
+        Object.defineProperty(a, "ref", { value: { s, p, k: sala === "P" ? "p" : "a", k2: sala === "P" ? "p2" : "a2", rol }, enumerable: false });
+        res.push(a);
       }
     }
   }
@@ -654,7 +659,7 @@ export function detallePorPersona(programas, historial = []) {
 
 // servicios de una reunión: {oracion:[], acomodador:[], micros:[], audio:[], plataforma:[]}
 export const COLUMNAS_SERVICIO = { oracion: "Oración", acomodador: "Acomodador", micros: "Micros",
-  audio: "Audio / vídeo", plataforma: "Plataforma" };
+  audio: "Vídeo / sonido", plataforma: "Plataforma" };
 export const BLOQUEAN = ["audio", "plataforma"];
 // Los micrófonos se usan en Perlas, «¿Qué dirías?», el Estudio y las partes de Vida cristiana con el auditorio
 // (cada parte de Vida cristiana se puede marcar sin micrófonos). Quien lleva micros no puede hacer esas partes.
@@ -686,13 +691,13 @@ export function permiteServicio(serv, nombre, rol, dic = null) {
 //   plataforma:[],                                         ← toda la semana (las dos reuniones)
 //   finde: {oracion:[2], acomodador:[], micros:[], audio:[], atalaya:[]},
 //   asamblea: "" | "ASAMBLEA DE CIRCUITO" }               ← semana sin reuniones
-export const PUESTOS = { oracion: "Oración", acomodador: "Acomodador", micros: "Micros", audio: "Vídeo / audio",
+export const PUESTOS = { oracion: "Oración", acomodador: "Acomodador", micros: "Micros", audio: "Vídeo / sonido",
   plataforma: "Plataforma", atalaya: "Lec. Atalaya", sonido: "Sonido", video: "Vídeo" };
-export const PUESTOS_VA = { oracion: "Oració", acomodador: "Acomodador", micros: "Micros", audio: "Vídeo / àudio",
+export const PUESTOS_VA = { oracion: "Oració", acomodador: "Acomodador", micros: "Micros", audio: "Vídeo / so",
   plataforma: "Plataforma", atalaya: "Lec. Talaia", sonido: "So", video: "Vídeo" };
-export const PUESTOS_LARGO = { oracion: "Oración", acomodador: "Acomodador", micros: "Micrófonos", audio: "Vídeo y audio",
+export const PUESTOS_LARGO = { oracion: "Oración", acomodador: "Acomodador", micros: "Micrófonos", audio: "Vídeo y sonido",
   plataforma: "Plataforma", atalaya: "Lector de La Atalaya", sonido: "Sonido", video: "Vídeo" };
-export const PUESTOS_LARGO_VA = { oracion: "Oració", acomodador: "Acomodador", micros: "Micròfons", audio: "Vídeo i àudio",
+export const PUESTOS_LARGO_VA = { oracion: "Oració", acomodador: "Acomodador", micros: "Micròfons", audio: "Vídeo i so",
   plataforma: "Plataforma", atalaya: "Lector de La Talaia", sonido: "So", video: "Vídeo" };
 // Lo que cada hermano puede hacer (la columna Vídeo/audio son dos: uno al sonido y otro al vídeo)
 export const CAPACIDADES = ["oracion", "acomodador", "micros", "sonido", "video", "plataforma", "atalaya"];
@@ -933,6 +938,13 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
             if (suyos.some((u) => u[3] === mier)) p -= 2e5;
           }
           if (dMismo < 14) p -= 1e7;                                       // el mismo puesto, seguido
+          // que cada uno vaya pasando por puestos distintos (cuenta lo que ha hecho en los últimos 4 meses)
+          if (pu !== "oracion") {
+            const hace4 = masDias(fecha, -120);
+            const recientes = otros.filter((u) => u[0] >= hace4 && u[0] <= fecha);
+            const deEste = recientes.filter((u) => u[1] === cap).length;
+            p -= 2e5 * deEste;
+          }
           if (mejorP === null || p > mejorP) { mejor = h; mejorP = p; }
         }
         if (!mejor) continue;
@@ -1055,7 +1067,7 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
 // ---------------------------------------------------------------- avisos de una semana
 const AV = {
   es: {
-    servicio: "está en audio/vídeo o plataforma esta semana",
+    servicio: "está en vídeo/sonido o plataforma esta semana",
     micros: "está en micrófonos esta semana y en esta parte se usan",
     noQuiere: "de momento no quiere asignaciones",
     noMarcado: (r, aux) => `no tiene marcado «${r}»` + (aux ? " en la sala principal" : ""),
@@ -1069,7 +1081,7 @@ const AV = {
     fecha: (d) => `${d.d} de ${MESES[d.m - 1]}`,
   },
   va: {
-    servicio: "està en àudio/vídeo o plataforma esta setmana",
+    servicio: "està en vídeo/so o plataforma esta setmana",
     micros: "està en micròfons esta setmana i en esta part es fan servir",
     noQuiere: "de moment no vol assignacions",
     noMarcado: (r, aux) => `no té marcat «${r}»` + (aux ? " en la sala principal" : ""),

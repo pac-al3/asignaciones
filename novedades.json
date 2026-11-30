@@ -91,6 +91,28 @@
     "Serveis més senzill: menys botons (mes, Afegir taula feta, Imprimir o compartir, Opcions i Omplir). Vore un o dos mesos està ara en Opcions.",
     "En triar algú es veu quantes vegades servix ja eixe mes."
    ]
+  },
+  "1.0.19": {
+   "es": [
+    "Servicios: vídeo arriba y sonido abajo, y la columna se llama «Vídeo / sonido».",
+    "El lector de La Atalaya no tiene otro servicio esa semana ni lee el libro el miércoles.",
+    "Visita del superintendente: la oración del sábado la hace él.",
+    "Revisa los servicios solo avisa de lo importante: quién sirve tres semanas seguidas o repite puesto, y los choques.",
+    "Meses anteriores (☰): añade los meses pasados para que el reparto esté más equilibrado y cada uno vaya haciendo cosas distintas.",
+    "Añadir tabla hecha lee mucho mejor la foto, pone vídeo y sonido en su sitio y te pregunta por los nombres que no conoce.",
+    "Hojitas: «Hojita» enseña la hojita y copia la imagen y el mensaje a la vez; «Abrir su chat» abre WhatsApp con el mensaje escrito para pegar la hojita.",
+    "Hojitas: con «Cambiar» pones a otro hermano o hermana si alguien no puede; arriba salen los que llevan más tiempo sin parte."
+   ],
+   "va": [
+    "Serveis: vídeo dalt i so baix, i la columna es diu «Vídeo / so».",
+    "El lector de La Talaia no té un altre servei eixa setmana ni llig el llibre el dimecres.",
+    "Visita del superintendent: l'oració del dissabte la fa ell.",
+    "Revisa els serveis només avisa del que importa: qui servix tres setmanes seguides o repetix lloc, i els xocs.",
+    "Mesos anteriors (☰): afig els mesos passats perquè el repartiment estiga més equilibrat i cadascú faça coses diferents.",
+    "Afegir taula feta llig molt millor la foto, posa vídeo i so al seu lloc i et pregunta pels noms que no coneix.",
+    "Fulletes: «Fulleta» mostra la fulleta i copia la imatge i el missatge alhora; «Obrir el seu xat» obri WhatsApp amb el missatge escrit per a apegar la fulleta.",
+    "Fulletes: amb «Canviar» poses un altre germà o germana si algú no pot; dalt ixen els que porten més temps sense part."
+   ]
   }
  }
 }

@@ -606,3 +606,8 @@ html[data-tema="oscuro"] .nav button[data-pag=eventos] svg, html[data-tema="oscu
 .previa-tabla table { border-collapse: collapse; width: 100%; font-size: .85rem; }
 .previa-tabla th, .previa-tabla td { border-bottom: 1px solid var(--borde, #ddd); padding: 6px 8px; text-align: left; vertical-align: top; }
 .previa-tabla th { position: sticky; top: 0; background: var(--fondo-carta, #fff); }
+.btn.icono-solo { padding: 0 10px; min-width: 40px; justify-content: center; }
+.duda-n { color: #b5651d; font-weight: 600; }
+.duda-n.ok { color: inherit; font-weight: 400; }
+.dudas-ocr { margin-bottom: 10px; }
+.dudas-fila { display: grid; grid-template-columns: minmax(110px, auto) 1fr; gap: 8px; align-items: center; margin-top: 6px; }

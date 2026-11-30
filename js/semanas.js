@@ -126,6 +126,23 @@ export function sincronizar() {
       cambioS = true;
     }
   }
+  // visita del superintendente: la oración del fin de semana (la del final) la hace él
+  const SC = id === "va" ? "S. Circuit" : "S. Circuito";
+  for (const [mier, sv] of Object.entries(S.datos.servicios)) {
+    if (!sv) continue;
+    const fi = sv.finde || {};
+    const ors = fi.oracion || [];
+    if (visita(mier) && !sv.asamblea && !sv.sin_finde) {
+      if (!fi.sc_auto && !/circuit/i.test(ors.join(" "))) {
+        sv.finde = { ...fi, oracion: [ors[0] || "", SC], sc_auto: true };
+        cambioS = true;
+      }
+    } else if (fi.sc_auto) {
+      sv.finde = { ...fi, oracion: [ors[0] || "", /circuit/i.test(ors[1] || "") ? "" : ors[1] || ""] };
+      delete sv.finde.sc_auto;
+      cambioS = true;
+    }
+  }
   if (cambioS) S.guardar("servicios");
   for (const [an, m] of S.meses()) {
     const p = S.programa(an, m);
