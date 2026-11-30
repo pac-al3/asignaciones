@@ -1,10 +1,10 @@
 {
-  "version": "4.10.0",
-  "fecha": "2026-11-28",
+  "version": "4.11.0",
+  "fecha": "2026-11-30",
   "novedades": [
-    "Actualizaciones por internet: el programa se actualiza solo en cualquier ordenador, también sin OneDrive",
-    "«Buscar actualizaciones» mira en la carpeta de OneDrive y en internet"
+    "Botón «App nueva»: abre en su propia ventana la versión nueva, con Servicios, asambleas, limpieza, recordatorios y todo lo último (la misma que en el móvil, y se actualiza sola)",
+    "«Pasar mis datos y abrirla»: tus hermanos y programas pasan a la app nueva con un clic"
   ],
-  "zip": "Asignaciones-4.10.0.zip",
-  "sha256": "37e88315780ebd5303bfa9b9d784f35d24a6ea0bd1e5d10fa55327bf9fe38154"
+  "zip": "Asignaciones-4.11.0.zip",
+  "sha256": "443f36585d9e11e2022f2eef234b9a617232d75b768dc3e876a626c2122f3abf"
 }
