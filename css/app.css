@@ -442,3 +442,16 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acento); }
   .tabla-serv { min-width: 760px; }
   .tabla-serv td.nombre-c .n { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* letra más grande en la tabla de servicios */
+.tabla-serv { font-size: 15.5px; }
+.tabla-serv th { font-size: 14px; }
+.tabla-serv th.mes { font-size: 17px; }
+.tabla-serv td.nombre-c { height: 50px; }
+.tabla-serv td.nombre-c .n { white-space: normal; overflow-wrap: anywhere; padding: 4px 5px; }
+.tabla-serv-env + .tabla-serv-env { margin-top: 18px; }
+@media (max-width: 860px) {
+  .tabla-serv { font-size: 14.5px; min-width: 820px; }
+  .tabla-serv th { font-size: 12.5px; }
+  .tabla-serv th.mes, .tabla-serv td.fecha { width: 112px; }
+}

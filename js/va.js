@@ -589,4 +589,11 @@ export const VA = {
   "La tabla de siempre: oración, acomodador, micros, vídeo/audio, plataforma y lector de La Atalaya, el miércoles y el sábado.": "La taula de sempre: oració, acomodador, micros, vídeo/àudio, plataforma i lector de La Talaia, el dimecres i el dissabte.",
   "Toca un nombre para cambiarlo": "Toca un nom per a canviar-lo",
   "Sale la lista de los que pueden, con quién está libre. En rojo, si choca con su parte en la reunión. Toca la fecha para marcar una semana de asamblea.": "Ix la llista dels que poden, amb qui està lliure. En roig, si xoca amb la seua part en la reunió. Toca la data per a marcar una setmana d'assemblea.",
+  "1 mes": "1 mes",
+  "2 meses": "2 mesos",
+  "Ver, imprimir o compartir": "Veure, imprimir o compartir",
+  "Rellenar los 2 meses": "Omplir els 2 mesos",
+  "Un solo botón: ves el PDF igual que la tabla y desde ahí lo imprimes, lo descargas, lo compartes o copias el texto para WhatsApp.": "Un sol botó: veus el PDF igual que la taula i des d'ací l'imprimixes, el descarregues, el compartixes o copies el text per a WhatsApp.",
+  "Uno o dos meses": "Un o dos mesos",
+  "Ve y rellena un mes o dos seguidos de una vez, como en la tabla de siempre.": "Veu i ompli un mes o dos seguits d'una vegada, com en la taula de sempre.",
 };

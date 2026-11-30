@@ -169,14 +169,15 @@ async function todasLasHojitas(p, asigs, idioma) {
   } finally { fin(); }
 }
 /** Vista previa de las hojitas con Imprimir, Descargar y Compartir. */
-export function verPdf(bytes, nombre, titulo) {
+export function verPdf(bytes, nombre, titulo, extra = []) {
   const cuerpo = el(`<div class="vista-pdf"><p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p></div>`);
+  const movil = esMovil();
   const pie = [
+    ...extra,
+    { texto: t("Imprimir"), icono: "imprimir", clase: movil ? "" : "acento", accion: () => imprimirPdf(bytes) },
     { texto: t("Descargar"), icono: "descargar", accion: () => descargar(bytes, nombre) },
-    { texto: t("Compartir"), icono: "compartir", accion: () => compartir(bytes, nombre) },
+    { texto: t("Compartir"), icono: "compartir", clase: movil ? "acento" : "", accion: () => compartir(bytes, nombre) },
   ];
-  if (!esMovil()) pie.unshift({ texto: t("Imprimir"), icono: "imprimir", clase: "acento", accion: () => imprimirPdf(bytes) });
-  else pie[1].clase = "acento";
   dialogo({ titulo, cuerpo, ancho: true, pie });
   setTimeout(async () => {
     try {

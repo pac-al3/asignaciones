@@ -59,6 +59,14 @@ function textoFecha(mier, cual, mesTabla) {
   return txt;
 }
 function guardar() { S.guardar("servicios"); }
+const dosMeses = () => cfg().serv_meses !== 1;
+const siguiente = ([a, m]) => (m === 12 ? [a + 1, 1] : [a, m + 1]);
+/** Los meses que se ven (uno o dos seguidos). */
+function mesesVisibles() {
+  const p = [estado.a, estado.m];
+  return dosMeses() ? [p, siguiente(p)] : [p];
+}
+const nombreMeses = () => mesesVisibles().map(([a, m]) => `${L.may(L.mesTxt(m, idiomaActual()))} ${a}`).join(" – ");
 
 /** Nombres de un puesto. La oración de entre semana es la del programa de la reunión. */
 function nombres(mier, cual, pu) {
@@ -93,18 +101,23 @@ export function paginaServicios(cont) {
   const meses = elegirMes();
   const { a, m } = estado;
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Servicios"))}</h1></div>
-    <select style="width:auto;min-width:150px"></select><div class="esp"></div>
+    <select style="width:auto;min-width:150px"></select>
+    <div class="segmento"><button data-n="1">${esc(t("1 mes"))}</button><button data-n="2">${esc(t("2 meses"))}</button></div><div class="esp"></div>
     <button class="btn" data-a="quien">${ico("persona")}<span>${esc(t("Quién puede"))}</span></button>
-    <button class="btn" data-a="limpiar">${ico("escoba")}<span>${esc(t("Limpiar mes"))}</span></button>
-    <button class="btn" data-a="compartir">${ico("compartir")}<span>${esc(t("Compartir"))}</span></button>
+    <button class="btn" data-a="limpiar">${ico("escoba")}<span>${esc(t("Limpiar"))}</span></button>
     ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
-    <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar mes"))}</span></button></div>`);
+    <button class="btn" data-a="pdf">${ico("imprimir")}<span>${esc(t("Ver, imprimir o compartir"))}</span></button>
+    <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(dosMeses() ? t("Rellenar los 2 meses") : t("Rellenar mes"))}</span></button></div>`);
   const sel = $("select", barra);
   for (const [aa, mm] of meses) sel.appendChild(el(`<option value="${aa}-${mm}" ${aa === a && mm === m ? "selected" : ""}>${esc(L.may(L.mesTxt(mm, idiomaActual())))} ${aa}</option>`));
   sel.onchange = () => { [estado.a, estado.m] = sel.value.split("-").map(Number); deshacer = null; refrescar(); };
+  $$("[data-n]", barra).forEach((b) => {
+    b.classList.toggle("activa", (b.dataset.n === "2") === dosMeses());
+    b.onclick = () => { cfg().serv_meses = Number(b.dataset.n); S.guardar("cfg"); refrescar(); };
+  });
   $("[data-a=quien]", barra).onclick = quienPuede;
   $("[data-a=limpiar]", barra).onclick = limpiarMes;
-  $("[data-a=compartir]", barra).onclick = compartirMes;
+  $("[data-a=pdf]", barra).onclick = verServicios;
   $("[data-a=rellenar]", barra).onclick = rellenarMes;
   if (deshacer) $("[data-a=deshacer]", barra).onclick = () => {
     S.datos.servicios = deshacer.servicios;
@@ -117,7 +130,7 @@ export function paginaServicios(cont) {
   const nadie = L.ORDEN_PUESTOS.filter((pu) => n[pu] > 0 && !S.datos.hermanos.lista.some((h) => L.puedePuesto(h, pu)));
   cont.appendChild(el(`<div class="info-serv">${ico("info")}<div>${esc(t("Toca un nombre para cambiarlo y la fecha para marcar una semana de asamblea. Quien tiene parte en la reunión no lleva vídeo/audio ni plataforma, y quien lleva micros no hace partes donde se usan."))}
     ${nadie.length ? `<div class="aviso-txt" style="margin-top:4px">${esc(t("Nadie puede hacer: {p}. Márcalo en «Quién puede».", { p: nadie.map((x) => PT(x, true)).join(", ") }))}</div>` : ""}</div></div>`));
-  cont.appendChild(tablaMes(a, m));
+  for (const [aa, mm] of mesesVisibles()) cont.appendChild(tablaMes(aa, mm));
 }
 
 function tablaMes(a, m) {
@@ -265,9 +278,11 @@ function copiaParaDeshacer(mierc) {
   return { servicios: JSON.parse(JSON.stringify(S.datos.servicios)), programas: JSON.parse(JSON.stringify(progs)) };
 }
 async function rellenarMes() {
-  const mierc = L.miercolesServicios(estado.a, estado.m).filter((f) => L.diaFinde(f, diaF()) >= L.hoyIso());
+  const mierc = mesesVisibles().flatMap(([a, m]) => L.miercolesServicios(a, m)).filter((f) => L.diaFinde(f, diaF()) >= L.hoyIso());
   if (!mierc.length) { toast(t("Este mes ya ha pasado.")); return; }
   deshacer = copiaParaDeshacer(mierc);
+  // solo hermanos guardados en la app; quien ya hace un puesto en la tabla queda como que puede hacerlo
+  if (L.aprenderPuestos(S.datos.hermanos, S.datos.servicios)) S.guardar("hermanos");
   const n = L.rellenarServicios(mierc, S.datos.servicios, semanaDe, S.datos.hermanos, cfg());
   for (const p of new Set(mierc.map(programaDe).filter(Boolean))) S.guardarPrograma(p);
   guardar();
@@ -275,9 +290,9 @@ async function rellenarMes() {
   toast(n ? t("He puesto {n} servicios sin chocar con la reunión.", { n }) : t("No había huecos que rellenar (o nadie puede hacerlos)."));
 }
 async function limpiarMes() {
-  const mes = `${L.may(L.mesTxt(estado.m, idiomaActual()))} ${estado.a}`;
+  const mes = nombreMeses();
   if (!(await confirmar(t("Limpiar mes"), t("¿Quitar todos los servicios de {m}?\nLas oraciones de entre semana se quedan en el programa de la reunión.", { m: mes }), { si: t("Limpiar") }))) return;
-  const mierc = L.miercolesServicios(estado.a, estado.m);
+  const mierc = mesesVisibles().flatMap(([a, m]) => L.miercolesServicios(a, m));
   deshacer = copiaParaDeshacer(mierc);
   for (const mier of mierc) {
     const sv = S.datos.servicios[mier];
@@ -328,9 +343,8 @@ function quienPuede() {
 
 // ---------------------------------------------------------------- compartir (PDF como la tabla, o texto)
 function textoMes() {
-  const { a, m } = estado;
-  const lineas = [`*${t("Servicios")} · ${L.may(L.mesTxt(m, idiomaActual()))} ${a}*`];
-  for (const mier of L.miercolesServicios(a, m)) {
+  const lineas = [`*${t("Servicios")} · ${nombreMeses()}*`];
+  for (const [a, m] of mesesVisibles()) for (const mier of L.miercolesServicios(a, m)) {
     const sv = S.datos.servicios[mier] || {};
     if (sv.asamblea) { lineas.push(`\n*${textoFecha(mier, "entre", m)} – ${textoFecha(mier, "finde", m)}*: ${sv.asamblea}`); continue; }
     const pl = (sv.plataforma || []).filter(Boolean);
@@ -345,104 +359,110 @@ function textoMes() {
   }
   return lineas.join("\n");
 }
-async function compartirMes() {
-  const v = await menuOpciones(t("Compartir"), [
-    { valor: "pdf", icono: "pdf", color: "#2e6b78", titulo: t("PDF como la tabla"), texto: t("Este mes y el siguiente, con los mismos colores. Para imprimir o enviar.") },
-    { valor: "texto", icono: "whatsapp", color: "#2c7a4b", titulo: t("Texto para WhatsApp"), texto: t("Para pegarlo en el grupo.") },
-  ]);
-  if (v === "texto") {
-    const txt = textoMes();
-    if (navigator.share && esMovil()) { try { await navigator.share({ text: txt }); return; } catch { /* cancelado */ } }
-    try { await navigator.clipboard.writeText(txt); toast(t("Texto copiado. Pégalo en WhatsApp.")); }
-    catch { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank"); }
-  } else if (v === "pdf") {
-    const bytes = await pdfServicios();
-    verPdf(bytes, `${t("Servicios")} ${L.may(L.mesTxt(estado.m, idiomaActual()))} ${estado.a}.pdf`, t("Servicios"));
-  }
-}
-function hayDatos(a, m) {
-  return L.miercolesServicios(a, m).some((f) => {
-    const sv = S.datos.servicios[f];
-    return sv && (sv.asamblea || L.ORDEN_PUESTOS.some((pu) => (sv[pu] || []).some(Boolean)) || Object.values(sv.finde || {}).some((x) => (x || []).some(Boolean)));
-  });
+/** Un solo botón: vista previa del PDF con Imprimir, Descargar, Compartir y el texto para WhatsApp. */
+async function verServicios() {
+  const bytes = await pdfServicios();
+  const textoWa = {
+    texto: t("Texto para WhatsApp"), icono: "whatsapp", accion: async () => {
+      const txt = textoMes();
+      if (navigator.share && esMovil()) { try { await navigator.share({ text: txt }); return; } catch { /* cancelado */ } }
+      try { await navigator.clipboard.writeText(txt); toast(t("Texto copiado. Pégalo en WhatsApp.")); }
+      catch { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank"); }
+    },
+  };
+  verPdf(bytes, `${t("Servicios")} ${nombreMeses()}.pdf`, `${t("Servicios")} · ${nombreMeses()}`, [textoWa]);
 }
 const hex = (lib, h) => lib.rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 async function pdfServicios() {
-  const { a, m } = estado;
-  const sig = m === 12 ? [a + 1, 1] : [a, m + 1];
-  const meses = [[a, m], ...(hayDatos(...sig) ? [sig] : [])];
-  const { lib, doc, F } = await PDF.prepararDoc(`${t("Servicios")} ${L.may(L.mesTxt(m, idiomaActual()))} ${a}`);
-  const W = 595, H = 842, M = 28;
-  const anchoF = 118, anchoC = (W - 2 * M - anchoF) / 6, filaH = 30, cabH = 34;
-  const negro = lib.rgb(0.1, 0.1, 0.1), blanco = lib.rgb(1, 1, 1);
-  const encajar = (txt, font, tam, ancho) => { while (tam > 5.5 && font.widthOfTextAtSize(txt, tam) > ancho) tam -= 0.25; return tam; };
-  const centrado = (pg, txt, font, tam, x, y, w) => {
-    const ts = encajar(txt, font, tam, w - 6);
-    pg.drawText(txt, { x: x + (w - font.widthOfTextAtSize(txt, ts)) / 2, y, size: ts, font, color: negro });
+  const meses = mesesVisibles();
+  const { lib, doc, F } = await PDF.prepararDoc(`${t("Servicios")} ${nombreMeses()}`);
+  const W = 595, H = 842, M = 24;
+  // columnas: fecha, oración (más ancha: dos nombres) y el resto
+  const anchoF = 92, pesos = { oracion: 1.3, acomodador: 1, micros: 1, audio: 1, plataforma: 1, atalaya: 1 };
+  const base = (W - 2 * M - anchoF) / Object.values(pesos).reduce((x, y) => x + y, 0);
+  const ancho = Object.fromEntries(L.ORDEN_PUESTOS.map((pu) => [pu, base * pesos[pu]]));
+  const xDe = {};
+  let xx = M + anchoF;
+  for (const pu of L.ORDEN_PUESTOS) { xDe[pu] = xx; xx += ancho[pu]; }
+  const semanas = meses.reduce((n, [a, m]) => n + L.miercolesServicios(a, m).length, 0);
+  const cabH = 34, hueco = 16;
+  const filaH = Math.min(40, Math.floor((H - 2 * M - meses.length * (cabH + hueco)) / (semanas * 2)));
+  const negro = lib.rgb(0.08, 0.08, 0.08), blanco = lib.rgb(1, 1, 1);
+  const anchoTxt = (txt, f, tam) => f.widthOfTextAtSize(txt, tam);
+  const caja = (pg, x, y, w, h, color) => pg.drawRectangle({ x, y, width: w, height: h, color: color ? hex(lib, color) : blanco, borderColor: negro, borderWidth: 1 });
+  const texto = (pg, txt, f, tam, x, y, w) => pg.drawText(txt, { x: x + (w - anchoTxt(txt, f, tam)) / 2, y, size: tam, font: f, color: negro });
+  // líneas de un nombre: en una línea si cabe; si no, en dos (nombre / apellidos); si aún no, se reduce un poco
+  const partir = (nn, tam, w) => {
+    if (anchoTxt(nn, F.N, tam) <= w) return [nn];
+    const ps = nn.split(" ");
+    let mejor = null;
+    for (let i = 1; i < ps.length; i++) {
+      const l = [ps.slice(0, i).join(" "), ps.slice(i).join(" ")];
+      const ma = Math.max(...l.map((x) => anchoTxt(x, F.N, tam)));
+      if (!mejor || ma < mejor[0]) mejor = [ma, l];
+    }
+    return mejor ? mejor[1] : [nn];
   };
-  const caja = (pg, x, y, w, h, color) => pg.drawRectangle({ x, y, width: w, height: h, color: color ? hex(lib, color) : blanco, borderColor: negro, borderWidth: 0.9 });
-  // el mismo tamaño de letra para todos los nombres (el que quepa en el nombre más largo)
-  let tamN = 11.5;
-  for (const [aa, mm] of meses) for (const mier of L.miercolesServicios(aa, mm)) for (const cual of ["entre", "finde", "semana"])
-    for (const pu of L.ORDEN_PUESTOS) for (const nn of nombres(mier, cual, pu)) if (nn) tamN = Math.min(tamN, encajar(nn, F.N, 11.5, anchoC - 6));
   const nombresEn = (pg, ns, x, y, w, h) => {
     const lista = ns.filter(Boolean);
     if (!lista.length) return;
-    const tam = Math.min(tamN, lista.length > 1 ? 10.5 : 11.5);
-    const paso = h / lista.length;
-    lista.forEach((nn, k) => {
-      const ts = encajar(nn, F.N, tam, w - 6);
-      pg.drawText(nn, { x: x + (w - F.N.widthOfTextAtSize(nn, ts)) / 2, y: y + h - paso * (k + 0.5) - ts * 0.35, size: ts, font: F.N, color: negro });
-    });
+    let tam = lista.length > 1 ? 12 : 13;
+    let lineas;
+    for (;;) {
+      lineas = lista.length > 1 ? lista.map((nn) => [nn]) : [partir(lista[0], tam, w - 8)];
+      const plano = lineas.flat();
+      const caben = plano.every((l) => anchoTxt(l, F.N, tam) <= w - 8) && plano.length * tam * 1.12 <= h - 2;
+      if (caben || tam <= 7) break;
+      tam -= 0.5;
+    }
+    const plano = lineas.flat();
+    const alto = plano.length * tam * 1.12;
+    plano.forEach((l, k) => texto(pg, l, F.N, tam, x, y + h / 2 + alto / 2 - (k + 1) * tam * 1.12 + tam * 0.22, w));
   };
-  let pg = null, y = 0;
+  const pg = doc.addPage([W, H]);
+  let y = H - M;
   for (const [aa, mm] of meses) {
-    const mierc = L.miercolesServicios(aa, mm);
-    const alto = cabH + mierc.length * 2 * filaH + 18;
-    if (!pg || y - alto < M) { pg = doc.addPage([W, H]); y = H - M; }
-    // cabecera
     caja(pg, M, y - cabH, anchoF, cabH, null);
-    centrado(pg, L.mesTxt(mm, idiomaActual()).toUpperCase(), F.B, 14, M, y - cabH / 2 - 5, anchoF);
-    L.ORDEN_PUESTOS.forEach((pu, k) => {
-      const x = M + anchoF + k * anchoC;
-      caja(pg, x, y - cabH, anchoC, cabH, COLORES[pu]);
-      centrado(pg, PT(pu).toUpperCase(), F.S, 11, x, y - cabH / 2 - 4, anchoC);
-    });
+    texto(pg, L.mesTxt(mm, idiomaActual()).toUpperCase(), F.B, 14.5, M, y - cabH / 2 - 5, anchoF);
+    for (const pu of L.ORDEN_PUESTOS) {
+      caja(pg, xDe[pu], y - cabH, ancho[pu], cabH, COLORES[pu]);
+      const tt = PT(pu).toUpperCase();
+      let tam = 12;
+      while (tam > 8 && anchoTxt(tt, F.B, tam) > ancho[pu] - 6) tam -= 0.5;
+      texto(pg, tt, F.B, tam, xDe[pu], y - cabH / 2 - tam * 0.35, ancho[pu]);
+    }
     y -= cabH;
-    for (const mier of mierc) {
+    for (const mier of L.miercolesServicios(aa, mm)) {
       const sv = S.datos.servicios[mier] || {};
       const yTop = y;
       ["entre", "finde"].forEach((cual, k) => {
         const yy = yTop - (k + 1) * filaH;
         caja(pg, M, yy, anchoF, filaH, null);
         const ft = textoFecha(mier, cual, mm);
-        pg.drawText(ft, { x: M + 5, y: yy + filaH / 2 - 4.5, size: encajar(ft, F.N, 12.5, anchoF - 10), font: F.N, color: negro });
-        const xo = M + anchoF;
-        caja(pg, xo, yy, anchoC, filaH, COLORES.oracion);
-        if (!sv.asamblea) nombresEn(pg, nombres(mier, cual, "oracion"), xo, yy, anchoC, filaH);
-        const xa = M + anchoF + 5 * anchoC;
-        caja(pg, xa, yy, anchoC, filaH, COLORES.atalaya);
-        if (cual === "finde" && !sv.asamblea) nombresEn(pg, nombres(mier, "finde", "atalaya"), xa, yy, anchoC, filaH);
-        if (!sv.asamblea) {
-          ["acomodador", "micros", "audio"].forEach((pu, j) => {
-            const x = M + anchoF + (j + 1) * anchoC;
-            caja(pg, x, yy, anchoC, filaH, COLORES[pu]);
-            nombresEn(pg, nombres(mier, cual, pu), x, yy, anchoC, filaH);
-          });
+        let tam = 13;
+        while (tam > 8 && anchoTxt(ft, F.N, tam) > anchoF - 10) tam -= 0.5;
+        pg.drawText(ft, { x: M + 5, y: yy + filaH / 2 - tam * 0.35, size: tam, font: F.N, color: negro });
+        caja(pg, xDe.oracion, yy, ancho.oracion, filaH, COLORES.oracion);
+        caja(pg, xDe.atalaya, yy, ancho.atalaya, filaH, COLORES.atalaya);
+        if (sv.asamblea) return;
+        nombresEn(pg, nombres(mier, cual, "oracion"), xDe.oracion, yy, ancho.oracion, filaH);
+        if (cual === "finde") nombresEn(pg, nombres(mier, "finde", "atalaya"), xDe.atalaya, yy, ancho.atalaya, filaH);
+        for (const pu of ["acomodador", "micros", "audio"]) {
+          caja(pg, xDe[pu], yy, ancho[pu], filaH, COLORES[pu]);
+          nombresEn(pg, nombres(mier, cual, pu), xDe[pu], yy, ancho[pu], filaH);
         }
       });
-      const x4 = M + anchoF + anchoC;
       if (sv.asamblea) {
-        caja(pg, x4, yTop - 2 * filaH, anchoC * 4, 2 * filaH, null);
-        centrado(pg, sv.asamblea, F.S, 11, x4, yTop - filaH - 4, anchoC * 4);
+        const w4 = ancho.acomodador + ancho.micros + ancho.audio + ancho.plataforma;
+        caja(pg, xDe.acomodador, yTop - 2 * filaH, w4, 2 * filaH, null);
+        texto(pg, sv.asamblea, F.B, 12.5, xDe.acomodador, yTop - filaH - 4.5, w4);
       } else {
-        const xp = M + anchoF + 4 * anchoC;
-        caja(pg, xp, yTop - 2 * filaH, anchoC, 2 * filaH, COLORES.plataforma);
-        nombresEn(pg, nombres(mier, "semana", "plataforma"), xp, yTop - 2 * filaH, anchoC, 2 * filaH);
+        caja(pg, xDe.plataforma, yTop - 2 * filaH, ancho.plataforma, 2 * filaH, COLORES.plataforma);
+        nombresEn(pg, nombres(mier, "semana", "plataforma"), xDe.plataforma, yTop - 2 * filaH, ancho.plataforma, 2 * filaH);
       }
       y = yTop - 2 * filaH;
     }
-    y -= 18;
+    y -= hueco;
   }
   return await doc.save();
 }
