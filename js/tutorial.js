@@ -15,7 +15,7 @@ const cerrarVentanas = () => document.querySelectorAll("#capas .velo .cerrar").f
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
   { desde: "1.0.22", pagina: "inicio", sel: [".hero"],
-    titulo: "Inicio", texto: "Al abrir la app ves la próxima reunión, quién tiene parte esa semana y lo que falta por hacer. Toca cualquier cosa y te lleva allí." },
+    titulo: "Inicio", texto: "Al abrir la app ves la próxima reunión, lo que falta por hacer y las partes de esa semana, separadas por sala." },
   { desde: "1.0.22", pagina: "inicio", sel: [".ini-hacer"],
     titulo: "Por hacer", texto: "Partes sin nadie, servicios por poner, recordatorios por mandar o el programa del mes que viene. Cuando esté todo, sale «Todo al día»." },
   { desde: "1.0.0", pagina: "hermanos", sel: ["#pestanas [data-pag=hermanos]", "#nav [data-pag=hermanos]"],
@@ -100,6 +100,8 @@ export const GUIA = [
     titulo: "Revisa los servicios", texto: "Te avisa de quién sirve semanas seguidas, quién tiene ya una parte esa semana o dos servicios a la vez. Toca un nombre de «Cambiar por» y queda cambiado." },
   { desde: "1.0.18", pagina: "servicios", sel: [".barra [data-a=foto]"],
     titulo: "Añadir tabla hecha", texto: "¿Ya tienes la tabla hecha en una foto o captura? Añádela: se leen los nombres, se pasan a la tabla y puedes ver la imagen al lado para comparar." },
+  { desde: "1.0.23", pagina: "servicios", sel: [".tabla-serv-env td.nombre-c", ".serv-movil .sm-quien button"],
+    titulo: "Poner o quitar", texto: "Toca un puesto: arriba sale quién está y el botón para quitarlo, y debajo los que te recomiendo (los que más tiempo llevan sin hacerlo)." },
   { desde: "1.0.9", pagina: "servicios", sel: [".barra [data-a=rellenar]"],
     titulo: "Rellenar sin choques", texto: "Quien tiene parte no lleva audio ni plataforma; quien lleva micrófonos no hace Perlas, «¿Qué dirías?», el Estudio ni partes con micrófonos. Y va rotando para que no repitan siempre los mismos." },
   { desde: "1.0.11", pagina: "servicios", sel: [".barra [data-a=pdf]"],

@@ -4,7 +4,7 @@ import * as S from "./store.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $ } from "./ui.js";
-import { ir } from "./app.js";
+import { ir, veo, perfil } from "./app.js";
 import { abrirRecordatorios, pendientes, semanaQueViene } from "./recordatorios.js";
 
 const cfg = () => S.datos.cfg;
@@ -47,8 +47,11 @@ function porHacer(hoy) {
   // programa del mes que viene
   const { a, m, d } = L.partes(hoy);
   const [sa, sm] = m === 12 ? [a + 1, 1] : [a, m + 1];
-  if (!S.programa(a, m)) items.push({ ico: "reunion", color: "#2c5aa0", tit: t("Añade el programa de {m}", { m: L.mesTxt(m, idiomaActual()) }), fn: () => ir("reunion") });
-  else if (d >= 12 && !S.programa(sa, sm)) items.push({ ico: "reunion", color: "#2c5aa0", tit: t("Añade el programa de {m}", { m: L.mesTxt(sm, idiomaActual()) }), txt: t("Así lo tienes listo con tiempo."), fn: () => ir("reunion") });
+  const dondePrograma = veo("reunion") && perfil() !== "hojitas" ? "reunion" : veo("hojitas") ? "hojitas" : "servicios";
+  const txtProg = perfil() === "servicios" ? t("El PDF que prepara el hermano de la reunión: así nadie tiene servicio la semana que tiene parte.")
+    : perfil() === "hojitas" ? t("El PDF con los nombres: salen las hojitas y los recordatorios.") : t("Así lo tienes listo con tiempo.");
+  if (!S.programa(a, m)) items.push({ ico: "reunion", color: "#2c5aa0", tit: t("Añade el programa de {m}", { m: L.mesTxt(m, idiomaActual()) }), txt: txtProg, fn: () => ir(dondePrograma) });
+  else if (d >= 12 && !S.programa(sa, sm)) items.push({ ico: "reunion", color: "#2c5aa0", tit: t("Añade el programa de {m}", { m: L.mesTxt(sm, idiomaActual()) }), txt: txtProg, fn: () => ir(dondePrograma) });
   // partes sin nadie
   let partes = 0, serv = 0;
   for (let i = 0; i < 4; i++) {
@@ -63,9 +66,9 @@ function porHacer(hoy) {
       for (let j = 0; j < (L.cuantos(cfg())[pu] ?? 1); j++) if (!(ns[j] || "").trim()) serv++;
     }
   }
-  if (partes) items.push({ ico: "varita", color: "#a8770f", tit: t("Faltan {n} partes por asignar", { n: partes }), txt: t("En las próximas semanas. «Rellenar» lo hace por ti."), fn: () => ir("reunion") });
-  if (serv) items.push({ ico: "servicios", color: "#2e6b78", tit: t("Faltan {n} servicios", { n: serv }), txt: t("Acomodadores, micros, vídeo, sonido…"), fn: () => ir("servicios") });
-  const rec = pendientes(semanaQueViene(hoy));
+  if (partes && veo("reunion") && perfil() !== "hojitas") items.push({ ico: "varita", color: "#a8770f", tit: t("Faltan {n} partes por asignar", { n: partes }), txt: t("En las próximas semanas. «Rellenar» lo hace por ti."), fn: () => ir("reunion") });
+  if (serv && veo("servicios")) items.push({ ico: "servicios", color: "#2e6b78", tit: t("Faltan {n} servicios", { n: serv }), txt: t("Acomodadores, micros, vídeo, sonido…"), fn: () => ir("servicios") });
+  const rec = veo("hojitas") ? pendientes(semanaQueViene(hoy)) : 0;
   if (rec) items.push({ ico: "whatsapp", color: "#2c7a4b", tit: t("{n} recordatorios por mandar", { n: rec }), txt: t("Para la semana que viene."), fn: () => abrirRecordatorios() });
   if (!S.datos.hermanos.lista.length) items.unshift({ ico: "hermanos", color: "#5b3a99", tit: t("Añade a los hermanos"), txt: t("Es lo primero: con ellos se reparte todo."), fn: () => ir("hermanos") });
   return items;
@@ -87,77 +90,99 @@ export function paginaInicio(cont) {
     <div class="hero-cal"><span>${esc(L.mesTxt(L.partes(proxima).m, id).slice(0, 3).toUpperCase())}</span><b>${L.partes(proxima).d}</b></div></section>`);
   cont.appendChild(hero);
 
-  const rejilla = el(`<div class="inicio-rejilla"></div>`);
-  cont.appendChild(rejilla);
-
-  // ---- esta semana
-  const s = Sem.semanaDe(mier);
-  const sem = el(`<section class="carta pad ini-semana"><div class="ini-cab"><h2>${ico("reunion")} ${esc(t("Esa semana"))}</h2>
-    <span class="suave peq">${esc(L.rangoSemana(mier, id))}</span></div><div class="ini-lista"></div>
-    <div class="ini-pie"><button class="btn peq" data-a="reunion">${esc(t("Ver la reunión"))} ${ico("der")}</button></div></section>`);
-  const lista = $(".ini-lista", sem);
-  if (!s) {
-    lista.appendChild(el(`<p class="suave">${esc(t("Aún no hay programa para esta semana."))}</p>`));
-  } else {
-    const p = Sem.programaDe(mier);
-    const asigs = L.aAsignaciones(p, id).filter((x) => x.fecha === mier);
-    const filas = [];
-    if (s.presidente) filas.push([t("Presidente"), s.presidente, ""]);
-    for (const x of asigs) filas.push([`${x.parte}. ${x.intervencion || ""}`, x.estudiante + (x.ayudante ? ` ${t("con")} ${x.ayudante}` : ""), x.sala === "A" ? t("Sala auxiliar") : ""]);
-    if (!filas.length) lista.appendChild(el(`<p class="suave">${esc(t("Aún no hay nadie asignado."))}</p>`));
-    for (const [a, b, c] of filas) lista.appendChild(el(`<div class="ini-fila"><span class="ini-que">${esc(a)}</span><span class="ini-quien">${b ? esc(b) : `<span class="falta">${esc(t("Sin asignar"))}</span>`}${c ? ` <span class="chip-mini">${esc(c)}</span>` : ""}</span></div>`));
-  }
-  $("[data-a=reunion]", sem).onclick = () => ir("reunion");
-  rejilla.appendChild(sem);
-
-  // ---- por hacer
+  // ---- por hacer (arriba, a lo ancho)
   const items = porHacer(hoy);
-  const ph = el(`<section class="carta pad ini-hacer"><div class="ini-cab"><h2>${ico("check")} ${esc(t("Por hacer"))}</h2></div></section>`);
-  if (!items.length) ph.appendChild(el(`<div class="ini-ok"><div class="ini-ok-ico">${ico("hecho")}</div><b>${esc(t("Todo al día"))}</b><span class="suave peq">${esc(t("No falta nada en las próximas semanas."))}</span></div>`));
+  const ph = el(`<section class="ini-hacer"><h2 class="ini-h2">${esc(t("Por hacer"))}</h2><div class="ini-tareas"></div></section>`);
+  if (!items.length) $(".ini-tareas", ph).appendChild(el(`<div class="ini-ok carta"><div class="ini-ok-ico">${ico("hecho")}</div><div><b>${esc(t("Todo al día"))}</b><div class="suave peq">${esc(t("No falta nada en las próximas semanas."))}</div></div></div>`));
   for (const it of items) {
     const b = el(`<button class="ini-tarea"><span class="ini-ico" style="--c:${it.color}">${ico(it.ico)}</span>
       <span class="esp"><b>${esc(it.tit)}</b>${it.txt ? `<span class="suave peq">${esc(it.txt)}</span>` : ""}</span>${ico("der")}</button>`);
     b.onclick = it.fn;
-    ph.appendChild(b);
+    $(".ini-tareas", ph).appendChild(b);
   }
-  rejilla.appendChild(ph);
+  cont.appendChild(ph);
+
+  const rejilla = el(`<div class="inicio-rejilla"><div class="col"></div><div class="col"></div></div>`);
+  const [izq, der] = rejilla.children;
+  cont.appendChild(rejilla);
+
+  // ---- las partes de esa semana, por salas
+  const tarjetaPartes = () => {
+    const s = Sem.semanaDe(mier);
+    const sem = el(`<section class="carta pad ini-semana"><div class="ini-cab"><h2>${ico("reunion")} ${esc(t("Partes de esa semana"))}</h2>
+      <span class="suave peq">${esc(L.rangoSemana(mier, id))}</span></div><div class="ini-cuerpo"></div>
+      <div class="ini-pie"><button class="btn peq" data-a="ver">${esc(veo("hojitas") && perfil() === "hojitas" ? t("Ver hojitas") : t("Ver la reunión"))} ${ico("der")}</button></div></section>`);
+    const cuerpo = $(".ini-cuerpo", sem);
+    if (!s) cuerpo.appendChild(el(`<p class="suave">${esc(t("Aún no hay programa para esta semana."))}</p>`));
+    else {
+      if (s.presidente) cuerpo.appendChild(el(`<div class="ini-presi">${ico("persona")}<span class="suave">${esc(t("Presidente"))}</span><b>${esc(s.presidente)}</b></div>`));
+      const asigs = L.aAsignaciones(Sem.programaDe(mier), id).filter((x) => x.fecha === mier);
+      const sala = (k, titulo) => {
+        const xs = asigs.filter((x) => x.sala === k);
+        if (!xs.length) return;
+        const bloque = el(`<div class="ini-sala ${k === "A" ? "aux" : ""}"><div class="ini-sala-tit">${esc(titulo)}</div></div>`);
+        for (const x of xs) bloque.appendChild(el(`<div class="ini-fila"><span class="ini-num">${x.parte}</span><span class="ini-que">${esc(x.intervencion || "")}</span>
+          <span class="ini-quien">${x.estudiante ? esc(x.estudiante) : `<span class="falta">${esc(t("Sin asignar"))}</span>`}${x.ayudante ? `<span class="ini-ayu">${esc(t("con"))} ${esc(x.ayudante)}</span>` : ""}</span></div>`));
+        cuerpo.appendChild(bloque);
+      };
+      sala("P", t("Sala principal"));
+      sala("A", t("Sala auxiliar"));
+      if (!asigs.length) cuerpo.appendChild(el(`<p class="suave">${esc(t("Aún no hay nadie asignado."))}</p>`));
+    }
+    $("[data-a=ver]", sem).onclick = () => ir(perfil() === "hojitas" ? "hojitas" : "reunion");
+    return sem;
+  };
 
   // ---- servicios de esa semana
-  const sv = S.datos.servicios[mier];
-  if (sv && !Sem.asamblea(mier)) {
-    const quien = (pu, i) => ((sv[pu] || [])[i] || "").trim();
-    const filasS = [
-      [t("Acomodadores"), [quien("acomodador", 0), quien("acomodador", 1)]],
-      [t("Micros"), [quien("micros", 0), quien("micros", 1)]],
-      [t("Vídeo"), [quien("audio", 1)]], [t("Sonido"), [quien("audio", 0)]],
-      [t("Plataforma"), [quien("plataforma", 0)]],
-      ...(sv.sin_atalaya ? [] : [[t("Lector de La Atalaya"), [quien("atalaya", 0)]]]),
-    ];
-    const cs = el(`<section class="carta pad ini-serv"><div class="ini-cab"><h2>${ico("servicios")} ${esc(t("Servicios de esa semana"))}</h2></div><div class="ini-lista"></div>
-      <div class="ini-pie"><button class="btn peq">${esc(t("Ver servicios"))} ${ico("der")}</button></div></section>`);
-    for (const [a, ns] of filasS) {
-      const txt = ns.filter(Boolean).join(", ");
-      $(".ini-lista", cs).appendChild(el(`<div class="ini-fila"><span class="ini-que">${esc(a)}</span><span class="ini-quien">${txt ? esc(txt) : `<span class="falta">${esc(t("Sin asignar"))}</span>`}</span></div>`));
+  const tarjetaServicios = () => {
+    const sv = S.datos.servicios[mier];
+    const cs = el(`<section class="carta pad ini-serv"><div class="ini-cab"><h2>${ico("servicios")} ${esc(t("Servicios de esa semana"))}</h2></div><div class="ini-cuerpo"></div>
+      ${veo("servicios") ? `<div class="ini-pie"><button class="btn peq">${esc(t("Ver servicios"))} ${ico("der")}</button></div>` : ""}</section>`);
+    const cuerpo = $(".ini-cuerpo", cs);
+    if (Sem.asamblea(mier)) cuerpo.appendChild(el(`<p><b>${esc(Sem.asamblea(mier))}</b></p>`));
+    else if (!sv) cuerpo.appendChild(el(`<p class="suave">${esc(t("Aún no hay servicios para esta semana."))}</p>`));
+    else {
+      const quien = (pu, i) => ((sv[pu] || [])[i] || "").trim();
+      const fin = sv.finde || {};
+      const filasS = [
+        [t("Oración"), [...(sv.oracion || []), ...(fin.oracion || [])].filter(Boolean)],
+        [t("Acomodadores"), [quien("acomodador", 0), quien("acomodador", 1)]],
+        [t("Micros"), [quien("micros", 0), quien("micros", 1)]],
+        [t("Vídeo"), [quien("audio", 1)]], [t("Sonido"), [quien("audio", 0)]],
+        [t("Plataforma"), [quien("plataforma", 0)]],
+        ...(sv.sin_atalaya ? [] : [[t("Lector de La Atalaya"), [quien("atalaya", 0)]]]),
+      ];
+      for (const [a, ns] of filasS) {
+        const txt = ns.filter(Boolean).join(", ");
+        cuerpo.appendChild(el(`<div class="ini-fila"><span class="ini-que">${esc(a)}</span><span class="ini-quien">${txt ? esc(txt) : `<span class="falta">${esc(t("Sin asignar"))}</span>`}</span></div>`));
+      }
     }
-    $("button", cs).onclick = () => ir("servicios");
-    rejilla.appendChild(cs);
-  }
+    const b = $(".ini-pie button", cs);
+    if (b) b.onclick = () => ir("servicios");
+    return cs;
+  };
 
   // ---- próximos eventos
-  const prox = Sem.eventos().filter((e) => e.fecha >= hoy).sort((x, y) => (x.fecha < y.fecha ? -1 : 1)).slice(0, 3);
-  const ce = el(`<section class="carta pad ini-ev"><div class="ini-cab"><h2>${ico("estrella")} ${esc(t("Próximos eventos"))}</h2></div><div class="ini-lista"></div>
-    <div class="ini-pie"><button class="btn peq">${esc(prox.length ? t("Ver eventos") : t("Añadir un evento"))} ${ico("der")}</button></div></section>`);
-  if (!prox.length) $(".ini-lista", ce).appendChild(el(`<p class="suave">${esc(t("No hay eventos apuntados."))}</p>`));
-  for (const e of prox) {
-    const c = (Sem.TIPOS_EVENTO[e.tipo] || Sem.TIPOS_EVENTO.otro).color;
-    const d = L.partes(e.fecha);
-    $(".ini-lista", ce).appendChild(el(`<div class="ini-evento"><span class="ini-dia" style="--c:${c}"><b>${d.d}</b>${esc(L.mesTxt(d.m, id).slice(0, 3))}</span>
-      <span><b>${esc(Sem.nombreEvento(e))}</b><span class="suave peq">${esc(cuandoTxt(e.fecha, hoy))}</span></span></div>`));
-  }
-  $("button", ce).onclick = () => ir("eventos");
-  rejilla.appendChild(ce);
+  const tarjetaEventos = () => {
+    const prox = Sem.eventos().filter((e) => e.fecha >= hoy).sort((x, y) => (x.fecha < y.fecha ? -1 : 1)).slice(0, 3);
+    const ce = el(`<section class="carta pad ini-ev"><div class="ini-cab"><h2>${ico("estrella")} ${esc(t("Próximos eventos"))}</h2></div><div class="ini-cuerpo"></div>
+      <div class="ini-pie"><button class="btn peq">${esc(prox.length ? t("Ver eventos") : t("Añadir un evento"))} ${ico("der")}</button></div></section>`);
+    if (!prox.length) $(".ini-cuerpo", ce).appendChild(el(`<p class="suave">${esc(t("No hay eventos apuntados."))}</p>`));
+    for (const e of prox) {
+      const c = (Sem.TIPOS_EVENTO[e.tipo] || Sem.TIPOS_EVENTO.otro).color;
+      const d = L.partes(e.fecha);
+      $(".ini-cuerpo", ce).appendChild(el(`<div class="ini-evento"><span class="ini-dia" style="--c:${c}"><b>${d.d}</b>${esc(L.mesTxt(d.m, id).slice(0, 3))}</span>
+        <span><b>${esc(Sem.nombreEvento(e))}</b><span class="suave peq">${esc(cuandoTxt(e.fecha, hoy))}</span></span></div>`));
+    }
+    $(".ini-pie button", ce).onclick = () => ir("eventos");
+    return ce;
+  };
 
-  // ---- atajos
+  if (perfil() === "servicios") { izq.appendChild(tarjetaServicios()); der.appendChild(tarjetaEventos()); der.appendChild(tarjetaPartes()); }
+  else if (perfil() === "todo") { izq.appendChild(tarjetaPartes()); der.appendChild(tarjetaServicios()); der.appendChild(tarjetaEventos()); }
+  else { izq.appendChild(tarjetaPartes()); der.appendChild(tarjetaEventos()); }
+
+  // ---- atajos (solo lo que usa)
   const atajos = el(`<section class="atajos"></section>`);
   for (const [k, ic, tit, txt, c] of [
     ["reunion", "reunion", "Reunión", "Programa y quién hace cada parte", "#2c5aa0"],
@@ -166,6 +191,7 @@ export function paginaInicio(cont) {
     ["eventos", "estrella", "Eventos", "Asambleas, visita, Conmemoración", "#5b3a99"],
     ["hermanos", "hermanos", "Hermanos", "Quién puede hacer cada cosa", "#8b2824"],
   ]) {
+    if (!veo(k)) continue;
     const b = el(`<button class="atajo" style="--c:${c}"><span class="atajo-ico">${ico(ic)}</span><b>${esc(t(tit))}</b><span class="suave peq">${esc(t(txt))}</span></button>`);
     b.onclick = () => ir(k);
     atajos.appendChild(b);

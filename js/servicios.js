@@ -235,6 +235,7 @@ export function paginaServicios(cont) {
     deshacer = null; guardar(); refrescar(); toast(t("Deshecho."));
   };
   cont.appendChild(barra);
+  cont.appendChild(estadoPrograma());
   cont.appendChild(panelRevisa());
   const img = imagenGuardada();
   const tablas = el(`<div class="${img && estado.comparar ? "comparar" : ""}"></div>`);
@@ -255,6 +256,23 @@ export function paginaServicios(cont) {
   for (const [aa, mm] of mesesVisibles()) { zona.appendChild(tablaMes(aa, mm)); zona.appendChild(semanasMovil(aa, mm)); }
   tablas.appendChild(zona);
   cont.appendChild(tablas);
+}
+
+/** ¿Está el programa de la reunión de estos meses? Sin él no se puede saber quién tiene parte. */
+function estadoPrograma() {
+  const faltan = mesesVisibles().filter(([a, m]) => !S.programa(a, m) && L.miercolesServicios(a, m).some((f) => L.diaFinde(f, diaF()) >= L.hoyIso()));
+  if (!faltan.length) return document.createDocumentFragment();
+  const nom = faltan.map(([a, m]) => L.mesTxt(m, idiomaActual())).join(t(" y "));
+  const c = el(`<div class="banda-prog carta pad"><span class="ini-ico" style="--c:#2c5aa0">${ico("reunion")}</span>
+    <div class="esp"><b>${esc(t("Falta el programa de la reunión de {m}", { m: nom }))}</b>
+    <div class="suave peq">${esc(t("Añade el PDF del programa con los nombres (el que prepara el hermano de la reunión). Así nadie tiene un servicio la semana que tiene parte."))}</div></div>
+    <button class="btn acento">${ico("subir")}<span>${esc(t("Añadir el PDF"))}</span></button></div>`);
+  $("button", c).onclick = async () => {
+    const { importarHecho } = await import("./hecho.js");
+    const meses = await importarHecho();
+    if (meses && meses.length) { refrescar(); toast(t("Programa añadido. Ya se tiene en cuenta en Servicios.")); }
+  };
+  return c;
 }
 
 // ---------------------------------------------------------------- «Revisa los servicios»: quién repite o choca, y por quién cambiarlo
@@ -369,7 +387,7 @@ function imagenGuardada() {
   const vis = mesesVisibles().map(([x, y]) => `${x}-${y}`);
   return (img.meses || []).some((k) => vis.includes(k)) ? img : null;
 }
-async function anadirTablaHecha() {
+export async function anadirTablaHecha() {
   const f = await elegirArchivo("image/*");
   if (!f) return;
   const fin = cargando(t("Leyendo la tabla… (puede tardar unos segundos)"));
@@ -579,6 +597,7 @@ async function menuSemana(mier) {
 /** Lo que no se usa a diario, en un solo menú. */
 async function opcionesServicios() {
   const v = await menuOpciones(t("Opciones"), [
+    { valor: "reparto", icono: "tabla", color: "#2c7a4b", titulo: t("Cómo va el reparto"), texto: t("Cuántas veces ha hecho cada uno cada puesto, y quién lleva tiempo sin nada.") },
     { valor: "verMeses", icono: "reunion", color: "#2c5aa0", titulo: dosMeses() ? t("Ver un solo mes") : t("Ver dos meses"), texto: dosMeses() ? t("Ahora ves dos meses seguidos.") : t("Ahora ves un mes.") },
     { valor: "meses", icono: "reunion", color: "#2c5aa0", titulo: t("Meses"), texto: t("Añade los meses que quieras planificar o borra los que ya no necesites.") },
     { valor: "quien", icono: "persona", color: "#2e6b78", titulo: t("Quién puede"), texto: t("Quién lleva el sonido, el vídeo, lee La Atalaya… y cuántos hacen falta.") },
@@ -586,12 +605,37 @@ async function opcionesServicios() {
     { valor: "limpiar", icono: "escoba", color: "#a86b00", titulo: t("Limpiar lo que ves"), texto: t("Quita los nombres de los meses que estás viendo.") },
     { valor: "cero", icono: "papelera", color: "#b3261e", titulo: t("Empezar de cero"), texto: t("Borra todos los servicios y los meses. Los hermanos y los programas no se tocan.") },
   ]);
-  if (v === "verMeses") { cfg().serv_meses = dosMeses() ? 1 : 2; S.guardar("cfg"); refrescar(); }
+  if (v === "reparto") verReparto();
+  else if (v === "verMeses") { cfg().serv_meses = dosMeses() ? 1 : 2; S.guardar("cfg"); refrescar(); }
   else if (v === "meses") gestionarMeses();
   else if (v === "quien") quienPuede();
   else if (v === "eventos") location.hash = "#eventos";
   else if (v === "limpiar") limpiarMes();
   else if (v === "cero") empezarDeCero();
+}
+/** Cómo va el reparto: veces por puesto en los últimos meses y los que meses que se ven. */
+function verReparto() {
+  const vis = mesesVisibles();
+  const hasta = L.diaFinde(L.miercolesServicios(...vis.at(-1)).at(-1) || L.hoyIso(), diaF());
+  const desde = L.masDias(hasta, -150);
+  const uso = L.usoServicios(S.datos.servicios, diaF(), diaE()).filter((u) => u[0] >= desde && u[0] <= hasta);
+  const caps = ["oracion", "acomodador", "micros", "video", "sonido", "plataforma", "atalaya"];
+  const pueden = S.datos.hermanos.lista.filter((h) => caps.some((c) => L.puedePuesto(h, c)));
+  const filas = pueden.map((h) => {
+    const k = L.clave(h.nombre);
+    const suyos = uso.filter((u) => u[2] === k);
+    const por = Object.fromEntries(caps.map((c) => [c, suyos.filter((u) => u[1] === c).length]));
+    const ult = suyos.map((u) => u[0]).sort().at(-1);
+    return { h, por, total: suyos.length, ult };
+  }).sort((a, b) => a.total - b.total || a.h.nombre.localeCompare(b.h.nombre));
+  const max = Math.max(1, ...filas.map((f) => f.total));
+  const cuerpo = el(`<div><p class="suave peq" style="margin-top:0">${esc(t("Los últimos 5 meses. Arriba, los que menos han hecho: son los primeros a los que les toca. Un guion es que ese puesto no lo puede hacer."))}</p>
+    <div class="previa-tabla reparto"><table><thead><tr><th>${esc(t("Hermano"))}</th>${caps.map((c) => `<th style="background:${COLORES[c === "video" || c === "sonido" ? "audio" : c]}">${esc(PT(c))}</th>`).join("")}<th>${esc(t("Total"))}</th></tr></thead><tbody>
+    ${filas.map((f) => `<tr class="${f.total ? "" : "sin-nada"}"><td><b>${esc(f.h.nombre)}</b><div class="suave peq">${esc(f.ult ? t("Último: {f}", { f: L.fechaCorta(f.ult, idiomaActual()) }) : t("Sin servicios"))}</div></td>
+      ${caps.map((c) => `<td class="num">${L.puedePuesto(f.h, c) ? (f.por[c] || "·") : "–"}</td>`).join("")}
+      <td class="num"><span class="barrita" style="--p:${Math.round((f.total / max) * 100)}%"></span>${f.total}</td></tr>`).join("")}
+    </tbody></table></div></div>`);
+  dialogo({ titulo: t("Cómo va el reparto"), cuerpo, ancho: true, pie: [{ texto: t("Quién puede"), accion: (d) => { d.cerrar(); quienPuede(); } }, { texto: t("Listo"), clase: "acento" }] });
 }
 async function empezarDeCero() {
   if (!(await confirmar(t("Empezar de cero"), t("¿Borrar todos los servicios de todos los meses (también las oraciones)?\nLos hermanos, las demás partes de la reunión y los eventos no se tocan."), { si: t("Borrar todo"), peligro: true }))) return;
@@ -656,7 +700,6 @@ function candidatos(mier, cual, pu, i) {
   else {
     for (const x of L.PUESTOS_SEMANA) nombres(mier, "semana", x).forEach((y, j) => { if (y && !(x === pu && j === i)) enEsta.add(L.clave(y)); });
   }
-  const fc = (iso) => { const d = L.partes(iso); return `${d.d} ${L.mesTxt(d.m, idiomaActual()).slice(0, 3)}`; };
   const cap = L.capacidad(pu, i);
   const mes = fecha.slice(0, 7);
   const lista = S.datos.hermanos.lista.filter((h) => L.puedePuesto(h, cap)).map((h) => {
@@ -674,7 +717,10 @@ function candidatos(mier, cual, pu, i) {
     else if (cerca && est === "libre" && pu !== "oracion") est = "cerca";
     if (enMes >= 2 && est === "libre") est = "cerca";
     const ult = suyos.filter((u) => u[1] === cap && u[0] < fecha).sort((x, y) => (x[0] < y[0] ? 1 : -1))[0];
-    info.push(ult ? t("Última vez: {f}", { f: fc(ult[0]) }) : t("Aún no lo ha hecho"));
+    if (ult) {
+      const sem = Math.round(L.diasEntre(ult[0], fecha) / 7);
+      info.push(sem <= 1 ? t("Lo hizo la semana pasada") : t("No lo hace desde hace {n} semanas", { n: sem }));
+    } else info.push(t("Aún no lo ha hecho"));
     return { h, est, info, enMes, dias: ult ? L.diasEntre(ult[0], fecha) : 9999 };
   });
   const orden = { libre: 0, cerca: 1, ocupado: 2 };
@@ -685,17 +731,30 @@ function candidatos(mier, cual, pu, i) {
 function elegir(mier, cual, pu, i) {
   const actual = (nombres(mier, cual, pu)[i] || "").trim();
   const cap = L.capacidad(pu, i);
-  const lista = candidatos(mier, cual, pu, i);
-  const cuerpo = el(`<div><input type="search" placeholder="${esc(t("Buscar o escribir un nombre"))}" style="margin-bottom:8px">
-    <div class="leyenda"><span><i class="punto libre"></i>${esc(t("Libre"))}</span><span><i class="punto cerca"></i>${esc(t("Ha servido hace poco o tiene algo"))}</span><span><i class="punto ocupado"></i>${esc(t("No puede esta vez"))}</span></div>
-    <div class="res"></div></div>`);
+  const lista = candidatos(mier, cual, pu, i).filter((x) => L.clave(x.h.nombre) !== L.clave(actual));
+  const recom = lista.filter((x) => x.est === "libre").slice(0, 3);
+  const cuerpo = el(`<div class="elegir-serv">
+    ${actual ? `<div class="es-actual"><div><span class="suave peq">${esc(t("Ahora"))}</span><b>${esc(actual)}</b></div>
+      <button class="btn peligro" data-a="quitar">${ico("papelera")}<span>${esc(t("Quitar"))}</span></button></div>` : ""}
+    ${recom.length ? `<div class="es-tit">${esc(actual ? t("Cambiar por") : t("Te recomiendo"))}</div><div class="es-recom"></div>` : ""}
+    <details class="es-todos" ${recom.length ? "" : "open"}><summary>${esc(t("Ver a todos ({n})", { n: lista.length }))}</summary>
+      <input type="search" placeholder="${esc(t("Buscar o escribir un nombre"))}" style="margin:8px 0">
+      <div class="res"></div></details></div>`);
+  let d;
   const res = $(".res", cuerpo), q = $("input", cuerpo);
+  if (actual) $("[data-a=quitar]", cuerpo).onclick = () => d.cerrar("");
+  for (const x of recom) {
+    const b = el(`<button class="es-boton"><span class="es-ini">${esc(x.h.nombre.split(" ").filter((w) => w.length > 2 || /^[A-ZÁÉÍÓÚÑ]/.test(w)).map((w) => w[0]).slice(0, 2).join("").toUpperCase())}</span>
+      <span class="esp"><b>${esc(x.h.nombre)}</b><span class="suave peq">${esc(x.info.join(" · "))}</span></span>${ico("mas1")}</button>`);
+    b.onclick = () => d.cerrar(x.h.nombre);
+    $(".es-recom", cuerpo).appendChild(b);
+  }
   const pintar = () => {
     const txt = L.clave(q.value);
     res.innerHTML = "";
     const vis = lista.filter((x) => !txt || L.clave(x.h.nombre).includes(txt));
     for (const x of vis) {
-      const b = el(`<button class="persona ${L.clave(actual) === L.clave(x.h.nombre) ? "actual" : ""}"><i class="punto ${x.est}"></i>
+      const b = el(`<button class="persona"><i class="punto ${x.est}"></i>
         <span><div class="t">${esc(x.h.nombre)}</div><div class="s">${esc(x.info.join(" · "))}</div></span></button>`);
       b.onclick = () => d.cerrar(x.h.nombre);
       res.appendChild(b);
@@ -713,12 +772,12 @@ function elegir(mier, cual, pu, i) {
   };
   q.oninput = pintar;
   pintar();
-  const pie = actual ? [{ texto: t("Dejar vacío"), clase: "peligro", accion: (dd) => dd.cerrar("") }] : [];
   const titulo = `${PT(cap, true)} · ${cual === "semana" ? L.rangoSemana(mier, idiomaActual()) : textoFecha(mier, cual, L.partes(mier).m)}`;
-  const d = dialogo({ titulo, cuerpo, pie, alCerrar: (v) => {
+  d = dialogo({ titulo, cuerpo, alCerrar: (v) => {
     if (v === null || v === undefined) return;
     poner(mier, cual, pu, i, v);
     refrescar();
+    if (v === "") toast(t("Quitado: {a}", { a: actual }));
   } });
 }
 

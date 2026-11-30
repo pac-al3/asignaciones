@@ -9,7 +9,7 @@ import { refrescar } from "./app.js";
 import { importarHecho } from "./hecho.js";
 import { PROXY_JW } from "./config.js";
 import * as Sem from "./semanas.js";
-import { dialogoLimpieza } from "./servicios.js";
+import { dialogoLimpieza, anadirTablaHecha } from "./servicios.js";
 import { chipsEventos } from "./eventos.js";
 
 const estado = { a: null, m: null, i: 0, deshacer: null };
@@ -77,12 +77,14 @@ export function paginaReunion(cont) {
   $("[data-a=mas-op]", barra).onclick = async () => {
     const v = await menuOpciones(t("Más opciones"), [
       { valor: "hecho", icono: "subir", color: "#2c5aa0", titulo: t("Añadir programa ya hecho"), texto: t("El PDF del mes con los nombres puestos") },
+      { valor: "serv", icono: "servicios", color: "#a8770f", titulo: t("Añadir la tabla de servicios"), texto: t("La foto de la tabla que hace el hermano de servicios: así nadie tiene parte la semana que tiene servicio.") },
       { valor: "wa", icono: "whatsapp", color: "#2c7a4b", titulo: t("Compartir la semana"), texto: t("El programa de esta semana por WhatsApp.") },
       { valor: "limpiar", icono: "escoba", color: "#a8770f", titulo: t("Limpiar mes"), texto: t("Quita los nombres del mes y deja el programa.") },
       { valor: "borrar", icono: "papelera", color: "#8b2824", titulo: t("Borrar meses…"), texto: t("Borra meses enteros que ya no necesites.") },
     ]);
     if (v === "hecho") programaHecho();
     else if (v === "wa") compartirSemana(p, p.semanas[estado.i]);
+    else if (v === "serv") anadirTablaHecha();
     else if (v === "limpiar") limpiarMes(p);
     else if (v === "borrar") borrarMeses();
   };

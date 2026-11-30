@@ -2,7 +2,7 @@
 import * as S from "./store.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, descargar, compartir, b64, mensaje } from "./ui.js";
-import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera } from "./app.js";
+import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo } from "./app.js";
 import { anadirPlantilla } from "./hojitas.js";
 import { VERSION } from "./config.js";
 import * as L from "./logica.js";
@@ -20,6 +20,7 @@ export function paginaMas(cont, sub) {
   };
   const menu = el(`<div class="menu-mas"></div>`);
   const g1 = el(`<div class="carta"></div>`);
+  g1.appendChild(opcion(PERFILES[perfil()].icono, PERFILES[perfil()].color, t("Qué hago en la app"), t(PERFILES[perfil()].titulo), async () => { await elegirPerfil(); ir("inicio"); }));
   g1.appendChild(opcion("estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…"), () => ir("eventos")));
   g1.appendChild(opcion("ajustes", "#5c6b73", t("Ajustes"), t("Congregación, día de la reunión, plantillas de las hojitas y logotipo."), () => ir("mas", "ajustes")));
   g1.appendChild(opcion("idioma", "#2e6b78", t("Idioma"), idiomaActual() === "va" ? "Valencià" : "Castellano", elegirIdioma));
@@ -31,7 +32,7 @@ export function paginaMas(cont, sub) {
   g2.appendChild(opcion("movil", "#2c5aa0", t("Descargar la app"), t("Windows (.exe), iPhone, iPad, Mac y Android."), instalar));
   menu.appendChild(g2);
   const g3 = el(`<div class="carta"></div>`);
-  g3.appendChild(opcion("libro", "#2c5aa0", t("Tutorial"), t("Cómo funciona la app, paso a paso."), () => Tutorial.mostrar()));
+  g3.appendChild(opcion("libro", "#2c5aa0", t("Tutorial"), t("Cómo funciona la app, paso a paso."), () => Tutorial.mostrar(Tutorial.GUIA.filter((p) => veo(p.pagina)))));
   g3.appendChild(opcion("error", "#a86b00", t("Avisar de un error o sugerencia"), t("Me llega a mí y, cuando esté arreglado, la app se actualiza sola."), () => abrirFeedback(false)));
   g3.appendChild(opcion("info", "#6b6a66", t("Acerca de"), t("Versión {v}", { v: VERSION }), acerca));
   menu.appendChild(g3);

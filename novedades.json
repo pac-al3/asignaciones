@@ -151,6 +151,22 @@
     "El PDF de serveis ara és vertical, com el full del tauler (dos mesos per full si veus dos mesos).",
     "En el mòbil, els serveis es veuen setmana a setmana, de dalt a baix."
    ]
+  },
+  "1.0.23": {
+   "es": [
+    "Al entrar, la app pregunta qué haces: preparar la reunión, las hojitas y recordatorios, los servicios, o todo. Cada uno ve solo lo suyo (se cambia en «Más»).",
+    "Inicio más ordenado: arriba lo que falta por hacer y, debajo, las partes de la semana separadas en sala principal y sala auxiliar.",
+    "Servicios: tocar un puesto es más fácil: «Quitar» arriba y los recomendados debajo (los que más tiempo llevan sin hacerlo).",
+    "Nuevo «Cómo va el reparto» (en Opciones de Servicios): cuántas veces ha hecho cada uno cada puesto y quién lleva tiempo sin nada.",
+    "Si falta el programa de la reunión, Servicios te pide el PDF para que nadie tenga servicio la semana que tiene parte. Y en Reunión (⋯) se puede añadir la foto de la tabla de servicios."
+   ],
+   "va": [
+    "En entrar, l'aplicació pregunta què fas: preparar la reunió, les fulletes i recordatoris, els serveis, o tot. Cadascú veu només el seu (es canvia en «Més»).",
+    "Inici més ordenat: dalt el que falta per fer i, davall, les parts de la setmana separades en sala principal i sala auxiliar.",
+    "Serveis: tocar un lloc és més fàcil: «Llevar» dalt i els recomanats davall (els que més temps porten sense fer-ho).",
+    "Nou «Com va el repartiment» (en Opcions de Serveis): quantes vegades ha fet cadascú cada lloc i qui porta temps sense res.",
+    "Si falta el programa de la reunió, Serveis et demana el PDF perquè ningú tinga servei la setmana que té part. I en Reunió (⋯) es pot afegir la foto de la taula de serveis."
+   ]
   }
  }
 }

@@ -42,6 +42,38 @@ const PAGINAS = {
   hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
   mas: { titulo: "Más", icono: "mas", fn: paginaMas },
 };
+// ---------------------------------------------------------------- perfil: qué hace cada uno con la app
+// (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
+export const PERFILES = {
+  todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios y eventos.", icono: "estrella", color: "#2f5bd3",
+    pags: ["inicio", "reunion", "hojitas", "servicios", "eventos", "hermanos", "mas"] },
+  reunion: { titulo: "Preparo el programa de la reunión", texto: "Pongo quién hace cada parte y saco el PDF del programa.", icono: "reunion", color: "#2c5aa0",
+    pags: ["inicio", "reunion", "eventos", "hermanos", "mas"] },
+  hojitas: { titulo: "Hago las hojitas y los recordatorios", texto: "Añado el PDF del programa ya hecho, mando las hojitas y recuerdo las asignaciones.", icono: "hojitas", color: "#2c7a4b",
+    pags: ["inicio", "hojitas", "reunion", "eventos", "hermanos", "mas"] },
+  servicios: { titulo: "Hago los servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#a8770f",
+    pags: ["inicio", "servicios", "eventos", "hermanos", "mas"] },
+};
+export const perfil = () => (PERFILES[S.datos.cfg.perfil] ? S.datos.cfg.perfil : "todo");
+export const veo = (pag) => PERFILES[perfil()].pags.includes(pag);
+export function elegirPerfil({ primeraVez = false } = {}) {
+  return new Promise((ok) => {
+    const cuerpo = el(`<div class="perfiles">${primeraVez ? `<p class="suave" style="margin-top:0">${esc(t("Así te enseño solo lo que necesitas. Lo puedes cambiar cuando quieras en «Más»."))}</p>` : ""}</div>`);
+    let d;
+    for (const [k, p] of Object.entries(PERFILES)) {
+      const b = el(`<button class="perfil-op ${perfil() === k && S.datos.cfg.perfil ? "activa" : ""}"><span class="ini-ico" style="--c:${p.color}">${ico(p.icono)}</span>
+        <span class="esp"><b>${esc(t(p.titulo))}</b><span class="suave peq">${esc(t(p.texto))}</span></span></button>`);
+      b.onclick = () => { S.datos.cfg.perfil = k; S.guardar("cfg"); d.cerrar(k); };
+      cuerpo.appendChild(b);
+    }
+    d = dialogo({ titulo: t("¿Qué vas a hacer con la app?"), cuerpo, alCerrar: (v) => {
+      if (!S.datos.cfg.perfil) { S.datos.cfg.perfil = "todo"; S.guardar("cfg"); }
+      montarNavegacion();
+      ok(v);
+    } });
+  });
+}
+
 export function ir(nombre, sub = "") {
   const h = "#" + nombre + (sub ? "/" + sub : "");
   if (location.hash !== h) location.hash = h;
@@ -56,7 +88,7 @@ function pintar() {
   cont.innerHTML = "";
   bandaActualizacion(cont);
   try { sincronizar(); } catch (e) { S.registrarError(e, "sincronizar semanas"); }
-  if (nombre !== "mas") { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
+  if (nombre !== "mas" && (veo("hojitas"))) { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
   try {
     p.fn(cont, sub || "");
   } catch (e) {
@@ -76,11 +108,12 @@ function montarNavegacion() {
   const nav = document.getElementById("nav"), pest = document.getElementById("pestanas");
   nav.innerHTML = "";
   pest.innerHTML = "";
-  for (const [k, p] of Object.entries(PAGINAS)) {
+  const vis = Object.entries(PAGINAS).filter(([k]) => veo(k));
+  for (const [k, p] of vis) {
     const b1 = el(`<button data-pag="${k}" class="${k === "mas" ? "derecha" : ""}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
     b1.addEventListener("click", () => ir(k));
     nav.appendChild(b1);
-    if (k === "eventos") continue;                     // en el móvil, Eventos está en Inicio y en Más
+    if (k === "eventos" && vis.length > 6) continue;   // en el móvil, si no caben, Eventos está en Inicio y en Más
     const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
     b2.addEventListener("click", () => ir(k));
     pest.appendChild(b2);
@@ -267,8 +300,12 @@ registrarSW();
   window.addEventListener("hashchange", pintar);
   pintar();
   // la primera vez, el tutorial; después de una actualización, solo lo nuevo
+  if (!S.datos.cfg.perfil && !S.enEjemplo()) { await elegirPerfil({ primeraVez: true }); pintar(); }
   const tuto = Tutorial.pendiente();
-  if (tuto) await Tutorial.mostrar(tuto.pasos, { novedades: !tuto.nuevo });
+  if (tuto) {
+    const pasos = tuto.pasos.filter((p) => veo(p.pagina));
+    if (pasos.length) await Tutorial.mostrar(pasos, { novedades: !tuto.nuevo });
+  }
 })();
 window.addEventListener("congregacion", () => {
   document.getElementById("congre").textContent = S.datos.cfg.congregacion
