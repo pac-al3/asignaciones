@@ -1,10 +1,10 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
-const VERSION = "1.0.17";
+const VERSION = "1.0.18";
 const CACHE = "asignaciones-" + VERSION;
 const ARCHIVOS = [
   "./", "index.html", "manifest.webmanifest", "css/app.css",
   "js/app.js", "js/config.js", "js/i18n.js", "js/va.js", "js/ui.js", "js/store.js", "js/logica.js", "js/pdfs.js",
-  "js/reunion.js", "js/tutorial.js", "js/ejemplo.js", "js/hecho.js", "js/servicios.js", "js/semanas.js", "js/eventos.js", "js/tema.js", "js/recordatorios.js", "js/hojitas.js", "js/hermanos.js", "js/mas.js",
+  "js/reunion.js", "js/tutorial.js", "js/ejemplo.js", "js/hecho.js", "js/servicios.js", "js/semanas.js", "js/eventos.js", "js/tema.js", "js/recordatorios.js", "js/hojitas.js", "js/hermanos.js", "js/mas.js", "js/ocr.js",
   "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs", "vendor/pdf-lib.min.js", "vendor/fontkit.umd.min.js",
   "fuentes/AsignacionesSans-Regular.ttf", "fuentes/AsignacionesSans-Semibold.ttf", "fuentes/AsignacionesSans-Bold.ttf",
   "plantillas/S-89-S.pdf", "plantillas/S-89-VLC.pdf",

@@ -5,13 +5,13 @@ import * as L from "./logica.js";
 import * as S from "./store.js";
 import * as PDF from "./pdfs.js";
 import { t, idiomaActual } from "./i18n.js";
-import { el, esc, ico, $, $$, dialogo, confirmar, toast, menuOpciones, esMovil } from "./ui.js";
+import { el, esc, ico, $, $$, dialogo, confirmar, toast, menuOpciones, esMovil, elegirArchivo, cargando, mensaje } from "./ui.js";
 import { refrescar } from "./app.js";
 import { verPdf } from "./hojitas.js";
 import * as Sem from "./semanas.js";
 import { chipsEventos } from "./eventos.js";
 
-const estado = { a: null, m: null };
+const estado = { a: null, m: null, comparar: false };
 let deshacer = null;
 const cfg = () => S.datos.cfg;
 const diaE = () => Number(cfg().dia_reunion ?? 2);
@@ -167,34 +167,210 @@ export function paginaServicios(cont) {
   const meses = elegirMes();
   const { a, m } = estado;
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Servicios"))}</h1></div>
-    <select style="width:auto;min-width:150px"></select>
-    <div class="segmento"><button data-n="1">${esc(t("1 mes"))}</button><button data-n="2">${esc(t("2 meses"))}</button></div><div class="esp"></div>
+    <select style="width:auto;min-width:150px" aria-label="${esc(t("Mes"))}"></select><div class="esp"></div>
     ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
+    <button class="btn" data-a="foto">${ico("subir")}<span>${esc(t("Añadir tabla hecha"))}</span></button>
+    <button class="btn" data-a="pdf">${ico("imprimir")}<span>${esc(t("Imprimir o compartir"))}</span></button>
     <button class="btn" data-a="opciones">${ico("mas")}<span>${esc(t("Opciones"))}</span></button>
-    <button class="btn" data-a="pdf">${ico("imprimir")}<span>${esc(t("Ver, imprimir o compartir"))}</span></button>
-    <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(dosMeses() ? t("Rellenar los 2 meses") : t("Rellenar mes"))}</span></button></div>`);
+    <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar"))}</span></button></div>`);
   const sel = $("select", barra);
-  for (const [aa, mm] of meses) sel.appendChild(el(`<option value="${aa}-${mm}" ${aa === a && mm === m ? "selected" : ""}>${esc(L.may(L.mesTxt(mm, idiomaActual())))} ${aa}</option>`));
+  for (const [aa, mm] of meses) {
+    const sig = dosMeses() ? (() => { const i = meses.findIndex(([x, y]) => x === aa && y === mm); return meses[i + 1]; })() : null;
+    const txt = `${L.may(L.mesTxt(mm, idiomaActual()))} ${aa}` + (sig ? ` – ${L.may(L.mesTxt(sig[1], idiomaActual()))}` : "");
+    sel.appendChild(el(`<option value="${aa}-${mm}" ${aa === a && mm === m ? "selected" : ""}>${esc(txt)}</option>`));
+  }
   sel.onchange = () => { [estado.a, estado.m] = sel.value.split("-").map(Number); deshacer = null; refrescar(); };
-  $$("[data-n]", barra).forEach((b) => {
-    b.classList.toggle("activa", (b.dataset.n === "2") === dosMeses());
-    b.onclick = () => { cfg().serv_meses = Number(b.dataset.n); S.guardar("cfg"); refrescar(); };
-  });
   $("[data-a=opciones]", barra).onclick = opcionesServicios;
   $("[data-a=pdf]", barra).onclick = verServicios;
   $("[data-a=rellenar]", barra).onclick = rellenarMes;
+  $("[data-a=foto]", barra).onclick = anadirTablaHecha;
   if (deshacer) $("[data-a=deshacer]", barra).onclick = () => {
     S.datos.servicios = deshacer.servicios;
     for (const p of deshacer.programas) S.guardarPrograma(p);
     deshacer = null; guardar(); refrescar(); toast(t("Deshecho."));
   };
   cont.appendChild(barra);
+  cont.appendChild(panelRevisa());
+  const img = imagenGuardada();
+  const tablas = el(`<div class="${img && estado.comparar ? "comparar" : ""}"></div>`);
+  if (img) {
+    const c = el(`<div class="carta pad tabla-img"><div class="ti-cab"><div class="esp"><b>${esc(t("Tabla en imagen"))}</b>
+      <div class="suave peq">${esc(img.nombre || "")}</div></div>
+      <button class="btn peq ${estado.comparar ? "acento" : ""}" data-a="comparar">${esc(estado.comparar ? t("Ocultar") : t("Comparar"))}</button>
+      <button class="btn peq enlace peligro" data-a="quitar">${ico("papelera")}</button></div>
+      ${estado.comparar ? `<img src="${img.b64}" alt="${esc(t("Tabla en imagen"))}">` : ""}</div>`);
+    $("[data-a=comparar]", c).onclick = () => { estado.comparar = !estado.comparar; refrescar(); };
+    $("[data-a=quitar]", c).onclick = async () => {
+      if (!(await confirmar(t("Quitar la imagen"), t("¿Quitar la tabla en imagen? Los servicios no se tocan."), { si: t("Quitar") }))) return;
+      delete S.datos.archivos.serv_tabla; S.guardar("archivos"); refrescar();
+    };
+    tablas.appendChild(c);
+  }
+  const zona = el(`<div class="tablas-serv"></div>`);
+  for (const [aa, mm] of mesesVisibles()) zona.appendChild(tablaMes(aa, mm));
+  tablas.appendChild(zona);
+  cont.appendChild(tablas);
+}
 
+// ---------------------------------------------------------------- «Revisa los servicios»: quién repite o choca, y por quién cambiarlo
+function revisar() {
+  const res = [];
+  const uso = L.usoServicios(S.datos.servicios, diaF(), diaE());
+  const huecos = [];
+  for (const [aa, mm] of mesesVisibles()) {
+    const mesTxt = `${aa}-${String(mm).padStart(2, "0")}`;
+    const vistos = new Set();
+    for (const mier of L.miercolesServicios(aa, mm)) {
+      if (Sem.asamblea(mier)) continue;
+      if (L.diaFinde(mier, diaF()) < L.hoyIso()) continue;   // lo pasado ya no se cambia
+      const s = semanaDe(mier);
+      const sv = S.datos.servicios[mier] || {};
+      const slots = [];
+      for (const pu of L.PUESTOS_SEMANA) {
+        if (pu === "atalaya" && sv.sin_atalaya) continue;
+        const ns = nombres(mier, "semana", pu);
+        for (let i = 0; i < L.cuantos(cfg())[pu]; i++) slots.push(["semana", pu, i, (ns[i] || "").trim()]);
+      }
+      for (const cual of ["entre", "finde"]) {
+        if (Sem.sinReunion(mier, cual)) continue;
+        const ns = nombres(mier, cual, "oracion");
+        for (let i = 0; i < 2; i++) slots.push([cual, "oracion", i, (ns[i] || "").trim()]);
+      }
+      const semanaN = {};
+      for (const [, pu, , n] of slots) if (n && pu !== "oracion") semanaN[L.clave(n)] = (semanaN[L.clave(n)] || 0) + 1;
+      for (const [cual, pu, i, n] of slots) {
+        if (!n) { huecos.push([mier, cual, pu, i]); continue; }
+        const base = { mier, cual, pu, i, nombre: n };
+        const h = L.buscarHermano(S.datos.hermanos, n);
+        const c = (cual !== "finde" || pu === "atalaya") ? L.choqueConReunion(n, s, pu) : null;
+        if (c && c.duro) res.push({ ...base, tipo: "choque", texto: t("tiene «{r}» esta semana", { r: L.rolTxt(c.rol, idiomaActual()) }) });
+        else if (pu === "acomodador" && h && !L.puedeSerPuesto(h, "acomodador")) res.push({ ...base, tipo: "choque", texto: t("acomodador: solo siervos ministeriales y ancianos") });
+        else if (pu !== "oracion" && semanaN[L.clave(n)] > 1) res.push({ ...base, tipo: "doble", texto: t("tiene dos servicios esta semana") });
+        else if (!h && !/circuit/i.test(n)) res.push({ ...base, tipo: "ficha", texto: t("no está en Hermanos") });
+        // repite mucho en el mes (se avisa una vez por persona y mes)
+        if (pu !== "oracion" && !vistos.has(L.clave(n))) {
+          const veces = uso.filter((u) => u[2] === L.clave(n) && u[1] !== "oracion" && u[0].slice(0, 7) === mesTxt).length;
+          if (veces >= 3) { vistos.add(L.clave(n)); res.push({ ...base, tipo: "repite", texto: t("sirve {n} veces este mes", { n: veces }) }); }
+        }
+        // el mismo puesto la semana siguiente
+        const sig = L.masDias(mier, 7);
+        const ns2 = nombres(sig, pu === "oracion" ? cual : "semana", pu);
+        if (pu !== "oracion" && ns2.some((x) => x && L.clave(x) === L.clave(n))) res.push({ ...base, tipo: "seguido", texto: t("repite {p} la semana siguiente", { p: PT(L.capacidad(pu, i), true) }) });
+      }
+    }
+  }
+  return { avisos: res, huecos };
+}
+const TIPOS_AV = { choque: "Choca", doble: "Dos cosas", repite: "Repite", seguido: "Seguido", ficha: "Su ficha" };
+function panelRevisa() {
+  const { avisos, huecos } = revisar();
   const n = L.cuantos(cfg());
   const nadie = L.CAPACIDADES.filter((pu) => (n[pu] ?? 1) > 0 && !S.datos.hermanos.lista.some((h) => L.puedePuesto(h, pu)));
-  cont.appendChild(el(`<div class="info-serv">${ico("info")}<div>${esc(t("Toca un nombre para cambiarlo y la fecha para marcar una semana de asamblea. Quien tiene parte en la reunión no lleva vídeo/audio ni plataforma, y quien lleva micros no hace partes donde se usan."))}
-    ${nadie.length ? `<div class="aviso-txt" style="margin-top:4px">${esc(t("Nadie puede hacer: {p}. Márcalo en «Quién puede».", { p: nadie.map((x) => PT(x, true)).join(", ") }))}</div>` : ""}</div></div>`));
-  for (const [aa, mm] of mesesVisibles()) cont.appendChild(tablaMes(aa, mm));
+  if (!avisos.length && !nadie.length) {
+    return el(`<div class="revisa ok">✓ ${esc(huecos.length ? t("Sin choques ni repeticiones. Faltan {n} huecos: «Rellenar» los completa.", { n: huecos.length }) : t("Todo en orden: sin choques ni repeticiones."))}</div>`);
+  }
+  const caja = el(`<div class="revisa revisa-serv"><h3>${esc(t("Revisa los servicios"))} <span class="suave peq" style="font-weight:400">${esc(t("{n} avisos", { n: avisos.length }))}${huecos.length ? " · " + esc(t("faltan {n} huecos", { n: huecos.length })) : ""}</span></h3></div>`);
+  if (nadie.length) {
+    const f = el(`<div class="aviso-fila"><span class="chip ficha">${esc(t("Quién puede"))}</span> <span>${esc(t("Nadie puede hacer: {p}.", { p: nadie.map((x) => PT(x, true)).join(", ") }))}</span>
+      <button class="btn peq">${esc(t("Marcar quién puede"))}</button></div>`);
+    $("button", f).onclick = quienPuede;
+    caja.appendChild(f);
+  }
+  const max = 6;
+  avisos.forEach((a, k) => {
+    const sem = L.rangoSemana(a.mier, idiomaActual());
+    const f = el(`<div class="aviso-fila av-serv ${k >= max ? "oculto mas-av" : ""}"><div class="av-txt"><span class="chip ${a.tipo === "choque" ? "doble" : a.tipo === "repite" || a.tipo === "seguido" ? "repite" : a.tipo === "doble" ? "servicio" : "ficha"}">${esc(t(TIPOS_AV[a.tipo]))}</span>
+      <b>${esc(a.nombre)}</b> <span class="suave">${esc(a.texto)} · ${esc(PT(L.capacidad(a.pu, a.i), true))}, ${esc(sem)}</span></div>
+      <div class="av-cambiar"><span class="suave peq">${esc(t("Cambiar por:"))}</span></div></div>`);
+    const zona = $(".av-cambiar", f);
+    for (const c of candidatos(a.mier, a.cual, a.pu, a.i).filter((x) => x.est === "libre" && L.clave(x.h.nombre) !== L.clave(a.nombre)).slice(0, 3)) {
+      const b = el(`<button class="btn peq sug">${esc(c.h.nombre)}</button>`);
+      b.title = c.info.join(" · ");
+      b.onclick = () => { poner(a.mier, a.cual, a.pu, a.i, c.h.nombre); refrescar(); toast(t("Cambiado: {a} → {b}", { a: a.nombre, b: c.h.nombre })); };
+      zona.appendChild(b);
+    }
+    const otro = el(`<button class="btn peq enlace">${esc(t("Otro…"))}</button>`);
+    otro.onclick = () => elegir(a.mier, a.cual, a.pu, a.i);
+    zona.appendChild(otro);
+    caja.appendChild(f);
+  });
+  if (avisos.length > max) {
+    const b = el(`<button class="btn enlace peq">${esc(t("Ver los {n} avisos", { n: avisos.length }))}</button>`);
+    b.onclick = () => { $$(".mas-av", caja).forEach((x) => x.classList.remove("oculto")); b.remove(); };
+    caja.appendChild(b);
+  }
+  return caja;
+}
+
+// ---------------------------------------------------------------- añadir una tabla hecha (foto o captura)
+function imagenGuardada() {
+  const img = (S.datos.archivos || {}).serv_tabla;
+  if (!img) return null;
+  const vis = mesesVisibles().map(([x, y]) => `${x}-${y}`);
+  return (img.meses || []).some((k) => vis.includes(k)) ? img : null;
+}
+async function anadirTablaHecha() {
+  const f = await elegirArchivo("image/*");
+  if (!f) return;
+  const fin = cargando(t("Leyendo la tabla… (puede tardar unos segundos)"));
+  let r;
+  try {
+    const O = await import("./ocr.js");
+    r = await O.leerTablaServicios(f, S.datos.hermanos);
+    r.imagen = await O.imagenPequena(f);
+  } catch (e) {
+    S.registrarError(e, "leer tabla de servicios");
+    fin();
+    mensaje(t("Añadir tabla hecha"), t("No he podido leer esa imagen. Tiene que ser la tabla de servicios (como la que se pone en el tablón), bien recta y con buena luz."));
+    return;
+  }
+  fin();
+  const semanas = Object.keys(r.semanas).sort();
+  if (!semanas.length) {
+    mensaje(t("Añadir tabla hecha"), t("No he encontrado las fechas en la imagen. Tiene que ser la tabla de servicios, con «Miércoles 4», «Sábado 7»…"));
+    return;
+  }
+  // vista previa para comprobar antes de guardar
+  const id = idiomaActual();
+  const filas = semanas.map((mier) => {
+    const sv = r.semanas[mier];
+    const pon = (ns) => (ns || []).filter(Boolean).map(esc).join(", ") || `<span class="suave">—</span>`;
+    const asam = r.asambleas.includes(mier);
+    return `<tr><td><b>${esc(L.rangoSemana(mier, id))}</b></td>${asam ? `<td colspan="6"><b>${esc(t("ASAMBLEA DE CIRCUITO"))}</b></td>` :
+      `<td>${pon(sv.oracion)}<br>${pon(sv.finde.oracion)}</td><td>${pon(sv.acomodador)}</td><td>${pon(sv.micros)}</td><td>${pon(sv.audio)}</td><td>${pon(sv.plataforma)}</td><td>${pon(sv.atalaya)}</td>`}</tr>`;
+  }).join("");
+  const cuerpo = el(`<div><p class="suave" style="margin-top:0">${esc(t("Esto es lo que he leído, con los nombres de tus hermanos. Compruébalo con la imagen; lo que falte lo puedes poner luego tocando la casilla."))}</p>
+    ${r.dudas.length ? `<p class="aviso-txt">${esc(t("No he sabido de quién son: {l}", { l: r.dudas.join(", ") }))}</p>` : ""}
+    <div class="previa-tabla"><table><thead><tr><th></th>${["oracion", "acomodador", "micros", "audio", "plataforma", "atalaya"].map((pu) => `<th>${esc(PT(pu))}</th>`).join("")}</tr></thead><tbody>${filas}</tbody></table></div>
+    <details style="margin-top:10px"><summary class="suave">${esc(t("Ver la imagen"))}</summary><img src="${r.imagen}" style="width:100%;margin-top:8px;border-radius:8px"></details>
+    <label class="check" style="margin-top:10px"><input type="checkbox" data-c="img" checked> ${esc(t("Guardar también la imagen para compararla"))}</label>
+    ${r.asambleas.length ? `<label class="check"><input type="checkbox" data-c="asam" checked> ${esc(t("Apuntar las asambleas en Eventos"))}</label>` : ""}</div>`);
+  dialogo({ titulo: t("Añadir tabla hecha"), cuerpo, ancho: true, pie: [{ texto: t("Cancelar") }, { texto: t("Guardar en Servicios"), clase: "acento", accion: (d) => {
+    deshacer = copiaParaDeshacer(semanas);
+    for (const mier of semanas) {
+      const sv = r.semanas[mier];
+      if (r.asambleas.includes(mier)) continue;
+      vaciarSemana(mier);
+      for (const pu of L.PUESTOS_SEMANA) if (sv[pu] && sv[pu].length) for (let i = 0; i < sv[pu].length; i++) poner(mier, "semana", pu, i, sv[pu][i]);
+      (sv.oracion || []).forEach((n, i) => poner(mier, "entre", "oracion", i, n));
+      (sv.finde.oracion || []).forEach((n, i) => poner(mier, "finde", "oracion", i, n));
+    }
+    if ($("[data-c=asam]", cuerpo) && $("[data-c=asam]", cuerpo).checked) {
+      for (const mier of r.asambleas) if (!Sem.asamblea(mier)) Sem.ponerAsamblea(mier, "circuito");
+    }
+    if ($("[data-c=img]", cuerpo).checked) {
+      S.datos.archivos.serv_tabla = { nombre: f.name, b64: r.imagen, meses: r.meses.map(([x, y]) => `${x}-${y}`), fecha: L.hoyIso() };
+      S.guardar("archivos");
+      estado.comparar = true;
+    }
+    // los meses de la tabla, a la lista de meses
+    for (const [x, y] of r.meses) if (!cfg().serv_lista.includes(`${x}-${y}`)) cfg().serv_lista.push(`${x}-${y}`);
+    S.guardar("cfg");
+    [estado.a, estado.m] = r.meses[0];
+    d.cerrar();
+    refrescar();
+    toast(t("Tabla añadida. Revisa los avisos de arriba."));
+  } }] });
 }
 
 function tablaMes(a, m) {
@@ -283,13 +459,15 @@ async function menuSemana(mier) {
 /** Lo que no se usa a diario, en un solo menú. */
 async function opcionesServicios() {
   const v = await menuOpciones(t("Opciones"), [
+    { valor: "verMeses", icono: "reunion", color: "#2c5aa0", titulo: dosMeses() ? t("Ver un solo mes") : t("Ver dos meses"), texto: dosMeses() ? t("Ahora ves dos meses seguidos.") : t("Ahora ves un mes.") },
     { valor: "meses", icono: "reunion", color: "#2c5aa0", titulo: t("Meses"), texto: t("Añade los meses que quieras planificar o borra los que ya no necesites.") },
     { valor: "quien", icono: "persona", color: "#2e6b78", titulo: t("Quién puede"), texto: t("Quién lleva el sonido, el vídeo, lee La Atalaya… y cuántos hacen falta.") },
     { valor: "eventos", icono: "estrella", color: "#5b3a99", titulo: t("Eventos especiales"), texto: t("Asamblea, Conmemoración, visita del superintendente u otro.") },
     { valor: "limpiar", icono: "escoba", color: "#a86b00", titulo: t("Limpiar lo que ves"), texto: t("Quita los nombres de los meses que estás viendo.") },
     { valor: "cero", icono: "papelera", color: "#b3261e", titulo: t("Empezar de cero"), texto: t("Borra todos los servicios y los meses. Los hermanos y los programas no se tocan.") },
   ]);
-  if (v === "meses") gestionarMeses();
+  if (v === "verMeses") { cfg().serv_meses = dosMeses() ? 1 : 2; S.guardar("cfg"); refrescar(); }
+  else if (v === "meses") gestionarMeses();
   else if (v === "quien") quienPuede();
   else if (v === "eventos") location.hash = "#eventos";
   else if (v === "limpiar") limpiarMes();
@@ -348,10 +526,9 @@ export function dialogoLimpieza(mier) {
 }
 
 // ---------------------------------------------------------------- elegir a mano
-function elegir(mier, cual, pu, i) {
+/** Los que pueden hacer ese hueco, de mejor a peor: {h, est: libre|cerca|ocupado, info: [...]} */
+function candidatos(mier, cual, pu, i) {
   const s = semanaDe(mier);
-  const sv = S.datos.servicios[mier] || {};
-  const actual = (nombres(mier, cual, pu)[i] || "").trim();
   const fecha = cual === "semana" ? mier : fechaReunion(mier, cual);
   const uso = L.usoServicios(S.datos.servicios, diaF(), diaE()).filter((u) => !(u[3] === mier && u[1] === L.capacidad(pu, i) && u[4] === cual));
   const enEsta = new Set();
@@ -361,24 +538,34 @@ function elegir(mier, cual, pu, i) {
   }
   const fc = (iso) => { const d = L.partes(iso); return `${d.d} ${L.mesTxt(d.m, idiomaActual()).slice(0, 3)}`; };
   const cap = L.capacidad(pu, i);
+  const mes = fecha.slice(0, 7);
   const lista = S.datos.hermanos.lista.filter((h) => L.puedePuesto(h, cap)).map((h) => {
     const kk = L.clave(h.nombre);
     const suyos = uso.filter((u) => u[2] === kk);
-    const choque = cual !== "finde" ? L.choqueConReunion(h.nombre, s, pu) : null;
+    const choque = cual !== "finde" || pu === "atalaya" ? L.choqueConReunion(h.nombre, s, pu) : null;
     const estaSemana = suyos.filter((u) => u[3] === mier && u[1] !== "oracion");
     const cerca = suyos.some((u) => u[1] !== "oracion" && Math.abs(L.diasEntre(fecha, u[0])) < 14);
+    const enMes = suyos.filter((u) => (pu === "oracion" ? u[1] === "oracion" : u[1] !== "oracion") && u[0].slice(0, 7) === mes).length;
     let est = "libre";
     const info = [];
-    if (enEsta.has(kk)) { est = "ocupado"; info.push(t("Ya tiene otro puesto en esta reunión")); }
+    if (enEsta.has(kk)) { est = "ocupado"; info.push(t("Ya tiene otro puesto esta semana")); }
     if (choque) { if (choque.duro) est = "ocupado"; else if (est === "libre") est = "cerca"; info.push(t("Esta semana tiene: {r}", { r: L.rolTxt(choque.rol, idiomaActual()) })); }
     if (estaSemana.length && pu !== "oracion") { if (est === "libre") est = "cerca"; info.push(t("Esta semana ya hace: {p}", { p: [...new Set(estaSemana.map((u) => PT(u[1], true)))].join(", ") })); }
     else if (cerca && est === "libre" && pu !== "oracion") est = "cerca";
+    if (enMes) { if (enMes >= 2 && est === "libre") est = "cerca"; info.push(t("{n} veces este mes", { n: enMes })); }
     const ult = suyos.filter((u) => u[1] === cap && u[0] < fecha).sort((x, y) => (x[0] < y[0] ? 1 : -1))[0];
     info.push(ult ? t("Última vez: {f}", { f: fc(ult[0]) }) : t("Aún no lo ha hecho"));
-    return { h, est, info, dias: ult ? L.diasEntre(ult[0], fecha) : 9999 };
+    return { h, est, info, enMes, dias: ult ? L.diasEntre(ult[0], fecha) : 9999 };
   });
   const orden = { libre: 0, cerca: 1, ocupado: 2 };
-  lista.sort((x, y) => orden[x.est] - orden[y.est] || y.dias - x.dias || x.h.nombre.localeCompare(y.h.nombre));
+  lista.sort((x, y) => orden[x.est] - orden[y.est] || x.enMes - y.enMes || y.dias - x.dias || x.h.nombre.localeCompare(y.h.nombre));
+  return lista;
+}
+
+function elegir(mier, cual, pu, i) {
+  const actual = (nombres(mier, cual, pu)[i] || "").trim();
+  const cap = L.capacidad(pu, i);
+  const lista = candidatos(mier, cual, pu, i);
   const cuerpo = el(`<div><input type="search" placeholder="${esc(t("Buscar o escribir un nombre"))}" style="margin-bottom:8px">
     <div class="leyenda"><span><i class="punto libre"></i>${esc(t("Libre"))}</span><span><i class="punto cerca"></i>${esc(t("Ha servido hace poco o tiene algo"))}</span><span><i class="punto ocupado"></i>${esc(t("No puede esta vez"))}</span></div>
     <div class="res"></div></div>`);

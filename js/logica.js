@@ -286,7 +286,7 @@ export function cambiarPrivilegio(h, privilegio) {
 }
 
 // ---------------------------------------------------------------- nombres escritos de varias formas
-function ratio(a, b) {           // como difflib.SequenceMatcher.ratio
+export function ratio(a, b) {           // como difflib.SequenceMatcher.ratio
   if (!a.length && !b.length) return 1;
   const bloques = (a1, a2, b1, b2) => {
     let mejor = [a1, b1, 0];

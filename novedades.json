@@ -77,6 +77,20 @@
     "Serveis: en buidar o netejar es lleva tot (també les oracions) i els noms ja no canvien de lloc.",
     "Reunió: botó «Afegir programa ja fet» a la vista, per a posar un mes amb tots els noms."
    ]
+  },
+  "1.0.18": {
+   "es": [
+    "Servicios: arriba sale «Revisa los servicios» con quién repite mucho, quién ya tiene una parte en la reunión esa semana o dos servicios a la vez, y con un toque lo cambias por otro libre.",
+    "Añadir tabla hecha: sube la foto o captura de la tabla de servicios, se leen los nombres y se pasan a la app. Puedes dejar la imagen al lado para comparar.",
+    "Servicios más sencillo: menos botones (mes, Añadir tabla hecha, Imprimir o compartir, Opciones y Rellenar). Ver uno o dos meses está ahora en Opciones.",
+    "Al elegir a alguien se ve cuántas veces sirve ya ese mes."
+   ],
+   "va": [
+    "Serveis: dalt ix «Revisa els serveis» amb qui repetix molt, qui ja té una part en la reunió eixa setmana o dos serveis alhora, i amb un toc el canvies per un altre lliure.",
+    "Afegir taula feta: puja la foto o captura de la taula de serveis, es lligen els noms i es passen a l'aplicació. Pots deixar la imatge al costat per a comparar.",
+    "Serveis més senzill: menys botons (mes, Afegir taula feta, Imprimir o compartir, Opcions i Omplir). Vore un o dos mesos està ara en Opcions.",
+    "En triar algú es veu quantes vegades servix ja eixe mes."
+   ]
   }
  }
 }

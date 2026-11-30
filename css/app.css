@@ -589,3 +589,20 @@ html[data-tema="oscuro"] .bloque-tit { filter: brightness(1.6); }
 .nav button[data-pag=eventos] svg, .pestanas button[data-pag=eventos] svg { color: #5b3a99; }
 html[data-tema="oscuro"] .nav button[data-pag=eventos] svg, html[data-tema="oscuro"] .pestanas button[data-pag=eventos] svg { color: #b79cf0; }
 @media (max-width: 860px) { .pestanas button { font-size: 11px; } }
+
+/* ---- Servicios 1.0.18: revisión y tabla en imagen ---- */
+.revisa-serv h3 { margin: 0 0 8px; font-size: 1rem; }
+.revisa.ok { padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, #2e9d5b 12%, transparent); color: inherit; margin-bottom: 12px; }
+.av-serv { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--borde, #ddd); }
+.av-serv .av-txt { flex: 1 1 280px; }
+.av-serv .av-cambiar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.av-serv .sug { border-style: dashed; }
+.oculto { display: none !important; }
+.tabla-img { margin-bottom: 12px; }
+.tabla-img .ti-cab { display: flex; align-items: center; gap: 10px; }
+.tabla-img img { width: 100%; margin-top: 10px; border-radius: 8px; border: 1px solid var(--borde, #ddd); }
+.comparar .tabla-img img { max-height: 80vh; object-fit: contain; }
+.previa-tabla { overflow: auto; max-height: 55vh; border: 1px solid var(--borde, #ddd); border-radius: 8px; }
+.previa-tabla table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+.previa-tabla th, .previa-tabla td { border-bottom: 1px solid var(--borde, #ddd); padding: 6px 8px; text-align: left; vertical-align: top; }
+.previa-tabla th { position: sticky; top: 0; background: var(--fondo-carta, #fff); }
