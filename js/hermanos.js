@@ -2,10 +2,13 @@
 import * as L from "./logica.js";
 import * as S from "./store.js";
 import { t, idiomaActual } from "./i18n.js";
-import { el, esc, ico, $, $$, dialogo, confirmar, toast } from "./ui.js";
+import { el, esc, ico, $, $$, dialogo, confirmar, toast, menuOpciones, descargar, compartir, elegirArchivo, esMovil } from "./ui.js";
+import * as PDF from "./pdfs.js";
+import { verPdf } from "./hojitas.js";
 import { refrescar } from "./app.js";
 
-const estado = { vista: "lista", filtro: "todos", q: "", eligiendo: false, sel: new Set() };
+const estado = { vista: "lista", filtro: "todos", q: "", eligiendo: false, sel: new Set(), orden: "bloques", cerrados: new Set() };
+const COLOR_GRUPO = ["#2c5aa0", "#2e6b78", "#2c7a4b", "#7a8a3a", "#6b6a66", "#a8507a", "#c07a9a", "#8a6a7a", "#a8770f", "#8c8c8c", "#8c8c8c", "#8c8c8c", "#8c8c8c"];
 const FILTROS = [["todos", "Todos"], ["anciano", "Ancianos"], ["siervo", "Siervos ministeriales"], ["hermanos", "Hermanos"],
   ["hermanas", "Hermanas"], ["no_bautizado", "No bautizados"], ["estudiante", "Estudiantes de la Biblia"], ["sin", "Sin asignaciones"], ["fuera", "Ya no están"]];
 const CABECERA = { presidente: "Pres.", consejero: "Cons.", oracion: "Orac.", tesoros: "Tes.", perlas: "Perlas", vida: "Vida",
@@ -47,19 +50,27 @@ export function paginaHermanos(cont) {
   const barra = el(`<div class="barra">
     <div class="titulo-pag"><h1>${esc(t("Hermanos"))}</h1><span class="suave peq">${esc(t("{n} en la congregación · {h} hermanos · {m} hermanas", { n: dentro.length, h: nH, m: dentro.length - nH }))}</span></div>
     <div class="esp"></div>
+    <button class="btn" data-a="pasar">${ico("compartir")}<span>${esc(t("Pasar o imprimir"))}</span></button>
     <button class="btn" data-a="varios">${ico("lista")}<span>${esc(t("Añadir varios"))}</span></button>
     <button class="btn acento" data-a="nuevo">${ico("mas1")}<span>${esc(t("Añadir"))}</span></button></div>`);
   $("[data-a=nuevo]", barra).onclick = () => ficha(null);
   $("[data-a=varios]", barra).onclick = anadirVarios;
+  $("[data-a=pasar]", barra).onclick = pasarHermanos;
   cont.appendChild(barra);
 
   const herr = el(`<div class="barra">
     <div class="segmento"><button data-v="lista">${esc(t("Lista"))}</button><button data-v="tabla">${esc(t("Responsabilidades"))}</button></div>
     <input type="search" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
+    <select data-a="orden" style="width:auto" aria-label="${esc(t("Ordenar"))}">
+      <option value="bloques">${esc(t("Por bloques"))}</option><option value="az">${esc(t("De la A a la Z"))}</option>
+      <option value="menos">${esc(t("Menos asignaciones primero"))}</option></select>
     <div class="esp"></div>
     <button class="btn ${estado.eligiendo ? "acento" : ""}" data-a="elegir">${ico("hecho")}<span>${esc(estado.eligiendo ? t("Terminar") : t("Seleccionar varios"))}</span></button></div>`);
   $$("[data-v]", herr).forEach((b) => { b.classList.toggle("activa", b.dataset.v === estado.vista); b.onclick = () => { estado.vista = b.dataset.v; refrescar(); }; });
   const q = $("input", herr);
+  const so = $("[data-a=orden]", herr);
+  so.value = estado.orden;
+  so.onchange = () => { estado.orden = so.value; pintarCuerpo(); };
   q.oninput = () => { estado.q = q.value; pintarCuerpo(); };
   $("[data-a=elegir]", herr).onclick = () => { estado.eligiendo = !estado.eligiendo; estado.sel.clear(); if (estado.eligiendo) estado.vista = "lista"; refrescar(); };
   cont.appendChild(herr);
@@ -90,16 +101,32 @@ export function paginaHermanos(cont) {
 function lista(repintar) {
   const usos = L.usoPorPersona(S.todosLosProgramas(), S.datos.historial);
   const hoy = L.hoyIso(), hace = L.masDias(hoy, -365), mes = hoy.slice(0, 7);
-  const c = el(`<div class="carta"><ul class="lista"></ul></div>`);
-  const ul = $("ul", c);
-  for (const [g, hs] of porGrupo(filtrados())) {
-    const cab = el(`<li class="grupo ${estado.eligiendo ? "toca" : ""}">${estado.eligiendo ? `<input type="checkbox" ${hs.every((h) => estado.sel.has(h)) ? "checked" : ""}>` : ""}${esc(t(g))} <span class="suave" style="font-weight:400">· ${hs.length}</span></li>`);
-    if (estado.eligiendo) cab.onclick = () => {
-      const todos = hs.every((h) => estado.sel.has(h));
-      hs.forEach((h) => (todos ? estado.sel.delete(h) : estado.sel.add(h)));
+  const n12De = (h) => (usos[L.clave(h.nombre)] || []).filter(([f]) => f >= hace && f <= hoy).length;
+  const c = el(`<div class="bloques"></div>`);
+  let grupos;
+  if (estado.orden === "bloques") grupos = porGrupo(filtrados());
+  else {
+    const todos = [...filtrados()].sort((a, b) => (estado.orden === "menos" ? n12De(a) - n12De(b) : 0) || a.nombre.localeCompare(b.nombre));
+    grupos = todos.length ? [[estado.orden === "menos" ? t("Menos asignaciones primero") : t("De la A a la Z"), todos]] : [];
+  }
+  for (const [g, hs] of grupos) {
+    const i = L.GRUPOS.indexOf(g);
+    const cerrado = estado.cerrados.has(g) && !estado.q;
+    const bloque = el(`<div class="carta bloque" style="--c:${i >= 0 ? COLOR_GRUPO[i] : "var(--acento)"}"></div>`);
+    const cab = el(`<div class="bloque-cab">${estado.eligiendo ? `<input type="checkbox" ${hs.every((h) => estado.sel.has(h)) ? "checked" : ""}>` : ""}
+      <span class="bloque-tit">${esc(t(g))}</span><span class="bloque-n">${hs.length}</span><span class="esp"></span>
+      <span class="bloque-flecha">${cerrado ? "▸" : "▾"}</span></div>`);
+    cab.onclick = (e) => {
+      if (estado.eligiendo && e.target.matches("input")) {
+        const todos = hs.every((h) => estado.sel.has(h));
+        hs.forEach((h) => (todos ? estado.sel.delete(h) : estado.sel.add(h)));
+      } else cerrado ? estado.cerrados.delete(g) : estado.cerrados.add(g);
       repintar();
     };
-    ul.appendChild(cab);
+    bloque.appendChild(cab);
+    const ul = el(`<ul class="lista"></ul>`);
+    if (!cerrado) bloque.appendChild(ul);
+    c.appendChild(bloque);
     for (const h of hs) {
       const u = usos[L.clave(h.nombre)] || [];
       const pasadas = u.filter(([f]) => f <= hoy).map(([f]) => f);
@@ -119,7 +146,7 @@ function lista(repintar) {
       ul.appendChild(li);
     }
   }
-  if (!ul.children.length) ul.appendChild(el(`<li class="suave">${esc(t("Nadie coincide con la búsqueda."))}</li>`));
+  if (!c.children.length) c.appendChild(el(`<div class="carta pad suave">${esc(t("Nadie coincide con la búsqueda."))}</div>`));
   return c;
 }
 
@@ -322,6 +349,7 @@ function barraSeleccion(repintar) {
     <div class="cuenta"><b>${hs.length}</b> ${esc(t("seleccionados"))}
       <button class="btn enlace peq" data-a="todos">${esc(visibles.every((h) => estado.sel.has(h)) && visibles.length ? t("Quitar todos") : t("Elegir todos"))}</button></div>
     <div class="acciones">
+      <button class="btn peq acento" data-a="puede" ${hs.length ? "" : "disabled"}>${esc(t("Qué pueden hacer"))}</button>
       <button class="btn peq" data-a="priv" ${hs.length ? "" : "disabled"}>${esc(t("Privilegio"))}</button>
       <button class="btn peq" data-a="mas" ${hs.length ? "" : "disabled"}>${esc(t("Más cambios"))}</button>
       <button class="btn peq peligro" data-a="borrar" ${hs.length ? "" : "disabled"}>${ico("papelera")}<span>${esc(t("Borrar"))}</span></button>
@@ -332,6 +360,7 @@ function barraSeleccion(repintar) {
     repintar();
   };
   $("[data-a=priv]", b).onclick = () => cambiarVarios(hs, "priv", repintar);
+  $("[data-a=puede]", b).onclick = () => quePuedenHacer(hs);
   $("[data-a=mas]", b).onclick = () => cambiarVarios(hs, "mas", repintar);
   $("[data-a=borrar]", b).onclick = async () => {
     const nombres = hs.slice(0, 6).map((h) => h.nombre).join(", ") + (hs.length > 6 ? "…" : "");
@@ -385,4 +414,136 @@ function cambiarVarios(hs, que, repintar) {
       [t("Censurado"), (h) => { h.situacion = "censurado"; }], [t("Sacado"), (h) => { h.situacion = "sacado"; }]]);
   }
   const d = dialogo({ titulo: t("{n} seleccionados", { n: hs.length }), cuerpo });
+}
+
+// ---------------------------------------------------------------- qué pueden hacer varios a la vez
+function quePuedenHacer(hs) {
+  const id = idiomaActual();
+  const grupos = [
+    [t("En la reunión"), L.ROLES_REUNION.map((r) => ["rol", r, L.rolTxt(r, id)])],
+    [t("Como estudiante"), L.ROLES_ESTUDIANTE.map((r) => ["rol", r, L.rolTxt(r, id)])],
+    [t("Servicios"), L.CAPACIDADES.map((pu) => ["serv", pu, L.puestoTxt(pu, id, true)])],
+  ];
+  const cambios = new Map();
+  const cuerpo = el(`<div class="que-pueden"><p class="suave" style="margin-top:0">${esc(t("Elige «Sí» o «No» solo en lo que quieras cambiar a los {n} seleccionados. Lo que dejes en «—» no se toca.", { n: hs.length }))}</p></div>`);
+  for (const [titulo, items] of grupos) {
+    const cab = el(`<div class="la-mes">${esc(titulo)}</div>`);
+    cuerpo.appendChild(cab);
+    let filas = 0;
+    for (const [tipo, k, txt] of items) {
+      const validos = hs.filter((h) => (tipo === "rol" ? L.permitido(h, k) : L.puedeSerPuesto(h, k)));
+      const si = validos.filter((h) => (tipo === "rol" ? L.marcado(h, k) : L.puedePuesto(h, k))).length;
+      if (!validos.length) continue;
+      const f = el(`<div class="qp-fila"><div class="qp-txt"><b>${esc(txt)}</b><div class="suave peq">${esc(t("{s} de {n} ya pueden", { s: si, n: validos.length }))}</div></div>
+        <div class="segmento"><button data-v="">—</button><button data-v="si">${esc(t("Sí"))}</button><button data-v="no">${esc(t("No"))}</button></div></div>`);
+      $$("[data-v]", f).forEach((b) => {
+        b.classList.toggle("activa", b.dataset.v === "");
+        b.onclick = () => {
+          $$("[data-v]", f).forEach((x) => x.classList.toggle("activa", x === b));
+          if (b.dataset.v) cambios.set(`${tipo}|${k}`, b.dataset.v === "si"); else cambios.delete(`${tipo}|${k}`);
+        };
+      });
+      cuerpo.appendChild(f);
+      filas++;
+    }
+    if (!filas) cab.remove();
+  }
+  const d = dialogo({ titulo: t("Qué pueden hacer ({n})", { n: hs.length }), cuerpo, ancho: true, pie: [{ texto: t("Cancelar") },
+    { texto: t("Aplicar"), clase: "acento", accion: () => {
+      let n = 0;
+      for (const [clave, valor] of cambios) {
+        const [tipo, k] = clave.split("|");
+        for (const h of hs) {
+          if (tipo === "rol") { if (L.permitido(h, k)) { L.ponerRol(h, k, valor); n++; } }
+          else if (L.puedeSerPuesto(h, k)) { L.ponerPuesto(h, k, valor); n++; }
+        }
+      }
+      S.guardar("hermanos");
+      d.cerrar();
+      estado.sel.clear();
+      estado.eligiendo = false;
+      refrescar();
+      toast(cambios.size ? t("Hecho: {c} cambios en {n} hermanos.", { c: cambios.size, n: hs.length }) : t("No has cambiado nada."));
+    } }] });
+}
+
+// ---------------------------------------------------------------- pasar los hermanos a otro dispositivo, o imprimirlos
+async function pasarHermanos() {
+  const v = await menuOpciones(t("Pasar o imprimir"), [
+    { valor: "archivo", icono: "descargar", color: "#2c7a4b", titulo: t("Archivo para otro dispositivo"), texto: t("Todos los hermanos con lo que puede hacer cada uno. Se abre en la otra app con «Abrir un archivo de hermanos».") },
+    { valor: "abrir", icono: "subir", color: "#2c5aa0", titulo: t("Abrir un archivo de hermanos"), texto: t("Añade o actualiza los hermanos que vienen en el archivo. Los demás no se tocan.") },
+    { valor: "pdf", icono: "pdf", color: "#8b2824", titulo: t("Lista en PDF"), texto: t("Por bloques, con lo que puede hacer cada uno. Para leer o imprimir.") },
+  ]);
+  const hoy = L.hoyIso();
+  if (v === "archivo") {
+    const datos = JSON.stringify({ app: "Asignaciones", tipo: "hermanos", fecha: hoy, hermanos: S.datos.hermanos }, null, 1);
+    const nombre = `Hermanos ${S.datos.cfg.congregacion || ""} ${hoy}.json`.replace(/\s+/g, " ");
+    if (esMovil()) await compartir(datos, nombre, "application/json", t("Hermanos de Asignaciones"));
+    else descargar(datos, nombre, "application/json");
+    toast(t("Lleva nombres y teléfonos: pásalo solo por privado."));
+  } else if (v === "abrir") {
+    const f = await elegirArchivo("application/json,.json");
+    if (!f) return;
+    let obj;
+    try { obj = JSON.parse(await f.text()); } catch { toast(t("Ese archivo no es de Asignaciones.")); return; }
+    const lista = (obj && obj.hermanos && obj.hermanos.lista) || [];
+    if (!lista.length) { toast(t("Ese archivo no trae hermanos.")); return; }
+    let nuevos = 0, actualizados = 0;
+    for (const h of lista) {
+      const ya = S.datos.hermanos.lista.find((x) => L.clave(x.nombre) === L.clave(h.nombre));
+      if (ya) { Object.assign(ya, h); actualizados++; }
+      else { S.datos.hermanos.lista.push(h); nuevos++; }
+    }
+    S.guardar("hermanos");
+    refrescar();
+    toast(t("Hermanos: {a} añadidos y {b} actualizados.", { a: nuevos, b: actualizados }));
+  } else if (v === "pdf") {
+    verPdf(await pdfHermanos(), `${t("Hermanos")} ${hoy}.pdf`, t("Hermanos"));
+  }
+}
+async function pdfHermanos() {
+  const id = idiomaActual();
+  const { lib, doc, F } = await PDF.prepararDoc(t("Hermanos"));
+  const W = 595, H = 842, M = 36;
+  const negro = lib.rgb(0.1, 0.1, 0.1), gris = lib.rgb(0.42, 0.42, 0.42);
+  let pg = doc.addPage([W, H]), y = H - M;
+  const titulo = `${t("Hermanos")}${S.datos.cfg.congregacion ? " · " + t("Congregación {c}", { c: S.datos.cfg.congregacion }) : ""}`;
+  pg.drawText(titulo, { x: M, y: y - 16, size: 18, font: F.B, color: negro });
+  pg.drawText(L.fechaCorta(L.hoyIso(), id), { x: M, y: y - 32, size: 10, font: F.N, color: gris });
+  y -= 52;
+  const partir = (txt, tam, ancho) => {
+    const res = [];
+    let act = "";
+    for (const w of txt.split(" ")) {
+      const p = act ? act + " " + w : w;
+      if (F.N.widthOfTextAtSize(p, tam) > ancho && act) { res.push(act); act = w; } else act = p;
+    }
+    if (act) res.push(act);
+    return res;
+  };
+  const nueva = () => { pg = doc.addPage([W, H]); y = H - M; };
+  for (const [g, hs] of porGrupo(S.datos.hermanos.lista.filter((h) => !h.situacion))) {
+    if (y < M + 60) nueva();
+    const i = L.GRUPOS.indexOf(g);
+    const col = COLOR_GRUPO[i] || "#2c5aa0";
+    const rgb = lib.rgb(parseInt(col.slice(1, 3), 16) / 255, parseInt(col.slice(3, 5), 16) / 255, parseInt(col.slice(5, 7), 16) / 255);
+    pg.drawRectangle({ x: M, y: y - 18, width: W - 2 * M, height: 22, color: rgb });
+    pg.drawText(`${t(g)} · ${hs.length}`, { x: M + 8, y: y - 11, size: 12, font: F.B, color: lib.rgb(1, 1, 1) });
+    y -= 30;
+    for (const h of hs) {
+      const puede = [...L.ROLES_REUNION, ...L.ROLES_ESTUDIANTE].filter((r) => L.permitido(h, r) && L.marcado(h, r)).map((r) => L.rolTxt(r, id));
+      const serv = L.CAPACIDADES.filter((pu) => L.puedePuesto(h, pu)).map((pu) => L.puestoTxt(pu, id, true));
+      const extra = [h.telefono, estadoTxt(h)].filter(Boolean).join(" · ");
+      const lineas = partir([...puede, ...serv].join(", ") || t("Sin asignaciones"), 9, W - 2 * M - 170);
+      const alto = Math.max(14, lineas.length * 11) + (extra ? 2 : 0) + 6;
+      if (y - alto < M) nueva();
+      pg.drawText(h.nombre, { x: M + 4, y: y - 10, size: 11, font: F.S, color: negro });
+      if (extra) pg.drawText(extra, { x: M + 4, y: y - 21, size: 8, font: F.N, color: gris });
+      lineas.forEach((l, k) => pg.drawText(l, { x: M + 170, y: y - 10 - k * 11, size: 9, font: F.N, color: negro }));
+      y -= Math.max(alto, extra ? 26 : 18);
+      pg.drawLine({ start: { x: M, y: y + 3 }, end: { x: W - M, y: y + 3 }, thickness: 0.4, color: lib.rgb(0.85, 0.83, 0.8) });
+    }
+    y -= 10;
+  }
+  return await doc.save();
 }

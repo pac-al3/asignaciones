@@ -9,7 +9,7 @@ import { el, esc, ico, $, $$, dialogo, confirmar, toast, menuOpciones, esMovil }
 import { refrescar } from "./app.js";
 import { verPdf } from "./hojitas.js";
 import * as Sem from "./semanas.js";
-import { dialogoEventos, chipsEventos } from "./eventos.js";
+import { chipsEventos } from "./eventos.js";
 
 const estado = { a: null, m: null };
 let deshacer = null;
@@ -162,11 +162,8 @@ export function paginaServicios(cont) {
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Servicios"))}</h1></div>
     <select style="width:auto;min-width:150px"></select>
     <div class="segmento"><button data-n="1">${esc(t("1 mes"))}</button><button data-n="2">${esc(t("2 meses"))}</button></div><div class="esp"></div>
-    <button class="btn" data-a="meses">${ico("reunion")}<span>${esc(t("Meses"))}</span></button>
-    <button class="btn" data-a="asambleas">${ico("estrella")}<span>${esc(t("Eventos especiales"))}</span></button>
-    <button class="btn" data-a="quien">${ico("persona")}<span>${esc(t("Quién puede"))}</span></button>
-    <button class="btn" data-a="limpiar">${ico("escoba")}<span>${esc(t("Limpiar"))}</span></button>
     ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
+    <button class="btn" data-a="opciones">${ico("mas")}<span>${esc(t("Opciones"))}</span></button>
     <button class="btn" data-a="pdf">${ico("imprimir")}<span>${esc(t("Ver, imprimir o compartir"))}</span></button>
     <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(dosMeses() ? t("Rellenar los 2 meses") : t("Rellenar mes"))}</span></button></div>`);
   const sel = $("select", barra);
@@ -176,10 +173,7 @@ export function paginaServicios(cont) {
     b.classList.toggle("activa", (b.dataset.n === "2") === dosMeses());
     b.onclick = () => { cfg().serv_meses = Number(b.dataset.n); S.guardar("cfg"); refrescar(); };
   });
-  $("[data-a=quien]", barra).onclick = quienPuede;
-  $("[data-a=asambleas]", barra).onclick = () => dialogoEventos();
-  $("[data-a=meses]", barra).onclick = gestionarMeses;
-  $("[data-a=limpiar]", barra).onclick = limpiarMes;
+  $("[data-a=opciones]", barra).onclick = opcionesServicios;
   $("[data-a=pdf]", barra).onclick = verServicios;
   $("[data-a=rellenar]", barra).onclick = rellenarMes;
   if (deshacer) $("[data-a=deshacer]", barra).onclick = () => {
@@ -247,7 +241,10 @@ function tablaMes(a, m) {
         return sin ? el(`<td class="nombre-c sin-reunion" style="--c:${COLORES.oracion}"><b>${esc(sin)}</b></td>`) : celda(mier, cual, "oracion");
       };
       filas[0].appendChild(oracionO("entre"));
-      for (const pu of ["acomodador", "micros", "audio", "plataforma", "atalaya"]) filas[0].appendChild(celda(mier, "semana", pu, 'rowspan="2"'));
+      for (const pu of ["acomodador", "micros", "audio", "plataforma"]) filas[0].appendChild(celda(mier, "semana", pu, 'rowspan="2"'));
+      const sinAt = (S.datos.servicios[mier] || {}).sin_atalaya;
+      filas[0].appendChild(sinAt ? el(`<td class="nombre-c sin-reunion" style="--c:${COLORES.atalaya}" rowspan="2"><span class="peq">${esc(t("Sin lectura (visita)"))}</span></td>`)
+        : celda(mier, "semana", "atalaya", 'rowspan="2"'));
       if (conLimpieza()) {
         const g = Sem.limpiezaDe(mier);
         const td = el(`<td class="nombre-c limpieza-c" style="--c:${COLORES.limpieza}" rowspan="2"><button type="button" class="n">${g ? esc(t("Grupos")) + `<b>${g[0]} ${esc(t("y"))} ${g[1]}</b>` : "+"}</button></td>`);
@@ -267,7 +264,7 @@ async function menuSemana(mier) {
     { valor: "limpiar", icono: "escoba", color: "#5c6b73", titulo: t("Vaciar esta semana"), texto: t("Quita los nombres de las dos reuniones.") },
   ];
   const v = await menuOpciones(L.rangoSemana(mier, idiomaActual()), opciones);
-  if (v === "eventos") dialogoEventos(mier);
+  if (v === "eventos") location.hash = "#eventos";
   else if (v === "limpiar") {
     const s2 = (S.datos.servicios[mier] ||= {});
     for (const pu of L.ORDEN_PUESTOS) delete s2[pu];
@@ -275,6 +272,37 @@ async function menuSemana(mier) {
     guardar();
     refrescar();
   }
+}
+
+/** Lo que no se usa a diario, en un solo menú. */
+async function opcionesServicios() {
+  const v = await menuOpciones(t("Opciones"), [
+    { valor: "meses", icono: "reunion", color: "#2c5aa0", titulo: t("Meses"), texto: t("Añade los meses que quieras planificar o borra los que ya no necesites.") },
+    { valor: "quien", icono: "persona", color: "#2e6b78", titulo: t("Quién puede"), texto: t("Quién lleva el sonido, el vídeo, lee La Atalaya… y cuántos hacen falta.") },
+    { valor: "eventos", icono: "estrella", color: "#5b3a99", titulo: t("Eventos especiales"), texto: t("Asamblea, Conmemoración, visita del superintendente u otro.") },
+    { valor: "limpiar", icono: "escoba", color: "#a86b00", titulo: t("Limpiar lo que ves"), texto: t("Quita los nombres de los meses que estás viendo.") },
+    { valor: "cero", icono: "papelera", color: "#b3261e", titulo: t("Empezar de cero"), texto: t("Borra todos los servicios y los meses. Los hermanos y los programas no se tocan.") },
+  ]);
+  if (v === "meses") gestionarMeses();
+  else if (v === "quien") quienPuede();
+  else if (v === "eventos") location.hash = "#eventos";
+  else if (v === "limpiar") limpiarMes();
+  else if (v === "cero") empezarDeCero();
+}
+async function empezarDeCero() {
+  if (!(await confirmar(t("Empezar de cero"), t("¿Borrar todos los servicios de todos los meses?\nLos hermanos, los programas y los eventos no se tocan."), { si: t("Borrar todo"), peligro: true }))) return;
+  deshacer = { servicios: JSON.parse(JSON.stringify(S.datos.servicios)), programas: [] };
+  for (const sv of Object.values(S.datos.servicios)) {
+    if (!sv) continue;
+    for (const pu of L.ORDEN_PUESTOS) delete sv[pu];
+    delete sv.finde;
+  }
+  delete cfg().serv_lista;
+  S.guardar("cfg");
+  estado.a = null;
+  guardar();
+  refrescar();
+  toast(t("Servicios borrados. Puedes deshacerlo con «Deshacer»."));
 }
 
 // ---------------------------------------------------------------- limpieza (2 grupos por semana)
@@ -424,7 +452,6 @@ function quienPuede() {
     <div style="font-weight:600;margin-bottom:6px">${esc(t("Cuántos en cada reunión"))}</div>
     <div class="rejilla serv-cuantos"></div>
     <p class="suave peq" style="margin:4px 0 0">${esc(t("Oración: 2. Vídeo/audio: 2 (uno al sonido y otro al vídeo)."))}</p>
-    <label class="campo" style="max-width:220px;margin:10px 0 12px"><span>${esc(t("Día de la reunión del fin de semana"))}</span><select class="dia"></select></label>
     <p class="suave peq" style="margin:0 0 8px">${esc(t("Toca una casilla para marcarla o quitarla. Acomodador: solo siervos ministeriales y ancianos."))}</p>
     <div class="carta tabla-resp"><table><thead><tr><th>${esc(t("Nombre"))}</th>${L.CAPACIDADES.map((pu) => `<th>${esc(PT(pu, true))}</th>`).join("")}</tr></thead><tbody></tbody></table></div></div>`);
   const zc = $(".serv-cuantos", cuerpo);
@@ -433,10 +460,6 @@ function quienPuede() {
     $("input", c).onchange = (e) => { cfg().puestos2 = { ...(cfg().puestos2 || {}), [pu]: Math.max(0, Math.min(4, Number(e.target.value) || 0)) }; S.guardar("cfg"); };
     zc.appendChild(c);
   }
-  const sd = $(".dia", cuerpo);
-  const dias = va() ? L.DIAS_VA : L.DIAS;
-  [5, 6].forEach((d) => sd.appendChild(el(`<option value="${d}" ${d === diaF() ? "selected" : ""}>${esc(L.may(dias[d]))}</option>`)));
-  sd.onchange = () => { cfg().dia_finde = Number(sd.value); S.guardar("cfg"); };
   const tb = $("tbody", cuerpo);
   const hs = S.datos.hermanos.lista.filter((h) => !h.situacion && (h.sexo === "H" || Object.values(h.servicios || {}).some(Boolean)))
     .sort((x, y) => x.nombre.localeCompare(y.nombre));
@@ -588,6 +611,7 @@ async function pdfServicios() {
       } else {
         linea(pg, M, yTop - filaH, xDe.acomodador, yTop - filaH, 0.9, negro, true);
         for (const pu of ["acomodador", "micros", "plataforma", "atalaya"]) nombresEn(pg, nombres(mier, "semana", pu), xDe[pu], yBase, ancho[pu], 2 * filaH);
+        if ((S.datos.servicios[mier] || {}).sin_atalaya) texto(pg, t("Sin lectura (visita)"), F.N, 9.5, xDe.atalaya, yTop - filaH - 3, ancho.atalaya, gris);
         const au = nombres(mier, "semana", "audio");
         nombresEn(pg, [au[0] || "", au[1] || ""], xDe.audio, yBase, ancho.audio, 2 * filaH, { etiquetas: [PT("sonido"), PT("video")] });
         if (conLimpieza()) {

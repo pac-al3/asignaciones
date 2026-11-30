@@ -114,9 +114,11 @@ export function sincronizar() {
   const semanasConEvento = new Set(eventos().map((e) => miercolesDe(e.fecha)));
   for (const mier of new Set([...Object.keys(S.datos.servicios), ...semanasConEvento])) {
     const a = asamblea(mier), e = sinReunion(mier, "entre"), f = sinReunion(mier, "finde");
+    const at = visita(mier) ? MAYUS(TIPOS_EVENTO.visita[idioma()]) : "";
     const sv = S.datos.servicios[mier] || {};
-    if ((sv.asamblea || "") !== a || (sv.sin_entre || "") !== e || (sv.sin_finde || "") !== f || sv.visita || (a && !sv.evento_auto)) {
+    if ((sv.asamblea || "") !== a || (sv.sin_entre || "") !== e || (sv.sin_finde || "") !== f || (sv.sin_atalaya || "") !== at || sv.visita || (a && !sv.evento_auto)) {
       const nuevo = (S.datos.servicios[mier] ||= {});
+      if (at) { nuevo.sin_atalaya = at; delete nuevo.atalaya; } else delete nuevo.sin_atalaya;
       if (a) { nuevo.asamblea = a; nuevo.evento_auto = true; } else { delete nuevo.asamblea; delete nuevo.evento_auto; }
       if (e) nuevo.sin_entre = e; else delete nuevo.sin_entre;
       if (f) nuevo.sin_finde = f; else delete nuevo.sin_finde;

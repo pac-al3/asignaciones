@@ -54,7 +54,7 @@ a { color: var(--acento); }
   .nav { display: none; }
   .pagina { padding: 14px 14px calc(96px + var(--abajo)); }
   .pestanas {
-    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: grid; grid-template-columns: repeat(6, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     background: rgba(255, 255, 255, .96); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     border-top: 1px solid var(--linea); padding: 6px 6px calc(6px + var(--abajo));
   }
@@ -554,3 +554,38 @@ html[data-tema="oscuro"] .nav button[data-pag=hermanos] svg, html[data-tema="osc
 .chip-evento { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: var(--c); border-radius: 99px; padding: 1px 8px; margin: 2px 4px 0 0; letter-spacing: .01em; }
 .tabla-serv td.fecha .chips-fecha { display: block; margin-top: 2px; }
 .tabla-serv td.sin-reunion { font-size: 12.5px; letter-spacing: .03em; color: #5a1f1c; }
+/* hermanos por bloques */
+.bloques { display: grid; gap: 12px; }
+.bloque { overflow: hidden; border-top: 4px solid var(--c); }
+.bloque-cab { display: flex; align-items: center; gap: 10px; padding: 11px 14px; cursor: pointer; user-select: none; }
+.bloque-cab:hover { background: var(--hover); }
+.bloque-tit { font-weight: 700; color: var(--c); }
+.bloque-n { background: var(--c); color: #fff; border-radius: 99px; font-size: 12px; font-weight: 700; padding: 1px 9px; }
+.bloque-flecha { color: var(--suave); }
+.bloque .lista { border-top: 1px solid var(--linea); }
+html[data-tema="oscuro"] .bloque-tit { filter: brightness(1.6); }
+/* qué pueden hacer (varios) */
+.qp-fila { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+.qp-txt { flex: 1; min-width: 0; }
+.qp-fila .segmento button { min-width: 44px; }
+.qp-fila .segmento button[data-v="si"].activa { background: var(--verde); color: #fff; }
+.qp-fila .segmento button[data-v="no"].activa { background: var(--rojo); color: #fff; }
+/* apartado de eventos */
+.ev-h2 { margin: 18px 0 10px; font-size: 16px; }
+.ev-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.ev-tile { border: 1px solid var(--linea); border-top: 4px solid var(--c); background: var(--carta); border-radius: 12px; padding: 14px; text-align: left;
+  cursor: pointer; display: grid; gap: 4px; box-shadow: var(--sombra); }
+.ev-tile:hover { background: var(--hover); }
+.ev-tile svg { width: 26px; height: 26px; color: var(--c); }
+.ev-tile span { color: var(--suave); font-size: 12.5px; }
+.ev-lista2 { display: grid; gap: 8px; }
+.ev-tarjeta { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-left: 5px solid var(--c); }
+.ev-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--c); color: #fff; flex: none; }
+.ev-ico svg { width: 22px; height: 22px; }
+.ev-cab { display: flex; gap: 12px; align-items: center; border-left: 5px solid var(--c); padding: 6px 0 6px 12px; }
+.ev-cab svg { width: 28px; height: 28px; color: var(--c); flex: none; }
+.ev-pasados { margin-top: 16px; }
+.ev-pasados summary { cursor: pointer; color: var(--acento); font-weight: 600; margin-bottom: 8px; }
+.nav button[data-pag=eventos] svg, .pestanas button[data-pag=eventos] svg { color: #5b3a99; }
+html[data-tema="oscuro"] .nav button[data-pag=eventos] svg, html[data-tema="oscuro"] .pestanas button[data-pag=eventos] svg { color: #b79cf0; }
+@media (max-width: 860px) { .pestanas button { font-size: 11px; } }

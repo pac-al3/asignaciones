@@ -8,7 +8,6 @@ import { VERSION } from "./config.js";
 import * as L from "./logica.js";
 import * as Tutorial from "./tutorial.js";
 import { temaElegido, ponerTema } from "./tema.js";
-import { dialogoEventos } from "./eventos.js";
 
 export function paginaMas(cont, sub) {
   if (sub === "ajustes") return ajustes(cont);
@@ -26,9 +25,6 @@ export function paginaMas(cont, sub) {
   const TEMAS = { claro: t("Clara"), oscuro: t("Oscura"), auto: t("Como el dispositivo") };
   g1.appendChild(opcion("luna", "#3d3a52", t("Apariencia"), TEMAS[temaElegido()], elegirTema));
   menu.appendChild(g1);
-  const g15 = el(`<div class="carta"></div>`);
-  g15.appendChild(opcion("estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, Conmemoración, visita del superintendente…"), () => dialogoEventos()));
-  menu.appendChild(g15);
   const g2 = el(`<div class="carta"></div>`);
   g2.appendChild(opcion("copia", "#2c7a4b", t("Copia de seguridad"), t("Guarda todo en un archivo o pásalo a otro dispositivo."), copiaSeguridad));
   g2.appendChild(opcion("movil", "#2c5aa0", t("Descargar la app"), t("Windows (.exe), iPhone, iPad, Mac y Android."), instalar));
@@ -75,11 +71,15 @@ function ajustes(cont) {
   const f = el(`<div class="carta pad ajustes">
     <div class="fila"><span>${esc(t("Nombre de la congregación"))}</span><input type="text" data-k="congregacion" value="${esc(c.congregacion || "")}"></div>
     <div class="fila"><span>${esc(t("Reunión entre semana el"))}</span><select data-k="dia_reunion"></select></div>
+    <div class="fila"><span>${esc(t("Reunión del fin de semana el"))}</span><select data-k="dia_finde"></select></div>
     <div class="fila"><span>${esc(t("Plantilla de las hojitas (castellano)"))}</span><div class="archivo-fila" data-f="plantilla_es"></div></div>
     <div class="fila"><span>${esc(t("Plantilla de las hojitas (valenciano)"))}</span><div class="archivo-fila" data-f="plantilla_va"></div></div>
     <div class="fila"><span>${esc(t("Logotipo para el programa en valenciano"))}</span><div class="archivo-fila" data-f="logo"></div></div>
   </div>`);
-  const sel = $("select", f);
+  const sf = $("[data-k=dia_finde]", f);
+  [5, 6].forEach((i) => sf.appendChild(el(`<option value="${i}" ${Number(c.dia_finde ?? 5) === i ? "selected" : ""}>${esc(L.may(idiomaActual() === "va" ? L.DIAS_VA[i] : L.DIAS[i]))}</option>`)));
+  sf.onchange = () => { c.dia_finde = Number(sf.value); S.guardar("cfg"); toast(t("Guardado.")); };
+  const sel = $("[data-k=dia_reunion]", f);
   L.DIAS.slice(0, 5).forEach((d, i) => sel.appendChild(el(`<option value="${i}" ${Number(c.dia_reunion ?? 2) === i ? "selected" : ""}>${esc(L.may(idiomaActual() === "va" ? L.DIAS_VA[i] : d))}</option>`)));
   sel.onchange = () => { c.dia_reunion = Number(sel.value); S.guardar("cfg"); toast(t("Guardado.")); };
   const congre = $("[data-k=congregacion]", f);

@@ -237,7 +237,8 @@ export function permitido(h, rol) {
   if (["presidente", "consejero", "necesidades"].includes(rol)) return hombre && p === "anciano";
   if (["tesoros", "perlas", "vida", "conductor"].includes(rol)) return hombre && ["anciano", "siervo"].includes(p);
   if (rol === "oracion" || rol === "lector") return hombre && ["anciano", "siervo", "bautizado"].includes(p);
-  if (p === "anciano") return hombre && rol === "diria";
+  // los ancianos pueden hacer «¿Qué dirías?» y demostraciones (también de ayudante en ellas)
+  if (p === "anciano") return hombre && ["diria", "demostracion", "ayudante"].includes(rol);
   if (rol === "diria") return hombre && p === "siervo";
   if (rol === "lectura" || rol === "discurso") return hombre;
   return true;
@@ -251,6 +252,7 @@ export function porDefecto(h, rol) {
     return rol === "oracion" && p === "bautizado";
   }
   if (rol === "diria") return ["anciano", "siervo"].includes(p);
+  if (rol === "demostracion" && p === "anciano" && h.demostracion === undefined) return true;
   if (rol === "discurso" && p === "siervo") return true;
   return !!h[rol];
 }
@@ -875,6 +877,7 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
       for (const pu of PUESTOS_REUNION[cual]) tareas.push([cual, pu, r, fecha]);
     }
     for (const [cual, pu, r, fecha] of tareas) {
+      if (pu === "atalaya" && sv.sin_atalaya) continue;               // visita del superintendente: no hay lectura de La Atalaya
       const lista = (r[pu] ||= []);
       while (lista.length < n[pu]) lista.push("");
       for (let i = 0; i < n[pu]; i++) {
@@ -989,8 +992,11 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
         const dRol = antesRol.length ? Math.min(...antesRol) : (roles ? 400 : dMismo);
         const cerca = suyas.filter(([f]) => f > s.fecha).map(([f]) => Math.abs(diasEntre(fecha, f)));
         if (cerca.length && Math.min(...cerca) < 21) dCual = Math.min(dCual, Math.min(...cerca));
-        let p = Math.floor(Math.min(dCual, 400) / 7) * 1000 + Math.min(dRol, 400) + azar();
         const anciano = h.privilegio === "anciano";
+        // un anciano en una demostración se mide solo con sus partes de estudiante (las de anciano las tiene casi cada semana);
+        // así entran en el reparto y quedan equilibrados entre ellos
+        if (estudiante && anciano) dCual = dMismo;
+        let p = Math.floor(Math.min(dCual, 400) / 7) * 1000 + Math.min(dRol, 400) + azar();
         if (estudiante && !anciano) {
           if (nMes >= 1) p -= 1e6;
           if (nAnt >= 2) p -= 1e6;
@@ -999,7 +1005,7 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
           const limite = anciano ? 4 : 2;
           if (todoMes >= limite) p -= 1e6 * (todoMes - limite + 1);
         }
-        if (suyas.some(([f]) => { const d = Math.abs(diasEntre(fecha, f)); return d > 0 && d <= 7; })) p -= 1e7;
+        if (suyas.some(([f, gg]) => { const d = Math.abs(diasEntre(fecha, f)); return d > 0 && d <= 7 && !(estudiante && anciano && !parecidos.includes(gg)); })) p -= 1e7;
         if (detalle) {
           const previas = (detalle[kk] || []).filter((x) => x[0] < s.fecha);
           if (previas.length) {

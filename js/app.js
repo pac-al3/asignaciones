@@ -7,6 +7,7 @@ import { paginaReunion } from "./reunion.js";
 import { paginaHojitas } from "./hojitas.js";
 import { paginaHermanos } from "./hermanos.js";
 import { paginaServicios } from "./servicios.js";
+import { paginaEventos } from "./eventos.js";
 import { bandaRecordatorios } from "./recordatorios.js";
 import { aplicarTema } from "./tema.js";
 import { sincronizar } from "./semanas.js";
@@ -35,6 +36,7 @@ const PAGINAS = {
   reunion: { titulo: "Reunión", icono: "reunion", fn: paginaReunion },
   hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
   servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
+  eventos: { titulo: "Eventos", icono: "estrella", fn: paginaEventos },
   hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
   mas: { titulo: "Más", icono: "mas", fn: paginaMas },
 };

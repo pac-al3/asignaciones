@@ -10,7 +10,7 @@ import { importarHecho } from "./hecho.js";
 import { PROXY_JW } from "./config.js";
 import * as Sem from "./semanas.js";
 import { dialogoLimpieza } from "./servicios.js";
-import { dialogoEventos, chipsEventos } from "./eventos.js";
+import { chipsEventos } from "./eventos.js";
 
 const estado = { a: null, m: null, i: 0, deshacer: null };
 
@@ -99,7 +99,7 @@ export function paginaReunion(cont) {
     <span>${chipsEventos(s.fecha)}</span>
     <button class="btn peq" data-o="eventos">${ico("estrella")}<span>${esc(t("Eventos especiales"))}</span></button></div>`);
   $("[data-o=visita]", opciones).onchange = (e) => { Sem.ponerVisita(s.fecha, e.target.checked); refrescar(); };
-  $("[data-o=eventos]", opciones).onclick = () => dialogoEventos(s.fecha);
+  $("[data-o=eventos]", opciones).onclick = () => { location.hash = "#eventos"; };
   cont.appendChild(opciones);
   if (sinR) {
     const c = Sem.conmemoracion(s.fecha);
