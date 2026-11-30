@@ -66,10 +66,7 @@ function gestionarMeses() {
       $("button", f).onclick = async () => {
         if (llenos && !(await confirmar(t("Borrar mes"), t("¿Borrar {m} y sus servicios?", { m: `${L.mesTxt(m, idiomaActual())} ${a}` }), { si: t("Borrar") }))) return;
         for (const mier of L.miercolesServicios(a, m)) {
-          const sv = S.datos.servicios[mier];
-          if (!sv) continue;
-          for (const pu of L.ORDEN_PUESTOS) delete sv[pu];
-          delete sv.finde;
+          vaciarSemana(mier);
         }
         guardar();
         cfg().serv_lista = cfg().serv_lista.filter((k) => k !== `${a}-${m}`);
@@ -109,6 +106,16 @@ function textoFecha(mier, cual, mesTabla) {
   return txt;
 }
 function guardar() { S.guardar("servicios"); }
+/** Vacía los servicios de una semana, también la oración del miércoles (que está en el programa de la reunión). */
+function vaciarSemana(mier) {
+  const sv = S.datos.servicios[mier];
+  if (sv) {
+    for (const pu of L.ORDEN_PUESTOS) delete sv[pu];
+    delete sv.finde;
+  }
+  const p = programaDe(mier), s = semanaDe(mier);
+  if (p && s && (s.oracion_inicial || s.oracion_final)) { s.oracion_inicial = ""; s.oracion_final = ""; S.guardarPrograma(p); }
+}
 /** En pantalla, los nombres largos se acortan («S. Guillem»), sin cambiar el nombre guardado. */
 function corto(nombre, max = 15) {
   const formas = L.formasCortas(nombre);
@@ -211,7 +218,7 @@ function tablaMes(a, m) {
       const noAcomoda = hh && !L.puedeSerPuesto(hh, "acomodador");
       if (noAcomoda && !(choque && choque.duro)) choque = { duro: true, rol: null };
       const etq = pu === "audio" ? `<small>${esc(PT(L.capacidad(pu, i)))}</small>` : "";
-      const b = el(`<button type="button" class="n ${nombre ? "" : "vacia"} ${choque && choque.duro ? "choque" : ""}">${etq}${nombre ? esc(corto(nombre, esMovil() ? 11 : 15)) : "+"}</button>`);
+      const b = el(`<button type="button" class="n ${nombre ? "" : "vacia"} ${choque && choque.duro ? "choque" : ""}">${etq}${nombre ? esc(nombre) : "+"}</button>`);
       b.title = noAcomoda && !choque.rol ? t("Acomodador: solo siervos ministeriales y ancianos")
         : choque ? t("{n} tiene «{r}» esta semana", { n: nombre, r: L.rolTxt(choque.rol, idiomaActual()) })
         : `${nombre ? nombre + " · " : ""}${PT(L.capacidad(pu, i), true)} · ${textoFecha(mier, cual === "semana" ? "entre" : cual, m)}`;
@@ -266,9 +273,8 @@ async function menuSemana(mier) {
   const v = await menuOpciones(L.rangoSemana(mier, idiomaActual()), opciones);
   if (v === "eventos") location.hash = "#eventos";
   else if (v === "limpiar") {
-    const s2 = (S.datos.servicios[mier] ||= {});
-    for (const pu of L.ORDEN_PUESTOS) delete s2[pu];
-    delete s2.finde;
+    deshacer = copiaParaDeshacer([mier]);
+    vaciarSemana(mier);
     guardar();
     refrescar();
   }
@@ -290,13 +296,10 @@ async function opcionesServicios() {
   else if (v === "cero") empezarDeCero();
 }
 async function empezarDeCero() {
-  if (!(await confirmar(t("Empezar de cero"), t("¿Borrar todos los servicios de todos los meses?\nLos hermanos, los programas y los eventos no se tocan."), { si: t("Borrar todo"), peligro: true }))) return;
-  deshacer = { servicios: JSON.parse(JSON.stringify(S.datos.servicios)), programas: [] };
-  for (const sv of Object.values(S.datos.servicios)) {
-    if (!sv) continue;
-    for (const pu of L.ORDEN_PUESTOS) delete sv[pu];
-    delete sv.finde;
-  }
+  if (!(await confirmar(t("Empezar de cero"), t("¿Borrar todos los servicios de todos los meses (también las oraciones)?\nLos hermanos, las demás partes de la reunión y los eventos no se tocan."), { si: t("Borrar todo"), peligro: true }))) return;
+  const todas = Object.keys(S.datos.servicios);
+  deshacer = copiaParaDeshacer(todas);
+  for (const mier of todas) vaciarSemana(mier);
   delete cfg().serv_lista;
   S.guardar("cfg");
   estado.a = null;
@@ -432,15 +435,10 @@ async function rellenarMes() {
 }
 async function limpiarMes() {
   const mes = nombreMeses();
-  if (!(await confirmar(t("Limpiar mes"), t("¿Quitar todos los servicios de {m}?\nLas oraciones de entre semana se quedan en el programa de la reunión.", { m: mes }), { si: t("Limpiar") }))) return;
+  if (!(await confirmar(t("Limpiar mes"), t("¿Quitar todos los servicios de {m}? También las oraciones.", { m: mes }), { si: t("Limpiar") }))) return;
   const mierc = mesesVisibles().flatMap(([a, m]) => L.miercolesServicios(a, m));
   deshacer = copiaParaDeshacer(mierc);
-  for (const mier of mierc) {
-    const sv = S.datos.servicios[mier];
-    if (!sv) continue;
-    for (const pu of L.ORDEN_PUESTOS) delete sv[pu];
-    delete sv.finde;
-  }
+  for (const mier of mierc) vaciarSemana(mier);
   guardar();
   refrescar();
 }

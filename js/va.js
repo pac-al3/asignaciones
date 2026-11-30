@@ -736,4 +736,7 @@ export const VA = {
   "Ese día no hay reunión": "Eixe dia no hi ha reunió",
   "Se apunta en la tabla": "S'apunta en la taula",
   "Eventos": "Esdeveniments",
+  "¿Quitar todos los servicios de {m}? También las oraciones.": "Llevar tots els serveis de {m}? També les oracions.",
+  "¿Borrar todos los servicios de todos los meses (también las oraciones)?\nLos hermanos, las demás partes de la reunión y los eventos no se tocan.": "Esborrar tots els serveis de tots els mesos (també les oracions)?\nEls germans, les altres parts de la reunió i els esdeveniments no es toquen.",
+  "«Añadir programa ya hecho»: el PDF del mes con los nombres puestos. Se meten todas las partes y los nombres.": "«Afegir programa ja fet»: el PDF del mes amb els noms posats. S'hi posen totes les parts i els noms.",
 };

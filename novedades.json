@@ -65,6 +65,18 @@
     "Ajustos: el dia de la reunió d'entre setmana i del cap de setmana.",
     "Serveis més senzill: el que no s'usa cada dia està en «Opcions», amb «Començar de zero»."
    ]
+  },
+  "1.0.17": {
+   "es": [
+    "Servicios: se reparte mucho más, casi nadie repite en el mismo mes ni en semanas seguidas.",
+    "Servicios: al vaciar o limpiar se quita todo (también las oraciones) y los nombres ya no cambian de sitio.",
+    "Reunión: botón «Añadir programa ya hecho» a la vista, para meter un mes con todos los nombres."
+   ],
+   "va": [
+    "Serveis: es reparteix molt més, quasi ningú repetix en el mateix mes ni en setmanes seguides.",
+    "Serveis: en buidar o netejar es lleva tot (també les oracions) i els noms ja no canvien de lloc.",
+    "Reunió: botó «Afegir programa ja fet» a la vista, per a posar un mes amb tots els noms."
+   ]
   }
  }
 }

@@ -710,9 +710,16 @@ export function migrarServicios(servicios) {
     for (const pu of PUESTOS_SEMANA) {
       const deFinde = sv.finde[pu];
       if (!deFinde) continue;
+      // se respeta el sitio de cada uno (p. ej., sonido arriba y vídeo abajo); los huecos se llenan con los del sábado
       const n = CUANTOS[pu];
-      const juntos = [...(sv[pu] || []), ...deFinde].filter(Boolean);
-      sv[pu] = [...new Set(juntos)].slice(0, n);
+      const res = [...(sv[pu] || [])].slice(0, n);
+      while (res.length < n) res.push("");
+      for (const x of deFinde.filter(Boolean)) {
+        if (res.some((y) => y && clave(y) === clave(x))) continue;
+        const i = res.findIndex((y) => !y);
+        if (i >= 0) res[i] = x;
+      }
+      sv[pu] = res;
       delete sv.finde[pu];
       cambio = true;
     }
@@ -908,16 +915,24 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
           const cualquiera = otros.map((u) => Math.abs(diasEntre(fecha, u[0])));
           const dMismo = mismo.length ? Math.min(...mismo) : 400;
           const dCual = cualquiera.length ? Math.min(...cualquiera) : 400;
-          p += Math.min(dMismo, 400) * 10 + Math.min(dCual, 400) + azar();
-          if (pu !== "oracion") {
-            if (otros.some((u) => u[3] === mier)) p -= 50000;             // ya sirve esta semana
-            if (dCual < 7) p -= 20000;
-            else if (dCual < 14) p -= 8000;
-          } else if (suyos.some((u) => u[3] === mier)) p -= 5000;
-          if (dMismo < 14) p -= 1e6;                                       // el mismo puesto, seguido
+          p += Math.min(dMismo, 400) * 10 + Math.min(dCual, 400) + azar() * 50;
+          // variar: lo que más pesa es no repetir en el mismo mes, luego no servir semanas seguidas
           const mes = fecha.slice(0, 7);
-          const enMes = otros.filter((u) => u[0].slice(0, 7) === mes).length;
-          if (pu !== "oracion" && enMes >= 2) p -= 1e5 * (enMes - 1);
+          const hace8 = masDias(fecha, -56);
+          if (pu !== "oracion") {
+            const enMes = otros.filter((u) => u[0].slice(0, 7) === mes).length;
+            p -= 1e6 * enMes;
+            p -= 2e4 * otros.filter((u) => u[0] >= hace8 && u[0] <= fecha).length;
+            if (otros.some((u) => u[3] === mier)) p -= 5e6;               // ya sirve esta semana
+            if (dCual < 7) p -= 2e6;
+            else if (dCual < 14) p -= 5e5;
+            if (s && nombresSemana(s).some((x) => clave(x) === kk)) p -= 3e5;   // ya tiene parte esa semana
+          } else {
+            const orMes = suyos.filter((u) => u[1] === "oracion" && u[0].slice(0, 7) === mes).length;
+            p -= 1e6 * orMes;
+            if (suyos.some((u) => u[3] === mier)) p -= 2e5;
+          }
+          if (dMismo < 14) p -= 1e7;                                       // el mismo puesto, seguido
           if (mejorP === null || p > mejorP) { mejor = h; mejorP = p; }
         }
         if (!mejor) continue;

@@ -43,8 +43,11 @@ export function paginaReunion(cont) {
       <div class="fila-botones">
         <button class="btn acento" data-a="jw">${ico("descargar")}${esc(t("Buscar la Guía en jw.org"))}</button>
         <button class="btn" data-a="pdf">${ico("pdf")}${esc(t("Tengo el PDF de la Guía"))}</button>
+        <button class="btn" data-a="hecho">${ico("hecho")}${esc(t("Añadir programa ya hecho"))}</button>
         <button class="btn enlace" data-a="vacio">${esc(t("Mes vacío"))}</button>
-      </div></div>`));
+      </div>
+      <p class="suave peq" style="margin-top:12px">${esc(t("«Añadir programa ya hecho»: el PDF del mes con los nombres puestos. Se meten todas las partes y los nombres."))}</p></div>`));
+    $("[data-a=hecho]", cont).onclick = programaHecho;
     $("[data-a=jw]", cont).onclick = buscarEnJw;
     $("[data-a=pdf]", cont).onclick = importarPdf;
     $("[data-a=vacio]", cont).onclick = mesVacio;
@@ -57,6 +60,7 @@ export function paginaReunion(cont) {
     <div class="titulo-pag"><h1>${esc(t("Reunión"))}</h1></div>
     <select class="mes" style="width:auto;min-width:150px" aria-label="${esc(t("Mes"))}"></select>
     <div class="esp"></div>
+    <button class="btn" data-a="hecho" title="${esc(t("El PDF del mes con los nombres puestos"))}">${ico("subir")}<span>${esc(t("Añadir programa ya hecho"))}</span></button>
     <button class="btn" data-a="importar">${ico("descargar")}<span>${esc(t("Importar"))}</span></button>
     <button class="btn acento" data-a="pdf">${ico("pdf")}<span>${esc(t("PDF del programa"))}</span></button>
   </div>`);
@@ -64,6 +68,7 @@ export function paginaReunion(cont) {
   for (const [a, m] of S.meses()) sel.appendChild(el(`<option value="${a}-${m}" ${a === estado.a && m === estado.m ? "selected" : ""}>${esc(etiquetaMes(a, m))}</option>`));
   sel.onchange = () => { const [a, m] = sel.value.split("-").map(Number); estado.a = a; estado.m = m; estado.i = 0; refrescar(); };
   $("[data-a=importar]", barra).onclick = menuImportar;
+  $("[data-a=hecho]", barra).onclick = programaHecho;
   $("[data-a=pdf]", barra).onclick = () => menuPdf(p);
   cont.appendChild(barra);
 
