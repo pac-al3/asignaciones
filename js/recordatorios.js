@@ -8,7 +8,7 @@ import { refrescar } from "./app.js";
 
 const cfg = () => S.datos.cfg;
 const diaE = () => Number(cfg().dia_reunion ?? 2);
-const diaF = () => Number(cfg().dia_finde ?? 6);
+const diaF = () => Number(cfg().dia_finde ?? 5);
 const diaAviso = () => Number(cfg().dia_aviso ?? 3);           // 0 lunes … 6 domingo (por defecto, jueves)
 
 export function normalizarTelefono(tel) {
@@ -64,21 +64,30 @@ export function personasSemana(mier, { ayudantes = !!cfg().rec_ayudantes, servic
     const sv = S.datos.servicios[mier] || {};
     const s = p ? p.semanas.find((x) => x.fecha === mier) : null;
     const porPersona = new Map();
-    for (const cual of ["entre", "finde"]) {
-      const r = L.reunionServicio(sv, cual);
-      const fecha = cual === "entre" ? L.diaReunion(mier, s && s.visita, diaE()) : L.diaFinde(mier, diaF());
-      for (const pu of L.PUESTOS_REUNION[cual]) {
-        for (const n of (r[pu] || []).filter(Boolean)) {
-          const k = L.clave(n);
-          if (!porPersona.has(k)) porPersona.set(k, { nombre: n, cosas: [] });
-          porPersona.get(k).cosas.push([L.puestoTxt(pu, idioma), fecha]);
+    const anotar = (n, pu, fechas) => {
+      const k = L.clave(n);
+      if (!porPersona.has(k)) porPersona.set(k, { nombre: n, cosas: [] });
+      porPersona.get(k).cosas.push([L.puestoTxt(pu, idioma, true), fechas]);
+    };
+    if (!sv.asamblea) {
+      const fE = L.diaReunion(mier, s && s.visita, diaE()), fF = L.diaFinde(mier, diaF());
+      for (const cual of ["entre", "finde"]) {
+        const r = L.reunionServicio(sv, cual);
+        const fecha = cual === "entre" ? fE : fF;
+        for (const pu of L.PUESTOS_REUNION[cual]) {
+          let ns = r[pu] || [];
+          if (cual === "entre" && pu === "oracion" && s) ns = [s.oracion_inicial || ns[0] || "", s.oracion_final || ns[1] || ""];
+          for (const n of ns.filter(Boolean)) anotar(n, pu, [fecha]);
         }
       }
+      for (const n of (sv.plataforma || []).filter(Boolean)) anotar(n, "plataforma", [fE, fF]);
     }
+    const y = va ? " i " : " y ";
     for (const [k, x] of porPersona) {
+      if (!L.buscarHermano(S.datos.hermanos, x.nombre)) continue;            // «S. Circuito» y similares
       const pila = x.nombre.split(" ")[0];
-      const lista = x.cosas.map(([pu, f]) => `${pu} ${fechaTxt(f, idioma)}`);
-      const junta = lista.length > 1 ? lista.slice(0, -1).join(", ") + (va ? " i " : " y ") + lista.at(-1) : lista[0];
+      const lista = x.cosas.map(([pu, fs]) => `${pu} ${fs.map((f) => fechaTxt(f, idioma)).join(y)}`);
+      const junta = lista.length > 1 ? lista.slice(0, -1).join(", ") + y + lista.at(-1) : lista[0];
       const texto = va ? `Bones, ${pila}, et recorde que la setmana que ve et toca ${junta}. Una salutació!`
         : `Buenas, ${pila}, te recuerdo que la semana que viene te toca ${junta}. ¡Un saludo!`;
       res.push({ id: `s|${k}`, nombre: x.nombre, que: x.cosas.map(([pu]) => pu).join(", "), texto, servicio: true });

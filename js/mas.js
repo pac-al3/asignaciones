@@ -117,6 +117,22 @@ function copiaSeguridad() {
       mensaje(t("Copia de seguridad"), t("Ese archivo no es una copia de Asignaciones."));
       return;
     }
+    if (obj && obj.app === "Asignaciones" && obj.servicios && !obj.hermanos && !obj.programas) {
+      // solo servicios: se añaden a los que ya hay, sin tocar nada más
+      const n = Object.keys(obj.servicios).length;
+      if (!(await confirmar(t("Servicios"), t("Se añadirán los servicios de {n} semanas. Lo demás no se toca.", { n }), { si: t("Añadir") }))) return;
+      // los nombres, como están guardados en Hermanos
+      const comoGuardado = (n) => { if (!n) return n; const [c, como] = L.corregir(S.datos.hermanos, n); return como === "nuevo" ? n : c; };
+      const arreglar = (r) => { for (const [k, v] of Object.entries(r || {})) if (Array.isArray(v)) r[k] = v.map(comoGuardado); };
+      for (const sv of Object.values(obj.servicios)) { arreglar(sv); arreglar(sv && sv.finde); }
+      Object.assign(S.datos.servicios, obj.servicios);
+      S.guardar("servicios");
+      if (L.aprenderPuestos(S.datos.hermanos, obj.servicios)) S.guardar("hermanos");
+      d.cerrar();
+      rehacerCabecera();
+      toast(t("Servicios añadidos."));
+      return;
+    }
     const resumen = t("{h} hermanos y {m} meses de programa.", { h: (obj.hermanos?.lista || obj.hermanos?.hermanos || []).length,
       m: Object.keys(obj.programas || {}).length });
     if (!(await confirmar(t("Abrir la copia"), t("Se cambiarán los datos de este dispositivo por los de la copia: {r}", { r: resumen }), { si: t("Abrir la copia") }))) return;

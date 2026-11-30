@@ -676,23 +676,33 @@ export function permiteServicio(serv, nombre, rol, dic = null) {
 }
 
 // ---------------------------------------------------------------- planificación de servicios
-// servicios["AAAA-MM-DD" (miércoles)] = {audio:[], plataforma:[], micros:[], acomodador:[], oracion:[],
-//                                        finde: {audio:[], plataforma:[], micros:[], acomodador:[], atalaya:[]}}
-export const PUESTOS = { audio: "Audio / vídeo", plataforma: "Plataforma", micros: "Micrófonos",
-  acomodador: "Acomodadores", atalaya: "Lector de La Atalaya" };
-export const PUESTOS_VA = { audio: "Àudio / vídeo", plataforma: "Plataforma", micros: "Micròfons",
-  acomodador: "Acomodadors", atalaya: "Lector de La Talaia" };
-export const PUESTOS_REUNION = { entre: ["audio", "plataforma", "micros", "acomodador"],
-  finde: ["audio", "plataforma", "micros", "acomodador", "atalaya"] };
-export const CUANTOS = { audio: 1, plataforma: 1, micros: 2, acomodador: 0, atalaya: 1 };
-export function puestoTxt(k, idioma = "es") {
-  return (idioma === "va" ? PUESTOS_VA : PUESTOS)[k] || k;
+// servicios["AAAA-MM-DD" (miércoles)] = {
+//   oracion:[2], acomodador:[], micros:[], audio:[],      ← reunión de entre semana
+//   plataforma:[],                                         ← toda la semana (las dos reuniones)
+//   finde: {oracion:[2], acomodador:[], micros:[], audio:[], atalaya:[]},
+//   asamblea: "" | "ASAMBLEA DE CIRCUITO" }               ← semana sin reuniones
+export const PUESTOS = { oracion: "Oración", acomodador: "Acomodador", micros: "Micros", audio: "Vídeo / audio",
+  plataforma: "Plataforma", atalaya: "Lec. Atalaya" };
+export const PUESTOS_VA = { oracion: "Oració", acomodador: "Acomodador", micros: "Micros", audio: "Vídeo / àudio",
+  plataforma: "Plataforma", atalaya: "Lec. Talaia" };
+export const PUESTOS_LARGO = { oracion: "Oración", acomodador: "Acomodador", micros: "Micrófonos", audio: "Vídeo y audio",
+  plataforma: "Plataforma", atalaya: "Lector de La Atalaya" };
+export const PUESTOS_LARGO_VA = { oracion: "Oració", acomodador: "Acomodador", micros: "Micròfons", audio: "Vídeo i àudio",
+  plataforma: "Plataforma", atalaya: "Lector de La Talaia" };
+export const ORDEN_PUESTOS = ["oracion", "acomodador", "micros", "audio", "plataforma", "atalaya"];
+export const PUESTOS_REUNION = { entre: ["oracion", "acomodador", "micros", "audio"],
+  finde: ["oracion", "acomodador", "micros", "audio", "atalaya"] };
+export const PUESTOS_SEMANA = ["plataforma"];
+export const CUANTOS = { oracion: 2, acomodador: 1, micros: 1, audio: 1, plataforma: 1, atalaya: 1 };
+export function puestoTxt(k, idioma = "es", largo = false) {
+  return (largo ? (idioma === "va" ? PUESTOS_LARGO_VA : PUESTOS_LARGO) : (idioma === "va" ? PUESTOS_VA : PUESTOS))[k] || k;
 }
 export function cuantos(cfg = {}) {
-  return { ...CUANTOS, ...(cfg.puestos || {}) };
+  return { ...CUANTOS, ...(cfg.puestos || {}), oracion: 2 };
 }
 export function puestoPorDefecto(h, puesto) {
   if (h.sexo !== "H" || h.activo === false || h.situacion) return false;
+  if (puesto === "oracion") return marcado(h, "oracion");
   if (!["anciano", "siervo", "bautizado"].includes(h.privilegio || "")) return false;
   return ["plataforma", "micros", "acomodador"].includes(puesto);
 }
@@ -701,101 +711,144 @@ export function puedePuesto(h, puesto) {
   const v = (h.servicios || {})[puesto];
   return v === undefined || v === null ? puestoPorDefecto(h, puesto) : !!v;
 }
+/** Quien ya aparece haciendo un puesto en los servicios guardados, queda marcado como que puede (si no se había decidido). */
+export function aprenderPuestos(hs, servicios) {
+  let n = 0;
+  for (const sv of Object.values(servicios || {})) {
+    if (!sv) continue;
+    const ver = (r, lista) => { for (const pu of lista) for (const nom of (r || {})[pu] || []) {
+      const h = nom && buscarHermano(hs, nom);
+      if (h && ((h.servicios || {})[pu] === undefined)) { ponerPuesto(h, pu, true); n++; }
+    } };
+    ver(sv, [...PUESTOS_REUNION.entre, ...PUESTOS_SEMANA]);
+    ver(sv.finde, PUESTOS_REUNION.finde);
+  }
+  return n;
+}
 export function ponerPuesto(h, puesto, si) {
   h.servicios = { ...(h.servicios || {}), [puesto]: !!si };
 }
-export function diaFinde(miercoles, dia = 6) {
+export function diaFinde(miercoles, dia = 5) {
   return masDias(miercoles, dia - 2);
 }
 export function reunionServicio(serv, cual) {
   if (cual === "entre") return serv || {};
   return (serv && serv.finde) || {};
 }
-// ¿Choca este puesto con lo que tiene en la reunión de entre semana? → null | {duro, motivo(rol)}
+/** Los miércoles cuyo día cae en ese mes (así se agrupan las tablas de servicios). */
+export function miercolesServicios(anio, mes) {
+  let f = `${anio}-${String(mes).padStart(2, "0")}-01`;
+  f = masDias(f, (2 - diaSemana(f) + 7) % 7);
+  const res = [];
+  while (partes(f).m === mes) { res.push(f); f = masDias(f, 7); }
+  return res;
+}
+// ¿Choca este puesto con lo que tiene en la reunión de entre semana? → null | {duro, rol}
 export function choqueConReunion(nombre, s, puesto) {
-  if (!s || !nombre) return null;
+  if (!s || !nombre || puesto === "oracion" || puesto === "atalaya") return null;
   const kk = clave(nombre);
   let blando = null;
   for (const [dic, k, rol] of huecos(s, true)) {
-    if (clave(dic[k] || "") !== kk) continue;
-    if (puesto === "audio" || puesto === "plataforma") { if (rol !== "oracion") return { duro: true, rol }; blando = blando || { duro: false, rol }; }
-    else if (puesto === "micros") { if (usaMicros(rol, dic)) return { duro: true, rol }; blando = blando || { duro: false, rol }; }
-    else if (puesto === "acomodador") blando = blando || { duro: false, rol };
+    if (clave(dic[k] || "") !== kk || rol === "oracion") continue;
+    if (puesto === "audio" || puesto === "plataforma") return { duro: true, rol };
+    if (puesto === "micros") { if (usaMicros(rol, dic)) return { duro: true, rol }; blando = blando || { duro: false, rol }; }
+    else blando = blando || { duro: false, rol };
   }
   return blando;
 }
-// Lista de [fecha real, puesto, clave] con todos los servicios guardados.
-export function usoServicios(servicios, diaF = 6, diaE = 2) {
+// Lista de [fecha real, puesto, clave, miércoles, reunión] con todos los servicios guardados.
+export function usoServicios(servicios, diaF = 5, diaE = 2) {
   const res = [];
   for (const [mier, sv] of Object.entries(servicios || {})) {
+    if (!sv || sv.asamblea) continue;
     for (const cual of ["entre", "finde"]) {
       const r = reunionServicio(sv, cual);
       const f = cual === "entre" ? masDias(mier, diaE - 2) : diaFinde(mier, diaF);
       for (const pu of PUESTOS_REUNION[cual]) for (const n of r[pu] || []) if (n) res.push([f, pu, clave(n), mier, cual]);
     }
+    for (const n of sv.plataforma || []) if (n) res.push([mier, "plataforma", clave(n), mier, "semana"]);
   }
   return res;
 }
 /**
  * Rellena los huecos vacíos de servicios de las semanas `miercoles`. No toca lo ya puesto.
- * Evita: que choque con su parte en la reunión, dos puestos en la misma reunión, repetir el mismo puesto
- * seguido, servir las dos reuniones de la misma semana o semanas seguidas, y cargar a uno solo en el mes.
+ * Evita: que choque con su parte en la reunión, dos puestos en la misma reunión (salvo la oración),
+ * repetir el mismo puesto seguido, servir las dos reuniones de la misma semana o semanas seguidas,
+ * y cargar a uno solo en el mes. La oración de entre semana es la del programa de la reunión.
  */
 export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, azar = Math.random) {
   const n = cuantos(cfg);
-  const diaF = Number(cfg.dia_finde ?? 6), diaE = Number(cfg.dia_reunion ?? 2);
-  const conFinde = cfg.finde !== false;
+  const diaF = Number(cfg.dia_finde ?? 5), diaE = Number(cfg.dia_reunion ?? 2);
   const uso = usoServicios(servicios, diaF, diaE);
   let puestos = 0;
   for (const mier of miercoles) {
     const sv = (servicios[mier] ||= {});
+    if (sv.asamblea) continue;
+    sv.finde ||= {};
     const s = semanaDe(mier);
-    for (const cual of conFinde ? ["entre", "finde"] : ["entre"]) {
-      if (cual === "finde" && !sv.finde) sv.finde = {};
+    if (s) {                                               // la oración de entre semana viene del programa
+      const ors = [s.oracion_inicial || "", s.oracion_final || ""];
+      if (ors.some(Boolean)) sv.oracion = ors.map((x, i) => x || (sv.oracion || [])[i] || "");
+    }
+    const tareas = [];
+    for (const pu of PUESTOS_SEMANA) tareas.push(["semana", pu, sv, mier]);
+    for (const cual of ["entre", "finde"]) {
       const r = reunionServicio(sv, cual);
       const fecha = cual === "entre" ? masDias(mier, diaE - 2) : diaFinde(mier, diaF);
-      for (const pu of PUESTOS_REUNION[cual]) {
-        const lista = (r[pu] ||= []);
-        while (lista.length < n[pu]) lista.push("");
-        for (let i = 0; i < n[pu]; i++) {
-          if ((lista[i] || "").trim()) continue;
-          const yaAqui = new Set(PUESTOS_REUNION[cual].flatMap((x) => (r[x] || []).filter(Boolean).map(clave)));
-          let mejor = null, mejorP = null;
-          for (const h of hs.lista) {
-            if (!puedePuesto(h, pu)) continue;
-            const kk = clave(h.nombre);
-            if (yaAqui.has(kk)) continue;
-            let p = 0;
-            if (cual === "entre") {
-              const c = choqueConReunion(h.nombre, s, pu);
-              if (c && c.duro) continue;
-              if (c) p -= 30000;
-            }
-            const suyos = uso.filter((u) => u[2] === kk && !(u[3] === mier && u[4] === cual));
-            const mismo = suyos.filter((u) => u[1] === pu).map((u) => Math.abs(diasEntre(fecha, u[0])));
-            const cualquiera = suyos.map((u) => Math.abs(diasEntre(fecha, u[0])));
-            const dMismo = mismo.length ? Math.min(...mismo) : 400;
-            const dCual = cualquiera.length ? Math.min(...cualquiera) : 400;
-            p += Math.min(dMismo, 400) * 10 + Math.min(dCual, 400) + azar();
-            if (suyos.some((u) => u[3] === mier)) p -= 50000;                    // ya sirve en la otra reunión de la semana
+      for (const pu of PUESTOS_REUNION[cual]) tareas.push([cual, pu, r, fecha]);
+    }
+    for (const [cual, pu, r, fecha] of tareas) {
+      const lista = (r[pu] ||= []);
+      while (lista.length < n[pu]) lista.push("");
+      for (let i = 0; i < n[pu]; i++) {
+        if ((lista[i] || "").trim()) continue;
+        const enReunion = (c) => (c === "semana" ? [] : PUESTOS_REUNION[c].filter((x) => x !== "oracion")
+          .flatMap((x) => (reunionServicio(sv, c)[x] || []).filter(Boolean).map(clave)));
+        const yaAqui = new Set(pu === "oracion" ? (r.oracion || []).filter(Boolean).map(clave)
+          : cual === "semana" ? [] : [...enReunion(cual), ...(sv.plataforma || []).filter(Boolean).map(clave)]);
+        let mejor = null, mejorP = null;
+        for (const h of hs.lista) {
+          if (!puedePuesto(h, pu)) continue;
+          const kk = clave(h.nombre);
+          if (yaAqui.has(kk)) continue;
+          let p = 0;
+          if (cual !== "finde" && pu !== "oracion") {
+            const c = choqueConReunion(h.nombre, s, pu);
+            if (c && c.duro) continue;
+            if (c) p -= 30000;
+          }
+          const suyos = uso.filter((u) => u[2] === kk);
+          const mismo = suyos.filter((u) => u[1] === pu).map((u) => Math.abs(diasEntre(fecha, u[0])));
+          const otros = suyos.filter((u) => u[1] !== "oracion");
+          const cualquiera = otros.map((u) => Math.abs(diasEntre(fecha, u[0])));
+          const dMismo = mismo.length ? Math.min(...mismo) : 400;
+          const dCual = cualquiera.length ? Math.min(...cualquiera) : 400;
+          p += Math.min(dMismo, 400) * 10 + Math.min(dCual, 400) + azar();
+          if (pu !== "oracion") {
+            if (otros.some((u) => u[3] === mier)) p -= 50000;             // ya sirve esta semana
             if (dCual < 7) p -= 20000;
             else if (dCual < 14) p -= 8000;
-            if (dMismo < 14) p -= 1e6;                                           // el mismo puesto, seguido
-            const mes = fecha.slice(0, 7);
-            const enMes = suyos.filter((u) => u[0].slice(0, 7) === mes).length;
-            if (enMes >= 2) p -= 1e5 * (enMes - 1);
-            if (mejorP === null || p > mejorP) { mejor = h; mejorP = p; }
-          }
-          if (!mejor) continue;
-          lista[i] = mejor.nombre;
-          uso.push([fecha, pu, clave(mejor.nombre), mier, cual]);
-          puestos += 1;
+          } else if (suyos.some((u) => u[3] === mier)) p -= 5000;
+          if (dMismo < 14) p -= 1e6;                                       // el mismo puesto, seguido
+          const mes = fecha.slice(0, 7);
+          const enMes = otros.filter((u) => u[0].slice(0, 7) === mes).length;
+          if (pu !== "oracion" && enMes >= 2) p -= 1e5 * (enMes - 1);
+          if (mejorP === null || p > mejorP) { mejor = h; mejorP = p; }
+        }
+        if (!mejor) continue;
+        lista[i] = mejor.nombre;
+        uso.push([fecha, pu, clave(mejor.nombre), mier, cual]);
+        puestos += 1;
+        if (cual === "entre" && pu === "oracion" && s) {
+          if (i === 0 && !s.oracion_inicial) s.oracion_inicial = mejor.nombre;
+          if (i === 1 && !s.oracion_final) s.oracion_final = mejor.nombre;
         }
       }
     }
   }
   return puestos;
 }
+
 export function ponerOraciones(s, serv) {
   const ors = ((serv || {}).oracion || []).filter((n) => n && !n.toLowerCase().includes("circuito"));
   ["oracion_inicial", "oracion_final"].forEach((k, i) => { if (ors[i] && !s[k]) s[k] = ors[i]; });
