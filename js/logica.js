@@ -673,7 +673,7 @@ export function permiteServicio(serv, nombre, rol, dic = null) {
   const k = clave(nombre);
   if (nada.has(k)) return false;
   // el lector de La Atalaya no tiene nada más esa semana
-  if (((serv.finde || {}).atalaya || []).some((n) => n && clave(n) === k)) return false;
+  if ([...(serv.atalaya || []), ...((serv.finde || {}).atalaya || [])].some((n) => n && clave(n) === k)) return false;
   if (micros.has(k)) return !usaMicros(rol, dic);
   return true;
 }
@@ -697,9 +697,26 @@ export const CAPACIDADES = ["oracion", "acomodador", "micros", "sonido", "video"
 /** Qué capacidad hace falta para el hueco i de un puesto. */
 export const capacidad = (pu, i) => (pu === "audio" ? (i === 0 ? "sonido" : "video") : pu);
 export const ORDEN_PUESTOS = ["oracion", "acomodador", "micros", "audio", "plataforma", "atalaya"];
-export const PUESTOS_REUNION = { entre: ["oracion", "acomodador", "micros", "audio"],
-  finde: ["oracion", "acomodador", "micros", "audio", "atalaya"] };
-export const PUESTOS_SEMANA = ["plataforma"];
+// La oración es de cada reunión; lo demás lo hacen los mismos hermanos el miércoles y el sábado.
+export const PUESTOS_REUNION = { entre: ["oracion"], finde: ["oracion"] };
+export const PUESTOS_SEMANA = ["acomodador", "micros", "audio", "plataforma", "atalaya"];
+/** Pasa los servicios guardados por reunión (antes) a servicios de toda la semana. Devuelve si cambió algo. */
+export function migrarServicios(servicios) {
+  let cambio = false;
+  for (const sv of Object.values(servicios || {})) {
+    if (!sv || !sv.finde) continue;
+    for (const pu of PUESTOS_SEMANA) {
+      const deFinde = sv.finde[pu];
+      if (!deFinde) continue;
+      const n = CUANTOS[pu];
+      const juntos = [...(sv[pu] || []), ...deFinde].filter(Boolean);
+      sv[pu] = [...new Set(juntos)].slice(0, n);
+      delete sv.finde[pu];
+      cambio = true;
+    }
+  }
+  return cambio;
+}
 export const CUANTOS = { oracion: 2, acomodador: 2, micros: 2, audio: 2, plataforma: 1, atalaya: 1 };
 export function puestoTxt(k, idioma = "es", largo = false) {
   return (largo ? (idioma === "va" ? PUESTOS_LARGO_VA : PUESTOS_LARGO) : (idioma === "va" ? PUESTOS_VA : PUESTOS))[k] || k;
@@ -825,7 +842,7 @@ export function usoServicios(servicios, diaF = 5, diaE = 2) {
       const f = cual === "entre" ? masDias(mier, diaE - 2) : diaFinde(mier, diaF);
       for (const pu of PUESTOS_REUNION[cual]) (r[pu] || []).forEach((n, i) => { if (n) res.push([f, capacidad(pu, i), clave(n), mier, cual]); });
     }
-    for (const n of sv.plataforma || []) if (n) res.push([mier, "plataforma", clave(n), mier, "semana"]);
+    for (const pu of PUESTOS_SEMANA) (sv[pu] || []).forEach((n, i) => { if (n) res.push([mier, capacidad(pu, i), clave(n), mier, "semana"]); });
   }
   return res;
 }
@@ -863,8 +880,9 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
         if ((lista[i] || "").trim()) continue;
         const enReunion = (c) => (c === "semana" ? [] : PUESTOS_REUNION[c].filter((x) => x !== "oracion")
           .flatMap((x) => (reunionServicio(sv, c)[x] || []).filter(Boolean).map(clave)));
+        // nadie con dos puestos la misma semana (la oración aparte)
         const yaAqui = new Set(pu === "oracion" ? (r.oracion || []).filter(Boolean).map(clave)
-          : cual === "semana" ? [] : [...enReunion(cual), ...(sv.plataforma || []).filter(Boolean).map(clave)]);
+          : PUESTOS_SEMANA.flatMap((x) => (sv[x] || []).filter(Boolean).map(clave)));
         let mejor = null, mejorP = null;
         const cap = capacidad(pu, i);
         for (const h of hs.lista) {

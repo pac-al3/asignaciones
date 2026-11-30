@@ -641,7 +641,11 @@ export const VA = {
   "Di qué grupos limpian una semana y la app pone los siguientes solos, de 2 en 2. Las semanas de asamblea no cuentan.": "Digues quins grups netegen una setmana i l'app posa els següents sols, de 2 en 2. Les setmanes d'assemblea no compten.",
   "Todo el programa de la semana, con los servicios y la limpieza, en un mensaje para el grupo de WhatsApp.": "Tot el programa de la setmana, amb els serveis i la neteja, en un missatge per al grup de WhatsApp.",
   "Cada semana, un bloque": "Cada setmana, un bloc",
-  "Arriba el miércoles y abajo el sábado, separados por una línea. Toca la fecha para marcar asamblea o visita del superintendente.": "Dalt el dimecres i baix el dissabte, separats per una línia. Toca la data per a marcar assemblea o visita del superintendent.",
   "Modo oscuro": "Mode fosc",
   "Elige la apariencia: clara, oscura o como tenga el móvil.": "Tria l'aparença: clara, fosca o com tinga el mòbil.",
+  "Asambleas y visitas": "Assemblees i visites",
+  "Marca las semanas de asamblea (no se pone nada esa semana) y la visita del superintendente (la reunión pasa al martes).": "Marca les setmanes d'assemblea (no es posa res eixa setmana) i la visita del superintendent (la reunió passa al dimarts).",
+  "Visita": "Visita",
+  "La oración es de cada reunión (miércoles arriba, sábado abajo). Lo demás es una sola casilla: los mismos dos hermanos los dos días.": "L'oració és de cada reunió (dimecres dalt, dissabte baix). La resta és una sola casella: els mateixos dos germans els dos dies.",
+  "Marca aquí las semanas de asamblea (esa semana no se pone nada) y las visitas del superintendente (la reunión pasa al martes).": "Marca ací les setmanes d'assemblea (eixa setmana no es posa res) i les visites del superintendent (la reunió passa al dimarts).",
 };

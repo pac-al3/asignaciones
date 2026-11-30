@@ -21,6 +21,18 @@
     "Compartir la setmana sencera per WhatsApp.",
     "Mode fosc (Més › Aparença) i icones noves."
    ]
+  },
+  "1.0.14": {
+   "es": [
+    "Servicios: acomodadores, micros, sonido y vídeo, plataforma y lector son los mismos hermanos el miércoles y el sábado, en una sola casilla por semana.",
+    "La oración sigue siendo de cada reunión.",
+    "Botón «Asambleas y visitas» para marcar las semanas de asamblea y las visitas del superintendente."
+   ],
+   "va": [
+    "Serveis: acomodadors, micros, so i vídeo, plataforma i lector són els mateixos germans el dimecres i el dissabte, en una sola casella per setmana.",
+    "L'oració continua sent de cada reunió.",
+    "Botó «Assemblees i visites» per a marcar les setmanes d'assemblea i les visites del superintendent."
+   ]
   }
  }
 }

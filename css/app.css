@@ -540,3 +540,9 @@ html[data-tema="oscuro"] .nav button[data-pag=reunion] svg, html[data-tema="oscu
 html[data-tema="oscuro"] .nav button[data-pag=hojitas] svg, html[data-tema="oscuro"] .pestanas button[data-pag=hojitas] svg { color: #6fcfb4; }
 html[data-tema="oscuro"] .nav button[data-pag=servicios] svg, html[data-tema="oscuro"] .pestanas button[data-pag=servicios] svg { color: #f0a56a; }
 html[data-tema="oscuro"] .nav button[data-pag=hermanos] svg, html[data-tema="oscuro"] .pestanas button[data-pag=hermanos] svg { color: #c3a2f0; }
+
+.lista-asambleas { display: grid; gap: 2px; }
+.la-mes { font-weight: 700; color: var(--acento); margin: 10px 0 4px; }
+.la-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--linea); }
+.la-fila select { width: auto; min-height: 36px; padding: 4px 8px; }
+@media (max-width: 520px) { .la-fila { grid-template-columns: 1fr auto; } .la-fila .check { grid-column: 2; } .la-fila select { grid-column: 1; } }

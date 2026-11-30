@@ -41,6 +41,7 @@ export const limpiezaDe = (mier) => L.gruposLimpieza(mier, S.datos.cfg.limpieza,
 /** Pasa a cada programa la asamblea, la visita y los grupos de limpieza. Se llama al pintar. */
 export function sincronizar() {
   const idioma = S.datos.cfg.idioma || "es";
+  if (L.migrarServicios(S.datos.servicios)) S.guardar("servicios");
   for (const [a, m] of S.meses()) {
     const p = S.programa(a, m);
     if (!p) continue;

@@ -150,6 +150,7 @@ export function textoSemana(p, s) {
   ponS(L.puestoTxt("sonido", id, true), [(sv.audio || [])[0]]);
   ponS(L.puestoTxt("video", id, true), [(sv.audio || [])[1]]);
   ponS(L.puestoTxt("plataforma", id, true), sv.plataforma);
+  ponS(L.puestoTxt("atalaya", id, true), sv.atalaya);
   if (serv.length) L1.push(`\n_${t("Servicios")}_`, ...serv);
   if (s.limpieza) L1.push(`\n${t("Limpieza")}: ${s.limpieza}`);
   return L1.join("\n");

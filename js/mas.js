@@ -141,6 +141,7 @@ function copiaSeguridad() {
       const arreglar = (r) => { for (const [k, v] of Object.entries(r || {})) if (Array.isArray(v)) r[k] = v.map(comoGuardado); };
       for (const sv of Object.values(obj.servicios)) { arreglar(sv); arreglar(sv && sv.finde); }
       Object.assign(S.datos.servicios, obj.servicios);
+      L.migrarServicios(S.datos.servicios);
       S.guardar("servicios");
       if (L.aprenderPuestos(S.datos.hermanos, obj.servicios)) S.guardar("hermanos");
       d.cerrar();
