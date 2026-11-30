@@ -1,11 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#2b4f9e"/>
-  <path d="M236 230 H276 V384 H236 Z" fill="#ffffff"/>
-  <path d="M168 406 Q168 384 190 384 H322 Q344 384 344 406 V416 H168 Z" fill="#ffffff"/>
-  <g transform="rotate(-17 256 214)">
-    <rect x="104" y="200" width="304" height="32" rx="9" fill="#ffffff"/>
-    <rect x="98" y="180" width="16" height="46" rx="7" fill="#ffffff"/>
-    <path d="M128 198 C164 166 218 164 252 184 L252 198 Z" fill="#f3c969"/>
-    <path d="M260 184 C294 164 348 166 384 198 L260 198 Z" fill="#f3c969"/>
+  <rect width="512" height="512" rx="96" fill="#2b4f9e"/>
+  <g transform="translate(256 262) scale(1.22) translate(-256 -262)">
+    <path d="M228 236 H284 V378 H228 Z" fill="#ffffff"/>
+    <rect x="160" y="378" width="192" height="44" rx="14" fill="#ffffff"/>
+    <g transform="rotate(-15 256 214)">
+      <rect x="96" y="196" width="320" height="44" rx="10" fill="#ffffff"/>
+      <path d="M120 198 V170 Q186 152 250 164 V198 Z" fill="#f3c969"/>
+      <path d="M262 198 V164 Q326 152 392 170 V198 Z" fill="#f3c969"/>
+    </g>
   </g>
 </svg>

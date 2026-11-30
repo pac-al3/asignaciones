@@ -1,11 +1,10 @@
 {
-  "version": "4.12.0",
+  "version": "4.12.1",
   "fecha": "2026-11-30",
   "novedades": [
-    "Nombre nuevo: Atril, con el icono de un atril (también en el escritorio y en el menú Inicio)",
-    "Colores iguales a la web",
-    "Instalador nuevo con el estilo de la web"
+    "Icono del atril más nítido en la barra de tareas, con el libro siguiendo la inclinación del atril",
+    "Instalador «Atril.exe» con imágenes nítidas en cualquier pantalla"
   ],
-  "zip": "Asignaciones-4.12.0.zip",
-  "sha256": "5e117e2a0b62c40bb209bf38ca90b76fdcec16e228b8aad0b2e5c1aec2535237"
+  "zip": "Atril-4.12.1.zip",
+  "sha256": "adac8658eb8acfb26d06dea6fcc97018d2c88fe7cdbbd5a00e5dade77ea7816c"
 }

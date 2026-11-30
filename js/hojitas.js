@@ -101,8 +101,8 @@ export function marcarHojita(a, si = true) {
 
 function barraDeshacer(titulo) {
   const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(titulo)}</h1></div><div class="esp"></div>
-    <button class="btn" data-a="deshacer" ${S.puedeDeshacer() ? "" : "disabled"}>${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button></div>`);
-  $("[data-a=deshacer]", b).onclick = deshacerHojitas;
+    ${S.puedeDeshacer() ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}</div>`);
+  if ($("[data-a=deshacer]", b)) $("[data-a=deshacer]", b).onclick = deshacerHojitas;
   return b;
 }
 function deshacerHojitas() {
@@ -136,7 +136,7 @@ export function paginaHojitas(cont, sub = "") {
   const asigs = L.aAsignaciones(p, idioma);
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Hojitas"))}</h1></div>
     <select style="width:auto;min-width:150px"></select><div class="esp"></div>
-    <button class="btn" data-a="deshacer" ${S.puedeDeshacer() ? "" : "disabled"}>${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>
+    ${S.puedeDeshacer() ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
     <button class="btn" data-a="recordar">${ico("whatsapp")}<span>${esc(t("Recordatorios"))}</span></button>
     <button class="btn" data-a="hecho" title="${esc(t("El PDF del mes con los nombres puestos"))}">${ico("subir")}<span>${esc(t("Añadir programa"))}</span></button>
     <button class="btn acento" data-a="todas" ${asigs.length ? "" : "disabled"}>${ico("pdf")}<span>${esc(t("Todas (PDF)"))}</span></button></div>`);
@@ -146,7 +146,7 @@ export function paginaHojitas(cont, sub = "") {
   $("[data-a=todas]", barra).onclick = () => todasLasHojitas(p, asigs, idioma);
   $("[data-a=hecho]", barra).onclick = anadirHecho;
   $("[data-a=recordar]", barra).onclick = () => abrirRecordatorios();
-  $("[data-a=deshacer]", barra).onclick = deshacerHojitas;
+  if ($("[data-a=deshacer]", barra)) $("[data-a=deshacer]", barra).onclick = deshacerHojitas;
   cont.appendChild(barra);
   segmento(cont, "");
 

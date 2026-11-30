@@ -170,7 +170,7 @@ function copiaSeguridad() {
   };
 }
 
-const EXE = "descargas/Asignaciones-Windows.exe";
+const EXE = "descargas/Atril.exe";
 function plataforma() {
   const ua = navigator.userAgent;
   if (/iPhone|iPod/.test(ua)) return "iphone";

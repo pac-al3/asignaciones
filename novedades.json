@@ -231,6 +231,18 @@
     "Icona nova: un faristol. Si tens l'aplicació en la pantalla d'inici de l'iPhone, lleva-la i torna a afegir-la per a vore la icona nova.",
     "Programa de Windows 4.12.0: es diu Atril, amb la mateixa icona i colors, i un instal·lador nou amb l'estil de la web."
    ]
+  },
+  "1.0.29": {
+   "es": [
+    "Icono del atril retocado: el libro sigue la inclinación del atril y se ve nítido también en tamaño pequeño.",
+    "«Deshacer» solo sale cuando has hecho algún cambio.",
+    "El programa de Windows se descarga ahora como «Atril.exe» (versión 4.12.1, con el icono nítido en la barra de tareas y un instalador nítido)."
+   ],
+   "va": [
+    "Icona del faristol retocada: el llibre segueix la inclinació del faristol i es veu nítida també en xicotet.",
+    "«Desfer» només ix quan has fet algun canvi.",
+    "El programa de Windows es descarrega ara com a «Atril.exe» (versió 4.12.1, amb la icona nítida en la barra de tasques i un instal·lador nítid)."
+   ]
   }
  }
 }

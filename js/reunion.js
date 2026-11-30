@@ -37,8 +37,8 @@ const idiomaProg = (p) => p.idioma || "es";
 // ---------------------------------------------------------------- página
 function barraVacia() {
   const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Reunión"))}</h1></div><div class="esp"></div>
-    <button class="btn" data-a="deshacer" ${S.puedeDeshacer() ? "" : "disabled"}>${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button></div>`);
-  $("[data-a=deshacer]", b).onclick = deshacer;
+    ${S.puedeDeshacer() ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}</div>`);
+  if ($("[data-a=deshacer]", b)) $("[data-a=deshacer]", b).onclick = deshacer;
   return b;
 }
 export function paginaReunion(cont) {
@@ -58,7 +58,7 @@ export function paginaReunion(cont) {
     <div class="titulo-pag"><h1>${esc(t("Reunión"))}</h1></div>
     <select class="mes" style="width:auto;min-width:150px" aria-label="${esc(t("Mes"))}"></select>
     <div class="esp"></div>
-    <button class="btn" data-a="deshacer" ${S.puedeDeshacer() ? "" : "disabled"} title="${esc(t("Vuelve atrás el último cambio"))}">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>
+    ${S.puedeDeshacer() ? `<button class="btn" data-a="deshacer" title="${esc(t("Vuelve atrás el último cambio"))}">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
     <button class="btn" data-a="importar">${ico("subir")}<span>${esc(t("Añadir programa"))}</span></button>
     <button class="btn" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar"))}</span></button>
     <button class="btn acento" data-a="pdf">${ico("pdf")}<span>${esc(t("PDF"))}</span></button>
