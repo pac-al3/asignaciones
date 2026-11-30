@@ -7,6 +7,7 @@ import { anadirPlantilla } from "./hojitas.js";
 import { VERSION } from "./config.js";
 import * as L from "./logica.js";
 import * as Tutorial from "./tutorial.js";
+import { temaElegido, ponerTema } from "./tema.js";
 
 export function paginaMas(cont, sub) {
   if (sub === "ajustes") return ajustes(cont);
@@ -21,6 +22,8 @@ export function paginaMas(cont, sub) {
   const g1 = el(`<div class="carta"></div>`);
   g1.appendChild(opcion("ajustes", "#5c6b73", t("Ajustes"), t("Congregación, día de la reunión, plantillas de las hojitas y logotipo."), () => ir("mas", "ajustes")));
   g1.appendChild(opcion("idioma", "#2e6b78", t("Idioma"), idiomaActual() === "va" ? "Valencià" : "Castellano", elegirIdioma));
+  const TEMAS = { claro: t("Clara"), oscuro: t("Oscura"), auto: t("Como el dispositivo") };
+  g1.appendChild(opcion("luna", "#3d3a52", t("Apariencia"), TEMAS[temaElegido()], elegirTema));
   menu.appendChild(g1);
   const g2 = el(`<div class="carta"></div>`);
   g2.appendChild(opcion("copia", "#2c7a4b", t("Copia de seguridad"), t("Guarda todo en un archivo o pásalo a otro dispositivo."), copiaSeguridad));
@@ -41,6 +44,18 @@ export function paginaMas(cont, sub) {
     av.style.cursor = "pointer";
     cont.appendChild(av);
   }
+}
+
+function elegirTema() {
+  const cuerpo = el(`<div class="temas">
+    <button data-t="claro"><span class="muestra claro"></span>${esc(t("Clara"))}</button>
+    <button data-t="oscuro"><span class="muestra oscuro"></span>${esc(t("Oscura"))}</button>
+    <button data-t="auto"><span class="muestra auto"></span>${esc(t("Como el dispositivo"))}</button></div>`);
+  $$("[data-t]", cuerpo).forEach((b) => {
+    b.classList.toggle("activa", b.dataset.t === temaElegido());
+    b.onclick = () => { ponerTema(b.dataset.t); d.cerrar(); ir("mas"); };
+  });
+  const d = dialogo({ titulo: t("Apariencia"), cuerpo });
 }
 
 function elegirIdioma() {

@@ -460,3 +460,83 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acento); }
 .tabla-serv td.nombre-c.con-linea { padding: 0; }
 .tabla-serv td.nombre-c.con-linea .n + .n { border-top: 1.5px solid #2b2b2b; }
 .tabla-serv td.nombre-c .n small { display: block; font-size: 10.5px; line-height: 1.1; opacity: .6; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+/* servicios: cada semana un bloque; entre los dos días, línea discontinua */
+.tabla-serv tr.semana-ini td { border-top: 3px solid #1f1f1f; }
+.tabla-serv tr.fin-semana td:not([rowspan]) { border-top: 1.5px dashed #2b2b2b; }
+.tabla-serv tr.fin-semana td.fecha { border-top: 1.5px dashed #2b2b2b; }
+.tabla-serv td.fecha .dia-txt { display: block; }
+.tabla-serv td.fecha.entre button { font-weight: 600; }
+.tabla-serv td.fecha .visita-txt { display: block; font-size: 10.5px; color: var(--naranja); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+.tabla-serv td.nombre-c.con-linea .n + .n { border-top: 1px solid rgba(0, 0, 0, .28); }
+.tabla-serv td.limpieza-c .n { font-size: 13px; }
+.tabla-serv td.limpieza-c .n b { display: block; font-size: 16px; }
+.tabla-serv td.asamblea { background: repeating-linear-gradient(135deg, #fff, #fff 10px, #f3f0ea 10px, #f3f0ea 20px); padding: 14px; }
+.tabla-serv td.asamblea b { font-size: 16px; letter-spacing: .04em; }
+.tabla-serv td.asamblea .peq { color: #6b6b6b; }
+.opciones-semana { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: -6px 0 12px; }
+.campo-linea { display: inline-flex; align-items: center; gap: 8px; }
+.campo-linea select { width: auto; }
+.semana-asamblea { display: flex; gap: 14px; align-items: center; border-left: 5px solid #5b3a99; }
+.semana-asamblea svg { width: 34px; height: 34px; color: #5b3a99; flex: none; }
+
+/* iconos en la barra de arriba */
+.nav button { display: inline-flex; align-items: center; gap: 7px; }
+.nav button svg { width: 19px; height: 19px; flex: none; }
+.nav button[data-pag=reunion] svg, .pestanas button[data-pag=reunion] svg { color: #2c5aa0; }
+.nav button[data-pag=hojitas] svg, .pestanas button[data-pag=hojitas] svg { color: #2e7d6b; }
+.nav button[data-pag=servicios] svg, .pestanas button[data-pag=servicios] svg { color: #a8622c; }
+.nav button[data-pag=hermanos] svg, .pestanas button[data-pag=hermanos] svg { color: #7a4cb0; }
+
+/* ---------------------------------------------------------------- modo oscuro */
+html[data-tema="oscuro"] {
+  --fondo: #15171a; --carta: #1f2226; --tinta: #e9e7e3; --suave: #a6a39d; --tenue: #6f6c67;
+  --linea: #30343a; --linea-2: #3b4047; --acento: #7aa7ec; --acento-2: #9bbcf0; --selec: #24324a;
+  --hover: #272b31; --tes: #6fb3c2; --mae: #e0b24f; --vida: #e07a74;
+  --rojo: #ff8a80; --naranja: #f0b64f; --verde: #6fcf97; --morado: #b79cf0;
+  --sombra: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 16px rgba(0, 0, 0, .35);
+  color-scheme: dark;
+}
+html[data-tema="oscuro"] input, html[data-tema="oscuro"] select, html[data-tema="oscuro"] textarea,
+html[data-tema="oscuro"] .elegir { background: #171a1e; border-color: var(--linea-2); }
+html[data-tema="oscuro"] .btn.acento, html[data-tema="oscuro"] .filtro.activa { color: #0f1620; }
+html[data-tema="oscuro"] .banda { color: #0f1620; }
+html[data-tema="oscuro"] .banda .btn { background: #0f1620; color: var(--acento); border-color: #0f1620; }
+html[data-tema="oscuro"] .segmento { background: #2a2e34; }
+html[data-tema="oscuro"] .revisa { background: #2a2416; }
+html[data-tema="oscuro"] .revisa.ok { background: #16261d; }
+html[data-tema="oscuro"] .lista > li.grupo, html[data-tema="oscuro"] .tabla-resp tr.grupo td,
+html[data-tema="oscuro"] .tabla-resp th, html[data-tema="oscuro"] .tabla-resp th:first-child { background: #23272c; }
+html[data-tema="oscuro"] .tabla-resp th:first-child, html[data-tema="oscuro"] .tabla-resp td:first-child { background: var(--carta); }
+html[data-tema="oscuro"] .persona.actual { background: #24324a; }
+html[data-tema="oscuro"] .tuto-cuerpo li { background: #262a30; }
+html[data-tema="oscuro"] .rec-msg { background: #1c2b22; }
+html[data-tema="oscuro"] .vista-pdf { background: #2a2e34; }
+html[data-tema="oscuro"] .chip.ficha { background: #33363b; color: #cfcfcf; }
+html[data-tema="oscuro"] .btn.verde { color: #0f1a13; }
+/* la tabla de servicios es como el papel: se queda clara */
+html[data-tema="oscuro"] .tabla-serv-env { background: #fff; }
+.tabla-serv { color: #1f2328; }
+html[data-tema="oscuro"] .tabla-serv td.fecha button:hover { background: #f1efe9; }
+html[data-tema="oscuro"] .semana-asamblea svg { color: var(--morado); }
+html[data-tema="oscuro"] .tabla-serv td.nombre-c .n.choque { color: #b3261e; }
+
+/* aviso de versión nueva al entrar */
+.nueva-version { text-align: center; }
+.nueva-version .ico-grande { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; margin: 0 auto 12px;
+  background: linear-gradient(135deg, #2c5aa0, #5b3a99); color: #fff; }
+.nueva-version .ico-grande svg { width: 34px; height: 34px; }
+.nueva-version ul { text-align: left; margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.temas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.temas button { border: 2px solid var(--linea); background: var(--carta); border-radius: 14px; padding: 12px 8px; cursor: pointer; display: grid; gap: 8px; justify-items: center; font-weight: 600; }
+.temas button.activa { border-color: var(--acento); }
+.temas .muestra { width: 64px; height: 44px; border-radius: 10px; border: 1px solid var(--linea-2); }
+.temas .muestra.claro { background: linear-gradient(#f5f3ef 40%, #fff 40%); }
+.temas .muestra.oscuro { background: linear-gradient(#15171a 40%, #1f2226 40%); }
+.temas .muestra.auto { background: linear-gradient(90deg, #f5f3ef 50%, #15171a 50%); }
+html[data-tema="oscuro"] .cabecera { background: rgba(25, 27, 31, .94); }
+html[data-tema="oscuro"] .pestanas { background: rgba(25, 27, 31, .96); }
+html[data-tema="oscuro"] .tuto { background: rgba(21, 23, 26, .97); }
+html[data-tema="oscuro"] .nav button[data-pag=reunion] svg, html[data-tema="oscuro"] .pestanas button[data-pag=reunion] svg { color: #8fb6f0; }
+html[data-tema="oscuro"] .nav button[data-pag=hojitas] svg, html[data-tema="oscuro"] .pestanas button[data-pag=hojitas] svg { color: #6fcfb4; }
+html[data-tema="oscuro"] .nav button[data-pag=servicios] svg, html[data-tema="oscuro"] .pestanas button[data-pag=servicios] svg { color: #f0a56a; }
+html[data-tema="oscuro"] .nav button[data-pag=hermanos] svg, html[data-tema="oscuro"] .pestanas button[data-pag=hermanos] svg { color: #c3a2f0; }

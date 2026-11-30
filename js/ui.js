@@ -12,8 +12,10 @@ export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
 
 // ---------------------------------------------------------------- iconos (trazos simples)
 const P = {
-  reunion: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>',
-  hojitas: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  // Reunión: un orador en la plataforma, ante el atril
+  reunion: '<circle cx="12" cy="4.6" r="2.1"/><path d="M8.6 10.6c.5-1.6 1.8-2.6 3.4-2.6s2.9 1 3.4 2.6"/><path d="M5 11h14l-1.6 3.2H6.6z"/><path d="M9.5 14.2V20M14.5 14.2V20M7 20.5h10"/>',
+  // Hojitas: la S-89, con sus renglones y las dos casillas de la sala
+  hojitas: '<rect x="4.5" y="3" width="15" height="18" rx="1.8"/><path d="M8 6.8h8"/><path d="M7.5 10h9M7.5 12.8h9M7.5 15.6h5" stroke-width="1.4"/><rect x="7.5" y="17.6" width="2" height="2" rx=".3" stroke-width="1.3"/><rect x="12.5" y="17.6" width="2" height="2" rx=".3" stroke-width="1.3"/>',
   hermanos: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.3 6-5.3s5.4 1.9 6 5.3"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.6.2 4.4 1.9 5 4.9"/>',
   mas: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   descargar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
@@ -46,6 +48,8 @@ const P = {
   subir: '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
   micro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>',
   servicios: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>',
+  luna: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  estrella: '<path d="M12 3l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.6 6.7 19.5l1.1-6L3.4 9.3l6-.8z"/>',
   campana: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };

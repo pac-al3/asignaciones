@@ -8,6 +8,8 @@ import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, 
 import { refrescar } from "./app.js";
 import { importarHecho } from "./hecho.js";
 import { PROXY_JW } from "./config.js";
+import * as Sem from "./semanas.js";
+import { dialogoLimpieza } from "./servicios.js";
 
 const estado = { a: null, m: null, i: 0, deshacer: null };
 
@@ -69,11 +71,13 @@ export function paginaReunion(cont) {
     <button class="btn peq" data-a="borrar">${ico("papelera")}${esc(t("Borrar meses…"))}</button>
     <div class="esp"></div>
     ${estado.deshacer ? `<button class="btn peq enlace" data-a="deshacer">${esc(t("Deshacer"))}</button>` : ""}
+    <button class="btn peq" data-a="semana-wa">${ico("whatsapp")}${esc(t("Compartir la semana"))}</button>
     <button class="btn peq" data-a="rellenar">${ico("varita")}${esc(t("Rellenar automáticamente"))}</button>
   </div>`);
   $("[data-a=limpiar]", barra2).onclick = () => limpiarMes(p);
   $("[data-a=borrar]", barra2).onclick = borrarMeses;
   $("[data-a=rellenar]", barra2).onclick = () => rellenar(p);
+  $("[data-a=semana-wa]", barra2).onclick = () => compartirSemana(p, p.semanas[estado.i]);
   const bd = $("[data-a=deshacer]", barra2);
   if (bd) bd.onclick = deshacer;
   cont.appendChild(barra2);
@@ -88,14 +92,74 @@ export function paginaReunion(cont) {
   $("[data-a=ant]", nav).onclick = () => { estado.i--; refrescar(); };
   $("[data-a=sig]", nav).onclick = () => { estado.i++; refrescar(); };
   cont.appendChild(nav);
-  const visita = el(`<label class="check" style="margin:-6px 0 10px"><input type="checkbox" ${s.visita ? "checked" : ""}> ${esc(t("Visita del superintendente de circuito"))}</label>`);
-  $("input", visita).onchange = (e) => { s.visita = e.target.checked; guardarProg(p); refrescar(); };
-  cont.appendChild(visita);
+  const asam = Sem.asamblea(s.fecha);
+  const opciones = el(`<div class="opciones-semana">
+    <label class="check"><input type="checkbox" data-o="visita" ${s.visita ? "checked" : ""}> ${esc(t("Visita del superintendente (la reunión pasa al martes)"))}</label>
+    <label class="campo-linea"><span>${esc(t("Esta semana"))}</span><select data-o="asamblea">
+      <option value="">${esc(t("Hay reunión"))}</option>
+      <option value="circuito" ${/CIRCU/i.test(asam) ? "selected" : ""}>${esc(t("Asamblea de circuito"))}</option>
+      <option value="regional" ${/REGIONAL/i.test(asam) ? "selected" : ""}>${esc(t("Asamblea regional"))}</option></select></label></div>`);
+  $("[data-o=visita]", opciones).onchange = (e) => { Sem.ponerVisita(s.fecha, e.target.checked); refrescar(); };
+  $("[data-o=asamblea]", opciones).onchange = (e) => {
+    const v = e.target.value;
+    Sem.ponerAsamblea(s.fecha, v === "circuito" ? t("ASAMBLEA DE CIRCUITO") : v === "regional" ? t("ASAMBLEA REGIONAL") : "");
+    refrescar();
+  };
+  cont.appendChild(opciones);
+  if (asam) {
+    cont.appendChild(el(`<div class="carta pad semana-asamblea">${ico("reunion")}<div><b>${esc(asam)}</b>
+      <div class="suave">${esc(t("Esta semana no hay reuniones: no se pone ninguna asignación ni servicio, y la limpieza no cuenta."))}</div></div></div>`));
+    return;
+  }
 
   cont.appendChild(revisa(p, s));
   cont.appendChild(formulario(p, s, va));
 }
 const dia = () => Number(S.datos.cfg.dia_reunion ?? 2);
+
+// ---------------------------------------------------------------- toda la semana en un mensaje, para el grupo
+export function textoSemana(p, s) {
+  const id = idiomaActual();
+  const asam = Sem.asamblea(s.fecha);
+  const L1 = [`*${L.may(L.textoDia(s.fecha, s.visita, { idioma: id, diaNormal: dia() }))}*${s.visita ? ` · ${t("Visita del superintendente")}` : ""}`];
+  if (asam) return `${L1[0]}\n${asam}`;
+  const add = (etq, v) => { if (v) L1.push(`${etq}: ${v}`); };
+  add(t("Presidente"), s.presidente);
+  add(t("Oración inicial"), s.oracion_inicial);
+  add(t("Consejero de la sala auxiliar"), s.consejero);
+  let num = 0;
+  const parte = (pt, conSala = false) => {
+    num++;
+    const quien = [pt.p, pt.p2].filter(Boolean).join(" / ");
+    const aux = conSala ? [pt.a, pt.a2].filter(Boolean).join(" / ") : "";
+    L1.push(`${num}. ${pt.titulo}${quien ? ` — ${quien}` : ""}${aux ? ` (${t("aux.")}: ${aux})` : ""}`);
+  };
+  L1.push(`\n_${t("Tesoros de la Biblia")}_`);
+  s.tesoros.forEach((pt) => parte(pt, L.sinAcentos(pt.titulo).toLowerCase().includes("lectura")));
+  L1.push(`\n_${t("Seamos mejores maestros")}_`);
+  s.maestros.forEach((pt) => parte(pt, true));
+  L1.push(`\n_${t("Nuestra vida cristiana")}_`);
+  s.vida.forEach((pt) => parte(pt));
+  if (!s.visita) add(`${t("Estudio bíblico")}`, [s.estudio.conductor, s.estudio.lector].filter(Boolean).join(" / "));
+  add(t("Oración final"), s.oracion_final);
+  const sv = S.datos.servicios[s.fecha] || {};
+  const serv = [];
+  const ponS = (etq, ns) => { ns = (ns || []).filter(Boolean); if (ns.length) serv.push(`${etq}: ${ns.join(", ")}`); };
+  ponS(L.puestoTxt("acomodador", id, true), sv.acomodador);
+  ponS(L.puestoTxt("micros", id, true), sv.micros);
+  ponS(L.puestoTxt("sonido", id, true), [(sv.audio || [])[0]]);
+  ponS(L.puestoTxt("video", id, true), [(sv.audio || [])[1]]);
+  ponS(L.puestoTxt("plataforma", id, true), sv.plataforma);
+  if (serv.length) L1.push(`\n_${t("Servicios")}_`, ...serv);
+  if (s.limpieza) L1.push(`\n${t("Limpieza")}: ${s.limpieza}`);
+  return L1.join("\n");
+}
+async function compartirSemana(p, s) {
+  const txt = textoSemana(p, s);
+  if (navigator.share && esMovil()) { try { await navigator.share({ text: txt }); return; } catch { /* cancelado */ } }
+  try { await navigator.clipboard.writeText(txt); toast(t("Texto copiado. Pégalo en el grupo de WhatsApp.")); }
+  catch { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank"); }
+}
 function guardarProg(p) {
   S.guardarPrograma(p);
 }
@@ -152,7 +216,13 @@ function formulario(p, s, va) {
     can.appendChild(i);
   });
   arriba.appendChild(campo(t("Canciones (inicio, mitad y final)"), can));
-  arriba.appendChild(campo(t("Limpieza"), entrada(s, "limpieza")));
+  const limp = el(`<div style="display:flex;gap:6px"></div>`);
+  const il = entrada(s, "limpieza");
+  il.addEventListener("input", () => { s.limpieza_auto = false; guardar(); });
+  const bl = el(`<button type="button" class="btn peq" data-a="grupos" title="${esc(t("Grupos de limpieza"))}">${ico("escoba")}<span>${esc(t("Grupos"))}</span></button>`);
+  bl.onclick = () => dialogoLimpieza(s.fecha);
+  limp.append(il, bl);
+  arriba.appendChild(campo(t("Limpieza"), limp));
   f.appendChild(arriba);
 
   const cabecera = () => el(`<div class="cab-partes"><span>Nº</span><span>${esc(t("Parte"))}</span><span>${esc(t("Min"))}</span>

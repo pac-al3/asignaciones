@@ -8,6 +8,8 @@ import { paginaHojitas } from "./hojitas.js";
 import { paginaHermanos } from "./hermanos.js";
 import { paginaServicios } from "./servicios.js";
 import { bandaRecordatorios } from "./recordatorios.js";
+import { aplicarTema } from "./tema.js";
+import { sincronizar } from "./semanas.js";
 import { paginaMas } from "./mas.js";
 import * as Tutorial from "./tutorial.js";
 
@@ -48,6 +50,7 @@ function pintar() {
   const cont = document.getElementById("pagina");
   cont.innerHTML = "";
   bandaActualizacion(cont);
+  try { sincronizar(); } catch (e) { S.registrarError(e, "sincronizar semanas"); }
   if (nombre !== "mas") { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
   try {
     p.fn(cont, sub || "");
@@ -69,7 +72,7 @@ function montarNavegacion() {
   nav.innerHTML = "";
   pest.innerHTML = "";
   for (const [k, p] of Object.entries(PAGINAS)) {
-    const b1 = el(`<button data-pag="${k}" class="${k === "mas" ? "derecha" : ""}">${esc(t(p.titulo))}</button>`);
+    const b1 = el(`<button data-pag="${k}" class="${k === "mas" ? "derecha" : ""}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
     b1.addEventListener("click", () => ir(k));
     nav.appendChild(b1);
     const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
@@ -104,6 +107,29 @@ function bandaActualizacion(cont) {
   });
   cont.appendChild(b);
 }
+// ---------------------------------------------------------------- versión nueva: se avisa en pantalla al entrar
+async function novedades() {
+  try {
+    const r = await fetch(`novedades.json?t=${Date.now()}`, { cache: "no-store" });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+const vnum = (v) => String(v).split(".").map(Number).reduce((a, n) => a * 1000 + n, 0);
+let avisado = false;
+export async function avisarVersionNueva() {
+  if (avisado || !swEsperando || document.querySelector(".nueva-version")) return;
+  avisado = true;
+  const nov = await novedades();
+  const nuevas = nov ? Object.entries(nov.versiones || {}).filter(([v]) => vnum(v) > vnum(VERSION)).sort((a, b) => vnum(b[0]) - vnum(a[0])) : [];
+  const ultima = nuevas.length ? nuevas[0][0] : "";
+  const puntos = nuevas.flatMap(([, l]) => l[S.datos.cfg.idioma === "va" ? "va" : "es"] || l.es || []).slice(0, 8);
+  const cuerpo = el(`<div class="nueva-version"><div class="ico-grande">${ico("estrella")}</div>
+    <h2>${esc(ultima ? t("Versión {v} disponible", { v: ultima }) : t("Hay una versión nueva"))}</h2>
+    <p class="suave" style="margin:6px 0 0">${esc(t("Se instala en un momento y no se pierde nada."))}</p>
+    ${puntos.length ? `<ul>${puntos.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>`);
+  dialogo({ titulo: t("Novedades"), cuerpo, pie: [{ texto: t("Luego") },
+    { texto: t("Actualizar ahora"), clase: "acento", accion: (d) => { d.cerrar(); S.guardarYa(); swEsperando.postMessage("actualizar"); } }] });
+}
 async function registrarSW() {
   if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
   try {
@@ -111,10 +137,10 @@ async function registrarSW() {
     const vigilar = (w) => {
       if (!w) return;
       w.addEventListener("statechange", () => {
-        if (w.state === "installed" && navigator.serviceWorker.controller) { swEsperando = w; refrescar(); }
+        if (w.state === "installed" && navigator.serviceWorker.controller) { swEsperando = w; refrescar(); avisarVersionNueva(); }
       });
     };
-    if (reg.waiting && navigator.serviceWorker.controller) swEsperando = reg.waiting;
+    if (reg.waiting && navigator.serviceWorker.controller) { swEsperando = reg.waiting; setTimeout(avisarVersionNueva, 800); }
     reg.addEventListener("updatefound", () => vigilar(reg.installing));
     let recargando = false;
     const habiaVersion = !!navigator.serviceWorker.controller;   // la primera vez no es una actualización
@@ -227,6 +253,7 @@ function pantallaAcceso() {
 // ---------------------------------------------------------------- arranque
 S.cargar();
 ponerIdioma(S.datos.cfg.idioma);
+aplicarTema();
 registrarSW();
 (async () => {
   if (!(await tieneAcceso())) await pantallaAcceso();

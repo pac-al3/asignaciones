@@ -539,6 +539,7 @@ export function aplicarGuia(prog, leidas) {
 export function aAsignaciones(prog, idioma = prog.idioma || "es") {
   const res = [];
   for (const s of prog.semanas) {
+    if (s.asamblea) continue;                                    // semana de asamblea: no hay reunión
     const num = s.tesoros.length;
     const lista = s.tesoros.length ? [[s.tesoros.at(-1), num]] : [];
     s.maestros.forEach((p, i) => lista.push([p, num + 1 + i]));
@@ -671,6 +672,8 @@ export function permiteServicio(serv, nombre, rol, dic = null) {
   const [nada, micros] = limitesServicio(serv);
   const k = clave(nombre);
   if (nada.has(k)) return false;
+  // el lector de La Atalaya no tiene nada más esa semana
+  if (((serv.finde || {}).atalaya || []).some((n) => n && clave(n) === k)) return false;
   if (micros.has(k)) return !usaMicros(rol, dic);
   return true;
 }
@@ -764,6 +767,22 @@ export function formasCortas(nombre) {
   if (sinPreps.length > 1) formas.push(`${iniciales} ${sinPreps[0]}`);
   return [...new Set(formas)];
 }
+// ---------------------------------------------------------------- limpieza: siempre 2 grupos por semana, rotando
+// cfg.limpieza = {grupos: N, desde: "miércoles", grupo: G}  →  esa semana, grupos G y G+1; la siguiente, G+2 y G+3…
+// Las semanas de asamblea no cuentan.
+export function gruposLimpieza(mier, cfgL, esAsamblea = () => false) {
+  if (!cfgL || !cfgL.desde || !cfgL.grupos || mier < cfgL.desde || esAsamblea(mier)) return null;
+  const N = Math.max(2, Number(cfgL.grupos));
+  let k = 0;
+  for (let f = cfgL.desde; f < mier; f = masDias(f, 7)) if (!esAsamblea(f)) k++;
+  const g0 = ((Number(cfgL.grupo || 1) - 1 + 2 * k) % N + N) % N + 1;
+  const g1 = (g0 % N) + 1;
+  return [g0, g1];
+}
+export function textoLimpieza(gs, idioma = "es") {
+  if (!gs) return "";
+  return idioma === "va" ? `Grups ${gs[0]} i ${gs[1]}` : `Grupos ${gs[0]} y ${gs[1]}`;
+}
 export function diaFinde(miercoles, dia = 5) {
   return masDias(miercoles, dia - 2);
 }
@@ -781,9 +800,13 @@ export function miercolesServicios(anio, mes) {
 }
 // ¿Choca este puesto con lo que tiene en la reunión de entre semana? → null | {duro, rol}
 export function choqueConReunion(nombre, s, puesto) {
-  if (!s || !nombre || puesto === "oracion" || puesto === "atalaya") return null;
+  if (!s || !nombre || puesto === "oracion") return null;
   const kk = clave(nombre);
   let blando = null;
+  if (puesto === "atalaya") {                       // el lector de La Atalaya no tiene ninguna parte esa semana
+    for (const [dic, k, rol] of huecos(s, true)) if (clave(dic[k] || "") === kk) return { duro: true, rol };
+    return null;
+  }
   for (const [dic, k, rol] of huecos(s, true)) {
     if (clave(dic[k] || "") !== kk || rol === "oracion") continue;
     if (puesto === "audio" || puesto === "plataforma") return { duro: true, rol };
@@ -849,12 +872,15 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
           const kk = clave(h.nombre);
           if (yaAqui.has(kk)) continue;
           let p = 0;
-          if (cual !== "finde" && pu !== "oracion") {
+          if ((cual !== "finde" || pu === "atalaya") && pu !== "oracion") {
             const c = choqueConReunion(h.nombre, s, pu);
             if (c && c.duro) continue;
             if (c) p -= 30000;
           }
           const suyos = uso.filter((u) => u[2] === kk);
+          // el lector de La Atalaya no hace nada más esa semana (ni los que ya sirven, leen)
+          if (pu === "atalaya" && suyos.some((u) => u[3] === mier)) continue;
+          if (pu !== "atalaya" && suyos.some((u) => u[3] === mier && u[1] === "atalaya")) continue;
           const mismo = suyos.filter((u) => u[1] === cap).map((u) => Math.abs(diasEntre(fecha, u[0])));
           const otros = suyos.filter((u) => u[1] !== "oracion");
           const cualquiera = otros.map((u) => Math.abs(diasEntre(fecha, u[0])));
@@ -909,6 +935,7 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
     const s = prog.semanas[i];
     const fecha = s.fecha;
     const serv = servicios[s.fecha] || {};
+    if (s.asamblea || serv.asamblea) continue;                   // semana de asamblea: no hay reunión
     ponerOraciones(s, serv);
     const enSemana = new Set(nombresSemana(s).map(clave));
     for (const [dic, k, rol, sala, comp] of huecos(s, conAux)) {

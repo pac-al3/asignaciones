@@ -1,0 +1,26 @@
+{
+ "versiones": {
+  "1.0.13": {
+   "es": [
+    "Asambleas: esa semana no se pone nada y se ve «Asamblea» en Reunión y en Servicios.",
+    "Visita del superintendente: la reunión pasa al martes en todas partes.",
+    "Lector de La Atalaya: se asigna solo y nunca coincide con otra parte o servicio de esa semana.",
+    "Servicios más claros: cada semana es un bloque, con una línea entre el miércoles y el sábado.",
+    "Grupos de limpieza: de 2 en 2, se ponen solos a partir de la semana que digas.",
+    "Recordatorios: solo las asignaciones de la reunión.",
+    "Compartir la semana entera por WhatsApp.",
+    "Modo oscuro (Más › Apariencia) e iconos nuevos."
+   ],
+   "va": [
+    "Assemblees: eixa setmana no es posa res i es veu «Assemblea» en Reunió i en Serveis.",
+    "Visita del superintendent: la reunió passa al dimarts en tots els llocs.",
+    "Lector de La Talaia: s'assigna sol i mai coincidix amb una altra part o servei d'eixa setmana.",
+    "Serveis més clars: cada setmana és un bloc, amb una línia entre el dimecres i el dissabte.",
+    "Grups de neteja: de 2 en 2, es posen sols a partir de la setmana que digues.",
+    "Recordatoris: només les assignacions de la reunió.",
+    "Compartir la setmana sencera per WhatsApp.",
+    "Mode fosc (Més › Aparença) i icones noves."
+   ]
+  }
+ }
+}

@@ -151,6 +151,7 @@ export async function prepararDoc(titulo) {
 }
 
 function alturaSemana(s) {
+  if (s.asamblea) return 56;
   let h = 14 + 15 + 15 + 15 + 6;
   h += 16 + 14.5 * s.tesoros.length;
   h += 16 + 26 * s.maestros.length;
@@ -209,6 +210,13 @@ function semanaClasica(c, s, primera, est, { T, idioma, X0, XB, XN, XA, XL }) {
     est.y -= 12;
   }
   let y = est.y;
+  if (s.asamblea) {                     // semana de asamblea: no hay reunión
+    c.texto(38, y, L.rangoSemana(s.fecha, idioma), "B", 10);
+    c.rect(X0, y - 34, 576 - X0, 24, [0.93, 0.91, 0.97]);
+    c.centro((X0 + 576) / 2, y - 26, s.asamblea, "B", 12.5);
+    est.y = y - 56;
+    return;
+  }
   const nombre = (x, yy, t, ancho = 96, tam = 11) => c.textoMax(x, yy, t, "N", tam, COL.negro, ancho);
   const punto = (x, yy, color) => c.circulo(x, yy + 3.2, 1.5, color);
   const barra = (yy, titulo, color, ancho = XB, columnas = true) => {
@@ -471,7 +479,7 @@ async function disenoGuia(prog, { lib, doc, F, T, idioma, congregacion, porHoja,
     for (const a of [0, 1.5, 3, 4.5, 6, 8, 10, 12]) if (dibujar(medir, s, a) >= 34) return a;
     return 12;
   };
-  const semanas = prog.semanas.filter((s) => [...s.tesoros, ...s.maestros, ...s.vida].some((p) => p.titulo));
+  const semanas = prog.semanas.filter((s) => !s.asamblea && [...s.tesoros, ...s.maestros, ...s.vida].some((p) => p.titulo));
   if (porHoja === 2) {
     const PW = 612, PH = 792, esc = Math.min(PW / W, (PH / 2) / H);
     for (let i = 0; i < semanas.length; i += 2) {

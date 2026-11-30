@@ -33,7 +33,8 @@ function fechaTxt(iso, idioma) {
 }
 
 /** Todas las personas a recordar esa semana, con su mensaje. */
-export function personasSemana(mier, { ayudantes = !!cfg().rec_ayudantes, servicios = cfg().rec_servicios !== false } = {}) {
+// Solo se recuerdan las asignaciones de la reunión (no la oración, el sonido ni otros servicios).
+export function personasSemana(mier, { ayudantes = !!cfg().rec_ayudantes, servicios = false } = {}) {
   const idioma = idiomaActual();
   const va = idioma === "va";
   const res = [];
@@ -119,7 +120,6 @@ export function abrirRecordatorios(mierInicial = semanaQueViene()) {
     <div class="rec-progreso"></div><div class="rec-lista"></div>
     <details class="rec-ajustes"><summary>${esc(t("Opciones"))}</summary>
       <label class="check"><input type="checkbox" data-o="ayu" ${cfg().rec_ayudantes ? "checked" : ""}> ${esc(t("Recordar también a los ayudantes"))}</label>
-      <label class="check"><input type="checkbox" data-o="serv" ${cfg().rec_servicios !== false ? "checked" : ""}> ${esc(t("Recordar también los servicios (audio, micrófonos…)"))}</label>
       <label class="campo" style="max-width:260px;margin-top:8px"><span>${esc(t("Avisarme para mandarlos el"))}</span><select data-o="dia"></select></label>
     </details></div>`);
   const dias = idiomaActual() === "va" ? L.DIAS_VA : L.DIAS;
@@ -133,7 +133,6 @@ export function abrirRecordatorios(mierInicial = semanaQueViene()) {
     S.guardar("cfg");
   };
   $("[data-o=ayu]", cuerpo).onchange = (e) => { cfg().rec_ayudantes = e.target.checked; S.guardar("cfg"); pintar(); };
-  $("[data-o=serv]", cuerpo).onchange = (e) => { cfg().rec_servicios = e.target.checked; S.guardar("cfg"); pintar(); };
   $("[data-a=ant]", cuerpo).onclick = () => { mier = L.masDias(mier, -7); pintar(); };
   $("[data-a=sig]", cuerpo).onclick = () => { mier = L.masDias(mier, 7); pintar(); };
   const lista = $(".rec-lista", cuerpo);
@@ -146,7 +145,7 @@ export function abrirRecordatorios(mierInicial = semanaQueViene()) {
       ? `<div class="barra-prog"><i style="width:${Math.round((100 * n) / personas.length)}%"></i></div><div class="peq suave">${esc(t("{n} de {t} enviados", { n, t: personas.length }))}</div>` : "";
     lista.innerHTML = "";
     if (!personas.length) {
-      lista.appendChild(el(`<p class="suave">${esc(t("No hay nadie a quien recordar esa semana. Pon los nombres en «Reunión» (y en «Servicios»)."))}</p>`));
+      lista.appendChild(el(`<p class="suave">${esc(t("No hay nadie a quien recordar esa semana. Pon los nombres en «Reunión»."))}</p>`));
       return;
     }
     for (const x of personas) {
