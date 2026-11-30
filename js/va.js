@@ -915,4 +915,5 @@ export const VA = {
   "conclusión": "conclusió",
   "Oración de inicio": "Oració d'inici",
   "Oración de conclusión": "Oració de conclusió",
+  "Consejero": "Conseller",
 };

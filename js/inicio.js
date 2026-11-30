@@ -121,6 +121,7 @@ export function paginaInicio(cont) {
         const xs = asigs.filter((x) => x.sala === k);
         if (!xs.length) return;
         const bloque = el(`<div class="ini-sala ${k === "A" ? "aux" : ""}"><div class="ini-sala-tit">${esc(titulo)}</div></div>`);
+        if (k === "A") bloque.appendChild(el(`<div class="ini-presi ini-conse">${ico("persona")}<span class="suave">${esc(t("Consejero"))}</span>${s.consejero ? `<b>${esc(s.consejero)}</b>` : `<span class="falta">${esc(t("Sin asignar"))}</span>`}</div>`));
         for (const x of xs) bloque.appendChild(el(`<div class="ini-fila"><span class="ini-num">${x.parte}</span><span class="ini-que">${esc(x.intervencion || "")}</span>
           <span class="ini-quien">${x.estudiante ? esc(x.estudiante) : `<span class="falta">${esc(t("Sin asignar"))}</span>`}${x.ayudante ? `<span class="ini-ayu">${esc(t("con"))} ${esc(x.ayudante)}</span>` : ""}</span></div>`));
         cuerpo.appendChild(bloque);
