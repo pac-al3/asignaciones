@@ -7,6 +7,7 @@ import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, 
   compartir, cargando, esMovil, b64, imprimirPdf } from "./ui.js";
 import { refrescar } from "./app.js";
 import { importarHecho } from "./hecho.js";
+import { PROXY_JW } from "./config.js";
 
 const estado = { a: null, m: null, i: 0, deshacer: null };
 
@@ -162,7 +163,22 @@ function formulario(p, s, va) {
     const fila = el(`<div class="parte"><div class="num">${num}.</div></div>`);
     const tit = el(`<input type="text" value="${esc(part.titulo)}" aria-label="${esc(t("Título"))}">`);
     tit.oninput = () => { part.titulo = tit.value; guardar(); };
-    fila.appendChild(tit);
+    if (rol === "vida" || rol === "necesidades") {
+      // ¿se usan micrófonos en esta parte? (quien lleva micros no puede hacerla)
+      const caja = el(`<div class="tit-mic"></div>`);
+      const mic = el(`<button type="button" class="mic"></button>`);
+      const pintarMic = () => {
+        const si = L.usaMicros(rol, part);
+        mic.classList.toggle("no", !si);
+        mic.innerHTML = ico("micro");
+        mic.title = si ? t("Con micrófonos (análisis con el auditorio). Toca si no se usan.") : t("Sin micrófonos. Toca si se usan.");
+        mic.setAttribute("aria-label", mic.title);
+      };
+      pintarMic();
+      mic.onclick = () => { part.micro = !L.usaMicros(rol, part); guardar(); pintarMic(); };
+      caja.append(tit, mic);
+      fila.appendChild(caja);
+    } else fila.appendChild(tit);
     const min = el(`<input type="number" min="0" value="${esc(part.min)}" aria-label="${esc(t("Minutos"))}">`);
     min.oninput = () => { part.min = Number(min.value || 0); guardar(); };
     fila.appendChild(min);
@@ -472,18 +488,28 @@ function buscarEnJw() {
     { texto: t("Abrir jw.org"), clase: "enlace", accion: () => window.open(PAGINA_JW[idioma], "_blank") },
     { texto: t("Descargar e importar"), clase: "acento", accion: async () => {
       if (!elegido) return;
-      est.textContent = t("Descargando…");
-      try {
-        const r = await fetch(elegido.url);
-        if (!r.ok) throw new Error("descarga " + r.status);
-        const bytes = new Uint8Array(await r.arrayBuffer());
-        d.cerrar();
-        await importarBytes(bytes, elegido.archivo);
-      } catch (e) {
-        S.registrarError(e, "descargar guía");
-        est.innerHTML = esc(t("jw.org no deja descargarlo desde la app. Te abro el PDF: guárdalo y luego usa «Tengo el PDF de la Guía»."));
-        window.open(elegido.url, "_blank");
+      est.textContent = t("Descargando de jw.org…");
+      const intentos = PROXY_JW ? [`${PROXY_JW}?url=${encodeURIComponent(elegido.url)}`, elegido.url] : [elegido.url];
+      for (const url of intentos) {
+        try {
+          const r = await fetch(url);
+          if (!r.ok) throw new Error("descarga " + r.status);
+          const bytes = new Uint8Array(await r.arrayBuffer());
+          d.cerrar();
+          await importarBytes(bytes, elegido.archivo);
+          return;
+        } catch (e) {
+          if (url === intentos.at(-1) && PROXY_JW) S.registrarError(e, "descargar guía");
+        }
       }
+      // jw.org no deja descargarlo desde la app: se abre el PDF y se añade con un toque
+      window.open(elegido.url, "_blank");
+      d.cerrar();
+      const cuerpo2 = el(`<div><p style="margin-top:0">${esc(t("Te he abierto la Guía de jw.org en otra pestaña."))}</p>
+        <ol style="margin:0;padding-left:20px;display:grid;gap:6px"><li>${esc(t("Descárgala (botón de descargar o «Guardar»)."))}</li>
+        <li>${esc(t("Vuelve aquí y toca «Añadir la Guía descargada»."))}</li></ol></div>`);
+      dialogo({ titulo: t("Guía de actividades en jw.org"), cuerpo: cuerpo2, pie: [{ texto: t("Cancelar") },
+        { texto: t("Añadir la Guía descargada"), clase: "acento", accion: (dd) => { dd.cerrar(); importarPdf(); } }] });
     } },
   ] });
   buscar();

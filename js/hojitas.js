@@ -6,6 +6,7 @@ import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esMovil } from "./ui.js";
 import { refrescar } from "./app.js";
 import { importarHecho } from "./hecho.js";
+import { abrirRecordatorios } from "./recordatorios.js";
 
 const estado = { a: null, m: null };
 const dia = () => Number(S.datos.cfg.dia_reunion ?? 2);
@@ -100,6 +101,7 @@ export function paginaHojitas(cont) {
   const asigs = L.aAsignaciones(p, idioma);
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Hojitas"))}</h1></div>
     <select style="width:auto;min-width:150px"></select><div class="esp"></div>
+    <button class="btn" data-a="recordar">${ico("whatsapp")}<span>${esc(t("Recordatorios"))}</span></button>
     <button class="btn" data-a="hecho" title="${esc(t("El PDF del mes con los nombres puestos"))}">${ico("subir")}<span>${esc(t("Añadir programa ya hecho"))}</span></button>
     <button class="btn acento" data-a="todas" ${asigs.length ? "" : "disabled"}>${ico("pdf")}<span>${esc(t("Todas las hojitas (PDF)"))}</span></button></div>`);
   const sel = $("select", barra);
@@ -107,6 +109,7 @@ export function paginaHojitas(cont) {
   sel.onchange = () => { [estado.a, estado.m] = sel.value.split("-").map(Number); refrescar(); };
   $("[data-a=todas]", barra).onclick = () => todasLasHojitas(p, asigs, idioma);
   $("[data-a=hecho]", barra).onclick = anadirHecho;
+  $("[data-a=recordar]", barra).onclick = () => abrirRecordatorios();
   cont.appendChild(barra);
 
   if (!asigs.length) {
@@ -166,7 +169,7 @@ async function todasLasHojitas(p, asigs, idioma) {
   } finally { fin(); }
 }
 /** Vista previa de las hojitas con Imprimir, Descargar y Compartir. */
-function verPdf(bytes, nombre, titulo) {
+export function verPdf(bytes, nombre, titulo) {
   const cuerpo = el(`<div class="vista-pdf"><p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p></div>`);
   const pie = [
     { texto: t("Descargar"), icono: "descargar", accion: () => descargar(bytes, nombre) },

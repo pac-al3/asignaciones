@@ -135,7 +135,7 @@ function lienzo(lib, pagina, F) {
   };
   return L_;
 }
-async function prepararDoc(titulo) {
+export async function prepararDoc(titulo) {
   const lib = await pdflib();
   const doc = await lib.PDFDocument.create();
   doc.registerFontkit(lib.fontkit);

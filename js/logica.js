@@ -653,18 +653,148 @@ export function detallePorPersona(programas, historial = []) {
 export const COLUMNAS_SERVICIO = { oracion: "Oración", acomodador: "Acomodador", micros: "Micros",
   audio: "Audio / vídeo", plataforma: "Plataforma" };
 export const BLOQUEAN = ["audio", "plataforma"];
-export const MICROS_PUEDEN = ["tesoros", "perlas", "lectura"];
+// Los micrófonos se usan en Perlas, «¿Qué dirías?», el Estudio y las partes de Vida cristiana con el auditorio
+// (cada parte de Vida cristiana se puede marcar sin micrófonos). Quien lleva micros no puede hacer esas partes.
+export const ROLES_CON_MICROS = ["presidente", "consejero", "perlas", "diria", "conductor", "lector"];
+export function usaMicros(rol, dic = null) {
+  if (ROLES_CON_MICROS.includes(rol)) return true;
+  if (rol === "vida") return !dic || dic.micro !== false;           // por defecto, sí (análisis con el auditorio)
+  if (rol === "necesidades") return !!dic && dic.micro === true;     // por defecto, no (suele ser un discurso)
+  return false;
+}
 export function limitesServicio(serv = {}) {
   const nada = new Set(BLOQUEAN.flatMap((k) => (serv[k] || []).filter(Boolean).map(clave)));
   const micros = new Set((serv.micros || []).filter(Boolean).map(clave).filter((k) => !nada.has(k)));
   return [nada, micros];
 }
-export function permiteServicio(serv, nombre, rol) {
+export function permiteServicio(serv, nombre, rol, dic = null) {
   const [nada, micros] = limitesServicio(serv);
   const k = clave(nombre);
   if (nada.has(k)) return false;
-  if (micros.has(k)) return MICROS_PUEDEN.includes(rol);
+  if (micros.has(k)) return !usaMicros(rol, dic);
   return true;
+}
+
+// ---------------------------------------------------------------- planificación de servicios
+// servicios["AAAA-MM-DD" (miércoles)] = {audio:[], plataforma:[], micros:[], acomodador:[], oracion:[],
+//                                        finde: {audio:[], plataforma:[], micros:[], acomodador:[], atalaya:[]}}
+export const PUESTOS = { audio: "Audio / vídeo", plataforma: "Plataforma", micros: "Micrófonos",
+  acomodador: "Acomodadores", atalaya: "Lector de La Atalaya" };
+export const PUESTOS_VA = { audio: "Àudio / vídeo", plataforma: "Plataforma", micros: "Micròfons",
+  acomodador: "Acomodadors", atalaya: "Lector de La Talaia" };
+export const PUESTOS_REUNION = { entre: ["audio", "plataforma", "micros", "acomodador"],
+  finde: ["audio", "plataforma", "micros", "acomodador", "atalaya"] };
+export const CUANTOS = { audio: 1, plataforma: 1, micros: 2, acomodador: 0, atalaya: 1 };
+export function puestoTxt(k, idioma = "es") {
+  return (idioma === "va" ? PUESTOS_VA : PUESTOS)[k] || k;
+}
+export function cuantos(cfg = {}) {
+  return { ...CUANTOS, ...(cfg.puestos || {}) };
+}
+export function puestoPorDefecto(h, puesto) {
+  if (h.sexo !== "H" || h.activo === false || h.situacion) return false;
+  if (!["anciano", "siervo", "bautizado"].includes(h.privilegio || "")) return false;
+  return ["plataforma", "micros", "acomodador"].includes(puesto);
+}
+export function puedePuesto(h, puesto) {
+  if (h.activo === false || h.situacion) return false;
+  const v = (h.servicios || {})[puesto];
+  return v === undefined || v === null ? puestoPorDefecto(h, puesto) : !!v;
+}
+export function ponerPuesto(h, puesto, si) {
+  h.servicios = { ...(h.servicios || {}), [puesto]: !!si };
+}
+export function diaFinde(miercoles, dia = 6) {
+  return masDias(miercoles, dia - 2);
+}
+export function reunionServicio(serv, cual) {
+  if (cual === "entre") return serv || {};
+  return (serv && serv.finde) || {};
+}
+// ¿Choca este puesto con lo que tiene en la reunión de entre semana? → null | {duro, motivo(rol)}
+export function choqueConReunion(nombre, s, puesto) {
+  if (!s || !nombre) return null;
+  const kk = clave(nombre);
+  let blando = null;
+  for (const [dic, k, rol] of huecos(s, true)) {
+    if (clave(dic[k] || "") !== kk) continue;
+    if (puesto === "audio" || puesto === "plataforma") { if (rol !== "oracion") return { duro: true, rol }; blando = blando || { duro: false, rol }; }
+    else if (puesto === "micros") { if (usaMicros(rol, dic)) return { duro: true, rol }; blando = blando || { duro: false, rol }; }
+    else if (puesto === "acomodador") blando = blando || { duro: false, rol };
+  }
+  return blando;
+}
+// Lista de [fecha real, puesto, clave] con todos los servicios guardados.
+export function usoServicios(servicios, diaF = 6, diaE = 2) {
+  const res = [];
+  for (const [mier, sv] of Object.entries(servicios || {})) {
+    for (const cual of ["entre", "finde"]) {
+      const r = reunionServicio(sv, cual);
+      const f = cual === "entre" ? masDias(mier, diaE - 2) : diaFinde(mier, diaF);
+      for (const pu of PUESTOS_REUNION[cual]) for (const n of r[pu] || []) if (n) res.push([f, pu, clave(n), mier, cual]);
+    }
+  }
+  return res;
+}
+/**
+ * Rellena los huecos vacíos de servicios de las semanas `miercoles`. No toca lo ya puesto.
+ * Evita: que choque con su parte en la reunión, dos puestos en la misma reunión, repetir el mismo puesto
+ * seguido, servir las dos reuniones de la misma semana o semanas seguidas, y cargar a uno solo en el mes.
+ */
+export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, azar = Math.random) {
+  const n = cuantos(cfg);
+  const diaF = Number(cfg.dia_finde ?? 6), diaE = Number(cfg.dia_reunion ?? 2);
+  const conFinde = cfg.finde !== false;
+  const uso = usoServicios(servicios, diaF, diaE);
+  let puestos = 0;
+  for (const mier of miercoles) {
+    const sv = (servicios[mier] ||= {});
+    const s = semanaDe(mier);
+    for (const cual of conFinde ? ["entre", "finde"] : ["entre"]) {
+      if (cual === "finde" && !sv.finde) sv.finde = {};
+      const r = reunionServicio(sv, cual);
+      const fecha = cual === "entre" ? masDias(mier, diaE - 2) : diaFinde(mier, diaF);
+      for (const pu of PUESTOS_REUNION[cual]) {
+        const lista = (r[pu] ||= []);
+        while (lista.length < n[pu]) lista.push("");
+        for (let i = 0; i < n[pu]; i++) {
+          if ((lista[i] || "").trim()) continue;
+          const yaAqui = new Set(PUESTOS_REUNION[cual].flatMap((x) => (r[x] || []).filter(Boolean).map(clave)));
+          let mejor = null, mejorP = null;
+          for (const h of hs.lista) {
+            if (!puedePuesto(h, pu)) continue;
+            const kk = clave(h.nombre);
+            if (yaAqui.has(kk)) continue;
+            let p = 0;
+            if (cual === "entre") {
+              const c = choqueConReunion(h.nombre, s, pu);
+              if (c && c.duro) continue;
+              if (c) p -= 30000;
+            }
+            const suyos = uso.filter((u) => u[2] === kk && !(u[3] === mier && u[4] === cual));
+            const mismo = suyos.filter((u) => u[1] === pu).map((u) => Math.abs(diasEntre(fecha, u[0])));
+            const cualquiera = suyos.map((u) => Math.abs(diasEntre(fecha, u[0])));
+            const dMismo = mismo.length ? Math.min(...mismo) : 400;
+            const dCual = cualquiera.length ? Math.min(...cualquiera) : 400;
+            p += Math.min(dMismo, 400) * 10 + Math.min(dCual, 400) + azar();
+            if (suyos.some((u) => u[3] === mier)) p -= 50000;                    // ya sirve en la otra reunión de la semana
+            if (dCual < 7) p -= 20000;
+            else if (dCual < 14) p -= 8000;
+            if (dMismo < 14) p -= 1e6;                                           // el mismo puesto, seguido
+            const mes = fecha.slice(0, 7);
+            const enMes = suyos.filter((u) => u[0].slice(0, 7) === mes).length;
+            if (enMes >= 2) p -= 1e5 * (enMes - 1);
+            if (mejorP === null || p > mejorP) { mejor = h; mejorP = p; }
+          }
+          if (!mejor) continue;
+          lista[i] = mejor.nombre;
+          uso.push([fecha, pu, clave(mejor.nombre), mier, cual]);
+          puestos += 1;
+        }
+      }
+    }
+  }
+  return puestos;
 }
 export function ponerOraciones(s, serv) {
   const ors = ((serv || {}).oracion || []).filter((n) => n && !n.toLowerCase().includes("circuito"));
@@ -705,7 +835,7 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
       let mejor = null, mejorP = null;
       for (const h of hs.lista) {
         if (!puede(h, rol, sala || "P")) continue;
-        if (Object.keys(serv).length && rol !== "oracion" && !permiteServicio(serv, h.nombre, rol)) continue;
+        if (Object.keys(serv).length && rol !== "oracion" && !permiteServicio(serv, h.nombre, rol, dic)) continue;
         if (sexo && h.sexo !== sexo) continue;
         const kk = clave(h.nombre);
         const ocupado = enSemana.has(kk);
@@ -769,7 +899,7 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
 const AV = {
   es: {
     servicio: "está en audio/vídeo o plataforma esta semana",
-    micros: "está en micros esta semana (solo puede Tesoros, Perlas o Lectura)",
+    micros: "está en micrófonos esta semana y en esta parte se usan",
     noQuiere: "de momento no quiere asignaciones",
     noMarcado: (r, aux) => `no tiene marcado «${r}»` + (aux ? " en la sala principal" : ""),
     repite: (r, f, c) => `ya tiene «${r}» el ${f} (${c})`,
@@ -783,7 +913,7 @@ const AV = {
   },
   va: {
     servicio: "està en àudio/vídeo o plataforma esta setmana",
-    micros: "està en micros esta setmana (només pot Tresors, Joies o Lectura)",
+    micros: "està en micròfons esta setmana i en esta part es fan servir",
     noQuiere: "de moment no vol assignacions",
     noMarcado: (r, aux) => `no té marcat «${r}»` + (aux ? " en la sala principal" : ""),
     repite: (r, f, c) => `ja té «${r}» el ${f} (${c})`,
@@ -815,7 +945,7 @@ export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, i
     estaSemana.get(kk)[1].push([rol, sala]);
     if (rol !== "oracion") {
       if (nada.has(kk)) res.push(["servicio", n, T.servicio]);
-      else if (micros.has(kk) && !MICROS_PUEDEN.includes(rol)) res.push(["servicio", n, T.micros]);
+      else if (micros.has(kk) && usaMicros(rol, dic)) res.push(["servicio", n, T.micros]);
     }
     const h = hs ? buscarHermano(hs, n) : null;
     if (h && !puede(h, rol, sala || "P")) {

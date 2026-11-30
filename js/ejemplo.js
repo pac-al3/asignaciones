@@ -37,5 +37,10 @@ export function datosEjemplo(idioma = "es") {
   // que en la semana actual haya algún aviso que enseñar
   const s0 = p.semanas[Math.min(1, p.semanas.length - 1)];
   if (s0) s0.oracion_final = s0.presidente;
-  return { hermanos: hs, programas: { [`${p.anio}-${String(p.mes).padStart(2, "0")}`]: p }, historial: [], servicios: {} };
+  // servicios: algunos llevan audio y leen La Atalaya; el resto, lo de por defecto
+  for (const n of ["Hugo Navarro", "Sergio Blasco", "Javier Molina"]) L.ponerPuesto(lista.find((h) => h.nombre === n), "audio", true);
+  for (const n of ["Daniel Ruiz", "Rubén Castillo", "Iván Morales"]) L.ponerPuesto(lista.find((h) => h.nombre === n), "atalaya", true);
+  const servicios = {};
+  L.rellenarServicios(p.semanas.map((s) => s.fecha), servicios, (f) => p.semanas.find((s) => s.fecha === f), hs, {}, () => 0.5);
+  return { hermanos: hs, programas: { [`${p.anio}-${String(p.mes).padStart(2, "0")}`]: p }, historial: [], servicios };
 }

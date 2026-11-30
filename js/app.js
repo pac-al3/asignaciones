@@ -6,6 +6,8 @@ import { CONTACTO, VERSION, ACCESO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
 import { paginaHojitas } from "./hojitas.js";
 import { paginaHermanos } from "./hermanos.js";
+import { paginaServicios } from "./servicios.js";
+import { bandaRecordatorios } from "./recordatorios.js";
 import { paginaMas } from "./mas.js";
 import * as Tutorial from "./tutorial.js";
 
@@ -30,6 +32,7 @@ window.addEventListener("sin-espacio", () => toast(t("No queda espacio para guar
 const PAGINAS = {
   reunion: { titulo: "Reunión", icono: "reunion", fn: paginaReunion },
   hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
+  servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
   hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
   mas: { titulo: "Más", icono: "mas", fn: paginaMas },
 };
@@ -45,6 +48,7 @@ function pintar() {
   const cont = document.getElementById("pagina");
   cont.innerHTML = "";
   bandaActualizacion(cont);
+  if (nombre !== "mas") { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
   try {
     p.fn(cont, sub || "");
   } catch (e) {
