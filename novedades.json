@@ -221,6 +221,16 @@
     "Disseny més sobri i net.",
     "Tutorial per temes: tries què vols saber (la reunió, les fulletes, si algú no pot, els serveis…)."
    ]
+  },
+  "1.0.28": {
+   "es": [
+    "Icono nuevo: un atril. Si tienes la app en la pantalla de inicio del iPhone, quítala y vuelve a añadirla para ver el icono nuevo.",
+    "Programa de Windows 4.12.0: se llama Atril, con el mismo icono y colores, y un instalador nuevo con el estilo de la web."
+   ],
+   "va": [
+    "Icona nova: un faristol. Si tens l'aplicació en la pantalla d'inici de l'iPhone, lleva-la i torna a afegir-la per a vore la icona nova.",
+    "Programa de Windows 4.12.0: es diu Atril, amb la mateixa icona i colors, i un instal·lador nou amb l'estil de la web."
+   ]
   }
  }
 }
