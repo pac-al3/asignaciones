@@ -10,6 +10,7 @@ import { importarHecho } from "./hecho.js";
 import { PROXY_JW } from "./config.js";
 import * as Sem from "./semanas.js";
 import { dialogoLimpieza } from "./servicios.js";
+import { dialogoEventos, chipsEventos } from "./eventos.js";
 
 const estado = { a: null, m: null, i: 0, deshacer: null };
 
@@ -92,23 +93,18 @@ export function paginaReunion(cont) {
   $("[data-a=ant]", nav).onclick = () => { estado.i--; refrescar(); };
   $("[data-a=sig]", nav).onclick = () => { estado.i++; refrescar(); };
   cont.appendChild(nav);
-  const asam = Sem.asamblea(s.fecha);
+  const sinR = Sem.sinReunion(s.fecha, "entre");
   const opciones = el(`<div class="opciones-semana">
     <label class="check"><input type="checkbox" data-o="visita" ${s.visita ? "checked" : ""}> ${esc(t("Visita del superintendente (la reunión pasa al martes)"))}</label>
-    <label class="campo-linea"><span>${esc(t("Esta semana"))}</span><select data-o="asamblea">
-      <option value="">${esc(t("Hay reunión"))}</option>
-      <option value="circuito" ${/CIRCU/i.test(asam) ? "selected" : ""}>${esc(t("Asamblea de circuito"))}</option>
-      <option value="regional" ${/REGIONAL/i.test(asam) ? "selected" : ""}>${esc(t("Asamblea regional"))}</option></select></label></div>`);
+    <span>${chipsEventos(s.fecha)}</span>
+    <button class="btn peq" data-o="eventos">${ico("estrella")}<span>${esc(t("Eventos especiales"))}</span></button></div>`);
   $("[data-o=visita]", opciones).onchange = (e) => { Sem.ponerVisita(s.fecha, e.target.checked); refrescar(); };
-  $("[data-o=asamblea]", opciones).onchange = (e) => {
-    const v = e.target.value;
-    Sem.ponerAsamblea(s.fecha, v === "circuito" ? t("ASAMBLEA DE CIRCUITO") : v === "regional" ? t("ASAMBLEA REGIONAL") : "");
-    refrescar();
-  };
+  $("[data-o=eventos]", opciones).onclick = () => dialogoEventos(s.fecha);
   cont.appendChild(opciones);
-  if (asam) {
-    cont.appendChild(el(`<div class="carta pad semana-asamblea">${ico("reunion")}<div><b>${esc(asam)}</b>
-      <div class="suave">${esc(t("Esta semana no hay reuniones: no se pone ninguna asignación ni servicio, y la limpieza no cuenta."))}</div></div></div>`));
+  if (sinR) {
+    const c = Sem.conmemoracion(s.fecha);
+    cont.appendChild(el(`<div class="carta pad semana-asamblea">${ico("reunion")}<div><b>${esc(sinR)}</b>
+      <div class="suave">${esc(c && !Sem.asamblea(s.fecha) ? t("Esta semana no hay reunión de entre semana: no se pone ninguna asignación.") : t("Esta semana no hay reuniones: no se pone ninguna asignación ni servicio, y la limpieza no cuenta."))}</div></div></div>`));
     return;
   }
 
@@ -120,7 +116,7 @@ const dia = () => Number(S.datos.cfg.dia_reunion ?? 2);
 // ---------------------------------------------------------------- toda la semana en un mensaje, para el grupo
 export function textoSemana(p, s) {
   const id = idiomaActual();
-  const asam = Sem.asamblea(s.fecha);
+  const asam = Sem.sinReunion(s.fecha, "entre");
   const L1 = [`*${L.may(L.textoDia(s.fecha, s.visita, { idioma: id, diaNormal: dia() }))}*${s.visita ? ` · ${t("Visita del superintendente")}` : ""}`];
   if (asam) return `${L1[0]}\n${asam}`;
   const add = (etq, v) => { if (v) L1.push(`${etq}: ${v}`); };

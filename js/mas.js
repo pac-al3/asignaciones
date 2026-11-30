@@ -8,6 +8,7 @@ import { VERSION } from "./config.js";
 import * as L from "./logica.js";
 import * as Tutorial from "./tutorial.js";
 import { temaElegido, ponerTema } from "./tema.js";
+import { dialogoEventos } from "./eventos.js";
 
 export function paginaMas(cont, sub) {
   if (sub === "ajustes") return ajustes(cont);
@@ -25,6 +26,9 @@ export function paginaMas(cont, sub) {
   const TEMAS = { claro: t("Clara"), oscuro: t("Oscura"), auto: t("Como el dispositivo") };
   g1.appendChild(opcion("luna", "#3d3a52", t("Apariencia"), TEMAS[temaElegido()], elegirTema));
   menu.appendChild(g1);
+  const g15 = el(`<div class="carta"></div>`);
+  g15.appendChild(opcion("estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, Conmemoración, visita del superintendente…"), () => dialogoEventos()));
+  menu.appendChild(g15);
   const g2 = el(`<div class="carta"></div>`);
   g2.appendChild(opcion("copia", "#2c7a4b", t("Copia de seguridad"), t("Guarda todo en un archivo o pásalo a otro dispositivo."), copiaSeguridad));
   g2.appendChild(opcion("movil", "#2c5aa0", t("Descargar la app"), t("Windows (.exe), iPhone, iPad, Mac y Android."), instalar));

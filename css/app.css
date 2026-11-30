@@ -546,3 +546,11 @@ html[data-tema="oscuro"] .nav button[data-pag=hermanos] svg, html[data-tema="osc
 .la-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--linea); }
 .la-fila select { width: auto; min-height: 36px; padding: 4px 8px; }
 @media (max-width: 520px) { .la-fila { grid-template-columns: 1fr auto; } .la-fila .check { grid-column: 2; } .la-fila select { grid-column: 1; } }
+/* eventos especiales */
+.ev-nuevo { background: var(--hover); box-shadow: none; margin-bottom: 8px; }
+.ev-fila { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--linea); }
+.ev-punto { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.ev-txt { flex: 1; min-width: 0; }
+.chip-evento { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: var(--c); border-radius: 99px; padding: 1px 8px; margin: 2px 4px 0 0; letter-spacing: .01em; }
+.tabla-serv td.fecha .chips-fecha { display: block; margin-top: 2px; }
+.tabla-serv td.sin-reunion { font-size: 12.5px; letter-spacing: .03em; color: #5a1f1c; }

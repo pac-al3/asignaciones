@@ -871,6 +871,7 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
     for (const cual of ["entre", "finde"]) {
       const r = reunionServicio(sv, cual);
       const fecha = cual === "entre" ? masDias(mier, diaE - 2) : diaFinde(mier, diaF);
+      if (sv["sin_" + cual]) continue;                            // ese día no hay reunión (p. ej., Conmemoración)
       for (const pu of PUESTOS_REUNION[cual]) tareas.push([cual, pu, r, fecha]);
     }
     for (const [cual, pu, r, fecha] of tareas) {

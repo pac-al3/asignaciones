@@ -33,6 +33,18 @@
     "L'oració continua sent de cada reunió.",
     "Botó «Assemblees i visites» per a marcar les setmanes d'assemblea i les visites del superintendent."
    ]
+  },
+  "1.0.15": {
+   "es": [
+    "Eventos especiales: asambleas, Conmemoración, visita del superintendente u otros. Se apuntan una vez y todo se adapta solo.",
+    "Servicios: elige tus meses, añade o borra los que quieras.",
+    "PDF de servicios más claro: cada mes en su hoja, nombres completos y sonido y vídeo indicados."
+   ],
+   "va": [
+    "Esdeveniments especials: assemblees, Commemoració, visita del superintendent o uns altres. S'apunten una vegada i tot s'adapta sol.",
+    "Serveis: tria els teus mesos, afig o esborra els que vulgues.",
+    "PDF de serveis més clar: cada mes en el seu full, noms complets i so i vídeo indicats."
+   ]
   }
  }
 }
