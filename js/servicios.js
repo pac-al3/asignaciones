@@ -289,7 +289,7 @@ function revisar() {
         const h = L.buscarHermano(S.datos.hermanos, n);
         const c = (cual !== "finde" || pu === "atalaya") ? L.choqueConReunion(n, s, pu) : null;
         if (c && c.duro) res.push({ ...base, tipo: "choque", texto: t("tiene «{r}» esta semana", { r: L.rolTxt(c.rol, idiomaActual()) }) });
-        else if (pu === "acomodador" && h && !L.puedeSerPuesto(h, "acomodador")) res.push({ ...base, tipo: "choque", texto: t("acomodador: solo siervos ministeriales y ancianos") });
+        else if (pu === "acomodador" && h && !L.puedeSerPuesto(h, "acomodador")) res.push({ ...base, tipo: "choque", texto: t("acomodador: solo varones bautizados, siervos ministeriales y ancianos") });
         else if (pu !== "oracion" && semanaN[L.clave(n)] > 1) {
           const lee = (sv.atalaya || []).some((x) => x && L.clave(x) === L.clave(n));
           if (lee && pu !== "atalaya") res.push({ ...base, tipo: "choque", texto: t("lee La Atalaya esta semana: no puede tener otro servicio") });
@@ -470,7 +470,7 @@ function tablaMes(a, m) {
       if (noAcomoda && !(choque && choque.duro)) choque = { duro: true, rol: null };
       const etq = pu === "audio" ? `<small>${esc(PT(L.capacidad(pu, i)))}</small>` : "";
       const b = el(`<button type="button" class="n ${nombre ? "" : "vacia"} ${choque && choque.duro ? "choque" : ""}">${etq}${nombre ? esc(nombre) : "+"}</button>`);
-      b.title = noAcomoda && !choque.rol ? t("Acomodador: solo siervos ministeriales y ancianos")
+      b.title = noAcomoda && !choque.rol ? t("Acomodador: solo varones bautizados, siervos ministeriales y ancianos")
         : choque ? t("{n} tiene «{r}» esta semana", { n: nombre, r: L.rolTxt(choque.rol, idiomaActual()) })
         : `${nombre ? nombre + " · " : ""}${PT(L.capacidad(pu, i), true)} · ${textoFecha(mier, cual === "semana" ? "entre" : cual, m)}`;
       b.onclick = () => elegir(mier, cual, pu, i);
@@ -660,7 +660,7 @@ function elegir(mier, cual, pu, i) {
       const guardado = L.buscarHermano(S.datos.hermanos, escrito);
       const nombre = guardado ? guardado.nombre : L.capitalizar(escrito);
       const otro = el(`<button class="persona"><span style="width:10px"></span><span><div class="t">${esc(t("Usar «{n}»", { n: nombre }))}</div>
-        <div class="s">${esc(guardado ? (L.puedeSerPuesto(guardado, cap) ? t("Está en Hermanos, pero no marcado para esto") : t("Acomodador: solo siervos ministeriales y ancianos")) : t("No está en Hermanos (por ejemplo, «S. Circuito»)"))}</div></span></button>`);
+        <div class="s">${esc(guardado ? (L.puedeSerPuesto(guardado, cap) ? t("Está en Hermanos, pero no marcado para esto") : t("Acomodador: solo varones bautizados, siervos ministeriales y ancianos")) : t("No está en Hermanos (por ejemplo, «S. Circuito»)"))}</div></span></button>`);
       otro.onclick = () => d.cerrar(nombre);
       res.appendChild(otro);
     }
@@ -712,7 +712,7 @@ function quienPuede() {
     <div style="font-weight:600;margin-bottom:6px">${esc(t("Cuántos en cada reunión"))}</div>
     <div class="rejilla serv-cuantos"></div>
     <p class="suave peq" style="margin:4px 0 0">${esc(t("Oración: 2. Vídeo/sonido: 2 (uno al vídeo y otro al sonido)."))}</p>
-    <p class="suave peq" style="margin:0 0 8px">${esc(t("Toca una casilla para marcarla o quitarla. Acomodador: solo siervos ministeriales y ancianos."))}</p>
+    <p class="suave peq" style="margin:0 0 8px">${esc(t("Toca una casilla para marcarla o quitarla. Acomodador: solo varones bautizados, siervos ministeriales y ancianos."))}</p>
     <div class="carta tabla-resp"><table><thead><tr><th>${esc(t("Nombre"))}</th>${L.CAPACIDADES.map((pu) => `<th>${esc(PT(pu, true))}</th>`).join("")}</tr></thead><tbody></tbody></table></div></div>`);
   const zc = $(".serv-cuantos", cuerpo);
   for (const pu of ["acomodador", "micros", "plataforma", "atalaya"]) {
@@ -727,7 +727,7 @@ function quienPuede() {
     const tr = el(`<tr><td>${esc(h.nombre)}</td></tr>`);
     for (const pu of L.CAPACIDADES) {
       const td = el(`<td class="c"></td>`);
-      if (!L.puedeSerPuesto(h, pu)) { td.className = "c no"; td.textContent = "—"; td.title = t("Solo siervos ministeriales y ancianos"); tr.appendChild(td); continue; }
+      if (!L.puedeSerPuesto(h, pu)) { td.className = "c no"; td.textContent = "—"; td.title = t("Solo varones bautizados, siervos ministeriales y ancianos"); tr.appendChild(td); continue; }
       const pintar = () => { const si = L.puedePuesto(h, pu); td.className = "c " + (si ? "si" : "no"); td.textContent = si ? "✓" : "○"; };
       pintar();
       td.onclick = () => { L.ponerPuesto(h, pu, !L.puedePuesto(h, pu)); S.guardar("hermanos"); pintar(); };

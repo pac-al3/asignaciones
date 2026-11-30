@@ -741,13 +741,13 @@ export function cuantos(cfg = {}) {
 export function puestoPorDefecto(h, puesto) {
   if (h.sexo !== "H" || h.activo === false || h.situacion) return false;
   if (puesto === "oracion") return marcado(h, "oracion");
-  if (puesto === "acomodador") return ["anciano", "siervo"].includes(h.privilegio || "");
+  if (puesto === "acomodador") return ["anciano", "siervo", "bautizado"].includes(h.privilegio || "");
   if (!["anciano", "siervo", "bautizado"].includes(h.privilegio || "")) return false;
   return ["plataforma", "micros"].includes(puesto);
 }
-/** Los acomodadores solo pueden ser siervos ministeriales o ancianos. */
+/** Los acomodadores: varones bautizados, siervos ministeriales o ancianos. */
 export function puedeSerPuesto(h, puesto) {
-  if (puesto === "acomodador") return h.sexo === "H" && ["anciano", "siervo"].includes(h.privilegio || "");
+  if (puesto === "acomodador") return h.sexo === "H" && ["anciano", "siervo", "bautizado"].includes(h.privilegio || "");
   return true;
 }
 export function puedePuesto(h, puesto) {
