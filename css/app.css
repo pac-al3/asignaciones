@@ -788,3 +788,5 @@ html[data-tema="oscuro"] .pestanas button.activa svg { color: #0f1620 !important
 .ini-ayu { font-weight: 400; color: var(--suave); font-size: 14px; }
 @media (max-width: 860px) { .inicio-rejilla { grid-template-columns: 1fr; } .ini-sala .ini-que { flex-basis: 40%; } }
 .reparto td:first-child { min-width: 140px; } .reparto th { white-space: nowrap; }
+@media (max-width: 860px) { body[data-pag=servicios] .barra select { flex: 1 1 55%; } body[data-pag=servicios] .barra .btn { flex: 1 1 30%; } body[data-pag=servicios] .barra .btn.icono-solo { flex: 0 0 44px; } }
+.tabla-serv td.nombre-c .n .tras { margin-left: 6px; font-size: 10.5px; opacity: .55; font-weight: 600; text-transform: lowercase; }

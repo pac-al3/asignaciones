@@ -167,6 +167,18 @@
     "Nou «Com va el repartiment» (en Opcions de Serveis): quantes vegades ha fet cadascú cada lloc i qui porta temps sense res.",
     "Si falta el programa de la reunió, Serveis et demana el PDF perquè ningú tinga servei la setmana que té part. I en Reunió (⋯) es pot afegir la foto de la taula de serveis."
    ]
+  },
+  "1.0.24": {
+   "es": [
+    "Servicios más sencillo: sin la limpieza (va en la Reunión), solo tres botones (Rellenar, PDF y ⋯) y los avisos solo cuando hay algo que arreglar.",
+    "En la oración se ve cuál es la de inicio y cuál la de conclusión (en la tabla, el PDF, el móvil y el texto para WhatsApp).",
+    "Inicio y Reunión más limpios, con menos cosas a la vista."
+   ],
+   "va": [
+    "Serveis més senzill: sense la neteja (va en la Reunió), només tres botons (Omplir, PDF i ⋯) i els avisos només quan hi ha alguna cosa per arreglar.",
+    "En l'oració es veu quina és la d'inici i quina la de conclusió (en la taula, el PDF, el mòbil i el text per a WhatsApp).",
+    "Inici i Reunió més nets, amb menys coses a la vista."
+   ]
   }
  }
 }

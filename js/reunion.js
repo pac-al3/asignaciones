@@ -103,10 +103,8 @@ export function paginaReunion(cont) {
   const sinR = Sem.sinReunion(s.fecha, "entre");
   const opciones = el(`<div class="opciones-semana">
     <label class="check"><input type="checkbox" data-o="visita" ${s.visita ? "checked" : ""}> ${esc(t("Visita del superintendente (la reunión pasa al martes)"))}</label>
-    <span>${chipsEventos(s.fecha)}</span>
-    <button class="btn peq" data-o="eventos">${ico("estrella")}<span>${esc(t("Eventos especiales"))}</span></button></div>`);
+    <span>${chipsEventos(s.fecha)}</span></div>`);
   $("[data-o=visita]", opciones).onchange = (e) => { Sem.ponerVisita(s.fecha, e.target.checked); refrescar(); };
-  $("[data-o=eventos]", opciones).onclick = () => { location.hash = "#eventos"; };
   cont.appendChild(opciones);
   if (sinR) {
     const c = Sem.conmemoracion(s.fecha);
@@ -182,7 +180,7 @@ function revisa(p, s) {
   for (const [tipo] of avisos) n[tipo] = (n[tipo] || 0) + 1;
   const caja = el(`<div class="revisa"><h3>${esc(t("Revisa esta semana"))}
     <span class="suave peq" style="font-weight:400">${Object.entries(n).map(([k, v]) => `${v} ${esc(t(TIPOS_AVISO[k]).toLowerCase())}`).join(" · ")}</span></h3></div>`);
-  const max = 5;
+  const max = 3;
   avisos.forEach(([tipo, nombre, texto], i) => {
     const f = el(`<div class="aviso-fila ${i >= max ? "oculto mas-av" : ""}"><span class="chip ${tipo}">${esc(t(TIPOS_AVISO[tipo]))}</span>
       <b>${esc(nombre)}</b> <span class="suave">${esc(texto)}</span></div>`);

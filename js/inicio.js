@@ -145,7 +145,8 @@ export function paginaInicio(cont) {
       const quien = (pu, i) => ((sv[pu] || [])[i] || "").trim();
       const fin = sv.finde || {};
       const filasS = [
-        [t("Oración"), [...(sv.oracion || []), ...(fin.oracion || [])].filter(Boolean)],
+        [t("Oración de inicio"), [(sv.oracion || [])[0], (fin.oracion || [])[0]].filter(Boolean)],
+        [t("Oración de conclusión"), [(sv.oracion || [])[1], (fin.oracion || [])[1]].filter(Boolean)],
         [t("Acomodadores"), [quien("acomodador", 0), quien("acomodador", 1)]],
         [t("Micros"), [quien("micros", 0), quien("micros", 1)]],
         [t("Vídeo"), [quien("audio", 1)]], [t("Sonido"), [quien("audio", 0)]],
@@ -182,19 +183,4 @@ export function paginaInicio(cont) {
   else if (perfil() === "todo") { izq.appendChild(tarjetaPartes()); der.appendChild(tarjetaServicios()); der.appendChild(tarjetaEventos()); }
   else { izq.appendChild(tarjetaPartes()); der.appendChild(tarjetaEventos()); }
 
-  // ---- atajos (solo lo que usa)
-  const atajos = el(`<section class="atajos"></section>`);
-  for (const [k, ic, tit, txt, c] of [
-    ["reunion", "reunion", "Reunión", "Programa y quién hace cada parte", "#2c5aa0"],
-    ["hojitas", "hojitas", "Hojitas", "Las S-89 para mandar a cada uno", "#2c7a4b"],
-    ["servicios", "servicios", "Servicios", "Acomodadores, micros, vídeo y sonido", "#a8770f"],
-    ["eventos", "estrella", "Eventos", "Asambleas, visita, Conmemoración", "#5b3a99"],
-    ["hermanos", "hermanos", "Hermanos", "Quién puede hacer cada cosa", "#8b2824"],
-  ]) {
-    if (!veo(k)) continue;
-    const b = el(`<button class="atajo" style="--c:${c}"><span class="atajo-ico">${ico(ic)}</span><b>${esc(t(tit))}</b><span class="suave peq">${esc(t(txt))}</span></button>`);
-    b.onclick = () => ir(k);
-    atajos.appendChild(b);
-  }
-  cont.appendChild(atajos);
 }

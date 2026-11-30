@@ -19,7 +19,7 @@ const diaF = () => Number(cfg().dia_finde ?? 5);
 const va = () => idiomaActual() === "va";
 const PT = (k, largo = false) => L.puestoTxt(k, idiomaActual(), largo);
 export const COLORES = { oracion: "#e39a9a", acomodador: "#93b6e0", micros: "#b9d9a6", audio: "#b7a9d8", plataforma: "#f6bb8c", atalaya: "#d9d9d9", limpieza: "#a9dede" };
-const conLimpieza = () => !!(cfg().limpieza && cfg().limpieza.desde);
+const conLimpieza = () => false;   // la limpieza va en la Reunión, no en Servicios
 
 const programaDe = Sem.programaDe, semanaDe = Sem.semanaDe;
 /** Los meses de Servicios: los que elige el usuario (al principio, los que ya tienen datos, este y el siguiente). */
@@ -87,7 +87,7 @@ function esPasado([a, m]) {
   return !!ult && L.diaFinde(ult, diaF()) < L.hoyIso();
 }
 /** ☰ Meses anteriores: para tener el seguimiento de quién hizo qué y repartir mejor. */
-function mesesAnteriores(pasados) {
+function mesesAnteriores() {
   const cuerpo = el(`<div><p class="suave" style="margin-top:0">${esc(t("Añade los meses que ya pasaron (a mano o con «Añadir tabla hecha»). La app los tiene en cuenta para repartir mejor y que no repitan siempre los mismos."))}</p>
     <button class="btn acento" data-m="anadir">${ico("mas1")}<span></span></button>
     <div class="ev-lista" style="margin-top:10px"></div></div>`);
@@ -207,18 +207,15 @@ function poner(mier, cual, pu, i, v) {
 export function paginaServicios(cont) {
   const meses = elegirMes();
   const { a, m } = estado;
-  const pasados = meses.filter(esPasado);
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Servicios"))}</h1></div>
-    <button class="btn icono-solo" data-a="anteriores" title="${esc(t("Meses anteriores"))}" aria-label="${esc(t("Meses anteriores"))}">${ico("menu")}</button>
     <select style="width:auto;min-width:150px" aria-label="${esc(t("Mes"))}"></select><div class="esp"></div>
     ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
-    <button class="btn" data-a="foto">${ico("subir")}<span>${esc(t("Añadir tabla hecha"))}</span></button>
-    <button class="btn" data-a="pdf">${ico("imprimir")}<span>${esc(t("Imprimir o compartir"))}</span></button>
-    <button class="btn" data-a="opciones">${ico("mas")}<span>${esc(t("Opciones"))}</span></button>
-    <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar"))}</span></button></div>`);
+    <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar"))}</span></button>
+    <button class="btn" data-a="pdf" title="${esc(t("Imprimir o compartir"))}">${ico("imprimir")}<span>${esc(t("PDF"))}</span></button>
+    <button class="btn icono-solo" data-a="opciones" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
   const sel = $("select", barra);
   for (const [aa, mm] of meses) {
-    if (esPasado([aa, mm]) && !(aa === a && mm === m)) continue;   // los pasados, en ☰
+    if (esPasado([aa, mm]) && !(aa === a && mm === m)) continue;   // los pasados, en «Meses anteriores»
     const sig = dosMeses() ? (() => { const i = meses.findIndex(([x, y]) => x === aa && y === mm); return meses[i + 1]; })() : null;
     const txt = `${L.may(L.mesTxt(mm, idiomaActual()))} ${aa}` + (sig ? ` – ${L.may(L.mesTxt(sig[1], idiomaActual()))}` : "");
     sel.appendChild(el(`<option value="${aa}-${mm}" ${aa === a && mm === m ? "selected" : ""}>${esc(txt)}</option>`));
@@ -227,8 +224,7 @@ export function paginaServicios(cont) {
   $("[data-a=opciones]", barra).onclick = opcionesServicios;
   $("[data-a=pdf]", barra).onclick = verServicios;
   $("[data-a=rellenar]", barra).onclick = rellenarMes;
-  $("[data-a=foto]", barra).onclick = anadirTablaHecha;
-  $("[data-a=anteriores]", barra).onclick = () => mesesAnteriores(pasados);
+
   if (deshacer) $("[data-a=deshacer]", barra).onclick = () => {
     S.datos.servicios = deshacer.servicios;
     for (const p of deshacer.programas) S.guardarPrograma(p);
@@ -335,26 +331,15 @@ function panelRevisa() {
   const { avisos, huecos } = revisar();
   const n = L.cuantos(cfg());
   const nadie = L.CAPACIDADES.filter((pu) => (n[pu] ?? 1) > 0 && !S.datos.hermanos.lista.some((h) => L.puedePuesto(h, pu)));
-  // con muy pocos para un puesto, repetirán por fuerza
-  const MIN = { acomodador: 8, micros: 8, sonido: 4, video: 4, plataforma: 4, atalaya: 5 };
-  const pocos = L.CAPACIDADES.filter((pu) => MIN[pu] && !nadie.includes(pu)).map((pu) => [pu, S.datos.hermanos.lista.filter((h) => L.puedePuesto(h, pu)).length]).filter(([pu, k]) => k < MIN[pu]);
-  if (!avisos.length && !nadie.length && !pocos.length) {
-    return el(`<div class="revisa ok">✓ ${esc(huecos.length ? t("Sin choques ni repeticiones. Faltan {n} huecos: «Rellenar» los completa.", { n: huecos.length }) : t("Todo en orden: sin choques ni repeticiones."))}</div>`);
-  }
-  const caja = el(`<div class="revisa revisa-serv"><h3>${esc(t("Revisa los servicios"))} <span class="suave peq" style="font-weight:400">${esc(t("{n} avisos", { n: avisos.length }))}${huecos.length ? " · " + esc(t("faltan {n} huecos", { n: huecos.length })) : ""}</span></h3></div>`);
+  if (!avisos.length && !nadie.length) return document.createDocumentFragment();   // sin nada que decir, no se enseña nada
+  const caja = el(`<div class="revisa revisa-serv"><h3>${esc(t("Revisa los servicios"))} ${avisos.length ? `<span class="suave peq" style="font-weight:400">${esc(t("{n} avisos", { n: avisos.length }))}</span>` : ""}</h3></div>`);
   if (nadie.length) {
     const f = el(`<div class="aviso-fila"><span class="chip ficha">${esc(t("Quién puede"))}</span> <span>${esc(t("Nadie puede hacer: {p}.", { p: nadie.map((x) => PT(x, true)).join(", ") }))}</span>
       <button class="btn peq">${esc(t("Marcar quién puede"))}</button></div>`);
     $("button", f).onclick = quienPuede;
     caja.appendChild(f);
   }
-  if (pocos.length) {
-    const f = el(`<div class="aviso-fila"><span class="chip repite">${esc(t("Pocos"))}</span> <span>${esc(t("Hay pocos que puedan hacer {p}, así que repetirán. Marca a más hermanos en «Quién puede».", { p: pocos.map(([pu, k]) => `${PT(pu, true)} (${k})`).join(", ") }))}</span>
-      <button class="btn peq">${esc(t("Quién puede"))}</button></div>`);
-    $("button", f).onclick = quienPuede;
-    caja.appendChild(f);
-  }
-  const max = 6;
+  const max = 3;
   avisos.forEach((a, k) => {
     const sem = L.rangoSemana(a.mier, idiomaActual());
     const f = el(`<div class="aviso-fila av-serv ${k >= max ? "oculto mas-av" : ""}"><div class="av-txt"><span class="chip ${a.tipo === "choque" ? "doble" : a.tipo === "repite" || a.tipo === "seguido" ? "repite" : a.tipo === "doble" ? "servicio" : "ficha"}">${esc(t(TIPOS_AV[a.tipo]))}</span>
@@ -497,7 +482,7 @@ function semanasMovil(a, m) {
       c.appendChild(f);
     };
     const dE = textoFecha(mier, "entre", m).split(" ")[0], dF = textoFecha(mier, "finde", m).split(" ")[0];
-    fila(PT("oracion"), "oracion", [["entre", 0, dE], ["entre", 1, dE], ["finde", 0, dF], ["finde", 1, dF]]);
+    fila(PT("oracion"), "oracion", [["entre", 0, `${dE} · ${t("inicio")}`], ["entre", 1, `${dE} · ${t("conclusión")}`], ["finde", 0, `${dF} · ${t("inicio")}`], ["finde", 1, `${dF} · ${t("conclusión")}`]]);
     fila(PT("acomodador"), "acomodador", [...Array(n.acomodador ?? 2).keys()].map((i) => ["semana", i, ""]));
     fila(PT("micros"), "micros", [...Array(n.micros ?? 2).keys()].map((i) => ["semana", i, ""]));
     fila(PT("audio"), "audio", [["semana", 1, PT("video")], ["semana", 0, PT("sonido")]]);
@@ -532,7 +517,9 @@ function tablaMes(a, m) {
       const noAcomoda = hh && !L.puedeSerPuesto(hh, "acomodador");
       if (noAcomoda && !(choque && choque.duro)) choque = { duro: true, rol: null };
       const etq = pu === "audio" ? `<small>${esc(PT(L.capacidad(pu, i)))}</small>` : "";
-      const b = el(`<button type="button" class="n ${nombre ? "" : "vacia"} ${choque && choque.duro ? "choque" : ""}">${etq}${nombre ? esc(nombre) : "+"}</button>`);
+      // la oración: la primera es la de inicio y la segunda la de conclusión
+      const tras = pu === "oracion" ? `<span class="tras">${esc(i === 0 ? t("inicio") : t("conclusión"))}</span>` : "";
+      const b = el(`<button type="button" class="n ${nombre ? "" : "vacia"} ${choque && choque.duro ? "choque" : ""}">${etq}${nombre ? esc(nombre) : "+"}${tras}</button>`);
       b.title = noAcomoda && !choque.rol ? t("Acomodador: solo varones bautizados, siervos ministeriales y ancianos")
         : choque ? t("{n} tiene «{r}» esta semana", { n: nombre, r: L.rolTxt(choque.rol, idiomaActual()) })
         : `${nombre ? nombre + " · " : ""}${PT(L.capacidad(pu, i), true)} · ${textoFecha(mier, cual === "semana" ? "entre" : cual, m)}`;
@@ -596,20 +583,22 @@ async function menuSemana(mier) {
 
 /** Lo que no se usa a diario, en un solo menú. */
 async function opcionesServicios() {
-  const v = await menuOpciones(t("Opciones"), [
-    { valor: "reparto", icono: "tabla", color: "#2c7a4b", titulo: t("Cómo va el reparto"), texto: t("Cuántas veces ha hecho cada uno cada puesto, y quién lleva tiempo sin nada.") },
-    { valor: "verMeses", icono: "reunion", color: "#2c5aa0", titulo: dosMeses() ? t("Ver un solo mes") : t("Ver dos meses"), texto: dosMeses() ? t("Ahora ves dos meses seguidos.") : t("Ahora ves un mes.") },
-    { valor: "meses", icono: "reunion", color: "#2c5aa0", titulo: t("Meses"), texto: t("Añade los meses que quieras planificar o borra los que ya no necesites.") },
-    { valor: "quien", icono: "persona", color: "#2e6b78", titulo: t("Quién puede"), texto: t("Quién lleva el sonido, el vídeo, lee La Atalaya… y cuántos hacen falta.") },
-    { valor: "eventos", icono: "estrella", color: "#5b3a99", titulo: t("Eventos especiales"), texto: t("Asamblea, Conmemoración, visita del superintendente u otro.") },
+  const v = await menuOpciones(t("Más opciones"), [
+    { valor: "quien", icono: "persona", color: "#2e6b78", titulo: t("Quién puede"), texto: t("Quién lleva el sonido, el vídeo, lee La Atalaya…") },
+    { valor: "reparto", icono: "tabla", color: "#2c7a4b", titulo: t("Cómo va el reparto"), texto: t("Cuántas veces ha hecho cada uno cada puesto.") },
+    { valor: "foto", icono: "subir", color: "#2c5aa0", titulo: t("Añadir tabla hecha"), texto: t("Una foto o captura de una tabla de servicios ya hecha.") },
+    { valor: "anteriores", icono: "menu", color: "#5c6b73", titulo: t("Meses anteriores"), texto: t("Para que tenga en cuenta quién hizo qué.") },
+    { valor: "verMeses", icono: "reunion", color: "#5c6b73", titulo: dosMeses() ? t("Ver un solo mes") : t("Ver dos meses"), texto: dosMeses() ? t("Ahora ves dos meses seguidos.") : t("Ahora ves un mes.") },
+    { valor: "meses", icono: "reunion", color: "#5c6b73", titulo: t("Meses"), texto: t("Añadir o borrar meses.") },
     { valor: "limpiar", icono: "escoba", color: "#a86b00", titulo: t("Limpiar lo que ves"), texto: t("Quita los nombres de los meses que estás viendo.") },
-    { valor: "cero", icono: "papelera", color: "#b3261e", titulo: t("Empezar de cero"), texto: t("Borra todos los servicios y los meses. Los hermanos y los programas no se tocan.") },
+    { valor: "cero", icono: "papelera", color: "#b3261e", titulo: t("Empezar de cero"), texto: t("Borra todos los servicios. Los hermanos y los programas no se tocan.") },
   ]);
-  if (v === "reparto") verReparto();
+  if (v === "quien") quienPuede();
+  else if (v === "reparto") verReparto();
+  else if (v === "foto") anadirTablaHecha();
+  else if (v === "anteriores") mesesAnteriores();
   else if (v === "verMeses") { cfg().serv_meses = dosMeses() ? 1 : 2; S.guardar("cfg"); refrescar(); }
   else if (v === "meses") gestionarMeses();
-  else if (v === "quien") quienPuede();
-  else if (v === "eventos") location.hash = "#eventos";
   else if (v === "limpiar") limpiarMes();
   else if (v === "cero") empezarDeCero();
 }
@@ -772,7 +761,8 @@ function elegir(mier, cual, pu, i) {
   };
   q.oninput = pintar;
   pintar();
-  const titulo = `${PT(cap, true)} · ${cual === "semana" ? L.rangoSemana(mier, idiomaActual()) : textoFecha(mier, cual, L.partes(mier).m)}`;
+  const nomPuesto = pu === "oracion" ? (i === 0 ? t("Oración de inicio") : t("Oración de conclusión")) : PT(cap, true);
+  const titulo = `${nomPuesto} · ${cual === "semana" ? L.rangoSemana(mier, idiomaActual()) : textoFecha(mier, cual, L.partes(mier).m)}`;
   d = dialogo({ titulo, cuerpo, alCerrar: (v) => {
     if (v === null || v === undefined) return;
     poner(mier, cual, pu, i, v);
@@ -857,8 +847,9 @@ function textoMes() {
     const g = conLimpieza() ? Sem.limpiezaDe(mier) : null;
     lineas.push(`\n*${L.rangoSemana(mier, idiomaActual())}*`);
     for (const cual of ["entre", "finde"]) {
-      const ors = nombres(mier, cual, "oracion").filter(Boolean);
-      if (ors.length) lineas.push(`${PT("oracion", true)} (${textoFecha(mier, cual, m)}): ${ors.join(", ")}`);
+      const ors = nombres(mier, cual, "oracion");
+      const partes = [[ors[0], t("inicio")], [ors[1], t("conclusión")]].filter(([n]) => n).map(([n, e]) => `${n} (${e})`);
+      if (partes.length) lineas.push(`${PT("oracion", true)} ${textoFecha(mier, cual, m)}: ${partes.join(", ")}`);
     }
     for (const pu of L.PUESTOS_SEMANA) {
       if (pu === "audio") { const au = nombres(mier, "semana", pu); for (const i of [1, 0]) if (au[i]) lineas.push(`${PT(L.capacidad(pu, i), true)}: ${au[i]}`); continue; }
@@ -910,7 +901,7 @@ export async function pdfServicios() {
     return [f, ts];
   };
   /** Varios nombres en una casilla, cada uno en su línea; con etiqueta pequeña encima si se da (Sonido, Vídeo). */
-  const nombresEn = (pg, ns, x, y, w, h, { separar = true, etiquetas = null } = {}) => {
+  const nombresEn = (pg, ns, x, y, w, h, { separar = true, etiquetas = null, detras = null } = {}) => {
     const lista = ns.length ? ns : [""];
     if (!lista.some(Boolean)) return;
     const paso = h / lista.length;
@@ -921,6 +912,17 @@ export async function pdfServicios() {
       const tam = Math.min(11.5, paso * (etq ? 0.42 : 0.5));
       if (etq) texto(pg, etq.toUpperCase(), F.B, Math.min(7.5, tam * 0.62), x, yy + paso / 2 + tam * 0.55, w, gris);
       if (!nn) return;
+      if (detras && detras[k]) {
+        // el nombre y, detrás, en pequeño y gris: «inicio» / «conclusión»
+        const tt = Math.max(5.5, Math.min(7, tam * 0.62));
+        const wd = anchoTxt(detras[k], F.N, tt) + 3;
+        const [f, ts] = ajustar(nn, tam, w - 10 - wd);
+        const wn = anchoTxt(f, F.N, ts);
+        const x0 = x + (w - wn - wd) / 2, yb = yy + paso / 2 - ts * 0.35;
+        pg.drawText(f, { x: x0, y: yb, size: ts, font: F.N, color: negro });
+        pg.drawText(detras[k], { x: x0 + wn + 3, y: yb, size: tt, font: F.N, color: gris });
+        return;
+      }
       const [f, ts] = ajustar(nn, tam, w - 10);
       texto(pg, f, F.N, ts, x, yy + paso / 2 - ts * (etq ? 0.75 : 0.35), w);
     });
@@ -974,7 +976,7 @@ export async function pdfServicios() {
         if (asam) return;
         const sin = Sem.sinReunion(mier, cual);
         if (sin) texto(pg, sin, F.B, 10.5, xDe.oracion, yy + filaH / 2 - 3.5, ancho.oracion);
-        else nombresEn(pg, nombres(mier, cual, "oracion"), xDe.oracion, yy, ancho.oracion, filaH, { separar: false });
+        else nombresEn(pg, nombres(mier, cual, "oracion"), xDe.oracion, yy, ancho.oracion, filaH, { separar: false, detras: [t("inicio"), t("conclusión")] });
       });
       if (asam) {
         const wt = W - M - xDe.oracion;
