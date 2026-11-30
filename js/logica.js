@@ -916,38 +916,27 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
           // el lector de La Atalaya no hace nada más esa semana (ni los que ya sirven, leen)
           if (pu === "atalaya" && suyos.some((u) => u[3] === mier)) continue;
           if (pu !== "atalaya" && suyos.some((u) => u[3] === mier && u[1] === "atalaya")) continue;
-          const mismo = suyos.filter((u) => u[1] === cap).map((u) => Math.abs(diasEntre(fecha, u[0])));
+          // la rueda: primero quien hace más tiempo que no hace ESTE puesto (y quien menos lo ha hecho),
+          // sin pasarse de servicios y sin servir semanas seguidas (salvo la lectura de La Atalaya)
           const otros = suyos.filter((u) => u[1] !== "oracion");
-          const cualquiera = otros.map((u) => Math.abs(diasEntre(fecha, u[0])));
-          const dMismo = mismo.length ? Math.min(...mismo) : 400;
-          const dCual = cualquiera.length ? Math.min(...cualquiera) : 400;
-          p += Math.min(dMismo, 400) * 10 + Math.min(dCual, 400) + azar() * 1.6e5;
-          // variar: lo que más pesa es no repetir en el mismo mes, luego no servir semanas seguidas
-          const mes = fecha.slice(0, 7);
-          const hace8 = masDias(fecha, -56);
+          const mismoAntes = suyos.filter((u) => u[1] === cap && u[0] <= fecha);
+          const ultMismo = mismoAntes.length ? Math.min(...mismoAntes.map((u) => diasEntre(u[0], fecha))) : 9999;
+          const cercaMismo = suyos.filter((u) => u[1] === cap).some((u) => Math.abs(diasEntre(fecha, u[0])) < 21);
+          const vecesMismo = suyos.filter((u) => u[1] === cap && Math.abs(diasEntre(fecha, u[0])) < 240).length;
+          p += Math.min(ultMismo, 400) * 1000 - vecesMismo * 8e4 + azar() * 500;
+          if (cercaMismo) p -= 1e7;                                                   // el mismo puesto, seguido
           if (pu !== "oracion") {
+            const mes = fecha.slice(0, 7);
             const enMes = otros.filter((u) => u[0].slice(0, 7) === mes).length;
-            p -= 1e6 * enMes;
-            // repartir parejo entre todos: lo que lleva en las últimas 4 semanas y en los últimos 3 meses
-            p -= 6e5 * otros.filter((u) => Math.abs(diasEntre(fecha, u[0])) < 28).length;
-            p -= 1.5e5 * otros.filter((u) => Math.abs(diasEntre(fecha, u[0])) < 90).length;
-            p -= 2e4 * otros.filter((u) => u[0] >= hace8 && u[0] <= fecha).length;
-            if (otros.some((u) => u[3] === mier)) p -= 5e6;               // ya sirve esta semana
-            if (dCual < 7) p -= 2e6;
-            else if (dCual < 14) p -= 5e5;
+            const en4 = otros.filter((u) => Math.abs(diasEntre(fecha, u[0])) < 28).length;
+            const en90 = otros.filter((u) => Math.abs(diasEntre(fecha, u[0])) < 90).length;
+            p -= 2.5e5 * enMes + 2e5 * en4 + 6e4 * en90;
+            if (pu !== "atalaya" && otros.some((u) => Math.abs(diasEntre(fecha, u[0])) < 7 && u[3] !== mier)) p -= 3e5;   // semana seguida
             if (s && nombresSemana(s).some((x) => clave(x) === kk)) p -= 3e5;   // ya tiene parte esa semana
           } else {
-            const orMes = suyos.filter((u) => u[1] === "oracion" && u[0].slice(0, 7) === mes).length;
+            const orMes = suyos.filter((u) => u[1] === "oracion" && u[0].slice(0, 7) === fecha.slice(0, 7)).length;
             p -= 1e6 * orMes;
             if (suyos.some((u) => u[3] === mier)) p -= 2e5;
-          }
-          if (dMismo < 14) p -= 1e7;                                       // el mismo puesto, seguido
-          // que cada uno vaya pasando por puestos distintos (cuenta lo que ha hecho en los últimos 4 meses)
-          if (pu !== "oracion") {
-            const hace4 = masDias(fecha, -120);
-            const recientes = otros.filter((u) => u[0] >= hace4 && u[0] <= fecha);
-            const deEste = recientes.filter((u) => u[1] === cap).length;
-            p -= 2e5 * deEste;
           }
           if (mejorP === null || p > mejorP) { mejor = h; mejorP = p; }
         }
@@ -994,7 +983,7 @@ export function notaReparto(miercoles, servicios, cfg = {}) {
   return nota;
 }
 /** Prueba muchos repartos y se queda con el más variado. */
-export function rellenarServiciosVariado(miercoles, servicios, semanaDe, hs, cfg = {}, intentos = 40) {
+export function rellenarServiciosVariado(miercoles, servicios, semanaDe, hs, cfg = {}, intentos = 12) {
   let mejor = null, mejorNota = Infinity;
   const huecosQuedan = (sv) => miercoles.reduce((n, m) => n + PUESTOS_SEMANA.reduce((k, pu) => k + ((sv[m] || {})[pu] || []).filter((x) => !(x || "").trim()).length, 0), 0);
   for (let i = 0; i < intentos; i++) {

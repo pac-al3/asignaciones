@@ -12,6 +12,7 @@ import { bandaRecordatorios } from "./recordatorios.js";
 import { aplicarTema } from "./tema.js";
 import { sincronizar } from "./semanas.js";
 import { paginaMas } from "./mas.js";
+import { paginaInicio } from "./inicio.js";
 import * as Tutorial from "./tutorial.js";
 
 // ---------------------------------------------------------------- errores: se guardan para el informe
@@ -33,6 +34,7 @@ window.addEventListener("sin-espacio", () => toast(t("No queda espacio para guar
 
 // ---------------------------------------------------------------- páginas
 const PAGINAS = {
+  inicio: { titulo: "Inicio", icono: "inicio", fn: paginaInicio },
   reunion: { titulo: "Reunión", icono: "reunion", fn: paginaReunion },
   hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
   servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
@@ -46,9 +48,10 @@ export function ir(nombre, sub = "") {
   else pintar();
 }
 function pintar() {
-  const [nombre, sub] = (location.hash.slice(1) || "reunion").split("/");
-  const p = PAGINAS[nombre] || PAGINAS.reunion;
-  for (const b of document.querySelectorAll("[data-pag]")) b.classList.toggle("activa", b.dataset.pag === (PAGINAS[nombre] ? nombre : "reunion"));
+  const [nombre, sub] = (location.hash.slice(1) || "inicio").split("/");
+  const p = PAGINAS[nombre] || PAGINAS.inicio;
+  for (const b of document.querySelectorAll("[data-pag]")) b.classList.toggle("activa", b.dataset.pag === (PAGINAS[nombre] ? nombre : "inicio"));
+  document.body.dataset.pag = PAGINAS[nombre] ? nombre : "inicio";
   const cont = document.getElementById("pagina");
   cont.innerHTML = "";
   bandaActualizacion(cont);
@@ -77,6 +80,7 @@ function montarNavegacion() {
     const b1 = el(`<button data-pag="${k}" class="${k === "mas" ? "derecha" : ""}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
     b1.addEventListener("click", () => ir(k));
     nav.appendChild(b1);
+    if (k === "eventos") continue;                     // en el móvil, Eventos está en Inicio y en Más
     const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
     b2.addEventListener("click", () => ir(k));
     pest.appendChild(b2);

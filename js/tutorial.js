@@ -14,6 +14,10 @@ const cerrarVentanas = () => document.querySelectorAll("#capas .velo .cerrar").f
 // ---------------------------------------------------------------- los pasos
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+  { desde: "1.0.22", pagina: "inicio", sel: [".hero"],
+    titulo: "Inicio", texto: "Al abrir la app ves la próxima reunión, quién tiene parte esa semana y lo que falta por hacer. Toca cualquier cosa y te lleva allí." },
+  { desde: "1.0.22", pagina: "inicio", sel: [".ini-hacer"],
+    titulo: "Por hacer", texto: "Partes sin nadie, servicios por poner, recordatorios por mandar o el programa del mes que viene. Cuando esté todo, sale «Todo al día»." },
   { desde: "1.0.0", pagina: "hermanos", sel: ["#pestanas [data-pag=hermanos]", "#nav [data-pag=hermanos]"],
     titulo: "Hermanos", texto: "Aquí tienes a todos los hermanos de la congregación. Empieza por aquí." },
   { desde: "1.0.0", pagina: "hermanos", sel: ["[data-a=nuevo]"],
@@ -60,8 +64,8 @@ export const GUIA = [
     titulo: "Visita y eventos", texto: "Marca la visita del superintendente (la reunión pasa al martes) o abre los eventos especiales: asambleas, Conmemoración… Esas semanas se adaptan solas." },
   { desde: "1.0.13", pagina: "reunion", sel: ["[data-a=grupos]"],
     titulo: "Grupos de limpieza", texto: "Di qué grupos limpian una semana y la app pone los siguientes solos, de 2 en 2. Las semanas de asamblea no cuentan." },
-  { desde: "1.0.13", pagina: "reunion", sel: ["[data-a=semana-wa]"],
-    titulo: "Compartir la semana", texto: "Todo el programa de la semana, con los servicios y la limpieza, en un mensaje para el grupo de WhatsApp." },
+  { desde: "1.0.22", pagina: "reunion", sel: [".barra [data-a=mas-op]"],
+    titulo: "Más opciones", texto: "Lo que se usa menos está aquí: añadir un programa ya hecho, compartir la semana, limpiar o borrar meses." },
   { desde: "1.0.9", pagina: "reunion", sel: [".mic"],
     titulo: "Partes con micrófonos", texto: "En Vida cristiana, el micrófono indica que en esa parte se usan micrófonos. Tócalo si no se usan. Quien lleva micrófonos no hace esas partes." },
   { desde: "1.0.0", pagina: "reunion", sel: ["[data-a=rellenar]"],

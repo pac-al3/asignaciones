@@ -1,0 +1,174 @@
+// Inicio: de un vistazo, la próxima reunión, lo que falta por hacer y los atajos.
+import * as L from "./logica.js";
+import * as S from "./store.js";
+import * as Sem from "./semanas.js";
+import { t, idiomaActual } from "./i18n.js";
+import { el, esc, ico, $ } from "./ui.js";
+import { ir } from "./app.js";
+import { abrirRecordatorios, pendientes, semanaQueViene } from "./recordatorios.js";
+
+const cfg = () => S.datos.cfg;
+const diaE = () => Number(cfg().dia_reunion ?? 2);
+const diaF = () => Number(cfg().dia_finde ?? 5);
+const DIAS_ES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+const DIAS_VA = ["dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte", "diumenge"];
+
+/** El miércoles (clave) de la próxima reunión que aún no ha pasado. */
+function proximaSemana(hoy) {
+  let mier = Sem.miercolesDe(hoy);
+  for (let i = 0; i < 4; i++, mier = L.masDias(mier, 7)) {
+    if (Sem.asamblea(mier)) continue;
+    if (L.diaFinde(mier, diaF()) >= hoy) return mier;
+  }
+  return Sem.miercolesDe(L.masDias(hoy, 7));
+}
+function fechaEntre(mier) {
+  return Sem.visita(mier) ? L.masDias(mier, -1) : L.masDias(mier, diaE() - 2);
+}
+function diaTxt(iso) {
+  const d = L.partes(iso), va = idiomaActual() === "va";
+  const dia = (va ? DIAS_VA : DIAS_ES)[L.diaSemana(iso)];
+  return va ? `${dia} ${d.d} ${L.deMes(d.m, "va")}` : `${dia} ${d.d} de ${L.mesTxt(d.m, "es")}`;
+}
+function cuandoTxt(iso, hoy) {
+  const n = L.diasEntre(hoy, iso);
+  if (n === 0) return t("hoy");
+  if (n === 1) return t("mañana");
+  return t("en {n} días", { n });
+}
+function saludo() {
+  const h = new Date().getHours();
+  return h < 13 ? t("Buenos días") : h < 20 ? t("Buenas tardes") : t("Buenas noches");
+}
+
+/** Lo que falta en las próximas cuatro semanas. */
+function porHacer(hoy) {
+  const items = [];
+  // programa del mes que viene
+  const { a, m, d } = L.partes(hoy);
+  const [sa, sm] = m === 12 ? [a + 1, 1] : [a, m + 1];
+  if (!S.programa(a, m)) items.push({ ico: "reunion", color: "#2c5aa0", tit: t("Añade el programa de {m}", { m: L.mesTxt(m, idiomaActual()) }), fn: () => ir("reunion") });
+  else if (d >= 12 && !S.programa(sa, sm)) items.push({ ico: "reunion", color: "#2c5aa0", tit: t("Añade el programa de {m}", { m: L.mesTxt(sm, idiomaActual()) }), txt: t("Así lo tienes listo con tiempo."), fn: () => ir("reunion") });
+  // partes sin nadie
+  let partes = 0, serv = 0;
+  for (let i = 0; i < 4; i++) {
+    const mier = L.masDias(Sem.miercolesDe(hoy), 7 * i);
+    if (Sem.asamblea(mier) || L.diaFinde(mier, diaF()) < hoy) continue;
+    const s = Sem.semanaDe(mier);
+    if (s) for (const [dic, k] of L.huecos(s, true)) if (!(dic[k] || "").trim()) partes++;
+    const sv = S.datos.servicios[mier] || {};
+    for (const pu of L.PUESTOS_SEMANA) {
+      if (pu === "atalaya" && sv.sin_atalaya) continue;
+      const ns = sv[pu] || [];
+      for (let j = 0; j < (L.cuantos(cfg())[pu] ?? 1); j++) if (!(ns[j] || "").trim()) serv++;
+    }
+  }
+  if (partes) items.push({ ico: "varita", color: "#a8770f", tit: t("Faltan {n} partes por asignar", { n: partes }), txt: t("En las próximas semanas. «Rellenar» lo hace por ti."), fn: () => ir("reunion") });
+  if (serv) items.push({ ico: "servicios", color: "#2e6b78", tit: t("Faltan {n} servicios", { n: serv }), txt: t("Acomodadores, micros, vídeo, sonido…"), fn: () => ir("servicios") });
+  const rec = pendientes(semanaQueViene(hoy));
+  if (rec) items.push({ ico: "whatsapp", color: "#2c7a4b", tit: t("{n} recordatorios por mandar", { n: rec }), txt: t("Para la semana que viene."), fn: () => abrirRecordatorios() });
+  if (!S.datos.hermanos.lista.length) items.unshift({ ico: "hermanos", color: "#5b3a99", tit: t("Añade a los hermanos"), txt: t("Es lo primero: con ellos se reparte todo."), fn: () => ir("hermanos") });
+  return items;
+}
+
+export function paginaInicio(cont) {
+  const hoy = L.hoyIso();
+  const id = idiomaActual();
+  const mier = proximaSemana(hoy);
+  const fE = fechaEntre(mier), fF = L.diaFinde(mier, diaF());
+  const proxima = fE >= hoy ? fE : fF;
+  const evs = Sem.eventosSemana(mier).map(Sem.nombreEvento);
+  const cong = cfg().congregacion ? t("Congregación {c}", { c: cfg().congregacion }) : t("Vida y Ministerio");
+
+  const hero = el(`<section class="hero">
+    <div class="hero-txt"><div class="hero-saludo">${esc(saludo())} 👋</div>
+      <h1>${esc(t("Próxima reunión"))}: ${esc(diaTxt(proxima))}</h1>
+      <div class="hero-sub">${esc(cuandoTxt(proxima, hoy))} · ${esc(cong)}${evs.length ? ` · <b>${esc(evs.join(", "))}</b>` : ""}</div></div>
+    <div class="hero-cal"><span>${esc(L.mesTxt(L.partes(proxima).m, id).slice(0, 3).toUpperCase())}</span><b>${L.partes(proxima).d}</b></div></section>`);
+  cont.appendChild(hero);
+
+  const rejilla = el(`<div class="inicio-rejilla"></div>`);
+  cont.appendChild(rejilla);
+
+  // ---- esta semana
+  const s = Sem.semanaDe(mier);
+  const sem = el(`<section class="carta pad ini-semana"><div class="ini-cab"><h2>${ico("reunion")} ${esc(t("Esa semana"))}</h2>
+    <span class="suave peq">${esc(L.rangoSemana(mier, id))}</span></div><div class="ini-lista"></div>
+    <div class="ini-pie"><button class="btn peq" data-a="reunion">${esc(t("Ver la reunión"))} ${ico("der")}</button></div></section>`);
+  const lista = $(".ini-lista", sem);
+  if (!s) {
+    lista.appendChild(el(`<p class="suave">${esc(t("Aún no hay programa para esta semana."))}</p>`));
+  } else {
+    const p = Sem.programaDe(mier);
+    const asigs = L.aAsignaciones(p, id).filter((x) => x.fecha === mier);
+    const filas = [];
+    if (s.presidente) filas.push([t("Presidente"), s.presidente, ""]);
+    for (const x of asigs) filas.push([`${x.parte}. ${x.intervencion || ""}`, x.estudiante + (x.ayudante ? ` ${t("con")} ${x.ayudante}` : ""), x.sala === "A" ? t("Sala auxiliar") : ""]);
+    if (!filas.length) lista.appendChild(el(`<p class="suave">${esc(t("Aún no hay nadie asignado."))}</p>`));
+    for (const [a, b, c] of filas) lista.appendChild(el(`<div class="ini-fila"><span class="ini-que">${esc(a)}</span><span class="ini-quien">${b ? esc(b) : `<span class="falta">${esc(t("Sin asignar"))}</span>`}${c ? ` <span class="chip-mini">${esc(c)}</span>` : ""}</span></div>`));
+  }
+  $("[data-a=reunion]", sem).onclick = () => ir("reunion");
+  rejilla.appendChild(sem);
+
+  // ---- por hacer
+  const items = porHacer(hoy);
+  const ph = el(`<section class="carta pad ini-hacer"><div class="ini-cab"><h2>${ico("check")} ${esc(t("Por hacer"))}</h2></div></section>`);
+  if (!items.length) ph.appendChild(el(`<div class="ini-ok"><div class="ini-ok-ico">${ico("hecho")}</div><b>${esc(t("Todo al día"))}</b><span class="suave peq">${esc(t("No falta nada en las próximas semanas."))}</span></div>`));
+  for (const it of items) {
+    const b = el(`<button class="ini-tarea"><span class="ini-ico" style="--c:${it.color}">${ico(it.ico)}</span>
+      <span class="esp"><b>${esc(it.tit)}</b>${it.txt ? `<span class="suave peq">${esc(it.txt)}</span>` : ""}</span>${ico("der")}</button>`);
+    b.onclick = it.fn;
+    ph.appendChild(b);
+  }
+  rejilla.appendChild(ph);
+
+  // ---- servicios de esa semana
+  const sv = S.datos.servicios[mier];
+  if (sv && !Sem.asamblea(mier)) {
+    const quien = (pu, i) => ((sv[pu] || [])[i] || "").trim();
+    const filasS = [
+      [t("Acomodadores"), [quien("acomodador", 0), quien("acomodador", 1)]],
+      [t("Micros"), [quien("micros", 0), quien("micros", 1)]],
+      [t("Vídeo"), [quien("audio", 1)]], [t("Sonido"), [quien("audio", 0)]],
+      [t("Plataforma"), [quien("plataforma", 0)]],
+      ...(sv.sin_atalaya ? [] : [[t("Lector de La Atalaya"), [quien("atalaya", 0)]]]),
+    ];
+    const cs = el(`<section class="carta pad ini-serv"><div class="ini-cab"><h2>${ico("servicios")} ${esc(t("Servicios de esa semana"))}</h2></div><div class="ini-lista"></div>
+      <div class="ini-pie"><button class="btn peq">${esc(t("Ver servicios"))} ${ico("der")}</button></div></section>`);
+    for (const [a, ns] of filasS) {
+      const txt = ns.filter(Boolean).join(", ");
+      $(".ini-lista", cs).appendChild(el(`<div class="ini-fila"><span class="ini-que">${esc(a)}</span><span class="ini-quien">${txt ? esc(txt) : `<span class="falta">${esc(t("Sin asignar"))}</span>`}</span></div>`));
+    }
+    $("button", cs).onclick = () => ir("servicios");
+    rejilla.appendChild(cs);
+  }
+
+  // ---- próximos eventos
+  const prox = Sem.eventos().filter((e) => e.fecha >= hoy).sort((x, y) => (x.fecha < y.fecha ? -1 : 1)).slice(0, 3);
+  const ce = el(`<section class="carta pad ini-ev"><div class="ini-cab"><h2>${ico("estrella")} ${esc(t("Próximos eventos"))}</h2></div><div class="ini-lista"></div>
+    <div class="ini-pie"><button class="btn peq">${esc(prox.length ? t("Ver eventos") : t("Añadir un evento"))} ${ico("der")}</button></div></section>`);
+  if (!prox.length) $(".ini-lista", ce).appendChild(el(`<p class="suave">${esc(t("No hay eventos apuntados."))}</p>`));
+  for (const e of prox) {
+    const c = (Sem.TIPOS_EVENTO[e.tipo] || Sem.TIPOS_EVENTO.otro).color;
+    const d = L.partes(e.fecha);
+    $(".ini-lista", ce).appendChild(el(`<div class="ini-evento"><span class="ini-dia" style="--c:${c}"><b>${d.d}</b>${esc(L.mesTxt(d.m, id).slice(0, 3))}</span>
+      <span><b>${esc(Sem.nombreEvento(e))}</b><span class="suave peq">${esc(cuandoTxt(e.fecha, hoy))}</span></span></div>`));
+  }
+  $("button", ce).onclick = () => ir("eventos");
+  rejilla.appendChild(ce);
+
+  // ---- atajos
+  const atajos = el(`<section class="atajos"></section>`);
+  for (const [k, ic, tit, txt, c] of [
+    ["reunion", "reunion", "Reunión", "Programa y quién hace cada parte", "#2c5aa0"],
+    ["hojitas", "hojitas", "Hojitas", "Las S-89 para mandar a cada uno", "#2c7a4b"],
+    ["servicios", "servicios", "Servicios", "Acomodadores, micros, vídeo y sonido", "#a8770f"],
+    ["eventos", "estrella", "Eventos", "Asambleas, visita, Conmemoración", "#5b3a99"],
+    ["hermanos", "hermanos", "Hermanos", "Quién puede hacer cada cosa", "#8b2824"],
+  ]) {
+    const b = el(`<button class="atajo" style="--c:${c}"><span class="atajo-ico">${ico(ic)}</span><b>${esc(t(tit))}</b><span class="suave peq">${esc(t(txt))}</span></button>`);
+    b.onclick = () => ir(k);
+    atajos.appendChild(b);
+  }
+  cont.appendChild(atajos);
+}

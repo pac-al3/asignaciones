@@ -252,7 +252,7 @@ export function paginaServicios(cont) {
     tablas.appendChild(c);
   }
   const zona = el(`<div class="tablas-serv"></div>`);
-  for (const [aa, mm] of mesesVisibles()) zona.appendChild(tablaMes(aa, mm));
+  for (const [aa, mm] of mesesVisibles()) { zona.appendChild(tablaMes(aa, mm)); zona.appendChild(semanasMovil(aa, mm)); }
   tablas.appendChild(zona);
   cont.appendChild(tablas);
 }
@@ -455,6 +455,42 @@ async function anadirTablaHecha() {
   } }] });
 }
 
+/** En el móvil: cada semana en una tarjeta, de arriba abajo (como la hoja). */
+function semanasMovil(a, m) {
+  const caja = el(`<div class="serv-movil"><div class="sm-mes">${esc(L.may(L.mesTxt(m, idiomaActual())))} ${a}</div></div>`);
+  const n = L.cuantos(cfg());
+  for (const mier of L.miercolesServicios(a, m)) {
+    const asam = Sem.asamblea(mier);
+    const evs = Sem.eventosSemana(mier).map(Sem.nombreEvento);
+    const c = el(`<div class="carta sm-semana"><div class="sm-cab"><b>${esc(textoFecha(mier, "entre", m))} · ${esc(textoFecha(mier, "finde", m))}</b>
+      ${evs.length ? `<span class="chip-mini">${esc(evs.join(", "))}</span>` : ""}</div></div>`);
+    if (asam) { c.appendChild(el(`<div class="sm-asam">${esc(asam)}</div>`)); caja.appendChild(c); continue; }
+    const s = semanaDe(mier);
+    const fila = (titulo, pu, huecosDe) => {
+      const f = el(`<div class="sm-fila" style="--c:${COLORES[pu]}"><div class="sm-que">${esc(titulo)}</div><div class="sm-quien"></div></div>`);
+      for (const [cual, i, etq] of huecosDe) {
+        const sin = cual !== "semana" && Sem.sinReunion(mier, cual);
+        const nombre = sin ? "" : (nombres(mier, cual, pu)[i] || "").trim();
+        const ch = nombre && (cual !== "finde" || pu === "atalaya") && pu !== "oracion" ? L.choqueConReunion(nombre, s, pu) : null;
+        const b = el(`<button type="button" ${sin ? "disabled" : ""}><span class="${nombre ? (ch && ch.duro ? "choca" : "") : "vacio-n"}">${sin || nombre ? esc(sin || nombre) : "＋"}</span>${etq ? `<span class="sm-etq">${esc(etq)}</span>` : ""}</button>`);
+        if (!sin) b.onclick = () => elegir(mier, cual, pu, i);
+        $(".sm-quien", f).appendChild(b);
+      }
+      c.appendChild(f);
+    };
+    const dE = textoFecha(mier, "entre", m).split(" ")[0], dF = textoFecha(mier, "finde", m).split(" ")[0];
+    fila(PT("oracion"), "oracion", [["entre", 0, dE], ["entre", 1, dE], ["finde", 0, dF], ["finde", 1, dF]]);
+    fila(PT("acomodador"), "acomodador", [...Array(n.acomodador ?? 2).keys()].map((i) => ["semana", i, ""]));
+    fila(PT("micros"), "micros", [...Array(n.micros ?? 2).keys()].map((i) => ["semana", i, ""]));
+    fila(PT("audio"), "audio", [["semana", 1, PT("video")], ["semana", 0, PT("sonido")]]);
+    fila(PT("plataforma"), "plataforma", [...Array(n.plataforma ?? 1).keys()].map((i) => ["semana", i, ""]));
+    if ((S.datos.servicios[mier] || {}).sin_atalaya) c.appendChild(el(`<div class="sm-fila" style="--c:${COLORES.atalaya}"><div class="sm-que">${esc(PT("atalaya"))}</div><div class="sm-quien"><button disabled><span class="vacio-n">${esc(t("Sin lectura (visita)"))}</span></button></div></div>`));
+    else fila(PT("atalaya"), "atalaya", [["semana", 0, ""]]);
+    if (conLimpieza()) { const g = Sem.limpiezaDe(mier); if (g) c.appendChild(el(`<div class="sm-fila" style="--c:${COLORES.limpieza}"><div class="sm-que">${esc(t("Limpieza"))}</div><div class="sm-quien"><button disabled><span>${esc(t("Grupos"))} ${g[0]} ${esc(t("y"))} ${g[1]}</span></button></div></div>`)); }
+    caja.appendChild(c);
+  }
+  return caja;
+}
 function tablaMes(a, m) {
   const n = L.cuantos(cfg());
   const columnas = [...L.ORDEN_PUESTOS, ...(conLimpieza() ? ["limpieza"] : [])];
@@ -789,12 +825,12 @@ async function verServicios() {
 }
 const hex = (lib, h) => lib.rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 /** El PDF: cada mes en una hoja apaisada, como la tabla de la pantalla, con los nombres completos. */
-async function pdfServicios() {
+export async function pdfServicios() {
   const meses = mesesVisibles();
   const { lib, doc, F } = await PDF.prepararDoc(`${t("Servicios")} ${nombreMeses()}`);
-  const W = 842, H = 595, M = 26;
+  const W = 595, H = 842, M = 22;                     // en vertical, como la hoja del tablón
   const cols = [...L.ORDEN_PUESTOS, ...(conLimpieza() ? ["limpieza"] : [])];
-  const anchoF = 118, pesos = { oracion: 1.25, acomodador: 1, micros: 1, audio: 1.05, plataforma: 0.95, atalaya: 0.95, limpieza: 0.7 };
+  const anchoF = 84, pesos = { oracion: 1.25, acomodador: 1, micros: 1, audio: 1.05, plataforma: 0.95, atalaya: 0.95, limpieza: 0.7 };
   const base = (W - 2 * M - anchoF) / cols.reduce((x, c) => x + pesos[c], 0);
   const ancho = Object.fromEntries(cols.map((pu) => [pu, base * pesos[pu]]));
   const xDe = {};
@@ -823,7 +859,7 @@ async function pdfServicios() {
       const yy = y + h - paso * (k + 1);
       if (separar && k > 0) linea(pg, x + 6, yy + paso, x + w - 6, yy + paso, 0.6, gris);
       const etq = etiquetas && etiquetas[k];
-      const tam = Math.min(13, paso * (etq ? 0.42 : 0.5));
+      const tam = Math.min(11.5, paso * (etq ? 0.42 : 0.5));
       if (etq) texto(pg, etq.toUpperCase(), F.B, Math.min(7.5, tam * 0.62), x, yy + paso / 2 + tam * 0.55, w, gris);
       if (!nn) return;
       const [f, ts] = ajustar(nn, tam, w - 10);
@@ -831,22 +867,27 @@ async function pdfServicios() {
     });
   };
   const cong = cfg().congregacion ? t("Congregación {c}", { c: cfg().congregacion }) : "";
-  for (const [aa, mm] of meses) {
+  // dos meses por hoja (como la del tablón) o uno
+  const hojas = [];
+  for (let i = 0; i < meses.length; i += dosMeses() ? 2 : 1) hojas.push(meses.slice(i, i + (dosMeses() ? 2 : 1)));
+  for (const grupo of hojas) {
     const pg = doc.addPage([W, H]);
+    const tit = grupo.map(([a, m]) => `${L.may(L.mesTxt(m, idiomaActual()))} ${a}`).join(" – ");
+    pg.drawText(`${t("Servicios")} · ${tit}`, { x: M, y: H - M - 16, size: 17, font: F.B, color: negro });
+    if (cong) pg.drawText(cong, { x: W - M - anchoTxt(cong, F.N, 10), y: H - M - 14, size: 10, font: F.N, color: gris });
+    const cabH = 26, hueco = 14;
+    let y = H - M - 32;
+    const filasTot = grupo.reduce((n, [a, m]) => n + L.miercolesServicios(a, m).length * 2, 0);
+    const filaH = Math.min(46, Math.floor((y - M - grupo.length * (cabH + hueco)) / filasTot));
+   for (const [aa, mm] of grupo) {
     const mierc = L.miercolesServicios(aa, mm);
-    // título
-    pg.drawText(`${t("Servicios")} · ${L.may(L.mesTxt(mm, idiomaActual()))} ${aa}`, { x: M, y: H - M - 16, size: 19, font: F.B, color: negro });
-    if (cong) pg.drawText(cong, { x: W - M - anchoTxt(cong, F.N, 11), y: H - M - 14, size: 11, font: F.N, color: gris });
-    const cabH = 30, yIni = H - M - 34;
-    const filaH = Math.min(52, Math.floor((yIni - cabH - M) / (mierc.length * 2)));
-    let y = yIni;
     caja(pg, M, y - cabH, anchoF, cabH, null);
-    texto(pg, L.mesTxt(mm, idiomaActual()).toUpperCase(), F.B, 13, M, y - cabH / 2 - 4.5, anchoF);
+    texto(pg, L.mesTxt(mm, idiomaActual()).toUpperCase(), F.B, 11, M, y - cabH / 2 - 4, anchoF);
     for (const pu of cols) {
       caja(pg, xDe[pu], y - cabH, ancho[pu], cabH, COLORES[pu]);
       const tt = (pu === "limpieza" ? t("Limpieza") : PT(pu)).toUpperCase();
-      let tam = 11;
-      while (tam > 7.5 && anchoTxt(tt, F.B, tam) > ancho[pu] - 8) tam -= 0.5;
+      let tam = 9.5;
+      while (tam > 6 && anchoTxt(tt, F.B, tam) > ancho[pu] - 6) tam -= 0.5;
       texto(pg, tt, F.B, tam, xDe[pu], y - cabH / 2 - tam * 0.35, ancho[pu]);
     }
     for (const x of [M, ...cols.map((c) => xDe[c]), W - M]) linea(pg, x, y, x, y - cabH, 1);
@@ -861,8 +902,8 @@ async function pdfServicios() {
         const yy = yTop - (k + 1) * filaH;
         const ft = textoFecha(mier, cual, mm);
         const f = cual === "entre" ? F.B : F.N;
-        let tam = 12.5;
-        while (tam > 8 && anchoTxt(ft, f, tam) > anchoF - 12) tam -= 0.5;
+        let tam = 11;
+        while (tam > 7 && anchoTxt(ft, f, tam) > anchoF - 10) tam -= 0.5;
         const evs = cual === "entre" && !asam ? Sem.eventosSemana(mier).map(Sem.nombreEvento) : [];
         pg.drawText(ft, { x: M + 7, y: yy + filaH / 2 - tam * 0.35 + (evs.length ? 5 : 0), size: tam, font: f, color: negro });
         if (evs.length) {
@@ -878,20 +919,25 @@ async function pdfServicios() {
       });
       if (asam) {
         const wt = W - M - xDe.oracion;
-        texto(pg, asam, F.B, 15, xDe.oracion, yTop - filaH + 1, wt);
+        texto(pg, asam, F.B, 13, xDe.oracion, yTop - filaH + 1, wt);
         texto(pg, t("No hay reuniones esta semana"), F.N, 10.5, xDe.oracion, yTop - filaH - 15, wt, gris);
         for (const x of [M, xDe.oracion, W - M]) linea(pg, x, yTop, x, yBase, x === M || x === W - M ? 2 : 1);
       } else {
         linea(pg, M, yTop - filaH, xDe.acomodador, yTop - filaH, 0.9, negro, true);
         for (const pu of ["acomodador", "micros", "plataforma", "atalaya"]) nombresEn(pg, nombres(mier, "semana", pu), xDe[pu], yBase, ancho[pu], 2 * filaH);
-        if ((S.datos.servicios[mier] || {}).sin_atalaya) texto(pg, t("Sin lectura (visita)"), F.N, 9.5, xDe.atalaya, yTop - filaH - 3, ancho.atalaya, gris);
+        if ((S.datos.servicios[mier] || {}).sin_atalaya) {
+          const tx = t("Sin lectura (visita)");
+          let ts = 9;
+          while (ts > 5.5 && anchoTxt(tx, F.N, ts) > ancho.atalaya - 6) ts -= 0.25;
+          texto(pg, tx, F.N, ts, xDe.atalaya, yTop - filaH - 3, ancho.atalaya, gris);
+        }
         const au = nombres(mier, "semana", "audio");
         nombresEn(pg, [au[1] || "", au[0] || ""], xDe.audio, yBase, ancho.audio, 2 * filaH, { etiquetas: [PT("video"), PT("sonido")] });
         if (conLimpieza()) {
           const g = Sem.limpiezaDe(mier);
           if (g) {
             texto(pg, t("Grupos"), F.N, 10, xDe.limpieza, yTop - filaH + 4, ancho.limpieza);
-            texto(pg, `${g[0]} ${t("y")} ${g[1]}`, F.B, 14, xDe.limpieza, yTop - filaH - 13, ancho.limpieza);
+            texto(pg, `${g[0]} ${t("y")} ${g[1]}`, F.B, 11, xDe.limpieza, yTop - filaH - 13, ancho.limpieza);
           }
         }
         for (const x of [M, ...cols.map((c) => xDe[c]), W - M]) linea(pg, x, yTop, x, yBase, x === M || x === W - M ? 2 : 1);
@@ -899,6 +945,8 @@ async function pdfServicios() {
       linea(pg, M, yBase, W - M, yBase, 2);
       y = yBase;
     }
+    y -= hueco;
+   }
   }
   return await doc.save();
 }

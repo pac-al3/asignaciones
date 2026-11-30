@@ -20,6 +20,7 @@ export function paginaMas(cont, sub) {
   };
   const menu = el(`<div class="menu-mas"></div>`);
   const g1 = el(`<div class="carta"></div>`);
+  g1.appendChild(opcion("estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…"), () => ir("eventos")));
   g1.appendChild(opcion("ajustes", "#5c6b73", t("Ajustes"), t("Congregación, día de la reunión, plantillas de las hojitas y logotipo."), () => ir("mas", "ajustes")));
   g1.appendChild(opcion("idioma", "#2e6b78", t("Idioma"), idiomaActual() === "va" ? "Valencià" : "Castellano", elegirIdioma));
   const TEMAS = { claro: t("Clara"), oscuro: t("Oscura"), auto: t("Como el dispositivo") };

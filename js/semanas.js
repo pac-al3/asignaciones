@@ -109,6 +109,12 @@ function migrarEventos() {
 export function sincronizar() {
   const id = S.datos.cfg.idioma || "es";
   if (L.migrarServicios(S.datos.servicios)) S.guardar("servicios");
+  // 1.0.22: la lectura de La Atalaya también la hacen los siervos ministeriales (antes solo se marcaba a mano)
+  if (!S.datos.cfg.mig_atalaya_siervos) {
+    for (const h of S.datos.hermanos.lista) if (h.privilegio === "siervo" && h.servicios && h.servicios.atalaya === false) delete h.servicios.atalaya;
+    S.datos.cfg.mig_atalaya_siervos = true;
+    S.guardar("hermanos"); S.guardar("cfg");
+  }
   migrarEventos();
   let cambioS = false;
   const semanasConEvento = new Set(eventos().map((e) => miercolesDe(e.fecha)));

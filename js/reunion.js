@@ -60,33 +60,33 @@ export function paginaReunion(cont) {
     <div class="titulo-pag"><h1>${esc(t("Reunión"))}</h1></div>
     <select class="mes" style="width:auto;min-width:150px" aria-label="${esc(t("Mes"))}"></select>
     <div class="esp"></div>
-    <button class="btn" data-a="hecho" title="${esc(t("El PDF del mes con los nombres puestos"))}">${ico("subir")}<span>${esc(t("Añadir programa ya hecho"))}</span></button>
-    <button class="btn" data-a="importar">${ico("descargar")}<span>${esc(t("Importar"))}</span></button>
-    <button class="btn acento" data-a="pdf">${ico("pdf")}<span>${esc(t("PDF del programa"))}</span></button>
+    ${estado.deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
+    <button class="btn" data-a="importar">${ico("subir")}<span>${esc(t("Añadir programa"))}</span></button>
+    <button class="btn" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar"))}</span></button>
+    <button class="btn acento" data-a="pdf">${ico("pdf")}<span>${esc(t("PDF"))}</span></button>
+    <button class="btn icono-solo" data-a="mas-op" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button>
   </div>`);
   const sel = $(".mes", barra);
   for (const [a, m] of S.meses()) sel.appendChild(el(`<option value="${a}-${m}" ${a === estado.a && m === estado.m ? "selected" : ""}>${esc(etiquetaMes(a, m))}</option>`));
   sel.onchange = () => { const [a, m] = sel.value.split("-").map(Number); estado.a = a; estado.m = m; estado.i = 0; refrescar(); };
   $("[data-a=importar]", barra).onclick = menuImportar;
-  $("[data-a=hecho]", barra).onclick = programaHecho;
   $("[data-a=pdf]", barra).onclick = () => menuPdf(p);
-  cont.appendChild(barra);
-
-  const barra2 = el(`<div class="barra" style="margin-top:-4px">
-    <button class="btn peq" data-a="limpiar">${ico("escoba")}${esc(t("Limpiar mes"))}</button>
-    <button class="btn peq" data-a="borrar">${ico("papelera")}${esc(t("Borrar meses…"))}</button>
-    <div class="esp"></div>
-    ${estado.deshacer ? `<button class="btn peq enlace" data-a="deshacer">${esc(t("Deshacer"))}</button>` : ""}
-    <button class="btn peq" data-a="semana-wa">${ico("whatsapp")}${esc(t("Compartir la semana"))}</button>
-    <button class="btn peq" data-a="rellenar">${ico("varita")}${esc(t("Rellenar automáticamente"))}</button>
-  </div>`);
-  $("[data-a=limpiar]", barra2).onclick = () => limpiarMes(p);
-  $("[data-a=borrar]", barra2).onclick = borrarMeses;
-  $("[data-a=rellenar]", barra2).onclick = () => rellenar(p);
-  $("[data-a=semana-wa]", barra2).onclick = () => compartirSemana(p, p.semanas[estado.i]);
-  const bd = $("[data-a=deshacer]", barra2);
+  $("[data-a=rellenar]", barra).onclick = () => rellenar(p);
+  const bd = $("[data-a=deshacer]", barra);
   if (bd) bd.onclick = deshacer;
-  cont.appendChild(barra2);
+  $("[data-a=mas-op]", barra).onclick = async () => {
+    const v = await menuOpciones(t("Más opciones"), [
+      { valor: "hecho", icono: "subir", color: "#2c5aa0", titulo: t("Añadir programa ya hecho"), texto: t("El PDF del mes con los nombres puestos") },
+      { valor: "wa", icono: "whatsapp", color: "#2c7a4b", titulo: t("Compartir la semana"), texto: t("El programa de esta semana por WhatsApp.") },
+      { valor: "limpiar", icono: "escoba", color: "#a8770f", titulo: t("Limpiar mes"), texto: t("Quita los nombres del mes y deja el programa.") },
+      { valor: "borrar", icono: "papelera", color: "#8b2824", titulo: t("Borrar meses…"), texto: t("Borra meses enteros que ya no necesites.") },
+    ]);
+    if (v === "hecho") programaHecho();
+    else if (v === "wa") compartirSemana(p, p.semanas[estado.i]);
+    else if (v === "limpiar") limpiarMes(p);
+    else if (v === "borrar") borrarMeses();
+  };
+  cont.appendChild(barra);
 
   // ---- semana
   const nav = el(`<div class="semana-nav">
@@ -411,7 +411,7 @@ export function elegirPersona(p, s, dic, k, rol, sala, sexo) {
 
 // ---------------------------------------------------------------- importar
 async function menuImportar() {
-  const v = await menuOpciones(t("Importar"), [
+  const v = await menuOpciones(t("Añadir programa"), [
     { valor: "jw", icono: "descargar", color: "#2c5aa0", titulo: t("Buscar la Guía en jw.org"), texto: t("Elige el número y se descarga e importa sola.") },
     { valor: "pdf", icono: "pdf", color: "#2e6b78", titulo: t("Tengo el PDF de la Guía"), texto: t("Si ya la has descargado de jw.org.") },
     { valor: "hecho", icono: "hecho", color: "#a8770f", titulo: t("Programa ya hecho"), texto: t("El PDF del mes con los nombres puestos: para sacar las hojitas.") },

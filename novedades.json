@@ -133,6 +133,24 @@
     "Lectura de La Talaia: també els servents ministerials, no només els ancians.",
     "Si hi ha pocs germans marcats per a un lloc, t'avisa perquè en marques més en «Qui pot»."
    ]
+  },
+  "1.0.22": {
+   "es": [
+    "Diseño nuevo, más claro y sencillo. Nueva pantalla de Inicio: la próxima reunión, quién tiene parte esa semana, los servicios y lo que falta por hacer, con un toque para ir allí.",
+    "Reunión más sencilla: Añadir programa, Rellenar y PDF; lo demás, en «⋯».",
+    "Servicios en rueda: todos van pasando por todos los puestos, empezando por quien hace más tiempo que no hace cada uno.",
+    "La lectura de La Atalaya la pueden hacer también los siervos ministeriales, aunque la semana anterior tuvieran sonido u otro servicio.",
+    "El PDF de servicios ahora es vertical, como la hoja del tablón (dos meses por hoja si ves dos meses).",
+    "En el móvil, los servicios se ven semana a semana, de arriba abajo."
+   ],
+   "va": [
+    "Disseny nou, més clar i senzill. Nova pantalla d'Inici: la pròxima reunió, qui té part eixa setmana, els serveis i el que falta per fer, amb un toc per a anar-hi.",
+    "Reunió més senzilla: Afegir programa, Omplir i PDF; la resta, en «⋯».",
+    "Serveis en roda: tots van passant per tots els llocs, començant per qui fa més temps que no fa cadascun.",
+    "La lectura de La Talaia la poden fer també els servents ministerials, encara que la setmana anterior tingueren so o un altre servei.",
+    "El PDF de serveis ara és vertical, com el full del tauler (dos mesos per full si veus dos mesos).",
+    "En el mòbil, els serveis es veuen setmana a setmana, de dalt a baix."
+   ]
   }
  }
 }
