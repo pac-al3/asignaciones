@@ -416,8 +416,22 @@ function panelRevisa() {
   const { avisos, huecos } = revisar();
   const n = L.cuantos(cfg());
   const nadie = L.CAPACIDADES.filter((pu) => (n[pu] ?? 1) > 0 && !S.datos.hermanos.lista.some((h) => L.puedePuesto(h, pu)));
-  if (!avisos.length && !nadie.length) return document.createDocumentFragment();   // sin nada que decir, no se enseña nada
+  // los siervos ministeriales también leen La Atalaya: si ninguno está marcado, se ofrece marcarlos de una vez
+  const siervos = S.datos.hermanos.lista.filter((h) => h.privilegio === "siervo" && h.activo !== false);
+  const sinSiervos = siervos.length && !siervos.some((h) => L.puedePuesto(h, "atalaya"));
+  if (!avisos.length && !nadie.length && !sinSiervos) return document.createDocumentFragment();   // sin nada que decir, no se enseña nada
   const caja = el(`<div class="revisa revisa-serv"><h3>${esc(t("Revisa los servicios"))} ${avisos.length ? `<span class="suave peq" style="font-weight:400">${esc(t("{n} avisos", { n: avisos.length }))}</span>` : ""}</h3></div>`);
+  if (sinSiervos) {
+    const f = el(`<div class="aviso-fila"><span class="chip ficha">${esc(PT("atalaya", true))}</span> <span>${esc(t("Solo leen ancianos. Los siervos ministeriales también pueden leer La Atalaya."))}</span>
+      <button class="btn peq acento">${esc(t("Que lean también los siervos"))}</button></div>`);
+    $("button", f).onclick = () => {
+      for (const h of siervos) L.ponerPuesto(h, "atalaya", true);
+      S.guardar("hermanos");
+      refrescar();
+      toast(t("Listo: {n} siervos pueden leer La Atalaya. Pulsa «Rellenar» para repartir de nuevo.", { n: siervos.length }));
+    };
+    caja.appendChild(f);
+  }
   if (nadie.length) {
     const f = el(`<div class="aviso-fila"><span class="chip ficha">${esc(t("Quién puede"))}</span> <span>${esc(t("Nadie puede hacer: {p}.", { p: nadie.map((x) => PT(x, true)).join(", ") }))}</span>
       <button class="btn peq">${esc(t("Marcar quién puede"))}</button></div>`);

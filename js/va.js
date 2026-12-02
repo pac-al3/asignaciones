@@ -1016,4 +1016,7 @@ export const VA = {
   "Elige al menos un mes.": "Tria almenys un mes.",
   "{n} meses": "{n} mesos",
   "Elegir los meses": "Triar els mesos",
+  "Solo leen ancianos. Los siervos ministeriales también pueden leer La Atalaya.": "Només lligen ancians. Els servents ministerials també poden llegir La Talaia.",
+  "Que lean también los siervos": "Que lligen també els servents",
+  "Listo: {n} siervos pueden leer La Atalaya. Pulsa «Rellenar» para repartir de nuevo.": "Fet: {n} servents poden llegir La Talaia. Prem «Omplir» per a repartir de nou.",
 };

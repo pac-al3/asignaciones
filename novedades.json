@@ -275,6 +275,16 @@
    "va": [
     "Noms: «Ana de Carretero» i «Ana Carretero» (o qualsevol «de» de casada) ja no es confonen en afegir un PDF o una taula: el «de» compta i són dues persones diferents."
    ]
+  },
+  "1.0.34": {
+   "es": [
+    "Lectura de La Atalaya: se reparte la primera, así entran también los siervos ministeriales y va en rueda (cada semana uno distinto). Quien la lee puede tener la oración esa semana.",
+    "Si en tus hermanos ningún siervo está marcado para leer La Atalaya, Servicios te avisa y lo marcas con un toque."
+   ],
+   "va": [
+    "Lectura de La Talaia: es reparteix la primera, així entren també els servents ministerials i va en roda (cada setmana un diferent). Qui la llig pot tindre l'oració eixa setmana.",
+    "Si en els teus germans cap servent està marcat per a llegir La Talaia, Serveis t'avisa i ho marques amb un toc."
+   ]
   }
  }
 }

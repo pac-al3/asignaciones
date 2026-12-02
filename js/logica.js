@@ -889,7 +889,8 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
       if (ors.some(Boolean)) sv.oracion = ors.map((x, i) => x || (sv.oracion || [])[i] || "");
     }
     const tareas = [];
-    for (const pu of PUESTOS_SEMANA) tareas.push(["semana", pu, sv, mier]);
+    // primero la lectura de La Atalaya (la pueden hacer menos: ancianos y siervos) y luego lo demás
+    for (const pu of ["atalaya", ...PUESTOS_SEMANA.filter((x) => x !== "atalaya")]) tareas.push(["semana", pu, sv, mier]);
     for (const cual of ["entre", "finde"]) {
       const r = reunionServicio(sv, cual);
       const fecha = cual === "entre" ? masDias(mier, diaE - 2) : diaFinde(mier, diaF);
@@ -937,7 +938,8 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
             const enMes = otros.filter((u) => u[0].slice(0, 7) === mes).length;
             const en4 = otros.filter((u) => Math.abs(diasEntre(fecha, u[0])) < 28).length;
             const en90 = otros.filter((u) => Math.abs(diasEntre(fecha, u[0])) < 90).length;
-            p -= 2.5e5 * enMes + 2e5 * en4 + 6e4 * en90;
+            // para La Atalaya cuenta sobre todo la rueda (que lea cada vez uno distinto), no los otros servicios
+            p -= (pu === "atalaya" ? 0.2 : 1) * (2.5e5 * enMes + 2e5 * en4 + 6e4 * en90);
             if (pu !== "atalaya" && otros.some((u) => Math.abs(diasEntre(fecha, u[0])) < 7 && u[3] !== mier)) p -= 3e5;   // semana seguida
             if (s && nombresSemana(s).some((x) => clave(x) === kk)) p -= 3e5;   // ya tiene parte esa semana
           } else {
