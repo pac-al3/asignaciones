@@ -139,11 +139,11 @@ export function paginaHojitas(cont, sub = "") {
     ${S.puedeDeshacer() ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
     <button class="btn" data-a="recordar">${ico("whatsapp")}<span>${esc(t("Recordatorios"))}</span></button>
     <button class="btn" data-a="hecho" title="${esc(t("El PDF del mes con los nombres puestos"))}">${ico("subir")}<span>${esc(t("Añadir programa"))}</span></button>
-    <button class="btn acento" data-a="todas" ${asigs.length ? "" : "disabled"}>${ico("pdf")}<span>${esc(t("Todas (PDF)"))}</span></button></div>`);
+    <button class="btn acento" data-a="todas" ${asigs.length ? "" : "disabled"}>${ico("imprimir")}<span>${esc(t("Imprimir o PDF"))}</span></button></div>`);
   const sel = $("select", barra);
   for (const [a, m] of S.meses()) sel.appendChild(el(`<option value="${a}-${m}" ${a === estado.a && m === estado.m ? "selected" : ""}>${esc(L.may(L.mesTxt(m, idiomaActual())))} ${a}</option>`));
   sel.onchange = () => { [estado.a, estado.m] = sel.value.split("-").map(Number); refrescar(); };
-  $("[data-a=todas]", barra).onclick = () => todasLasHojitas(p, asigs, idioma);
+  $("[data-a=todas]", barra).onclick = () => elegirParaImprimir(p, asigs, idioma);
   $("[data-a=hecho]", barra).onclick = anadirHecho;
   $("[data-a=recordar]", barra).onclick = () => abrirRecordatorios();
   if ($("[data-a=deshacer]", barra)) $("[data-a=deshacer]", barra).onclick = deshacerHojitas;
@@ -175,10 +175,8 @@ export function paginaHojitas(cont, sub = "") {
     const faltan = delaSemana.filter((a) => !hojitaHecha(a));
     const caja = el(`<div class="carta semana ${pasada ? "pasada" : ""}"><h3>${esc(L.textoDia(f, visita, { idioma: idiomaActual(), mayuscula: true, diaNormal: dia() }))}
       ${!pasada ? (faltan.length ? `<span class="chip-mini">${esc(t("faltan {n}", { n: faltan.length }))}</span>` : `<span class="chip-ok">${ico("check")}${esc(t("Mandadas"))}</span>`) : ""}
-      <span class="esp"></span><button class="btn peq" data-a="imp-semana" title="${esc(t("Imprimir las hojitas de esta semana"))}">${ico("imprimir")}<span>${esc(t("Imprimir la semana"))}</span></button>
-      <button class="btn peq" data-a="pdf-semana">${ico("pdf")}<span>${esc(t("PDF"))}</span></button></h3></div>`);
-    $("[data-a=pdf-semana]", caja).onclick = () => hojitasSemana(delaSemana, idioma, f);
-    $("[data-a=imp-semana]", caja).onclick = () => hojitasSemana(delaSemana, idioma, f, { imprimir: true });
+      <span class="esp"></span><button class="btn peq" data-a="imp-semana" title="${esc(t("Elige qué hojitas de esta semana imprimir"))}">${ico("imprimir")}<span>${esc(t("Imprimir"))}</span></button></h3></div>`);
+    $("[data-a=imp-semana]", caja).onclick = () => elegirParaImprimir(p, asigs, idioma, f);
     const fila = (a) => {
       const hecha = hojitaHecha(a);
       const r = el(`<div class="asig ${hecha ? "hecha" : ""}">
@@ -225,6 +223,62 @@ async function imprimirHojita(a, delaSemana, idioma) {
     bytes = await pdfDeHoja({ ...hoja, grupo: [a] }, idioma);
   } finally { fin(); }
   await imprimirPdf(bytes);
+}
+/** Elegir qué hojitas imprimir: sueltas, semanas enteras o todo el mes menos lo que quites. */
+function elegirParaImprimir(p, asigs, idioma, soloSemana = null) {
+  if (faltaPlantilla(idioma)) return;
+  const id = idiomaActual();
+  const clave = (a) => `${a.fecha}|${a.sala}|${a.parte}`;
+  const sel = new Set(asigs.filter((a) => !soloSemana || a.fecha === soloSemana).map(clave));
+  const fechas = [...new Set(asigs.map((a) => a.fecha))].sort();
+  const cuerpo = el(`<div class="elegir-imp"><div class="ei-barra"><span class="ei-cuenta"></span><span class="esp"></span>
+    <button class="btn peq enlace" data-a="todo">${esc(t("Todas"))}</button><button class="btn peq enlace" data-a="nada">${esc(t("Ninguna"))}</button></div>
+    <div class="ei-lista"></div></div>`);
+  const lista = $(".ei-lista", cuerpo);
+  let d;
+  const pintar = () => {
+    lista.innerHTML = "";
+    for (const f of fechas) {
+      const de = asigs.filter((a) => a.fecha === f);
+      const n = de.filter((a) => sel.has(clave(a))).length;
+      const sem = el(`<div class="ei-semana"><label class="ei-cab"><input type="checkbox" ${n === de.length ? "checked" : ""}>
+        <b>${esc(L.textoDia(f, de[0].visita, { idioma: id, mayuscula: true, diaNormal: dia() }))}</b><span class="suave peq">${n}/${de.length}</span></label></div>`);
+      const cs = $("input", sem);
+      cs.indeterminate = n > 0 && n < de.length;
+      cs.onchange = () => { for (const a of de) cs.checked ? sel.add(clave(a)) : sel.delete(clave(a)); pintar(); };
+      for (const a of de) {
+        const fila = el(`<label class="ei-fila"><input type="checkbox" ${sel.has(clave(a)) ? "checked" : ""}>
+          <span><b>${esc(a.estudiante)}</b>${a.ayudante ? ` <span class="suave">${esc(t("con"))} ${esc(a.ayudante)}</span>` : ""}
+          <span class="suave peq"> · ${a.parte}. ${esc(a.intervencion)}${a.sala === "A" ? ` · ${esc(t("Sala auxiliar"))}` : ""}</span></span></label>`);
+        $("input", fila).onchange = (e) => { e.target.checked ? sel.add(clave(a)) : sel.delete(clave(a)); pintar(); };
+        sem.appendChild(fila);
+      }
+      lista.appendChild(sem);
+    }
+    $(".ei-cuenta", cuerpo).textContent = t("{n} hojitas elegidas", { n: sel.size });
+  };
+  $("[data-a=todo]", cuerpo).onclick = () => { asigs.forEach((a) => sel.add(clave(a))); pintar(); };
+  $("[data-a=nada]", cuerpo).onclick = () => { sel.clear(); pintar(); };
+  pintar();
+  const hacer = async (imprimir) => {
+    const elegidas = asigs.filter((a) => sel.has(clave(a)));
+    if (!elegidas.length) { toast(t("Elige al menos una hojita.")); return; }
+    d.cerrar();
+    const fin = cargando(t("Preparando las hojitas…"));
+    let bytes;
+    try {
+      // juntas, de 4 en 4 por hoja, en el orden del mes
+      const hojas = [];
+      for (let i = 0; i < elegidas.length; i += 4) hojas.push({ grupo: elegidas.slice(i, i + 4) });
+      bytes = await unir(await Promise.all(hojas.map((h) => pdfDeHoja(h, idioma))));
+    } finally { fin(); }
+    if (imprimir) await imprimirPdf(bytes);
+    else verPdf(bytes, `Hojitas ${L.may(L.mesTxt(p.mes, idioma))} ${p.anio}.pdf`, t("Hojitas elegidas"));
+  };
+  d = dialogo({ titulo: t("¿Qué hojitas imprimes?"), cuerpo, pie: [
+    { texto: t("PDF"), icono: "pdf", accion: () => hacer(false) },
+    { texto: t("Imprimir"), icono: "imprimir", clase: "acento", accion: () => hacer(true) },
+  ] });
 }
 async function hojitasSemana(delaSemana, idioma, fecha, { imprimir = false } = {}) {
   if (faltaPlantilla(idioma)) return;

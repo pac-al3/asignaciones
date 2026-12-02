@@ -1000,4 +1000,12 @@ export const VA = {
   "Imprimir las hojitas de esta semana": "Imprimir les fulletes d'esta setmana",
   "Imprimir la semana": "Imprimir la setmana",
   "Imprimir su hojita": "Imprimir la seua fulleta",
+  "Imprimir o PDF": "Imprimir o PDF",
+  "Elige qué hojitas de esta semana imprimir": "Tria quines fulletes d'esta setmana imprimir",
+  "Todas": "Totes",
+  "Ninguna": "Cap",
+  "{n} hojitas elegidas": "{n} fulletes triades",
+  "Elige al menos una hojita.": "Tria almenys una fulleta.",
+  "Hojitas elegidas": "Fulletes triades",
+  "¿Qué hojitas imprimes?": "Quines fulletes imprimixes?",
 };

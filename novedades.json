@@ -251,6 +251,14 @@
    "va": [
     "Fulletes: imprimix només la fulleta d'una persona (botó de la impressora en la seua fila o «Imprimir» en obrir la seua fulleta) o totes les d'una setmana («Imprimir la setmana»)."
    ]
+  },
+  "1.0.31": {
+   "es": [
+    "Hojitas: «Imprimir o PDF» te deja elegir cuáles: sueltas, semanas enteras o todo el mes menos lo que quites. Se imprimen juntas, de 4 en 4 por hoja."
+   ],
+   "va": [
+    "Fulletes: «Imprimir o PDF» et deixa triar quines: soltes, setmanes senceres o tot el mes menys el que lleves. S'imprimixen juntes, de 4 en 4 per full."
+   ]
   }
  }
 }

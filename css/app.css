@@ -899,3 +899,14 @@ html[data-tema="oscuro"] .pantalla-inicio .pi-ico { background: transparent; }
 .perfil-op > svg { width: 18px; height: 18px; flex: none; color: var(--tenue); }
 .perfil-op { width: 100%; }
 .temas-tuto { display: flex; flex-direction: column; gap: 8px; }
+/* ---- elegir qué hojitas imprimir */
+.ei-barra { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ei-cuenta { font-weight: 600; }
+.ei-lista { max-height: 58vh; overflow: auto; border: 1px solid var(--linea); border-radius: 10px; }
+.ei-semana { border-top: 1px solid var(--linea); }
+.ei-semana:first-child { border-top: 0; }
+.ei-cab { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--hover); cursor: pointer; position: sticky; top: 0; z-index: 1; }
+.ei-cab b { flex: 1; }
+.ei-fila { display: flex; align-items: flex-start; gap: 10px; padding: 8px 12px 8px 34px; cursor: pointer; }
+.ei-fila:hover { background: var(--hover); }
+.elegir-imp input[type=checkbox] { width: 18px; height: 18px; flex: none; margin-top: 2px; accent-color: var(--acento); }
