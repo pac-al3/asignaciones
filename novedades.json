@@ -243,6 +243,14 @@
     "«Desfer» només ix quan has fet algun canvi.",
     "El programa de Windows es descarrega ara com a «Atril.exe» (versió 4.12.1, amb la icona nítida en la barra de tasques i un instal·lador nítid)."
    ]
+  },
+  "1.0.30": {
+   "es": [
+    "Hojitas: imprime solo la hojita de una persona (botón de la impresora en su fila o «Imprimir» al abrir su hojita) o todas las de una semana («Imprimir la semana»)."
+   ],
+   "va": [
+    "Fulletes: imprimix només la fulleta d'una persona (botó de la impressora en la seua fila o «Imprimir» en obrir la seua fulleta) o totes les d'una setmana («Imprimir la setmana»)."
+   ]
   }
  }
 }

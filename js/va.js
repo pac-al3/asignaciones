@@ -997,4 +997,7 @@ export const VA = {
   "Buscar a otro hermano o hermana para una parte.": "Buscar un altre germà o germana per a una part.",
   "Asambleas, visita del superintendente y Conmemoración.": "Assemblees, visita del superintendent i Commemoració.",
   "Aquí preparas la reunión de entre semana sin papeles: el programa, quién hace cada parte, las hojitas, los recordatorios y los servicios. Te lo enseño con un ejemplo, sin tocar tus datos.": "Ací prepares la reunió d'entre setmana sense papers: el programa, qui fa cada part, les fulletes, els recordatoris i els serveis. T'ho mostre amb un exemple, sense tocar les teues dades.",
+  "Imprimir las hojitas de esta semana": "Imprimir les fulletes d'esta setmana",
+  "Imprimir la semana": "Imprimir la setmana",
+  "Imprimir su hojita": "Imprimir la seua fulleta",
 };

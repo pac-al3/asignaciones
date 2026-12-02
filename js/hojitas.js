@@ -175,19 +175,23 @@ export function paginaHojitas(cont, sub = "") {
     const faltan = delaSemana.filter((a) => !hojitaHecha(a));
     const caja = el(`<div class="carta semana ${pasada ? "pasada" : ""}"><h3>${esc(L.textoDia(f, visita, { idioma: idiomaActual(), mayuscula: true, diaNormal: dia() }))}
       ${!pasada ? (faltan.length ? `<span class="chip-mini">${esc(t("faltan {n}", { n: faltan.length }))}</span>` : `<span class="chip-ok">${ico("check")}${esc(t("Mandadas"))}</span>`) : ""}
-      <span class="esp"></span><button class="btn peq">${ico("pdf")}<span>${esc(t("PDF de la semana"))}</span></button></h3></div>`);
-    $("h3 button", caja).onclick = () => hojitasSemana(delaSemana, idioma, f);
+      <span class="esp"></span><button class="btn peq" data-a="imp-semana" title="${esc(t("Imprimir las hojitas de esta semana"))}">${ico("imprimir")}<span>${esc(t("Imprimir la semana"))}</span></button>
+      <button class="btn peq" data-a="pdf-semana">${ico("pdf")}<span>${esc(t("PDF"))}</span></button></h3></div>`);
+    $("[data-a=pdf-semana]", caja).onclick = () => hojitasSemana(delaSemana, idioma, f);
+    $("[data-a=imp-semana]", caja).onclick = () => hojitasSemana(delaSemana, idioma, f, { imprimir: true });
     const fila = (a) => {
       const hecha = hojitaHecha(a);
       const r = el(`<div class="asig ${hecha ? "hecha" : ""}">
         <button class="check-hoj" title="${esc(hecha ? t("Mandada. Toca para quitar la marca") : t("Marcar como mandada"))}">${ico("check")}</button>
         <div class="esp"><div><b>${esc(a.estudiante)}</b>${a.ayudante ? ` <span class="suave">${esc(t("con"))} ${esc(a.ayudante)}</span>` : ""}</div>
           <div class="sala">${a.parte}. ${esc(a.intervencion)} · ${esc(a.sala === "P" ? t("Sala principal") : t("Sala auxiliar"))}</div></div>
-        <div class="acciones"><button class="btn peq icono" data-a="cambiar" title="${esc(t("Si no puede, pon a otro hermano o hermana"))}">${ico("persona")}</button>
+        <div class="acciones"><button class="btn peq icono" data-a="imprimir" title="${esc(t("Imprimir su hojita"))}">${ico("imprimir")}</button>
+          <button class="btn peq icono" data-a="cambiar" title="${esc(t("Si no puede, pon a otro hermano o hermana"))}">${ico("persona")}</button>
           <button class="btn peq ${hecha ? "" : "acento"}" data-a="hojita">${ico("hojitas")}<span>${esc(t("Hojita"))}</span></button></div></div>`);
       $(".check-hoj", r).onclick = () => { marcarHojita(a, !hecha); refrescar(); };
       $("[data-a=hojita]", r).onclick = () => mandarHojita(a, delaSemana, idioma);
       $("[data-a=cambiar]", r).onclick = () => cambiarPersona(p, a);
+      $("[data-a=imprimir]", r).onclick = () => imprimirHojita(a, delaSemana, idioma);
       return r;
     };
     for (const a of faltan) caja.appendChild(fila(a));
@@ -211,12 +215,24 @@ async function pdfDeHoja(hoja, idioma) {
 function faltaPlantilla() {
   return false;
 }
-async function hojitasSemana(delaSemana, idioma, fecha) {
+/** Imprime solo la hojita de esa persona. */
+async function imprimirHojita(a, delaSemana, idioma) {
+  if (faltaPlantilla(idioma)) return;
+  const fin = cargando(t("Preparando su hojita…"));
+  let bytes;
+  try {
+    const hoja = PDF.agruparEnHojas(delaSemana).find((h) => h.grupo.includes(a));
+    bytes = await pdfDeHoja({ ...hoja, grupo: [a] }, idioma);
+  } finally { fin(); }
+  await imprimirPdf(bytes);
+}
+async function hojitasSemana(delaSemana, idioma, fecha, { imprimir = false } = {}) {
   if (faltaPlantilla(idioma)) return;
   const fin = cargando(t("Preparando las hojitas…"));
   try {
     const hojas = PDF.agruparEnHojas(delaSemana);
     const bytes = await unir(await Promise.all(hojas.map((h) => pdfDeHoja(h, idioma))));
+    if (imprimir) { fin(); await imprimirPdf(bytes); return; }
     const d = L.partes(fecha);
     verPdf(bytes, `Hojitas ${d.d}-${d.m}-${d.a}.pdf`, t("Hojitas de esta semana"));
   } finally { fin(); }
@@ -340,6 +356,7 @@ async function mandarHojita(a, delaSemana, idioma) {
     // al abrir el chat, se copia la hojita para pegarla directamente
     wa.addEventListener("click", () => { copiarImagenYTexto(blob, ta.value, dataUrl); marcar(); });
     dialogo({ titulo: a.estudiante, cuerpo: vista, alCerrar: () => { if (cambiado) refrescar(); }, pie: [
+      { texto: t("Imprimir"), icono: "imprimir", accion: () => imprimirPdf(bytes) },
       { texto: t("Compartir"), icono: "compartir", accion: () => { compartir(blob, nombre, "image/png", ta.value); marcar(); } },
       { texto: marcada ? t("Ya mandada") : t("Marcar como mandada"), icono: "check", clase: "acento", accion: (d) => { marcar(); d.cerrar(); toast(t("Hojita marcada como mandada.")); } },
     ] });
