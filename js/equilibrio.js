@@ -42,7 +42,7 @@ export function paginaEquilibrio(cont) {
 
   // --- por grupos
   const g = grupos();
-  const tabla = el(`<div class="tarjeta equi"><h2>${esc(t("Por grupos"))}</h2>
+  const tabla = el(`<div class="tarjeta equi equi-grupos"><h2>${esc(t("Por grupos"))}</h2>
     <table class="equi-tabla"><thead><tr><th></th>${GRUPOS.map(([, n]) => `<th>${esc(t(n))}</th>`).join("")}</tr></thead><tbody></tbody></table></div>`);
   const tb = $("tbody", tabla);
   for (const a of areas) {
@@ -64,7 +64,7 @@ export function paginaEquilibrio(cont) {
   cont.appendChild(tabla);
 
   // --- cómo va (para comprobarlo con números)
-  const comoVa = el(`<div class="tarjeta equi"><h2>${esc(t("Cómo va"))}</h2><div class="cuerpo-cv"></div></div>`);
+  const comoVa = el(`<div class="tarjeta equi equi-comova"><h2>${esc(t("Cómo va"))}</h2><div class="cuerpo-cv"></div></div>`);
   cont.appendChild(comoVa);
   function pintaComoVa() {
     const c = $(".cuerpo-cv", comoVa);
@@ -87,7 +87,7 @@ export function paginaEquilibrio(cont) {
   pintaComoVa();
 
   // --- por persona
-  const pers = el(`<div class="tarjeta equi"><h2>${esc(t("Por persona"))}</h2>
+  const pers = el(`<div class="tarjeta equi equi-pers"><h2>${esc(t("Por persona"))}</h2>
     <p class="suave peq" style="margin:0 0 10px">${esc(t("Para alguien en concreto: «En todo» vale para todo lo que hace; con «Por puesto» lo ajustas solo en una cosa."))}</p>
     <div class="barra" style="margin:0 0 8px"><input type="search" placeholder="${esc(t("Buscar"))}" style="max-width:240px">
     <label class="check peq"><input type="checkbox" data-a="aj"> ${esc(t("Solo los ajustados"))}</label></div>

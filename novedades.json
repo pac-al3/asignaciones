@@ -315,6 +315,14 @@
     "Nou apartat «Equilibri» (al costat de Germans): decideixes quant ix cadascú —per grups (ancians, servents, la resta) o per persona— en cada servei i en les parts de la reunió. De sèrie, en La Talaia lligen més els servents que els ancians.",
     "En «Equilibri» veus també quantes vegades ha eixit de mitjana cada grup, per a comprovar que està equilibrat."
    ]
+  },
+  "1.0.38": {
+   "es": [
+    "Tutorial al día: explica todo lo nuevo (Equilibrio, la rueda de servicios, elegir meses, imprimir solo algunas hojitas, la comprobación del PDF y los recordatorios con ✓). En «¿Qué quieres saber?» hay un tema nuevo: Equilibrio."
+   ],
+   "va": [
+    "Tutorial al dia: explica tot el que és nou (Equilibri, la roda de serveis, triar mesos, imprimir només algunes fulles, la comprovació del PDF i els recordatoris amb ✓). En «Què vols saber?» hi ha un tema nou: Equilibri."
+   ]
   }
  }
 }
