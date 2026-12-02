@@ -63,9 +63,9 @@ export function ico(n, extra = "") {
 
 // ---------------------------------------------------------------- diálogos
 const pila = [];
-export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alCerrar = null } = {}) {
+export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alCerrar = null, clase = "" } = {}) {
   const velo = el(`<div class="velo" role="dialog" aria-modal="true">
-    <div class="dialogo ${ancho ? "ancho" : ""}">
+    <div class="dialogo ${ancho ? "ancho" : ""} ${clase}">
       <div class="cab"><h2>${esc(titulo)}</h2><button class="cerrar" aria-label="${esc(t("Cerrar"))}">×</button></div>
       <div class="cuerpo"></div>
       <div class="pie"></div>

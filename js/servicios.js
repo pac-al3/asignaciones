@@ -931,6 +931,39 @@ function textoMes() {
   return lineas.join("\n");
 }
 /** Un solo botón: vista previa del PDF con Imprimir, Descargar, Compartir y el texto para WhatsApp. */
+/** Lo que hay que mirar antes de imprimir los servicios: huecos, nombres que no están, choques y repeticiones. */
+function comprobarServicios() {
+  const id = idiomaActual();
+  const res = [];
+  const n = L.cuantos(cfg());
+  const semanaTxt = (mier) => L.rangoSemana(mier, id);
+  for (const [a, m] of mesesVisibles()) for (const mier of L.miercolesServicios(a, m)) {
+    if (Sem.asamblea(mier)) continue;
+    const sv = S.datos.servicios[mier] || {};
+    const falta = [];
+    for (const pu of L.PUESTOS_SEMANA) {
+      if (pu === "atalaya" && sv.sin_atalaya) continue;
+      const ns = nombres(mier, "semana", pu);
+      for (let i = 0; i < (n[pu] ?? 1); i++) {
+        const x = (ns[i] || "").trim();
+        if (!x) falta.push(PT(L.capacidad(pu, i), true));
+        else if (!/circuit/i.test(x) && !L.buscarHermano(S.datos.hermanos, x)) res.push({ f: mier, nivel: "aviso", semana: semanaTxt(mier), quien: x, texto: t("no está en Hermanos: ¿está bien escrito?") });
+      }
+    }
+    for (const cual of ["entre", "finde"]) {
+      if (Sem.sinReunion(mier, cual)) continue;
+      const ns = nombres(mier, cual, "oracion");
+      [0, 1].forEach((i) => { if (!(ns[i] || "").trim()) falta.push(`${PT("oracion", true)} ${i === 0 ? t("inicio") : t("conclusión")} (${textoFecha(mier, cual, m)})`); });
+    }
+    if (falta.length) res.push({ f: mier, nivel: "error", semana: semanaTxt(mier), quien: t("Sin nadie"), texto: falta.join(", ") });
+  }
+  for (const a of revisar().avisos) {
+    res.push({ f: a.mier, nivel: ["choque", "doble"].includes(a.tipo) ? "error" : "aviso", semana: semanaTxt(a.mier), quien: a.nombre,
+      texto: `${a.texto} · ${PT(L.capacidad(a.pu, a.i), true)}` });
+  }
+  const orden = (x) => (x.nivel === "error" ? 0 : 1);
+  return res.sort((x, y) => (x.f < y.f ? -1 : x.f > y.f ? 1 : orden(x) - orden(y)));
+}
 async function verServicios() {
   const bytes = await pdfServicios();
   const textoWa = {
@@ -941,7 +974,7 @@ async function verServicios() {
       catch { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank"); }
     },
   };
-  verPdf(bytes, `${t("Servicios")} ${nombreMeses()}.pdf`, `${t("Servicios")} · ${nombreMeses()}`, [textoWa]);
+  verPdf(bytes, `${t("Servicios")} ${nombreMeses()}.pdf`, `${t("Servicios")} · ${nombreMeses()}`, [textoWa], comprobarServicios());
 }
 const hex = (lib, h) => lib.rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 /** El PDF: cada mes en una hoja apaisada, como la tabla de la pantalla, con los nombres completos. */

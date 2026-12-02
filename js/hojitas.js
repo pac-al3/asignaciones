@@ -6,6 +6,7 @@ import { t, idiomaActual } from "./i18n.js";
 import { pantallaInicio } from "./ui.js";
 import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esMovil, menuOpciones } from "./ui.js";
 import { elegirPersona } from "./reunion.js";
+import { conComprobacion } from "./comprobar.js";
 import { refrescar } from "./app.js";
 import { importarHecho } from "./hecho.js";
 import { abrirRecordatorios } from "./recordatorios.js";
@@ -301,15 +302,16 @@ async function todasLasHojitas(p, asigs, idioma) {
   } finally { fin(); }
 }
 /** Vista previa de las hojitas con Imprimir, Descargar y Compartir. */
-export function verPdf(bytes, nombre, titulo, extra = []) {
+export function verPdf(bytes, nombre, titulo, extra = [], comprobacion = null) {
   const cuerpo = el(`<div class="vista-pdf"><p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p></div>`);
+  const fuera = comprobacion ? conComprobacion(cuerpo, comprobacion) : cuerpo;
   const movil = esMovil();
   const pie = [
     ...extra,
     { texto: movil ? t("Compartir") : t("Descargar"), icono: movil ? "compartir" : "descargar", accion: () => (movil ? compartir(bytes, nombre) : descargar(bytes, nombre)) },
     { texto: t("Imprimir"), icono: "imprimir", clase: "acento", accion: () => imprimirPdf(bytes) },
   ];
-  dialogo({ titulo, cuerpo, ancho: true, pie });
+  dialogo({ titulo, cuerpo: fuera, ancho: true, pie, clase: comprobacion ? "dialogo-ancho-pdf" : "" });
   setTimeout(async () => {
     try {
       const lienzos = await PDF.renderizar(bytes, Math.min(1400, cuerpo.clientWidth * (window.devicePixelRatio || 1)));

@@ -285,6 +285,14 @@
     "Lectura de La Talaia: es reparteix la primera, així entren també els servents ministerials i va en roda (cada setmana un diferent). Qui la llig pot tindre l'oració eixa setmana.",
     "Si en els teus germans cap servent està marcat per a llegir La Talaia, Serveis t'avisa i ho marques amb un toc."
    ]
+  },
+  "1.0.35": {
+   "es": [
+    "Al abrir el PDF de la reunión o de los servicios, a la izquierda sale una comprobación y a la derecha el PDF: partes o servicios sin nadie, nombres que no están en Hermanos, quien tiene dos cosas, choques con servicios o con la reunión y repeticiones. Si todo está bien, «Todo bien»."
+   ],
+   "va": [
+    "En obrir el PDF de la reunió o dels serveis, a l'esquerra ix una comprovació i a la dreta el PDF: parts o serveis sense ningú, noms que no estan en Germans, qui té dues coses, xocs amb serveis o amb la reunió i repeticions. Si tot està bé, «Tot bé»."
+   ]
   }
  }
 }

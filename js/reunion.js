@@ -4,6 +4,7 @@ import * as S from "./store.js";
 import * as PDF from "./pdfs.js";
 import { t, idiomaActual } from "./i18n.js";
 import { pantallaInicio } from "./ui.js";
+import { conComprobacion, comprobarPrograma } from "./comprobar.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, elegirArchivo, leerBytes, descargar,
   compartir, cargando, esMovil, b64, imprimirPdf } from "./ui.js";
 import { refrescar } from "./app.js";
@@ -667,6 +668,10 @@ function menuPdf(p) {
       <div class="segmento"><button data-h="1">${esc(t("1 semana"))}</button><button data-h="2">${esc(t("2 semanas"))}</button></div></div>
     <div class="vista-pdf"><p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p></div></div>`);
   const vista = $(".vista-pdf", cuerpo);
+  // a la izquierda, lo comprobado; a la derecha, el PDF
+  const zonaPdf = el(`<div></div>`);
+  while (cuerpo.firstChild) zonaPdf.appendChild(cuerpo.firstChild);
+  cuerpo.appendChild(conComprobacion(zonaPdf, comprobarPrograma(p)));
   const pintar = async () => {
     $$("[data-h]", cuerpo).forEach((b) => b.classList.toggle("activa", Number(b.dataset.h) === porHoja));
     vista.innerHTML = `<p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p>`;
@@ -682,7 +687,7 @@ function menuPdf(p) {
     }
   };
   $$("[data-h]", cuerpo).forEach((b) => b.onclick = () => { porHoja = Number(b.dataset.h); S.datos.cfg.por_hoja = porHoja; S.guardar("cfg"); pintar(); });
-  dialogo({ titulo: t("PDF del programa"), cuerpo, ancho: true, pie: [
+  dialogo({ titulo: t("PDF del programa"), cuerpo, ancho: true, clase: "dialogo-ancho-pdf", pie: [
     { texto: t("Imprimir"), icono: "imprimir", clase: "solo-escritorio", accion: () => bytes && imprimirPdf(bytes) },
     { texto: t("Descargar"), icono: "descargar", accion: () => bytes && descargar(bytes, nombrePdf(p)) },
     { texto: t("Compartir"), icono: "compartir", clase: "acento", accion: () => bytes && compartir(bytes, nombrePdf(p)) },

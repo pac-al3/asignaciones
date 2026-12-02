@@ -924,3 +924,26 @@ html[data-tema="oscuro"] .pantalla-inicio .pi-ico { background: transparent; }
 .ms-mes i { position: absolute; top: 6px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: #2c8a52; }
 .ms-mes.activa i { background: #fff; }
 @media (max-width: 500px) { .ms-rejilla { grid-template-columns: repeat(3, 1fr); } }
+/* ---- PDF con comprobación al lado */
+.dialogo.dialogo-ancho-pdf { width: min(1180px, 96vw); max-width: none; }
+.pdf-comprobar { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; align-items: start; }
+.comprobacion { position: sticky; top: 0; border: 1px solid var(--linea); border-radius: 12px; overflow: hidden; background: var(--carta); max-height: 70vh; display: flex; flex-direction: column; }
+.cp-cab { display: flex; gap: 10px; align-items: center; padding: 12px 14px; }
+.cp-cab svg { width: 24px; height: 24px; flex: none; }
+.cp-cab div { display: flex; flex-direction: column; }
+.cp-cab.bien { background: #e3f4ea; color: #1d5a35; }
+.cp-cab.regular { background: #fdf3dc; color: #7a5410; }
+.cp-cab.mal { background: #fdeceb; color: #8b2824; }
+.cp-lista { overflow: auto; padding: 4px 14px; }
+.cp-semana { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); margin: 12px 0 4px; }
+.cp-item { display: flex; gap: 8px; padding: 5px 0; font-size: 14px; line-height: 1.35; }
+.cp-punto { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; background: #d99a1e; }
+.cp-item.error .cp-punto { background: #c0392b; }
+.cp-nota { margin: 8px 14px 12px; }
+html[data-tema="oscuro"] .cp-cab.bien { background: #1f3a2a; color: #8fdcae; }
+html[data-tema="oscuro"] .cp-cab.regular { background: #3a3220; color: #f0cf88; }
+html[data-tema="oscuro"] .cp-cab.mal { background: #3d2222; color: #f2a9a3; }
+@media (max-width: 860px) {
+  .pdf-comprobar { grid-template-columns: 1fr; }
+  .comprobacion { position: static; max-height: 40vh; }
+}
