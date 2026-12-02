@@ -151,6 +151,7 @@ export function casarNombre(txt, hs) {
   if (iniciales.length && resto.length) {
     const ape = k(resto.join(" "));
     const cands = hs.lista.filter((h) => {
+      if (L.deCasada(limpio) !== L.deCasada(h.nombre)) return false;
       const ps = h.nombre.split(" ");
       if (k(ps[0])[0] !== k(iniciales[0])[0]) return false;
       const apellidos = k(ps.slice(1).join(" "));

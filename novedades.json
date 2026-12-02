@@ -267,6 +267,14 @@
    "va": [
     "Serveis: tries els mesos amb llibertat (un, dos o els que vulgues) amb el botó dels mesos de dalt. Es veuen, s'omplin i s'imprimixen junts (dos per full en el PDF)."
    ]
+  },
+  "1.0.33": {
+   "es": [
+    "Nombres: «Ana de Carretero» y «Ana Carretero» (o cualquier «de» de casada) ya no se confunden al añadir un PDF o una tabla: el «de» cuenta y son dos personas distintas."
+   ],
+   "va": [
+    "Noms: «Ana de Carretero» i «Ana Carretero» (o qualsevol «de» de casada) ja no es confonen en afegir un PDF o una taula: el «de» compta i són dues persones diferents."
+   ]
   }
  }
 }

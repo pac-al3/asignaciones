@@ -303,7 +303,12 @@ export function ratio(a, b) {           // como difflib.SequenceMatcher.ratio
   };
   return (2 * bloques(0, a.length, 0, b.length)) / (a.length + b.length);
 }
+/** «Ana de Carretero» (la esposa) no es «Ana Carretero» (otra persona): el «de» del apellido de casada cuenta. */
+export function deCasada(n) {
+  return /\s(de|del)\s+\S/i.test(` ${sinAcentos(n || "").replace(/\./g, ". ").trim().split(/\s+/).slice(1).join(" ")}`);
+}
 export function mismoNombre(a, b) {
+  if (deCasada(a) !== deCasada(b)) return false;
   const tok = (x) => sinAcentos(x).toLowerCase().split(/[\s.]+/).filter((t) => t && t !== "de");
   const ta = tok(a), tb = tok(b);
   if (!ta.length || !tb.length || ta.at(-1) !== tb.at(-1)) return false;
@@ -326,6 +331,7 @@ export function corregir(hs, bruto) {
   if (!bruto || !bruto.trim()) return ["", ""];
   const nombre = capitalizar(bruto), k = clave(nombre);
   for (const [mal, bien] of Object.entries(hs.correcciones || {})) {
+    if (deCasada(mal) !== deCasada(bien)) continue;      // una corrección vieja que mezclaba a dos personas
     if (clave(mal) === k) return [bien, bien === nombre ? "" : "corregido"];
   }
   for (const h of hs.lista) if (clave(h.nombre) === k) return [h.nombre, h.nombre === nombre ? "" : "corregido"];
@@ -333,6 +339,7 @@ export function corregir(hs, bruto) {
   const pila = clave(nombre.split(" ")[0]);
   let mejor = null;
   for (const h of hs.lista) {
+    if (deCasada(nombre) !== deCasada(h.nombre)) continue;
     const total = ratio(k, clave(h.nombre)), p = ratio(pila, clave(h.nombre.split(" ")[0]));
     if (total >= 0.86 && p >= 0.75 && (!mejor || total > mejor[0])) mejor = [total, h.nombre];
   }
