@@ -201,7 +201,7 @@ export async function arrancar() {
     cifra = await claveDe(conf.codigo);
     await sesion();
     await traer(true);
-    escuchar();
+    await escuchar();
     await subir();
   } catch (e) {
     ponerEstado("sin-conexion", textoError(e));
@@ -213,7 +213,7 @@ export async function arrancar() {
 }
 async function sondeo() {
   if (!conf) return;
-  try { await sesion(); await traer(); if (!canal) escuchar(); await subir(); }
+  try { await sesion(); await traer(); if (!canal) await escuchar(); await subir(); }
   catch (e) { ponerEstado("sin-conexion", textoError(e)); }
 }
 
@@ -309,9 +309,16 @@ async function subir() {
   }
 }
 
-function escuchar() {
+async function escuchar() {
   if (!sb || !conf) return;
   if (canal) sb.removeChannel(canal);
+  // el canal en directo tiene que ir con la sesión (si no, las reglas no dejan ver nada)
+  const { data } = await sb.auth.getSession();
+  if (data.session) await sb.realtime.setAuth(data.session.access_token);
+  if (!escuchar.oyendo) {
+    escuchar.oyendo = true;
+    sb.auth.onAuthStateChange((_e, ses) => { if (ses) sb.realtime.setAuth(ses.access_token); });
+  }
   canal = sb.channel("cong-" + conf.cong)
     .on("postgres_changes", { event: "*", schema: "public", table: "docs", filter: "cong=eq." + conf.cong }, (p) => {
       const n = p.new || {};
@@ -322,7 +329,10 @@ function escuchar() {
     .on("postgres_changes", { event: "*", schema: "public", table: "miembros", filter: "cong=eq." + conf.cong }, () => {
       cargarMiembros().then(() => avisar()).catch(() => {});
     })
-    .subscribe();
+    .subscribe((st) => {
+      // si se corta, volver a intentarlo dentro de un rato (mientras, se sigue mirando cada minuto)
+      if (st === "CHANNEL_ERROR" || st === "TIMED_OUT") { clearTimeout(escuchar.r); escuchar.r = setTimeout(() => escuchar().catch(() => {}), 15000); }
+    });
 }
 
 async function cargarMiembros() {
@@ -356,7 +366,7 @@ export async function crear({ congregacion, yo }) {
   base = {}; guardarBase();
   await subir();
   await traer(true);
-  escuchar();
+  await escuchar();
   return codigo;
 }
 /** Se une con un código. modo: "suyos" (usar los de la congregación, se guarda copia de los míos) o "juntar". */
@@ -381,7 +391,7 @@ export async function unirse({ codigo, yo, modo = "suyos" }) {
   preferir = modo === "suyos" ? "remoto" : null;
   try { await traer(true); } finally { preferir = null; }
   for (const k of ["hermanos", "programas", "servicios", "historial", "cfg"]) S.guardarRemoto(k);
-  escuchar();
+  await escuchar();
   await subir();
   if (nombre && !S.datos.cfg.congregacion) { S.datos.cfg.congregacion = nombre; S.guardar("cfg"); }
   return nombre;
