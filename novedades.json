@@ -331,6 +331,16 @@
    "va": [
     "Equilibri: en «Per persona» pots filtrar per germans, germanes, ancians, servents, publicadors batejats, no batejats i estudiants de la Bíblia."
    ]
+  },
+  "1.0.40": {
+   "es": [
+    "Nuevo: «En línea» (en Más). Quien prepara la reunión, quien hace las hojitas y quien hace los servicios trabajan con los mismos datos: lo que cambia uno, les llega solo a los demás. Cada congregación tiene su espacio, con los datos cifrados.",
+    "En el tutorial hay un tema nuevo: En línea."
+   ],
+   "va": [
+    "Nou: «En línia» (en Més). Qui prepara la reunió, qui fa les fulles i qui fa els serveis treballen amb les mateixes dades: el que canvia un, els arriba sol als altres. Cada congregació té el seu espai, amb les dades xifrades.",
+    "En el tutorial hi ha un tema nou: En línia."
+   ]
   }
  }
 }

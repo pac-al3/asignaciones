@@ -1,0 +1,429 @@
+// En línea: los datos de la congregación compartidos entre varios (Supabase), CIFRADOS en el dispositivo.
+// El servidor solo guarda texto ilegible; la clave sale del código de invitación, que nunca se sube.
+//
+// Los datos se parten en «documentos» (hermanos, cada programa, los servicios de cada mes…). Cada uno lleva versión:
+// si dos cambian a la vez, se juntan los cambios de los dos (fusión a tres bandas con la última versión común).
+import * as S from "./store.js";
+import * as L from "./logica.js";
+import { NUBE_URL, NUBE_CLAVE } from "./config.js";
+
+const K_CONF = "asig.nube";          // {cong, codigo, yo, nombre}
+const K_BASE = "asig.nube.base";     // {clave: {v, j}}  (j = JSON de la última versión común)
+// lo que es de cada dispositivo y no se comparte
+const CFG_PROPIA = new Set(["perfil", "idioma", "tema", "tutorial_visto", "ultima_copia", "serv_ver", "sin_aviso", "dia_aviso",
+  "rec_oculto", "por_hoja", "nube"]);
+
+let sb = null, canal = null, conf = leerConf(), base = leerBase();
+let cifra = null;                    // CryptoKey
+let estado = conf ? "conectando" : "apagado", ultimaVez = 0, error = "";
+let miembros = [];
+let subiendo = null, otraVez = false, tSubir = null, tSondeo = null;
+const oyentes = new Set();
+
+// ---------------------------------------------------------------- estado (para la pantalla)
+export const activo = () => !!conf;
+export const info = () => ({ estado, ultimaVez, error, conf, miembros, yoId: sesionId });
+export function alCambiar(fn) { oyentes.add(fn); return () => oyentes.delete(fn); }
+function avisar(extra = {}) { for (const fn of oyentes) try { fn({ estado, ...extra }); } catch {} }
+function ponerEstado(e, err = "") { estado = e; error = err; avisar(); }
+
+function leerConf() { try { return JSON.parse(localStorage.getItem(K_CONF)) || null; } catch { return null; } }
+function leerBase() { try { return JSON.parse(localStorage.getItem(K_BASE)) || {}; } catch { return {}; } }
+const guardarConf = () => (conf ? localStorage.setItem(K_CONF, JSON.stringify(conf)) : localStorage.removeItem(K_CONF));
+let tBase = null;
+const guardarBase = () => { clearTimeout(tBase); tBase = setTimeout(() => { try { localStorage.setItem(K_BASE, JSON.stringify(base)); } catch (e) { S.registrarError(e, "nube base"); } }, 300); };
+
+// ---------------------------------------------------------------- código de invitación y cifrado
+const ALFA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // sin letras que se confunden (I, L, O, 0, 1)
+export function nuevoCodigo() {
+  const r = crypto.getRandomValues(new Uint8Array(20));
+  const c = [...r].map((x) => ALFA[x % ALFA.length]).join("");
+  return c.match(/.{4}/g).join("-");
+}
+export const limpiarCodigo = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+export const codigoValido = (c) => limpiarCodigo(c).length === 20;
+const enc = new TextEncoder(), dec = new TextDecoder();
+async function huella(codigo) {
+  const h = await crypto.subtle.digest("SHA-256", enc.encode("atril-id:" + limpiarCodigo(codigo)));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function claveDe(codigo) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(limpiarCodigo(codigo)), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: enc.encode("atril-clave-v1"), iterations: 150000, hash: "SHA-256" },
+    k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+const deB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function comprimir(u8, como) {
+  const s = new Blob([u8]).stream().pipeThrough(como === "c" ? new CompressionStream("gzip") : new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function cifrar(valor, key = cifra) {
+  let datos = enc.encode(JSON.stringify(valor ?? null));
+  const z = typeof CompressionStream !== "undefined";
+  if (z) datos = await comprimir(datos, "c");
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, datos));
+  const todo = new Uint8Array(12 + ct.length); todo.set(iv); todo.set(ct, 12);
+  return (z ? "z1:" : "j1:") + b64(todo);
+}
+async function descifrar(txt, key = cifra) {
+  const [tipo, resto] = [txt.slice(0, 3), txt.slice(3)];
+  const todo = deB64(resto);
+  let datos = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: todo.subarray(0, 12) }, key, todo.subarray(12)));
+  if (tipo === "z1:") datos = await comprimir(datos, "d");
+  return JSON.parse(dec.decode(datos));
+}
+
+// ---------------------------------------------------------------- los datos en documentos
+const mesDe = (f) => f.slice(0, 7);
+export function documentosLocales() {
+  const d = S.datos, r = {};
+  r.hermanos = d.hermanos;
+  r.historial = d.historial;
+  r.cfg = Object.fromEntries(Object.entries(d.cfg).filter(([k]) => !CFG_PROPIA.has(k) && !k.startsWith("mig_")));
+  for (const [k, p] of Object.entries(d.programas)) r["prog:" + k] = p;
+  const porMes = {};
+  for (const [f, sv] of Object.entries(d.servicios)) (porMes[mesDe(f)] ||= {})[f] = sv;
+  for (const [m, v] of Object.entries(porMes)) r["serv:" + m] = v;
+  return r;
+}
+/** Pone un documento en los datos del dispositivo (null = ya no existe). */
+function ponerDocumento(clave, v) {
+  const d = S.datos;
+  if (clave === "hermanos") {
+    if (!v) return;
+    d.hermanos = { correcciones: {}, dudosos: [], ...v, lista: (v.lista || []).map((x) => ({ ...L.CAMPOS_HERMANO, puede: {}, ...x })) };
+    return "hermanos";
+  }
+  if (clave === "historial") { d.historial = v || []; return "historial"; }
+  if (clave === "cfg") {
+    if (!v) return;
+    for (const k of Object.keys(d.cfg)) if (!CFG_PROPIA.has(k) && !k.startsWith("mig_") && !(k in v)) delete d.cfg[k];
+    Object.assign(d.cfg, v);
+    return "cfg";
+  }
+  if (clave.startsWith("prog:")) {
+    const k = clave.slice(5);
+    if (v) { v.semanas.forEach(L.completarSemana); d.programas[k] = v; } else delete d.programas[k];
+    return "programas";
+  }
+  if (clave.startsWith("serv:")) {
+    const m = clave.slice(5);
+    for (const f of Object.keys(d.servicios)) if (mesDe(f) === m) delete d.servicios[f];
+    if (v) Object.assign(d.servicios, v);
+    return "servicios";
+  }
+}
+
+// ---------------------------------------------------------------- juntar cambios (base = última versión común)
+// comparar sin que importe el orden de las claves
+const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((q) => [q, v[q]])) : v));
+const igual = (a, b) => canon(a) === canon(b);
+const esObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+function llave(x, i) {
+  if (!esObj(x)) return null;
+  if (x.id != null && x.id !== "") return "id:" + x.id;
+  if (x.fecha && x.parte != null) return `h:${x.fecha}|${x.sala || ""}|${x.parte}`;    // historial
+  for (const k of ["fecha", "clave", "numero", "nombre"]) if (x[k] != null && x[k] !== "") return k + ":" + x[k];
+  return null;
+}
+let choques = 0;
+export function fusion(b, l, r) {
+  if (igual(l, r)) return l;
+  if (igual(b, l)) return r;
+  if (igual(b, r)) return l;
+  if (esObj(l) && esObj(r)) {
+    const bo = esObj(b) ? b : {}, out = {};
+    for (const k of new Set([...Object.keys(r), ...Object.keys(l)])) {
+      const v = fusion(bo[k], l[k], r[k]);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  if (Array.isArray(l) && Array.isArray(r)) {
+    const bb = Array.isArray(b) ? b : [];
+    const todos = [...bb, ...l, ...r];
+    const conLlave = todos.length && todos.every((x) => llave(x) !== null);
+    if (conLlave) {
+      const mapa = (a) => new Map(a.map((x) => [llave(x), x]));
+      const mb = mapa(bb), ml = mapa(l), mr = mapa(r);
+      if (mb.size === bb.length && ml.size === l.length && mr.size === r.length) {
+        const orden = [...mr.keys(), ...[...ml.keys()].filter((k) => !mr.has(k))];
+        const out = [];
+        for (const k of orden) { const v = fusion(mb.get(k), ml.get(k), mr.get(k)); if (v !== undefined) out.push(v); }
+        return out;
+      }
+    }
+    // mismo largo: cada hueco por su lado (acomodadores, micros…)
+    if (l.length === r.length && bb.length === l.length) return l.map((x, i) => fusion(bb[i], x, r[i]));
+    if (!conLlave && todos.every((x) => !esObj(x) && !Array.isArray(x))) {
+      // listas sencillas (marcas, fechas…): lo que cada uno añadió o quitó
+      const fuera = new Set([...bb.filter((x) => !l.includes(x)), ...bb.filter((x) => !r.includes(x))]);
+      return [...new Set([...r, ...l])].filter((x) => !fuera.has(x));
+    }
+  }
+  choques++;
+  return l;                       // los dos cambiaron lo mismo: se queda lo de este dispositivo
+}
+
+// ---------------------------------------------------------------- conexión
+let sesionId = null;
+let preferir = null;                 // "remoto" al unirse sin juntar
+async function cliente() {
+  if (sb) return sb;
+  const { createClient } = await import("../vendor/supabase.mjs");
+  sb = createClient(NUBE_URL, NUBE_CLAVE, { auth: { persistSession: true, storageKey: "asig.nube.sesion", autoRefreshToken: true } });
+  return sb;
+}
+async function sesion() {
+  const c = await cliente();
+  let { data } = await c.auth.getSession();
+  if (!data.session) {
+    const r = await c.auth.signInAnonymously();
+    if (r.error) throw r.error;
+    data = r.data;
+  }
+  sesionId = data.session?.user?.id || data.user?.id || null;
+  return c;
+}
+const textoError = (e) => {
+  const m = String(e?.message || e || "");
+  if (/código no encontrado/.test(m)) return "Ese código no existe. Revisa que esté bien escrito.";
+  if (/fetch|network|Failed|conexi/i.test(m)) return "Sin conexión a internet.";
+  return m;
+};
+
+/** Arranca al abrir la app (si este dispositivo está en un espacio). */
+export async function arrancar() {
+  if (!conf) return;
+  try {
+    cifra = await claveDe(conf.codigo);
+    await sesion();
+    await traer(true);
+    escuchar();
+    await subir();
+  } catch (e) {
+    ponerEstado("sin-conexion", textoError(e));
+  }
+  clearInterval(tSondeo);
+  tSondeo = setInterval(() => { if (document.visibilityState === "visible") sondeo(); }, 60000);
+  window.addEventListener("online", sondeo);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sondeo(); });
+}
+async function sondeo() {
+  if (!conf) return;
+  try { await sesion(); await traer(); if (!canal) escuchar(); await subir(); }
+  catch (e) { ponerEstado("sin-conexion", textoError(e)); }
+}
+
+/** Trae lo que haya cambiado en el servidor y lo junta con lo de aquí. */
+let desde = null;
+async function traer(todo = false) {
+  if (S.enEjemplo()) return;
+  ponerEstado("sincronizando");
+  const c = await sesion();
+  let q = c.from("docs").select("clave,version,datos,por,actualizado").eq("cong", conf.cong);
+  if (!todo && desde) q = q.gt("actualizado", desde);
+  const { data, error: e } = await q;
+  if (e) throw e;
+  if (!miembros.length || todo || data.some((f) => f.por && !miembros.some((m) => m.usuario === f.por))) await cargarMiembros().catch(() => {});
+  const cambiados = [];
+  for (const fila of data) {
+    if (!desde || fila.actualizado > desde) desde = fila.actualizado;
+    const ok = await recibir(fila, false);
+    if (ok) cambiados.push(ok);
+  }
+  if (cambiados.length) aplicado(cambiados);
+  await cargarMiembros().catch(() => {});
+  ultimaVez = Date.now();
+  ponerEstado("al-dia");
+}
+/** Una versión nueva de un documento: se junta con lo de aquí. Devuelve {clave, por} si cambió algo aquí. */
+async function recibir(fila, avisarYa = true) {
+  if (S.enEjemplo()) return null;
+  const b = base[fila.clave];
+  if (b && b.v >= fila.version) return null;
+  const remoto = await descifrar(fila.datos);
+  const locales = documentosLocales();
+  const local = locales[fila.clave] ?? null;
+  // sin versión común (primera vez): o manda lo de la congregación, o se juntan las dos cosas
+  const junto = b ? fusion(JSON.parse(b.j), local, remoto) : local == null || preferir === "remoto" ? remoto : fusion(null, local, remoto);
+  base[fila.clave] = { v: fila.version, j: JSON.stringify(remoto) };
+  guardarBase();
+  let cambio = null;
+  if (!igual(junto, local)) {
+    const k = ponerDocumento(fila.clave, junto);
+    if (k) { S.guardarRemoto(k); cambio = { clave: fila.clave, por: fila.por }; }
+  }
+  if (!igual(junto, remoto)) pedirSubida(400);
+  if (cambio && avisarYa) aplicado([cambio]);
+  return cambio;
+}
+function aplicado(cambios) {
+  const yo = sesionId;
+  const deOtros = cambios.filter((c) => c.por && c.por !== yo);
+  avisar({ cambios, deOtros, quien: [...new Set(deOtros.map((c) => nombreDe(c.por)).filter(Boolean))] });
+  window.dispatchEvent(new CustomEvent("nube-cambio", { detail: { cambios, deOtros } }));
+}
+export const nombreDe = (id) => (miembros.find((m) => m.usuario === id) || {}).nombre || "";
+
+/** Sube lo que se haya cambiado aquí (solo los documentos que cambiaron). */
+export function pedirSubida(ms = 1500) {
+  if (!conf || S.enEjemplo()) return;
+  clearTimeout(tSubir);
+  tSubir = setTimeout(() => subir().catch((e) => ponerEstado("sin-conexion", textoError(e))), ms);
+}
+async function subir() {
+  if (!conf || !cifra || S.enEjemplo()) return;
+  if (subiendo) { otraVez = true; return subiendo; }
+  subiendo = (async () => {
+    const c = await sesion();
+    const locales = documentosLocales();
+    const claves = new Set([...Object.keys(locales), ...Object.keys(base)]);
+    let hubo = false;
+    for (const clave of claves) {
+      const valor = locales[clave] ?? null;
+      const b = base[clave];
+      if (b ? igual(JSON.parse(b.j), valor) : valor == null) continue;
+      if (!hubo) { hubo = true; ponerEstado("subiendo"); }
+      for (let intento = 0; intento < 4; intento++) {
+        const vActual = base[clave]?.v || 0;
+        const valorAhora = documentosLocales()[clave] ?? null;
+        if (base[clave] && igual(JSON.parse(base[clave].j), valorAhora)) break;
+        const { data: v, error: e } = await c.rpc("guardar_doc", { p_cong: conf.cong, p_clave: clave, p_datos: await cifrar(valorAhora), p_version: vActual });
+        if (e) throw e;
+        if (v > 0) { base[clave] = { v, j: JSON.stringify(valorAhora) }; guardarBase(); break; }
+        // otro lo cambió antes: traer su versión, juntar y volver a intentar
+        const { data: fila, error: e2 } = await c.from("docs").select("clave,version,datos,por,actualizado").eq("cong", conf.cong).eq("clave", clave).single();
+        if (e2) throw e2;
+        await recibir(fila);
+      }
+    }
+    ultimaVez = Date.now();
+    ponerEstado("al-dia");
+  })();
+  try { await subiendo; } finally {
+    subiendo = null;
+    if (otraVez) { otraVez = false; pedirSubida(300); }
+  }
+}
+
+function escuchar() {
+  if (!sb || !conf) return;
+  if (canal) sb.removeChannel(canal);
+  canal = sb.channel("cong-" + conf.cong)
+    .on("postgres_changes", { event: "*", schema: "public", table: "docs", filter: "cong=eq." + conf.cong }, (p) => {
+      const n = p.new || {};
+      if (!n.clave || (base[n.clave] && base[n.clave].v >= n.version)) return;
+      clearTimeout(escuchar.t);
+      escuchar.t = setTimeout(() => traer().catch((e) => ponerEstado("sin-conexion", textoError(e))), 300);
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "miembros", filter: "cong=eq." + conf.cong }, () => {
+      cargarMiembros().then(() => avisar()).catch(() => {});
+    })
+    .subscribe();
+}
+
+async function cargarMiembros() {
+  const c = await sesion();
+  const { data, error: e } = await c.from("miembros").select("usuario,nombre,perfil,admin,desde,visto").eq("cong", conf.cong).order("desde");
+  if (e) throw e;
+  if (!data.some((m) => m.usuario === sesionId)) { salirLocal(); throw new Error("Ya no estás en este espacio."); }
+  miembros = await Promise.all(data.map(async (m) => ({ ...m, nombre: await descifrar(m.nombre).catch(() => "?") })));
+  // que los demás vean cuándo entró cada uno (como mucho, una vez cada hora)
+  const yo = data.find((m) => m.usuario === sesionId);
+  if (yo && Date.now() - new Date(yo.visto).getTime() > 3600e3) c.from("miembros").update({ visto: new Date().toISOString() }).eq("cong", conf.cong).eq("usuario", sesionId).then(() => {});
+  return miembros;
+}
+export async function nombreCongregacion() {
+  if (!conf) return "";
+  return conf.nombre || "";
+}
+
+// ---------------------------------------------------------------- crear, unirse, salir
+/** Crea el espacio de una congregación con los datos de este dispositivo. Devuelve el código de invitación. */
+export async function crear({ congregacion, yo }) {
+  const codigo = nuevoCodigo();
+  const key = await claveDe(codigo);
+  const c = await sesion();
+  const { data: cong, error: e } = await c.rpc("crear_congregacion", { p_hash: await huella(codigo), p_nombre: await cifrar(congregacion, key),
+    p_yo: await cifrar(yo, key), p_perfil: S.datos.cfg.perfil || "todo" });
+  if (e) throw new Error(textoError(e));
+  conf = { cong, codigo, yo, nombre: congregacion };
+  guardarConf();
+  cifra = key;
+  base = {}; guardarBase();
+  await subir();
+  await traer(true);
+  escuchar();
+  return codigo;
+}
+/** Se une con un código. modo: "suyos" (usar los de la congregación, se guarda copia de los míos) o "juntar". */
+export async function unirse({ codigo, yo, modo = "suyos" }) {
+  if (!codigoValido(codigo)) throw new Error("El código tiene 20 letras y números (con guiones o sin ellos).");
+  const key = await claveDe(codigo);
+  const c = await sesion();
+  const { data: cong, error: e } = await c.rpc("unirse", { p_hash: await huella(codigo), p_yo: await cifrar(yo, key), p_perfil: S.datos.cfg.perfil || "todo" });
+  if (e) throw new Error(textoError(e));
+  const { data: cg } = await c.from("congregaciones").select("nombre").eq("id", cong).single();
+  const nombre = cg ? await descifrar(cg.nombre, key).catch(() => "") : "";
+  if (modo === "suyos") {
+    try { localStorage.setItem("asig.antes_de_unirse", JSON.stringify(S.copia())); } catch {}
+    // lo de este dispositivo se cambia por lo de la congregación
+    S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
+    S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = [];
+  }
+  conf = { cong, codigo: limpiarCodigo(codigo).match(/.{4}/g).join("-"), yo, nombre };
+  guardarConf();
+  cifra = key;
+  base = {}; desde = null; guardarBase();
+  preferir = modo === "suyos" ? "remoto" : null;
+  try { await traer(true); } finally { preferir = null; }
+  for (const k of ["hermanos", "programas", "servicios", "historial", "cfg"]) S.guardarRemoto(k);
+  escuchar();
+  await subir();
+  if (nombre && !S.datos.cfg.congregacion) { S.datos.cfg.congregacion = nombre; S.guardar("cfg"); }
+  return nombre;
+}
+function salirLocal() {
+  if (canal && sb) sb.removeChannel(canal);
+  canal = null; conf = null; cifra = null; base = {}; desde = null; miembros = [];
+  guardarConf(); localStorage.removeItem(K_BASE);
+  clearInterval(tSondeo);
+  ponerEstado("apagado");
+}
+/** Sale del espacio: los datos se quedan en este dispositivo. */
+export async function salir() {
+  try { const c = await sesion(); await c.from("miembros").delete().eq("cong", conf.cong).eq("usuario", sesionId); } catch {}
+  salirLocal();
+}
+/** Solo el responsable: borra el espacio y todo lo que hay en línea (cada dispositivo conserva su copia). */
+export async function borrarEspacio() {
+  const c = await sesion();
+  const { error: e } = await c.from("congregaciones").delete().eq("id", conf.cong);
+  if (e) throw new Error(textoError(e));
+  salirLocal();
+}
+export async function quitarMiembro(usuario) {
+  const c = await sesion();
+  const { error: e } = await c.from("miembros").delete().eq("cong", conf.cong).eq("usuario", usuario);
+  if (e) throw new Error(textoError(e));
+  await cargarMiembros(); avisar();
+}
+export async function hacerResponsable(usuario, si) {
+  const c = await sesion();
+  const { error: e } = await c.rpc("hacer_admin", { p_cong: conf.cong, p_usuario: usuario, p_si: si });
+  if (e) throw new Error(textoError(e));
+  await cargarMiembros(); avisar();
+}
+export async function cambiarMiNombre(yo) {
+  const c = await sesion();
+  await c.from("miembros").update({ nombre: await cifrar(yo) }).eq("cong", conf.cong).eq("usuario", sesionId);
+  conf.yo = yo; guardarConf();
+  await cargarMiembros(); avisar();
+}
+export async function ahora() { await sondeo(); }
+
+// cada vez que se guarda algo aquí, se sube (si este dispositivo está en un espacio)
+window.addEventListener("datos-guardados", () => pedirSubida());

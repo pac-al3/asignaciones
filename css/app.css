@@ -962,3 +962,29 @@ select.nivel.cambiado { border-color: var(--acento); color: var(--acento); font-
 @media (max-width: 600px) { .equi-tabla th, .equi-tabla td { padding: 5px 4px; } select.nivel { min-width: 0; } .equi-fila { flex-wrap: wrap; } }
 .equi { overflow-x: auto; }
 @media (max-width: 600px) { .equi-tabla { font-size: .85rem; } .equi-tabla select.nivel { max-width: 84px; font-size: .8rem; padding: 4px; } .equi-tabla tbody th { min-width: 78px; } }
+/* En línea */
+.chip-nube { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--linea, #e2ddd3); background: transparent; font-size: .78rem; color: var(--suave); cursor: pointer; }
+.chip-nube.oculto { display: none; }
+.punto { width: 9px; height: 9px; border-radius: 50%; background: #9aa0a6; flex: none; display: inline-block; }
+.punto.al-dia { background: #2c7a4b; }
+.punto.sincronizando, .punto.subiendo, .punto.conectando { background: #d9a227; animation: latido 1s infinite alternate; }
+.punto.sin-conexion { background: #b3412e; }
+@keyframes latido { from { opacity: 1; } to { opacity: .35; } }
+.enlinea-op { margin-top: 14px; display: grid; gap: 10px; max-width: 560px; }
+.enlinea-op h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.05rem; }
+.enlinea-op h2 svg { width: 20px; height: 20px; }
+.enlinea-op p { margin: 0; }
+.enlinea-op label { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; }
+.enlinea-op label.check { display: flex; gap: 8px; align-items: flex-start; font-weight: normal; }
+.enlinea-modo { display: grid; gap: 8px; padding: 10px; border-radius: 10px; background: var(--fondo2, rgba(0,0,0,.03)); }
+.enlinea-op .btn.acento { justify-self: start; }
+.enlinea-estado .fila-estado { display: flex; align-items: center; gap: 12px; }
+.enlinea-estado .punto { width: 12px; height: 12px; }
+.carta.pad + .carta.pad { margin-top: 14px; }
+.carta h2 { font-size: 1.05rem; margin: 0 0 6px; }
+.codigo-caja { margin: 10px 0; padding: 12px; border-radius: 10px; background: var(--fondo2, rgba(0,0,0,.04)); text-align: center; }
+.codigo-caja code { font-size: 1.15rem; letter-spacing: .06em; font-weight: 700; word-break: break-all; }
+.miembro { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linea, #e6e2da); flex-wrap: wrap; }
+.miembro:last-child { border-bottom: 0; }
+.chip-resp { margin-left: 6px; font-size: .72rem; padding: 1px 7px; border-radius: 99px; background: #e8eefb; color: #2b4f9e; font-weight: 600; }
+@media (max-width: 600px) { .chip-nube .txt { display: none; } .chip-nube { padding: 5px; margin-left: 6px; } }

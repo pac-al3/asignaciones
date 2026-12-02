@@ -15,6 +15,8 @@ import { sincronizar } from "./semanas.js";
 import { paginaMas } from "./mas.js";
 import { paginaInicio } from "./inicio.js";
 import * as Tutorial from "./tutorial.js";
+import * as N from "./nube.js";
+import { paginaEnLinea, textoEstado } from "./enlinea.js";
 
 // ---------------------------------------------------------------- errores: se guardan para el informe
 window.addEventListener("error", (e) => {
@@ -43,6 +45,7 @@ const PAGINAS = {
   hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
   equilibrio: { titulo: "Equilibrio", icono: "balanza", fn: paginaEquilibrio, movil: false },
   mas: { titulo: "Más", icono: "mas", fn: paginaMas },
+  enlinea: { titulo: "En línea", icono: "nube", fn: paginaEnLinea, movil: false },
 };
 // ---------------------------------------------------------------- perfil: qué hace cada uno con la app
 // (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
@@ -302,14 +305,60 @@ registrarSW();
   montarNavegacion();
   window.addEventListener("hashchange", pintar);
   pintar();
+  montarChipNube();
+  N.arrancar();
   // la primera vez, el tutorial; después de una actualización, solo lo nuevo
   if (!S.datos.cfg.perfil && !S.enEjemplo()) { await elegirPerfil({ primeraVez: true }); pintar(); }
   const tuto = Tutorial.pendiente();
   if (tuto) {
-    const pasos = tuto.pasos.filter((p) => veo(p.pagina.split("/")[0]));
+    const pasos = tuto.pasos.filter((p) => (veo(p.pagina.split("/")[0]) || p.pagina === "enlinea"));
     if (pasos.length) await Tutorial.mostrar(pasos, { novedades: !tuto.nuevo });
   }
 })();
+// ---------------------------------------------------------------- en línea: el estado arriba y los cambios de los demás
+function montarChipNube() {
+  const marca = document.querySelector(".cabecera .marca");
+  if (!marca || document.getElementById("chip-nube")) return;
+  const b = el(`<button class="chip-nube oculto" id="chip-nube" title=""><span class="punto"></span><span class="txt"></span></button>`);
+  b.onclick = () => ir("enlinea");
+  marca.appendChild(b);
+  const pinta = () => {
+    const x = N.info();
+    b.classList.toggle("oculto", !N.activo());
+    $(".punto", b).className = "punto " + x.estado;
+    $(".txt", b).textContent = x.estado === "al-dia" ? t("En línea") : x.estado === "sin-conexion" ? t("Sin conexión") : t("Sincronizando…");
+    b.title = textoEstado(x.estado);
+  };
+  pinta();
+  N.alCambiar(pinta);
+}
+const NOMBRE_MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+function nombreDoc(clave) {
+  const mes = (k) => { const [a, m] = k.split("-").map(Number); return `${t(NOMBRE_MES[m - 1])} ${a}`; };
+  if (clave.startsWith("prog:")) return t("el programa de {m}", { m: mes(clave.slice(5)) });
+  if (clave.startsWith("serv:")) return t("los servicios de {m}", { m: mes(clave.slice(5)) });
+  return { hermanos: t("los hermanos"), historial: t("el historial"), cfg: t("los ajustes") }[clave] || clave;
+}
+let refrescoPendiente = false, ultimoAvisoNube = { msg: "", t: 0 };
+const ocupadoAhora = () => document.querySelector("#capas .velo") ||
+  (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+function refrescarCuandoSePueda() {
+  if (ocupadoAhora()) { refrescoPendiente = true; return; }
+  refrescoPendiente = false;
+  refrescar();
+}
+setInterval(() => { if (refrescoPendiente) refrescarCuandoSePueda(); }, 1500);
+window.addEventListener("nube-cambio", (e) => {
+  const { deOtros = [] } = e.detail || {};
+  refrescarCuandoSePueda();
+  if (!deOtros.length) return;
+  const quien = [...new Set(deOtros.map((c) => N.nombreDe(c.por)).filter(Boolean))].join(", ") || t("Otro hermano");
+  const que = [...new Set(deOtros.map((c) => nombreDoc(c.clave)))];
+  const msg = t("{q} ha cambiado {c}.", { q: quien, c: que.length > 2 ? t("varias cosas") : que.join(t(" y ")) });
+  if (msg === ultimoAvisoNube.msg && Date.now() - ultimoAvisoNube.t < 5000) return;
+  ultimoAvisoNube = { msg, t: Date.now() };
+  toast(msg);
+});
 window.addEventListener("congregacion", () => {
   document.getElementById("congre").textContent = S.datos.cfg.congregacion
     ? t("Congregación {c}", { c: S.datos.cfg.congregacion }) : t("Vida y Ministerio");

@@ -1,0 +1,181 @@
+// Pantalla «En línea»: crear el espacio de la congregación, unirse con un código, invitar y ver quién está.
+import * as S from "./store.js";
+import * as N from "./nube.js";
+import { t } from "./i18n.js";
+import { el, esc, ico, $, dialogo, confirmar, toast } from "./ui.js";
+import { ir, refrescar, PERFILES } from "./app.js";
+
+const ENLACE = "https://pac-al3.github.io/asignaciones/";
+
+export function textoEstado(e = N.info().estado) {
+  return { apagado: t("Solo en este dispositivo"), conectando: t("Conectando…"), sincronizando: t("Sincronizando…"), subiendo: t("Guardando en línea…"),
+    "al-dia": t("En línea · al día"), "sin-conexion": t("Sin conexión: se guardará al volver") }[e] || e;
+}
+const hace = (ms) => {
+  if (!ms) return "";
+  const s = Math.round((Date.now() - ms) / 1000);
+  if (s < 60) return t("ahora mismo");
+  if (s < 3600) return t("hace {n} min", { n: Math.round(s / 60) });
+  if (s < 86400) return t("hace {n} h", { n: Math.round(s / 3600) });
+  return t("hace {n} días", { n: Math.round(s / 86400) });
+};
+const hayDatos = () => S.datos.hermanos.lista.length || Object.keys(S.datos.programas).length || Object.keys(S.datos.servicios).length;
+
+export function paginaEnLinea(cont) {
+  cont.appendChild(el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("En línea"))}</h1>
+    <span class="suave peq">${esc(t("Trabajar entre varios con los mismos datos"))}</span></div></div>`));
+  if (!N.activo()) return sinEspacio(cont);
+  conEspacio(cont);
+}
+
+function sinEspacio(cont) {
+  cont.appendChild(el(`<div class="carta pad enlinea-intro"><p style="margin:0">${esc(t("Quien prepara la reunión, quien hace las hojitas y quien hace los servicios trabajan con los mismos datos. Cuando uno cambia algo, a los demás les aparece solo: no hace falta mandarse PDFs."))}</p>
+    <p class="suave peq" style="margin:8px 0 0">${esc(t("Los datos van cifrados desde este dispositivo: solo los puede leer quien tenga el código de invitación. Cada congregación tiene su propio espacio."))}</p></div>`));
+
+  const crear = el(`<div class="carta pad enlinea-op"><h2>${ico("estrella")} ${esc(t("Crear el espacio de mi congregación"))}</h2>
+    <p class="suave peq">${esc(t("Para el primero. Se suben los datos que ya tienes aquí y te doy un código para invitar a los demás."))}</p>
+    <label>${esc(t("Congregación"))}<input data-c="cong" autocomplete="off"></label>
+    <label>${esc(t("Tu nombre"))}<input data-c="yo" autocomplete="name" placeholder="${esc(t("Para que los demás sepan quién cambia qué"))}"></label>
+    <button class="btn acento" data-a="crear">${esc(t("Crear"))}</button></div>`);
+  $("[data-c=cong]", crear).value = S.datos.cfg.congregacion || "";
+  $("[data-a=crear]", crear).onclick = async (ev) => {
+    const cong = $("[data-c=cong]", crear).value.trim(), yo = $("[data-c=yo]", crear).value.trim();
+    if (!cong || !yo) { toast(t("Escribe la congregación y tu nombre.")); return; }
+    await ocupado(ev.currentTarget, async () => {
+      const codigo = await N.crear({ congregacion: cong, yo });
+      if (!S.datos.cfg.congregacion) { S.datos.cfg.congregacion = cong; S.guardar("cfg"); }
+      refrescar();
+      verCodigo(codigo, true);
+    });
+  };
+  cont.appendChild(crear);
+
+  const unir = el(`<div class="carta pad enlinea-op"><h2>${ico("hermanos")} ${esc(t("Unirme con un código"))}</h2>
+    <p class="suave peq">${esc(t("Si otro ya creó el espacio de tu congregación, pídele el código."))}</p>
+    <label>${esc(t("Código de invitación"))}<input data-c="codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" style="font-family:ui-monospace,monospace;letter-spacing:.04em"></label>
+    <label>${esc(t("Tu nombre"))}<input data-c="yo" autocomplete="name"></label>
+    <div class="enlinea-modo ${hayDatos() ? "" : "oculto"}">
+      <label class="check"><input type="radio" name="modo" value="suyos" checked> <span><b>${esc(t("Usar los datos de la congregación"))}</b><br><span class="suave peq">${esc(t("Recomendado. Lo que tienes aquí se guarda aparte por si acaso."))}</span></span></label>
+      <label class="check"><input type="radio" name="modo" value="juntar"> <span><b>${esc(t("Juntarlos con lo que tengo aquí"))}</b><br><span class="suave peq">${esc(t("Lo tuyo se añade a lo de la congregación."))}</span></span></label>
+    </div>
+    <button class="btn acento" data-a="unir">${esc(t("Unirme"))}</button></div>`);
+  $("[data-a=unir]", unir).onclick = async (ev) => {
+    const codigo = $("[data-c=codigo]", unir).value, yo = $("[data-c=yo]", unir).value.trim();
+    if (!N.codigoValido(codigo)) { toast(t("El código tiene 20 letras y números (con guiones o sin ellos).")); return; }
+    if (!yo) { toast(t("Escribe tu nombre.")); return; }
+    const modo = (unir.querySelector("input[name=modo]:checked") || {}).value || "suyos";
+    await ocupado(ev.currentTarget, async () => {
+      const nombre = await N.unirse({ codigo, yo, modo });
+      toast(t("Ya estás en el espacio de {c}.", { c: nombre || t("tu congregación") }));
+      ir("inicio");
+    });
+  };
+  cont.appendChild(unir);
+}
+
+function conEspacio(cont) {
+  const i = N.info();
+  const est = el(`<div class="carta pad enlinea-estado"><div class="fila-estado"><span class="punto ${i.estado}"></span>
+    <div style="flex:1"><b>${esc(i.conf.nombre || t("Tu congregación"))}</b><div class="suave peq est-txt"></div></div>
+    <button class="btn" data-a="ya">${ico("nube")}<span>${esc(t("Sincronizar"))}</span></button></div></div>`);
+  const pintaEst = () => {
+    const x = N.info();
+    $(".punto", est).className = "punto " + x.estado;
+    $(".est-txt", est).textContent = textoEstado(x.estado) + (x.ultimaVez ? " · " + hace(x.ultimaVez) : "") + (x.error ? " · " + t(x.error) : "");
+  };
+  pintaEst();
+  $("[data-a=ya]", est).onclick = async (ev) => ocupado(ev.currentTarget, async () => { await N.ahora(); refrescar(); });
+  cont.appendChild(est);
+
+  const inv = el(`<div class="carta pad"><h2>${esc(t("Invitar"))}</h2>
+    <p class="suave peq">${esc(t("Pasa este código a quien vaya a preparar la reunión, las hojitas o los servicios. Con él puede ver y cambiar los datos de la congregación: dáselo solo a ellos."))}</p>
+    <div class="codigo-caja"><code class="cod">••••-••••-••••-••••-••••</code></div>
+    <div class="botones"><button class="btn" data-a="ver">${esc(t("Mostrar"))}</button>
+    <button class="btn" data-a="copiar">${ico("copia")}<span>${esc(t("Copiar"))}</span></button>
+    <button class="btn acento" data-a="mandar">${ico("compartir")}<span>${esc(t("Mandar invitación"))}</span></button></div></div>`);
+  $("[data-a=ver]", inv).onclick = (e) => { const c = $(".cod", inv); const v = c.textContent.includes("•"); c.textContent = v ? i.conf.codigo : "••••-••••-••••-••••-••••"; e.currentTarget.textContent = v ? t("Ocultar") : t("Mostrar"); };
+  $("[data-a=copiar]", inv).onclick = async () => { await navigator.clipboard.writeText(i.conf.codigo).catch(() => {}); toast(t("Código copiado.")); };
+  $("[data-a=mandar]", inv).onclick = () => mandarInvitacion(i.conf.codigo);
+  cont.appendChild(inv);
+
+  const mie = el(`<div class="carta pad"><h2>${esc(t("Quién está"))}</h2><div class="miembros"></div></div>`);
+  const pintaMie = () => {
+    const x = N.info(), caja = $(".miembros", mie);
+    const soyAdmin = x.miembros.some((m) => m.usuario === x.yoId && m.admin);
+    caja.innerHTML = "";
+    if (!x.miembros.length) { caja.appendChild(el(`<p class="suave peq">${esc(t("Cargando…"))}</p>`)); return; }
+    for (const m of x.miembros) {
+      const yo = m.usuario === x.yoId;
+      const f = el(`<div class="miembro"><div style="flex:1;min-width:0"><b>${esc(m.nombre || "?")}</b>${yo ? ` <span class="suave peq">(${esc(t("tú"))})</span>` : ""}
+        ${m.admin ? `<span class="chip-resp">${esc(t("Responsable"))}</span>` : ""}
+        <div class="suave peq">${esc(t((PERFILES[m.perfil] || PERFILES.todo).titulo))} · ${esc(t("entró"))} ${esc(hace(new Date(m.visto).getTime()))}</div></div></div>`);
+      if (soyAdmin && !yo) {
+        const op = el(`<div class="botones"><button class="btn peq" data-a="resp">${esc(m.admin ? t("Quitar responsable") : t("Hacer responsable"))}</button>
+          <button class="btn peq peligro" data-a="quitar">${esc(t("Quitar"))}</button></div>`);
+        $("[data-a=resp]", op).onclick = () => N.hacerResponsable(m.usuario, !m.admin).catch((e) => toast(t(e.message), { error: true }));
+        $("[data-a=quitar]", op).onclick = async () => {
+          if (!(await confirmar(t("¿Quitar a {n}?", { n: m.nombre }), t("Dejará de ver los datos. Si tiene el código, podría volver a entrar."), { si: t("Quitar"), peligro: true }))) return;
+          N.quitarMiembro(m.usuario).catch((e) => toast(t(e.message), { error: true }));
+        };
+        f.appendChild(op);
+      }
+      caja.appendChild(f);
+    }
+  };
+  pintaMie();
+  cont.appendChild(mie);
+
+  const yo = el(`<div class="carta pad"><div class="botones">
+    <button class="btn" data-a="nombre">${esc(t("Cambiar mi nombre"))}</button>
+    <button class="btn peligro" data-a="salir">${esc(t("Salir de este espacio"))}</button></div>
+    <p class="suave peq" style="margin:10px 0 0">${esc(t("Si alguien cambia de móvil, solo tiene que volver a unirse con el código."))}</p></div>`);
+  if (N.info().miembros.some((m) => m.usuario === N.info().yoId && m.admin)) {
+    const b = el(`<button class="btn peligro" data-a="borrar">${esc(t("Borrar el espacio en línea"))}</button>`);
+    b.onclick = async () => {
+      if (!(await confirmar(t("¿Borrar el espacio en línea?"), t("Se borra todo lo que hay en línea y nadie podrá entrar con el código. Cada uno conserva lo que tenga en su dispositivo."), { si: t("Borrar"), peligro: true }))) return;
+      await N.borrarEspacio().catch((e) => toast(t(e.message), { error: true }));
+      refrescar();
+    };
+    $(".botones", yo).appendChild(b);
+  }
+  $("[data-a=nombre]", yo).onclick = async () => {
+    const n = prompt(t("Tu nombre"), i.conf.yo || "");
+    if (n && n.trim()) N.cambiarMiNombre(n.trim()).catch((e) => toast(t(e.message), { error: true }));
+  };
+  $("[data-a=salir]", yo).onclick = async () => {
+    if (!(await confirmar(t("¿Salir de este espacio?"), t("Los datos se quedan en este dispositivo, pero dejarán de llegarte los cambios de los demás."), { si: t("Salir"), peligro: true }))) return;
+    await N.salir();
+    refrescar();
+  };
+  cont.appendChild(yo);
+
+  const quitar = N.alCambiar(() => {
+    if (!document.body.contains(est)) { quitar(); return; }
+    pintaEst(); pintaMie();
+  });
+}
+
+async function ocupado(boton, fn) {
+  const txt = boton.innerHTML;
+  boton.disabled = true; boton.innerHTML = esc(t("Un momento…"));
+  try { await fn(); }
+  catch (e) { toast(t(e.message || String(e)), { error: true }); }
+  finally { boton.disabled = false; boton.innerHTML = txt; }
+}
+
+function verCodigo(codigo, nuevo) {
+  const cuerpo = el(`<div><p>${esc(nuevo ? t("Listo: los datos de este dispositivo ya están en línea. Este es el código para que entren los demás:") : t("Código de invitación:"))}</p>
+    <div class="codigo-caja"><code>${esc(codigo)}</code></div>
+    <p class="suave peq">${esc(t("Guárdalo bien. Si un día cambias de móvil, lo necesitarás para volver a entrar. Lo tienes siempre en Más › En línea."))}</p></div>`);
+  dialogo({ titulo: t("Tu congregación ya está en línea"), cuerpo, pie: [
+    { texto: t("Copiar"), valor: "copiar" }, { texto: t("Mandar invitación"), clase: "acento", valor: "mandar" }],
+    alCerrar: async (v) => {
+      if (v === "copiar") { await navigator.clipboard.writeText(codigo).catch(() => {}); toast(t("Código copiado.")); }
+      if (v === "mandar") mandarInvitacion(codigo);
+    } });
+}
+function mandarInvitacion(codigo) {
+  const msg = t("Te invito a Atril para preparar juntos la reunión, las hojitas y los servicios.\n\n1. Abre {e}\n2. Ve a Más › En línea › «Unirme con un código»\n3. Escribe este código: {c}\n\nNo lo pases a nadie más: con él se ven los datos de la congregación.", { e: ENLACE, c: codigo });
+  if (navigator.share) navigator.share({ text: msg }).catch(() => {});
+  else window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+}

@@ -106,6 +106,23 @@ export function guardarYa() {
       window.dispatchEvent(new CustomEvent("sin-espacio"));
     }
   }
+  const hubo = [...pendientes].filter((k) => k !== "archivos");
+  pendientes.clear();
+  if (hubo.length && !respaldo) window.dispatchEvent(new CustomEvent("datos-guardados", { detail: hubo }));
+}
+/** Lo que llega de otros (en línea): se guarda sin contar como un cambio propio para «Deshacer». */
+export function guardarRemoto(...claves) {
+  for (const k of claves) pendientes.add(k);
+  const r = respaldo; guardarYaSinAviso();
+  ultimo = foto();
+  return r;
+}
+function guardarYaSinAviso() {
+  clearTimeout(temporizador);
+  for (const k of pendientes) {
+    if (respaldo && k !== "cfg") continue;
+    try { localStorage.setItem(PREFIJO + k, JSON.stringify(datos[k])); } catch (e) { registrarError(e, "guardar " + k); }
+  }
   pendientes.clear();
 }
 window.addEventListener("pagehide", guardarYa);
