@@ -323,6 +323,14 @@
    "va": [
     "Tutorial al dia: explica tot el que és nou (Equilibri, la roda de serveis, triar mesos, imprimir només algunes fulles, la comprovació del PDF i els recordatoris amb ✓). En «Què vols saber?» hi ha un tema nou: Equilibri."
    ]
+  },
+  "1.0.39": {
+   "es": [
+    "Equilibrio: en «Por persona» puedes filtrar por hermanos, hermanas, ancianos, siervos, publicadores bautizados, no bautizados y estudiantes de la Biblia."
+   ],
+   "va": [
+    "Equilibri: en «Per persona» pots filtrar per germans, germanes, ancians, servents, publicadors batejats, no batejats i estudiants de la Bíblia."
+   ]
   }
  }
 }

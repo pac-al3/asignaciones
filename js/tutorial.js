@@ -122,6 +122,8 @@ export const GUIA = [
     titulo: "Por grupos", texto: "Para ancianos, siervos y los demás, en cada puesto: «Menos» sale la mitad, «Más» el doble y «Mucho más» el triple. De serie, en La Atalaya leen más los siervos." },
   { desde: "1.0.37", pagina: "equilibrio", sel: [".equi-comova"],
     titulo: "Cómo va", texto: "Cuántas veces ha salido de media cada grupo en los últimos meses. Así compruebas si está equilibrado." },
+  { desde: "1.0.39", pagina: "equilibrio", sel: [".equi-pers .filtros"],
+    titulo: "Filtrar", texto: "Ve solo a los hermanos, las hermanas, los ancianos, los siervos, los publicadores bautizados o no bautizados, o los estudiantes de la Biblia." },
   { desde: "1.0.37", pagina: "equilibrio", sel: [".equi-pers .equi-fila select.nivel"],
     titulo: "Una persona en concreto", texto: "«En todo» cambia cuánto sale en todo lo que hace." },
   { desde: "1.0.37", pagina: "equilibrio", sel: [".equi-pers [data-a=puesto]"],

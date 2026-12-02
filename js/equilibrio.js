@@ -6,7 +6,15 @@ import { t } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, toast } from "./ui.js";
 import { refrescar, veo } from "./app.js";
 
-const estado = { q: "", soloAjustados: false };
+const estado = { q: "", soloAjustados: false, filtro: "todos" };
+const FILTROS = [["todos", "Todos"], ["hermanos", "Hermanos"], ["hermanas", "Hermanas"], ["anciano", "Ancianos"], ["siervo", "Siervos ministeriales"],
+  ["bautizado", "Publicadores bautizados"], ["no_bautizado", "Publicadores no bautizados"], ["estudiante", "Estudiantes de la Biblia"]];
+function pasaFiltro(h, f) {
+  if (f === "hermanos") return h.sexo === "H";
+  if (f === "hermanas") return h.sexo === "M";
+  if (f === "todos") return true;
+  return (h.privilegio || "") === f;
+}
 const NOMBRE_AREA = { atalaya: "Lectura de La Atalaya", acomodador: "Acomodador", micros: "Micros", plataforma: "Plataforma",
   video: "Vídeo", sonido: "Sonido", oracion: "Oración", reunion: "Partes de la reunión" };
 const GRUPOS = [["anciano", "Ancianos"], ["siervo", "Siervos"], ["otros", "Los demás"]];
@@ -91,18 +99,32 @@ export function paginaEquilibrio(cont) {
     <p class="suave peq" style="margin:0 0 10px">${esc(t("Para alguien en concreto: «En todo» vale para todo lo que hace; con «Por puesto» lo ajustas solo en una cosa."))}</p>
     <div class="barra" style="margin:0 0 8px"><input type="search" placeholder="${esc(t("Buscar"))}" style="max-width:240px">
     <label class="check peq"><input type="checkbox" data-a="aj"> ${esc(t("Solo los ajustados"))}</label></div>
+    <div class="filtros"></div>
     <div class="equi-lista"></div></div>`);
   const q = $("input[type=search]", pers), aj = $("[data-a=aj]", pers);
   q.value = estado.q; aj.checked = estado.soloAjustados;
   q.oninput = () => { estado.q = q.value; pintaLista(); };
   aj.onchange = () => { estado.soloAjustados = aj.checked; pintaLista(); };
   cont.appendChild(pers);
+  const visibles = () => S.datos.hermanos.lista.filter((h) => !h.situacion && h.activo !== false && areas.some((a) => puedeArea(h, a)));
+  function pintaFiltros() {
+    const caja = $(".filtros", pers);
+    caja.innerHTML = "";
+    const todos = visibles();
+    for (const [k, txt] of FILTROS) {
+      const n = todos.filter((h) => pasaFiltro(h, k)).length;
+      const b = el(`<button class="filtro ${estado.filtro === k ? "activa" : ""}" data-f="${k}">${esc(t(txt))} <span>${n}</span></button>`);
+      b.onclick = () => { estado.filtro = k; pintaFiltros(); pintaLista(); };
+      caja.appendChild(b);
+    }
+  }
+  pintaFiltros();
   function pintaLista() {
     const lista = $(".equi-lista", pers);
     lista.innerHTML = "";
     const k = L.clave(estado.q);
-    const gente = S.datos.hermanos.lista
-      .filter((h) => !h.situacion && h.activo !== false && areas.some((a) => puedeArea(h, a)))
+    const gente = visibles()
+      .filter((h) => pasaFiltro(h, estado.filtro))
       .filter((h) => !k || L.clave(h.nombre).includes(k))
       .filter((h) => !estado.soloAjustados || Object.keys(h.frec || {}).length)
       .sort((a, b) => a.nombre.localeCompare(b.nombre));

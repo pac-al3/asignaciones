@@ -1078,4 +1078,6 @@ export const VA = {
   "Solo en un puesto": "Només en un lloc",
   "Con «Por puesto» lo ajustas en una sola cosa: por ejemplo, que haga más micros o menos oraciones. Se aplica la próxima vez que pulses «Rellenar».": "Amb «Per lloc» ho ajustes en una sola cosa: per exemple, que faça més micros o menys oracions. S'aplica la pròxima vegada que prems «Omplir».",
   "Decidir cuánto sale cada uno: más siervos en La Atalaya, alguien que haga menos…": "Decidir quant ix cadascú: més servents en La Talaia, algú que en faça menys…",
+  "Filtrar": "Filtrar",
+  "Ve solo a los hermanos, las hermanas, los ancianos, los siervos, los publicadores bautizados o no bautizados, o los estudiantes de la Biblia.": "Veu només els germans, les germanes, els ancians, els servents, els publicadors batejats o no batejats, o els estudiants de la Bíblia.",
 };
