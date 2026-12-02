@@ -849,7 +849,19 @@ function copiaParaDeshacer(mierc) {
 async function rellenarMes() {
   const mierc = mesesVisibles().flatMap(([a, m]) => L.miercolesServicios(a, m)).filter((f) => L.diaFinde(f, diaF()) >= L.hoyIso());
   if (!mierc.length) { toast(t("Este mes ya ha pasado.")); return; }
+  // si ya hay nombres puestos: ¿solo los huecos, o repartir todo otra vez (más variado)?
+  const puestos = mierc.reduce((k, mier) => { const sv = S.datos.servicios[mier] || {}; return k + L.PUESTOS_SEMANA.reduce((j, pu) => j + (sv[pu] || []).filter(Boolean).length, 0); }, 0);
+  let deNuevo = false;
+  if (puestos) {
+    const v = await menuOpciones(t("Rellenar"), [
+      { valor: "todo", icono: "varita", color: "#2b4f9e", titulo: t("Repartir todo de nuevo"), texto: t("Quita los nombres de las semanas que faltan y lo reparte otra vez en rueda: cada uno pasa por puestos distintos.") },
+      { valor: "huecos", icono: "mas1", color: "#2c7a4b", titulo: t("Solo los huecos"), texto: t("Deja lo que ya está puesto y rellena lo que falta.") },
+    ]);
+    if (!v) return;
+    deNuevo = v === "todo";
+  }
   deshacer = copiaParaDeshacer(mierc);
+  if (deNuevo) for (const mier of mierc) vaciarSemana(mier);
   Sem.sincronizar();
   // solo hermanos guardados en la app; quien ya hace un puesto en la tabla queda como que puede hacerlo
   if (L.aprenderPuestos(S.datos.hermanos, S.datos.servicios)) S.guardar("hermanos");

@@ -1,10 +1,10 @@
 {
-  "version": "4.12.1",
-  "fecha": "2026-11-30",
+  "version": "4.13.0",
+  "fecha": "2026-12-02",
   "novedades": [
-    "Icono del atril más nítido en la barra de tareas, con el libro siguiendo la inclinación del atril",
-    "Instalador «Atril.exe» con imágenes nítidas en cualquier pantalla"
+    "Al abrir el programa se abre directamente Atril (la app nueva), sin pasar por el programa antiguo",
+    "El instalador instala ya Atril; el programa antiguo queda en el menú Inicio solo para pasar datos"
   ],
-  "zip": "Atril-4.12.1.zip",
-  "sha256": "adac8658eb8acfb26d06dea6fcc97018d2c88fe7cdbbd5a00e5dade77ea7816c"
+  "zip": "Atril-4.13.0.zip",
+  "sha256": "6a52d88ece722e6cb6cab10f2ec28b2b83f56eeac91df34187f554af8310200e"
 }

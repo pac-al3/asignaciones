@@ -293,6 +293,18 @@
    "va": [
     "En obrir el PDF de la reunió o dels serveis, a l'esquerra ix una comprovació i a la dreta el PDF: parts o serveis sense ningú, noms que no estan en Germans, qui té dues coses, xocs amb serveis o amb la reunió i repeticions. Si tot està bé, «Tot bé»."
    ]
+  },
+  "1.0.36": {
+   "es": [
+    "Servicios en rueda entre puestos: quien estuvo en vídeo o sonido pasa a plataforma, de plataforma a micros y de micros a vídeo o sonido. Así cada uno va haciendo cosas distintas.",
+    "«Rellenar» pregunta si quieres repartir todo de nuevo (más variado) o solo rellenar los huecos.",
+    "Programa de Windows 4.13: el instalador instala Atril y al abrirlo se abre directamente, sin el programa antiguo."
+   ],
+   "va": [
+    "Serveis en roda entre llocs: qui va estar en vídeo o so passa a plataforma, de plataforma a micros i de micros a vídeo o so. Així cadascú va fent coses diferents.",
+    "«Omplir» pregunta si vols repartir-ho tot de nou (més variat) o només omplir els buits.",
+    "Programa de Windows 4.13: l'instal·lador instal·la Atril i en obrir-lo s'obri directament, sense el programa antic."
+   ]
   }
  }
 }

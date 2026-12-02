@@ -1031,4 +1031,8 @@ export const VA = {
   "Compáralo con el PDF. Si algo está mal, cámbialo y vuelve a abrir el PDF.": "Compara-ho amb el PDF. Si alguna cosa està malament, canvia-la i torna a obrir el PDF.",
   "Aun así, échale un vistazo al PDF antes de imprimir.": "Així i tot, dona-li una ullada al PDF abans d’imprimir.",
   "Ayudante de «{p}»": "Ajudant de «{p}»",
+  "Repartir todo de nuevo": "Repartir-ho tot de nou",
+  "Quita los nombres de las semanas que faltan y lo reparte otra vez en rueda: cada uno pasa por puestos distintos.": "Lleva els noms de les setmanes que falten i ho reparteix una altra vegada en roda: cadascú passa per llocs diferents.",
+  "Solo los huecos": "Només els buits",
+  "Deja lo que ya está puesto y rellena lo que falta.": "Deixa el que ja està posat i ompli el que falta.",
 };
