@@ -910,3 +910,17 @@ html[data-tema="oscuro"] .pantalla-inicio .pi-ico { background: transparent; }
 .ei-fila { display: flex; align-items: flex-start; gap: 10px; padding: 8px 12px 8px 34px; cursor: pointer; }
 .ei-fila:hover { background: var(--hover); }
 .elegir-imp input[type=checkbox] { width: 18px; height: 18px; flex: none; margin-top: 2px; accent-color: var(--acento); }
+/* ---- elegir los meses de servicios */
+.btn.elegir-meses { min-width: 0; }
+.btn.elegir-meses svg:last-child { width: 15px; height: 15px; opacity: .6; }
+@media (max-width: 860px) { body[data-pag=servicios] .barra .btn.elegir-meses { flex: 1 1 60%; } }
+.ms-atajos { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.ms-rejilla { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ms-anio { grid-column: 1 / -1; font-weight: 700; color: var(--suave); margin-top: 6px; font-size: 13px; }
+.ms-mes { position: relative; padding: 12px 4px; border: 1px solid var(--linea-2); border-radius: 10px; background: var(--carta); cursor: pointer; font-size: 14px; color: var(--tinta); }
+.ms-mes:hover { background: var(--hover); }
+.ms-mes.pasado { color: var(--suave); }
+.ms-mes.activa { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; }
+.ms-mes i { position: absolute; top: 6px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: #2c8a52; }
+.ms-mes.activa i { background: #fff; }
+@media (max-width: 500px) { .ms-rejilla { grid-template-columns: repeat(3, 1fr); } }

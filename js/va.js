@@ -1008,4 +1008,12 @@ export const VA = {
   "Elige al menos una hojita.": "Tria almenys una fulleta.",
   "Hojitas elegidas": "Fulletes triades",
   "¿Qué hojitas imprimes?": "Quines fulletes imprimixes?",
+  "Toca los meses que quieras: uno, dos o los que necesites. Se ven, se rellenan y se imprimen juntos.": "Toca els mesos que vulgues: un, dos o els que necessites. Es veuen, s'omplin i s'imprimixen junts.",
+  "Tiene servicios puestos": "Té serveis posats",
+  "Este mes": "Este mes",
+  "Este y el siguiente": "Este i el següent",
+  "¿Qué meses?": "Quins mesos?",
+  "Elige al menos un mes.": "Tria almenys un mes.",
+  "{n} meses": "{n} mesos",
+  "Elegir los meses": "Triar els mesos",
 };

@@ -259,6 +259,14 @@
    "va": [
     "Fulletes: «Imprimir o PDF» et deixa triar quines: soltes, setmanes senceres o tot el mes menys el que lleves. S'imprimixen juntes, de 4 en 4 per full."
    ]
+  },
+  "1.0.32": {
+   "es": [
+    "Servicios: eliges los meses con libertad (uno, dos o los que quieras) con el botón de los meses de arriba. Se ven, se rellenan y se imprimen juntos (dos por hoja en el PDF)."
+   ],
+   "va": [
+    "Serveis: tries els mesos amb llibertat (un, dos o els que vulgues) amb el botó dels mesos de dalt. Es veuen, s'omplin i s'imprimixen junts (dos per full en el PDF)."
+   ]
   }
  }
 }

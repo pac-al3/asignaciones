@@ -131,12 +131,48 @@ function mesesQueTocan(despuesDe = null) {
   return [[a, m], sig([a, m])];
 }
 function anadirMeses(lista) {
-  for (const [a, m] of lista) if (!cfg().serv_lista.includes(`${a}-${m}`)) cfg().serv_lista.push(`${a}-${m}`);
-  cfg().serv_meses = 2;
-  S.guardar("cfg");
-  [estado.a, estado.m] = lista[0];
+  ponerMeses(lista);
   deshacer = null;
   refrescar();
+}
+/** Elegir con libertad los meses que se ven, se rellenan y se imprimen. */
+function elegirMesesServ() {
+  const id = idiomaActual();
+  const hoy = L.partes(L.hoyIso());
+  const sel = new Set(mesesVisibles().map(([a, m]) => `${a}-${m}`));
+  const todos = [];
+  for (let i = -6; i <= 12; i++) {
+    const n = hoy.a * 12 + (hoy.m - 1) + i;
+    todos.push([Math.floor(n / 12), (n % 12) + 1]);
+  }
+  const cuerpo = el(`<div class="meses-serv"><p class="suave" style="margin-top:0">${esc(t("Toca los meses que quieras: uno, dos o los que necesites. Se ven, se rellenan y se imprimen juntos."))}</p>
+    <div class="ms-atajos"></div><div class="ms-rejilla"></div></div>`);
+  const rej = $(".ms-rejilla", cuerpo);
+  const pintar = () => {
+    rej.innerHTML = "";
+    let anio = null;
+    for (const [a, m] of todos) {
+      if (a !== anio) { anio = a; rej.appendChild(el(`<div class="ms-anio">${a}</div>`)); }
+      const k = `${a}-${m}`;
+      const conDatos = L.miercolesServicios(a, m).some((f) => { const sv = S.datos.servicios[f]; return sv && L.PUESTOS_SEMANA.some((pu) => (sv[pu] || []).some(Boolean)); });
+      const b = el(`<button class="ms-mes ${sel.has(k) ? "activa" : ""} ${esPasado([a, m]) ? "pasado" : ""}">${esc(L.may(L.mesTxt(m, id)))}${conDatos ? `<i title="${esc(t("Tiene servicios puestos"))}"></i>` : ""}</button>`);
+      b.onclick = () => { sel.has(k) ? sel.delete(k) : sel.add(k); pintar(); };
+      rej.appendChild(b);
+    }
+  };
+  const atajos = $(".ms-atajos", cuerpo);
+  const [uno, dos] = mesesQueTocan();
+  for (const [txt, lista] of [[t("Este mes"), [uno]], [t("Este y el siguiente"), [uno, dos]]]) {
+    const b = el(`<button class="btn peq">${esc(txt)}</button>`);
+    b.onclick = () => { sel.clear(); lista.forEach(([a, m]) => sel.add(`${a}-${m}`)); pintar(); };
+    atajos.appendChild(b);
+  }
+  pintar();
+  dialogo({ titulo: t("¿Qué meses?"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Listo"), clase: "acento", accion: (d) => {
+    if (!sel.size) { toast(t("Elige al menos un mes.")); return; }
+    anadirMeses([...sel].map((k) => k.split("-").map(Number)).sort((x, y) => x[0] - y[0] || x[1] - y[1]));
+    d.cerrar();
+  } }] });
 }
 const nombreDos = (lista) => lista.map(([, m]) => L.may(L.mesTxt(m, idiomaActual()))).join(t(" y "));
 /** Pantalla de inicio de Servicios (cuando no hay nada): un botón para empezar con los dos meses que tocan. */
@@ -190,7 +226,21 @@ function corto(nombre, max = 15) {
 const dosMeses = () => cfg().serv_meses !== 1;
 const siguiente = ([a, m]) => (m === 12 ? [a + 1, 1] : [a, m + 1]);
 /** Los meses que se ven (uno o dos seguidos). */
+/** Los meses que has elegido ver (uno, dos o los que quieras). */
+function mesesElegidos() {
+  const v = Array.isArray(cfg().serv_ver) ? cfg().serv_ver : [];
+  return v.map((k) => k.split("-").map(Number)).filter(([a, m]) => a && m).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+}
+function ponerMeses(lista) {
+  const ks = lista.map(([a, m]) => `${a}-${m}`);
+  cfg().serv_ver = ks;
+  for (const k of ks) if (!cfg().serv_lista.includes(k)) cfg().serv_lista.push(k);
+  S.guardar("cfg");
+  if (lista.length) [estado.a, estado.m] = lista[0];
+}
 function mesesVisibles() {
+  const el_ = mesesElegidos();
+  if (el_.length) return el_;
   const p = [estado.a, estado.m];
   if (!dosMeses()) return [p];
   // el siguiente de la lista de meses (si no hay, el siguiente del calendario)
@@ -231,12 +281,13 @@ function poner(mier, cual, pu, i, v) {
 // ---------------------------------------------------------------- página
 export function paginaServicios(cont) {
   const meses = elegirMes();
-  if (!meses.some((x) => !esPasado(x))) {
+  if (!mesesElegidos().length && !meses.some((x) => !esPasado(x))) {
     const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Servicios"))}</h1></div><div class="esp"></div>
       ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}</div>`);
     if (deshacer) $("[data-a=deshacer]", b).onclick = () => {
       S.datos.servicios = deshacer.servicios;
       if (deshacer.lista) cfg().serv_lista = deshacer.lista;
+      if (deshacer.ver) cfg().serv_ver = deshacer.ver;
       for (const p of deshacer.programas) S.guardarPrograma(p);
       deshacer = null; guardar(); S.guardar("cfg"); refrescar(); toast(t("Deshecho."));
     };
@@ -245,27 +296,19 @@ export function paginaServicios(cont) {
     return;
   }
   const { a, m } = estado;
-  const ultimo = meses.filter((x) => !esPasado(x)).at(-1);
-  const siguientes = mesesQueTocan(ultimo);
+  const vis = mesesVisibles();
+  const corto = ([, mm]) => L.may(L.mesTxt(mm, idiomaActual())).slice(0, 3);
+  const txtMeses = vis.length > 2 ? (vis.length <= 5 ? vis.map(corto).join(", ") : t("{n} meses", { n: vis.length })) : nombreDos(vis) + ` ${vis.at(-1)[0]}`;
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Servicios"))}</h1></div>
-    <select style="width:auto;min-width:150px" aria-label="${esc(t("Mes"))}"></select><div class="esp"></div>
+    <button class="btn elegir-meses" data-a="meses" title="${esc(t("Elegir los meses"))}">${ico("calendario")}<span>${esc(txtMeses)}</span>${ico("abajo")}</button><div class="esp"></div>
     ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
-    <button class="btn" data-a="mas-meses" title="${esc(t("Añadir {m}", { m: nombreDos(siguientes) }))}">${ico("mas1")}<span>${esc(nombreDos(siguientes))}</span></button>
     <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar"))}</span></button>
     <button class="btn" data-a="pdf" title="${esc(t("Imprimir o compartir"))}">${ico("imprimir")}<span>${esc(t("PDF"))}</span></button>
     <button class="btn icono-solo" data-a="opciones" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
-  const sel = $("select", barra);
-  for (const [aa, mm] of meses) {
-    if (esPasado([aa, mm]) && !(aa === a && mm === m)) continue;   // los pasados, en «Meses anteriores»
-    const sig = dosMeses() ? (() => { const i = meses.findIndex(([x, y]) => x === aa && y === mm); return meses[i + 1]; })() : null;
-    const txt = `${L.may(L.mesTxt(mm, idiomaActual()))} ${aa}` + (sig ? ` – ${L.may(L.mesTxt(sig[1], idiomaActual()))}` : "");
-    sel.appendChild(el(`<option value="${aa}-${mm}" ${aa === a && mm === m ? "selected" : ""}>${esc(txt)}</option>`));
-  }
-  sel.onchange = () => { [estado.a, estado.m] = sel.value.split("-").map(Number); deshacer = null; refrescar(); };
+  $("[data-a=meses]", barra).onclick = elegirMesesServ;
   $("[data-a=opciones]", barra).onclick = opcionesServicios;
   $("[data-a=pdf]", barra).onclick = verServicios;
   $("[data-a=rellenar]", barra).onclick = rellenarMes;
-  $("[data-a=mas-meses]", barra).onclick = () => anadirMeses(siguientes);
 
   if (deshacer) $("[data-a=deshacer]", barra).onclick = () => {
     S.datos.servicios = deshacer.servicios;
@@ -493,7 +536,7 @@ export async function anadirTablaHecha() {
     // los meses de la tabla, a la lista de meses
     for (const [x, y] of r.meses) if (!cfg().serv_lista.includes(`${x}-${y}`)) cfg().serv_lista.push(`${x}-${y}`);
     S.guardar("cfg");
-    [estado.a, estado.m] = r.meses[0];
+    ponerMeses(r.meses);
     d.cerrar();
     refrescar();
     toast(t("Tabla añadida. Revisa los avisos de arriba."));
@@ -641,8 +684,10 @@ async function empezarDeCero() {
   const todas = Object.keys(S.datos.servicios);
   deshacer = copiaParaDeshacer(todas);
   deshacer.lista = [...(cfg().serv_lista || [])];
+  deshacer.ver = [...(cfg().serv_ver || [])];
   for (const mier of todas) vaciarSemana(mier);
   cfg().serv_lista = [];            // sin meses: sale la pantalla de inicio
+  cfg().serv_ver = [];
   S.guardar("cfg");
   estado.a = null;
   guardar();
@@ -941,7 +986,7 @@ export async function pdfServicios() {
   const cong = cfg().congregacion ? t("Congregación {c}", { c: cfg().congregacion }) : "";
   // dos meses por hoja (como la del tablón) o uno
   const hojas = [];
-  for (let i = 0; i < meses.length; i += dosMeses() ? 2 : 1) hojas.push(meses.slice(i, i + (dosMeses() ? 2 : 1)));
+  for (let i = 0; i < meses.length; i += 2) hojas.push(meses.slice(i, i + 2));
   for (const grupo of hojas) {
     const pg = doc.addPage([W, H]);
     const tit = grupo.map(([a, m]) => `${L.may(L.mesTxt(m, idiomaActual()))} ${a}`).join(" – ");
