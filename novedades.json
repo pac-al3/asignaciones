@@ -305,6 +305,16 @@
     "«Omplir» pregunta si vols repartir-ho tot de nou (més variat) o només omplir els buits.",
     "Programa de Windows 4.13: l'instal·lador instal·la Atril i en obrir-lo s'obri directament, sense el programa antic."
    ]
+  },
+  "1.0.37": {
+   "es": [
+    "Nuevo apartado «Equilibrio» (junto a Hermanos): decides cuánto sale cada uno —por grupos (ancianos, siervos, los demás) o por persona— en cada servicio y en las partes de la reunión. De serie, en La Atalaya leen más los siervos que los ancianos.",
+    "En «Equilibrio» ves también cuántas veces ha salido de media cada grupo, para comprobar que está equilibrado."
+   ],
+   "va": [
+    "Nou apartat «Equilibri» (al costat de Germans): decideixes quant ix cadascú —per grups (ancians, servents, la resta) o per persona— en cada servei i en les parts de la reunió. De sèrie, en La Talaia lligen més els servents que els ancians.",
+    "En «Equilibri» veus també quantes vegades ha eixit de mitjana cada grup, per a comprovar que està equilibrat."
+   ]
   }
  }
 }

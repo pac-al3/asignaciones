@@ -915,6 +915,7 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
           const kk = clave(h.nombre);
           if (yaAqui.has(kk)) continue;
           let p = 0;
+          const w = frecuencia(h, cap === "oracion" ? "oracion" : cap, cfg);     // «Equilibrio»: cuánto debe salir
           if ((cual !== "finde" || pu === "atalaya") && pu !== "oracion") {
             const c = choqueConReunion(h.nombre, s, pu);
             if (c && c.duro) continue;
@@ -931,7 +932,8 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
           const ultMismo = mismoAntes.length ? Math.min(...mismoAntes.map((u) => diasEntre(u[0], fecha))) : 9999;
           const cercaMismo = suyos.filter((u) => u[1] === cap).some((u) => Math.abs(diasEntre(fecha, u[0])) < 21);
           const vecesMismo = suyos.filter((u) => u[1] === cap && Math.abs(diasEntre(fecha, u[0])) < 240).length;
-          p += Math.min(ultMismo, 400) * 1000 - vecesMismo * 2.5e5 + azar() * 500;
+          // el turno «justo»: quien, contando cuánto debe salir, va más atrasado (con «Más» cuenta la mitad cada vez)
+          p += Math.min(ultMismo * w, 400) * 1000 - ((vecesMismo + 1) / w) * 4e5 + azar() * 500;
           // la rueda entre puestos: vídeo/sonido → plataforma → micros → vídeo/sonido…
           const ultimo = otros.filter((u) => u[0] < fecha).sort((a, b) => (a[0] < b[0] ? 1 : -1))[0];
           if (ultimo && (SIGUIENTE_PUESTO[ultimo[1]] || []).includes(cap)) p += 3.5e5;
@@ -942,12 +944,12 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
             const en4 = otros.filter((u) => Math.abs(diasEntre(fecha, u[0])) < 28).length;
             const en90 = otros.filter((u) => Math.abs(diasEntre(fecha, u[0])) < 90).length;
             // para La Atalaya cuenta sobre todo la rueda (que lea cada vez uno distinto), no los otros servicios
-            p -= (pu === "atalaya" ? 0.2 : 1) * (2.5e5 * enMes + 2e5 * en4 + 6e4 * en90);
+            p -= ((pu === "atalaya" ? 0.2 : 1) * (2.5e5 * enMes + 2e5 * en4 + 6e4 * en90)) / w;
             if (pu !== "atalaya" && otros.some((u) => Math.abs(diasEntre(fecha, u[0])) < 7 && u[3] !== mier)) p -= 3e5;   // semana seguida
             if (s && nombresSemana(s).some((x) => clave(x) === kk)) p -= 3e5;   // ya tiene parte esa semana
           } else {
             const orMes = suyos.filter((u) => u[1] === "oracion" && u[0].slice(0, 7) === fecha.slice(0, 7)).length;
-            p -= 1e6 * orMes;
+            p -= (1e6 * orMes) / w;
             if (suyos.some((u) => u[3] === mier)) p -= 2e5;
           }
           if (mejorP === null || p > mejorP) { mejor = h; mejorP = p; }
@@ -966,6 +968,21 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
   return puestos;
 }
 
+// ---------------------------------------------------------------- equilibrio: cuánto sale cada uno
+/** Niveles: la mitad, lo normal, el doble, el triple. */
+export const NIVELES_FREC = [[0.5, "Menos"], [1, "Normal"], [2, "Más"], [3, "Mucho más"]];
+/** Dónde se puede ajustar. */
+export const AREAS_FREC = ["atalaya", "acomodador", "micros", "plataforma", "video", "sonido", "oracion", "reunion"];
+/** Lo que viene ajustado de serie: en La Atalaya leen más los siervos que los ancianos. */
+export const FREC_DEFECTO = { atalaya: { siervo: 2 } };
+export const grupoFrec = (h) => (["anciano", "siervo"].includes(h.privilegio) ? h.privilegio : "otros");
+/** Cuánto debe salir esa persona en ese sitio (1 = lo normal; 2 = el doble…). */
+export function frecuencia(h, area, cfg = {}) {
+  const g = ((cfg.frec_grupos || FREC_DEFECTO)[area] || {})[grupoFrec(h)];
+  const f = h.frec || {};
+  const n = (v) => (Number(v) > 0 ? Number(v) : 1);
+  return n(g) * n(f.todo) * n(f[area]);
+}
 /** Después de un puesto, cuál toca (para que cada uno vaya pasando por todos). */
 export const SIGUIENTE_PUESTO = { video: ["plataforma"], sonido: ["plataforma"], plataforma: ["micros"], micros: ["video", "sonido"] };
 /** Un número al azar repetible (para poder volver a hacer el mejor intento). */
@@ -973,7 +990,7 @@ function azarSemilla(a) {
   return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 /** Lo «mal repartido» que queda: quien sirve mucho, semanas seguidas, el mismo puesto seguido, huecos sin nadie. */
-export function notaReparto(miercoles, servicios, cfg = {}) {
+export function notaReparto(miercoles, servicios, cfg = {}, hs = null) {
   const diaF = Number(cfg.dia_finde ?? 5), diaE = Number(cfg.dia_reunion ?? 2);
   const desde = masDias(miercoles[0], -120), hasta = masDias(miercoles.at(-1), 7);
   const uso = usoServicios(servicios, diaF, diaE).filter((u) => u[1] !== "oracion" && u[0] >= desde && u[0] <= hasta);
@@ -983,7 +1000,10 @@ export function notaReparto(miercoles, servicios, cfg = {}) {
   const dentro = new Set(miercoles);
   for (const us of Object.values(porP)) {
     const enRango = us.filter((u) => dentro.has(u[3]));
-    nota += enRango.length ** 2 * 3;
+    // quien debe salir más (o menos) cuenta como si hubiera salido menos (o más)
+    const h = hs ? hs.lista.find((x) => clave(x.nombre) === us[0][2]) : null;
+    const peso = enRango.reduce((k, u) => k + (h ? 1 / frecuencia(h, u[1], cfg) : 1), 0);
+    nota += peso ** 2 * 3;
     const meses = {};
     for (const u of enRango) meses[u[0].slice(0, 7)] = (meses[u[0].slice(0, 7)] || 0) + 1;
     for (const v of Object.values(meses)) nota += v * v * 4;
@@ -1006,7 +1026,7 @@ export function rellenarServiciosVariado(miercoles, servicios, semanaDe, hs, cfg
     const cache = {};
     const sd = (m) => (m in cache ? cache[m] : (cache[m] = semanaDe(m) ? JSON.parse(JSON.stringify(semanaDe(m))) : null));
     rellenarServicios(miercoles, copia, sd, hs, cfg, azarSemilla(semilla));
-    const nota = notaReparto(miercoles, copia, cfg) + huecosQuedan(copia) * 500;
+    const nota = notaReparto(miercoles, copia, cfg, hs) + huecosQuedan(copia) * 500;
     if (nota < mejorNota) { mejorNota = nota; mejor = semilla; }
   }
   const r = rellenarServicios(miercoles, servicios, semanaDe, hs, cfg, azarSemilla(mejor ?? 1));
@@ -1030,7 +1050,7 @@ function mesAnterior(iso) {
  * Se evita (y solo se salta si no queda nadie): dos cosas la misma semana, la semana de antes o después,
  * pasarse en el mes, repetir la misma asignación o la misma pareja.
  */
-export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}, roles = null, detalle = null, azar = Math.random } = {}) {
+export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}, roles = null, detalle = null, azar = Math.random, frec = null } = {}) {
   const hechos = [];
   for (const i of indices) {
     const s = prog.semanas[i];
@@ -1076,13 +1096,14 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
         // un anciano en una demostración se mide solo con sus partes de estudiante (las de anciano las tiene casi cada semana);
         // así entran en el reparto y quedan equilibrados entre ellos
         if (estudiante && anciano) dCual = dMismo;
-        let p = Math.floor(Math.min(dCual, 400) / 7) * 1000 + Math.min(dRol, 400) + azar();
+        const w = frec ? frec(h) : 1;                         // «Equilibrio»: cuánto debe salir
+        let p = Math.floor(Math.min(dCual * w, 400) / 7) * 1000 + Math.min(dRol * w, 400) + azar();
         if (estudiante && !anciano) {
-          if (nMes >= 1) p -= 1e6;
-          if (nAnt >= 2) p -= 1e6;
+          if (nMes >= Math.max(1, Math.round(w))) p -= 1e6;
+          if (nAnt >= Math.max(2, Math.round(2 * w))) p -= 1e6;
         } else if (!estudiante) {
           const todoMes = suyas.filter(([f]) => mesDe(f) === mes && f !== s.fecha).length;
-          const limite = anciano ? 4 : 2;
+          const limite = Math.max(1, Math.round((anciano ? 4 : 2) * Math.min(w, 1.5)));
           if (todoMes >= limite) p -= 1e6 * (todoMes - limite + 1);
         }
         if (suyas.some(([f, gg]) => { const d = Math.abs(diasEntre(fecha, f)); return d > 0 && d <= 7 && !(estudiante && anciano && !parecidos.includes(gg)); })) p -= 1e7;

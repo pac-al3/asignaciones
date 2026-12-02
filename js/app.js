@@ -6,6 +6,7 @@ import { CONTACTO, VERSION, ACCESO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
 import { paginaHojitas } from "./hojitas.js";
 import { paginaHermanos } from "./hermanos.js";
+import { paginaEquilibrio } from "./equilibrio.js";
 import { paginaServicios } from "./servicios.js";
 import { paginaEventos } from "./eventos.js";
 import { bandaRecordatorios } from "./recordatorios.js";
@@ -40,19 +41,20 @@ const PAGINAS = {
   servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
   eventos: { titulo: "Eventos", icono: "estrella", fn: paginaEventos },
   hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
+  equilibrio: { titulo: "Equilibrio", icono: "balanza", fn: paginaEquilibrio, movil: false },
   mas: { titulo: "Más", icono: "mas", fn: paginaMas },
 };
 // ---------------------------------------------------------------- perfil: qué hace cada uno con la app
 // (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
 export const PERFILES = {
   todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios y eventos.", icono: "estrella", color: "#2f5bd3",
-    pags: ["inicio", "reunion", "hojitas", "servicios", "eventos", "hermanos", "mas"] },
+    pags: ["inicio", "reunion", "hojitas", "servicios", "eventos", "hermanos", "equilibrio", "mas"] },
   reunion: { titulo: "Preparo el programa de la reunión", texto: "Pongo quién hace cada parte y saco el PDF del programa.", icono: "reunion", color: "#2c5aa0",
-    pags: ["inicio", "reunion", "eventos", "hermanos", "mas"] },
+    pags: ["inicio", "reunion", "eventos", "hermanos", "equilibrio", "mas"] },
   hojitas: { titulo: "Hago las hojitas y los recordatorios", texto: "Añado el PDF del programa ya hecho, mando las hojitas y recuerdo las asignaciones.", icono: "hojitas", color: "#2c7a4b",
-    pags: ["inicio", "hojitas", "reunion", "eventos", "hermanos", "mas"] },
+    pags: ["inicio", "hojitas", "reunion", "eventos", "hermanos", "equilibrio", "mas"] },
   servicios: { titulo: "Hago los servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#a8770f",
-    pags: ["inicio", "servicios", "eventos", "hermanos", "mas"] },
+    pags: ["inicio", "servicios", "eventos", "hermanos", "equilibrio", "mas"] },
 };
 export const perfil = () => (PERFILES[S.datos.cfg.perfil] ? S.datos.cfg.perfil : "todo");
 export const veo = (pag) => PERFILES[perfil()].pags.includes(pag);
@@ -113,7 +115,8 @@ function montarNavegacion() {
     const b1 = el(`<button data-pag="${k}" class="${k === "mas" ? "derecha" : ""}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
     b1.addEventListener("click", () => ir(k));
     nav.appendChild(b1);
-    if (k === "eventos" && vis.length > 6) continue;   // en el móvil, si no caben, Eventos está en Inicio y en Más
+    if (p.movil === false) continue;                   // en el móvil, «Equilibrio» se abre desde Hermanos
+    if (k === "eventos" && vis.filter(([, x]) => x.movil !== false).length > 6) continue;   // en el móvil, si no caben, Eventos está en Inicio y en Más
     const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
     b2.addEventListener("click", () => ir(k));
     pest.appendChild(b2);

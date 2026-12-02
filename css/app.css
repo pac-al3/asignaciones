@@ -947,3 +947,18 @@ html[data-tema="oscuro"] .cp-cab.mal { background: #3d2222; color: #f2a9a3; }
   .pdf-comprobar { grid-template-columns: 1fr; }
   .comprobacion { position: static; max-height: 40vh; }
 }
+/* Equilibrio */
+.equi { margin-bottom: 14px; }
+.equi h2 { font-size: 1.05rem; margin: 0 0 10px; }
+.equi-tabla { border-collapse: collapse; width: 100%; max-width: 720px; }
+.equi-tabla th, .equi-tabla td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linea, #e6e2da); font-weight: normal; }
+.equi-tabla thead th { font-weight: 600; color: var(--suave); font-size: .85rem; }
+.equi-tabla tbody th { font-weight: 600; }
+select.nivel { width: auto; min-width: 110px; padding: 5px 8px; }
+select.nivel.cambiado { border-color: var(--acento); color: var(--acento); font-weight: 600; }
+.equi-fila { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--linea, #e6e2da); }
+.equi-fila .n { flex: 1; min-width: 0; }
+.equi-fila .c { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 600px) { .equi-tabla th, .equi-tabla td { padding: 5px 4px; } select.nivel { min-width: 0; } .equi-fila { flex-wrap: wrap; } }
+.equi { overflow-x: auto; }
+@media (max-width: 600px) { .equi-tabla { font-size: .85rem; } .equi-tabla select.nivel { max-width: 84px; font-size: .8rem; padding: 4px; } .equi-tabla tbody th { min-width: 78px; } }
