@@ -379,6 +379,16 @@
     "L'avís dels recordatoris ja no és una franja verda sencera: és una targeta blanca amb el botó «Enviar».",
     "Fulletes: en l'ordinador, els botons de cada fila diuen «Imprimir» i «Canviar», i «Fulleta» ja no és una columna de botons blaus."
    ]
+  },
+  "1.0.45": {
+   "es": [
+    "Vuelve el diseño de antes.",
+    "Nuevo en Más: «Compartir Atril», para pasar el enlace de la app por WhatsApp o copiarlo."
+   ],
+   "va": [
+    "Torna el disseny d'abans.",
+    "Nou en Més: «Compartir Atril», per a passar l'enllaç de l'app per WhatsApp o copiar-lo."
+   ]
   }
  }
 }

@@ -148,6 +148,8 @@ export const GUIA = [
     titulo: "El código de la congregación", texto: "Para entrar en Atril hace falta el código de tu congregación. Quien creó el espacio lo tiene aquí para pasarlo a los demás. Los datos van cifrados: solo los ve quien tiene el código." },
   { desde: "1.0.40", pagina: "enlinea", sel: ["[data-a=mandar]", ".enlinea-op [data-a=unir]"],
     titulo: "Invitar y ver quién está", texto: "«Mandar invitación» envía el enlace y el código por WhatsApp. Abajo ves quién está y qué hace cada uno. Arriba, junto al nombre, el punto verde dice que está todo al día." },
+  { desde: "1.0.45", pagina: "mas", sel: ["[data-op=compartir]"],
+    titulo: "Compartir Atril", texto: "Pasa el enlace de la app por WhatsApp o cópialo. Para entrar, la otra persona necesitará el código de la congregación." },
   { desde: "1.0.0", pagina: "mas", sel: ["[data-op=error]"],
     titulo: "¿Algo no funciona?", texto: "Avísame desde aquí y lo arreglo. Te llegará la actualización sola." },
   { desde: "1.0.0", pagina: "mas", sel: ["[data-op=libro]"],

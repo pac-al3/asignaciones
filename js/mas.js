@@ -1,7 +1,7 @@
 // Más: ajustes, idioma, copia de seguridad, instalar en el móvil y avisar de errores.
 import * as S from "./store.js";
 import { t, idiomaActual } from "./i18n.js";
-import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, descargar, compartir, b64, mensaje } from "./ui.js";
+import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, descargar, compartir, b64, mensaje, menuOpciones } from "./ui.js";
 import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, textoTareas, misTareas } from "./app.js";
 import { anadirPlantilla } from "./hojitas.js";
 import { VERSION } from "./config.js";
@@ -33,6 +33,7 @@ export function paginaMas(cont, sub) {
   const g2 = el(`<div class="carta"></div>`);
   g2.appendChild(opcion("copia", "#2c7a4b", t("Copia de seguridad"), t("Guarda todo en un archivo o pásalo a otro dispositivo."), copiaSeguridad));
   g2.appendChild(opcion("movil", "#2c5aa0", t("Descargar la app"), t("Windows (.exe), iPhone, iPad, Mac y Android."), instalar));
+  g2.appendChild(opcion("compartir", "#2e6b78", t("Compartir Atril"), t("Pasa el enlace de la app por WhatsApp o cópialo."), compartirWeb));
   menu.appendChild(g2);
   const g3 = el(`<div class="carta"></div>`);
   g3.appendChild(opcion("libro", "#2c5aa0", t("Tutorial"), t("Elige qué quieres saber y te lo enseño."), () => Tutorial.porTemas(Tutorial.GUIA.filter((p) => (veo(p.pagina.split("/")[0]) || p.pagina === "enlinea")))));
@@ -48,6 +49,23 @@ export function paginaMas(cont, sub) {
     av.onclick = copiaSeguridad;
     av.style.cursor = "pointer";
     cont.appendChild(av);
+  }
+}
+
+// ---------------------------------------------------------------- compartir el enlace de la web
+const ENLACE_WEB = "https://pac-al3.github.io/asignaciones/";
+async function compartirWeb() {
+  const msg = t("Te paso Atril, la app para preparar la reunión Vida y Ministerio, las hojitas y los servicios: {e}\n\nPara entrar hace falta el código de tu congregación.", { e: ENLACE_WEB });
+  const v = await menuOpciones(t("Compartir Atril"), [
+    { valor: "whatsapp", icono: "whatsapp", color: "#2c7a4b", titulo: t("Por WhatsApp"), texto: t("Manda el enlace con un mensaje.") },
+    ...(navigator.share ? [{ valor: "otras", icono: "compartir", color: "#2e6b78", titulo: t("Otras apps"), texto: t("Correo, Telegram, mensajes…") }] : []),
+    { valor: "copiar", icono: "copia", color: "#5c6b73", titulo: t("Copiar el enlace"), texto: ENLACE_WEB },
+  ]);
+  if (v === "whatsapp") window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+  else if (v === "otras") navigator.share({ title: "Atril", text: msg }).catch(() => {});
+  else if (v === "copiar") {
+    try { await navigator.clipboard.writeText(ENLACE_WEB); toast(t("Enlace copiado.")); }
+    catch { mensaje(t("Compartir Atril"), ENLACE_WEB); }
   }
 }
 
