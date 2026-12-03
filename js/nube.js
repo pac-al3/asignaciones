@@ -339,7 +339,12 @@ async function cargarMiembros() {
   const c = await sesion();
   const { data, error: e } = await c.from("miembros").select("usuario,nombre,perfil,admin,desde,visto").eq("cong", conf.cong).order("desde");
   if (e) throw e;
-  if (!data.some((m) => m.usuario === sesionId)) { salirLocal(); throw new Error("Ya no estás en este espacio."); }
+  if (!data.some((m) => m.usuario === sesionId)) {
+    // te quitaron (o se borró el espacio): vuelve a pedir el código
+    salirLocal();
+    setTimeout(() => location.reload(), 3000);
+    throw new Error("Ya no estás en este espacio.");
+  }
   miembros = await Promise.all(data.map(async (m) => ({ ...m, nombre: await descifrar(m.nombre).catch(() => "?") })));
   // que los demás vean cuándo entró cada uno (como mucho, una vez cada hora)
   const yo = data.find((m) => m.usuario === sesionId);
@@ -432,6 +437,13 @@ export async function cambiarMiNombre(yo) {
   await c.from("miembros").update({ nombre: await cifrar(yo) }).eq("cong", conf.cong).eq("usuario", sesionId);
   conf.yo = yo; guardarConf();
   await cargarMiembros(); avisar();
+}
+/** Que los demás vean qué hace cada uno (al cambiar de perfil). */
+export async function cambiarMiPerfil(perfil) {
+  if (!conf) return;
+  const c = await sesion();
+  await c.from("miembros").update({ perfil }).eq("cong", conf.cong).eq("usuario", sesionId);
+  await cargarMiembros().catch(() => {}); avisar();
 }
 export async function ahora() { await sondeo(); }
 

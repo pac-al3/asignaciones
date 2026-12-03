@@ -988,3 +988,8 @@ select.nivel.cambiado { border-color: var(--acento); color: var(--acento); font-
 .miembro:last-child { border-bottom: 0; }
 .chip-resp { margin-left: 6px; font-size: .72rem; padding: 1px 7px; border-radius: 99px; background: #e8eefb; color: #2b4f9e; font-weight: 600; }
 @media (max-width: 600px) { .chip-nube .txt { display: none; } .chip-nube { padding: 5px; margin-left: 6px; } }
+.acceso-form { display: grid !important; gap: 10px; }
+.acceso-form input.normal { text-transform: none; letter-spacing: normal; }
+.acceso-form label.check { display: flex; gap: 8px; align-items: center; justify-content: center; text-align: left; }
+.acceso .enlace { margin-top: 14px; background: none; border: 0; color: var(--acento); text-decoration: underline; cursor: pointer; }
+.acceso .error-acceso { color: #b3412e; margin: 10px 0 0; }

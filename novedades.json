@@ -349,6 +349,14 @@
    "va": [
     "En línia: els canvis dels altres arriben al moment."
    ]
+  },
+  "1.0.42": {
+   "es": [
+    "Para entrar en Atril ahora hace falta el código de tu congregación (el de «En línea»). Quien ya tenía la app también lo escribe una vez. Crear el espacio de una congregación nueva pide el código de acceso de Atril."
+   ],
+   "va": [
+    "Per a entrar en Atril ara cal el codi de la teua congregació (el d'«En línia»). Qui ja tenia l'app també l'escriu una vegada. Crear l'espai d'una congregació nova demana el codi d'accés d'Atril."
+   ]
   }
  }
 }

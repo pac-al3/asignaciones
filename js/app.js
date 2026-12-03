@@ -68,7 +68,7 @@ export function elegirPerfil({ primeraVez = false } = {}) {
     for (const [k, p] of Object.entries(PERFILES)) {
       const b = el(`<button class="perfil-op ${perfil() === k && S.datos.cfg.perfil ? "activa" : ""}"><span class="ini-ico" style="--c:${p.color}">${ico(p.icono)}</span>
         <span class="esp"><b>${esc(t(p.titulo))}</b><span class="suave peq">${esc(t(p.texto))}</span></span></button>`);
-      b.onclick = () => { S.datos.cfg.perfil = k; S.guardar("cfg"); d.cerrar(k); };
+      b.onclick = () => { S.datos.cfg.perfil = k; S.guardar("cfg"); N.cambiarMiPerfil(k).catch(() => {}); d.cerrar(k); };
       cuerpo.appendChild(b);
     }
     d = dialogo({ titulo: t("¿Qué vas a hacer con la app?"), cuerpo, alCerrar: (v) => {
@@ -264,34 +264,91 @@ async function tieneAcceso() {
   }
   return localStorage.getItem("asig.acceso") === ACCESO;
 }
+/** La entrada: para usar la app hay que estar en el espacio de una congregación (con su código de invitación).
+ *  Crear el espacio de una congregación nueva pide además el código de acceso general de la app. */
 function pantallaAcceso() {
   return new Promise((ok) => {
     document.querySelector(".cabecera").classList.add("oculto");
     document.getElementById("pestanas").classList.add("oculto");
     const cont = document.getElementById("pagina");
-    cont.innerHTML = "";
-    const c = el(`<div class="carta acceso">
-      <img src="iconos/icono-192.png" alt="" width="64" height="64">
-      <h1>Atril</h1>
-      <p class="suave">${esc(t("Esta app es privada. Escribe el código de acceso que te han dado."))}</p>
-      <form><input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t("Código de acceso"))}">
-      <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>
-      <p class="error-acceso oculto">${esc(t("Ese código no es correcto."))}</p></div>`);
-    cont.appendChild(c);
-    const i = $("input", c);
-    setTimeout(() => i.focus(), 50);
-    $("form", c).onsubmit = async (e) => {
-      e.preventDefault();
-      if ((await huella(i.value)) === ACCESO) {
-        localStorage.setItem("asig.acceso", ACCESO);
-        document.querySelector(".cabecera").classList.remove("oculto");
-        document.getElementById("pestanas").classList.remove("oculto");
-        ok();
-      } else {
-        $(".error-acceso", c).classList.remove("oculto");
-        i.select();
-      }
+    const hayDatos = S.datos.hermanos.lista.length || Object.keys(S.datos.programas).length || Object.keys(S.datos.servicios).length;
+    const hecho = () => {
+      document.querySelector(".cabecera").classList.remove("oculto");
+      document.getElementById("pestanas").classList.remove("oculto");
+      ok();
     };
+    const error = (c, m) => { const e = $(".error-acceso", c); e.textContent = m; e.classList.remove("oculto"); };
+    const ocupado = async (c, fn) => {
+      const b = $("button[type=submit]", c), txt = b.innerHTML;
+      b.disabled = true; b.innerHTML = esc(t("Un momento…"));
+      $(".error-acceso", c).classList.add("oculto");
+      try { await fn(); } catch (e) { error(c, t(e.message || String(e))); } finally { b.disabled = false; b.innerHTML = txt; }
+    };
+    function unirse() {
+      cont.innerHTML = "";
+      const c = el(`<div class="carta acceso">
+        <img src="iconos/icono-192.png" alt="" width="64" height="64">
+        <h1>Atril</h1>
+        <p class="suave">${esc(t("Escribe el código de tu congregación. Te lo da quien lleva Atril en tu congregación."))}</p>
+        <form class="acceso-form">
+          <input data-c="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX">
+          <input data-c="yo" type="text" autocomplete="name" placeholder="${esc(t("Tu nombre"))}" class="normal">
+          ${hayDatos ? `<label class="check peq"><input type="checkbox" data-c="juntar"> ${esc(t("Juntar con lo que ya tengo en este dispositivo"))}</label>` : ""}
+          <button class="btn acento" type="submit">${esc(t("Entrar"))}</button>
+        </form>
+        <p class="error-acceso oculto"></p>
+        <button class="enlace peq" data-a="nueva">${esc(t("Mi congregación aún no está en Atril"))}</button></div>`);
+      cont.appendChild(c);
+      setTimeout(() => $("[data-c=codigo]", c).focus(), 50);
+      $("[data-a=nueva]", c).onclick = crear;
+      $("form", c).onsubmit = (e) => {
+        e.preventDefault();
+        const codigo = $("[data-c=codigo]", c).value, yo = $("[data-c=yo]", c).value.trim();
+        if (!N.codigoValido(codigo)) return error(c, t("El código tiene 20 letras y números (con guiones o sin ellos)."));
+        if (!yo) return error(c, t("Escribe tu nombre."));
+        const juntar = $("[data-c=juntar]", c)?.checked;
+        ocupado(c, async () => {
+          const nombre = await N.unirse({ codigo, yo, modo: juntar ? "juntar" : "suyos" });
+          localStorage.setItem("asig.acceso", ACCESO || "si");
+          toast(t("Ya estás en el espacio de {c}.", { c: nombre || t("tu congregación") }));
+          hecho();
+        });
+      };
+    }
+    function crear() {
+      cont.innerHTML = "";
+      const c = el(`<div class="carta acceso">
+        <img src="iconos/icono-192.png" alt="" width="64" height="64">
+        <h1>${esc(t("Crear el espacio de mi congregación"))}</h1>
+        <p class="suave">${esc(t("Para el primero de cada congregación. Necesitas el código de acceso de Atril; después te daré el código para invitar a los demás."))}</p>
+        <form class="acceso-form">
+          <input data-c="acceso" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t("Código de acceso"))}">
+          <input data-c="cong" type="text" autocomplete="off" placeholder="${esc(t("Congregación"))}" class="normal">
+          <input data-c="yo" type="text" autocomplete="name" placeholder="${esc(t("Tu nombre"))}" class="normal">
+          <button class="btn acento" type="submit">${esc(t("Crear"))}</button>
+        </form>
+        <p class="error-acceso oculto"></p>
+        <button class="enlace peq" data-a="volver">${esc(t("Ya tengo el código de mi congregación"))}</button></div>`);
+      cont.appendChild(c);
+      $("[data-c=cong]", c).value = S.datos.cfg.congregacion || "";
+      setTimeout(() => $("[data-c=acceso]", c).focus(), 50);
+      $("[data-a=volver]", c).onclick = unirse;
+      $("form", c).onsubmit = async (e) => {
+        e.preventDefault();
+        const acc = $("[data-c=acceso]", c).value, cong = $("[data-c=cong]", c).value.trim(), yo = $("[data-c=yo]", c).value.trim();
+        if (ACCESO && (await huella(acc)) !== ACCESO) return error(c, t("Ese código de acceso no es correcto."));
+        if (!cong || !yo) return error(c, t("Escribe la congregación y tu nombre."));
+        ocupado(c, async () => {
+          const codigo = await N.crear({ congregacion: cong, yo });
+          localStorage.setItem("asig.acceso", ACCESO || "si");
+          if (!S.datos.cfg.congregacion) { S.datos.cfg.congregacion = cong; S.guardar("cfg"); }
+          hecho();
+          const { verCodigo } = await import("./enlinea.js");
+          verCodigo(codigo, true);
+        });
+      };
+    }
+    unirse();
   });
 }
 
@@ -301,7 +358,8 @@ ponerIdioma(S.datos.cfg.idioma);
 aplicarTema();
 registrarSW();
 (async () => {
-  if (!(await tieneAcceso())) await pantallaAcceso();
+  await tieneAcceso();                         // el enlace antiguo con ?c= ya no basta: hay que estar en una congregación
+  if (!N.activo()) await pantallaAcceso();
   montarNavegacion();
   window.addEventListener("hashchange", pintar);
   pintar();

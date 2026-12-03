@@ -132,9 +132,8 @@ function conEspacio(cont) {
   if (N.info().miembros.some((m) => m.usuario === N.info().yoId && m.admin)) {
     const b = el(`<button class="btn peligro" data-a="borrar">${esc(t("Borrar el espacio en línea"))}</button>`);
     b.onclick = async () => {
-      if (!(await confirmar(t("¿Borrar el espacio en línea?"), t("Se borra todo lo que hay en línea y nadie podrá entrar con el código. Cada uno conserva lo que tenga en su dispositivo."), { si: t("Borrar"), peligro: true }))) return;
-      await N.borrarEspacio().catch((e) => toast(t(e.message), { error: true }));
-      refrescar();
+      if (!(await confirmar(t("¿Borrar el espacio en línea?"), t("Se borra todo lo que hay en línea y nadie podrá entrar con el código, tampoco tú: para seguir usando Atril habrá que crear un espacio nuevo."), { si: t("Borrar"), peligro: true }))) return;
+      try { await N.borrarEspacio(); location.reload(); } catch (e) { toast(t(e.message), { error: true }); }
     };
     $(".botones", yo).appendChild(b);
   }
@@ -143,9 +142,9 @@ function conEspacio(cont) {
     if (n && n.trim()) N.cambiarMiNombre(n.trim()).catch((e) => toast(t(e.message), { error: true }));
   };
   $("[data-a=salir]", yo).onclick = async () => {
-    if (!(await confirmar(t("¿Salir de este espacio?"), t("Los datos se quedan en este dispositivo, pero dejarán de llegarte los cambios de los demás."), { si: t("Salir"), peligro: true }))) return;
+    if (!(await confirmar(t("¿Salir de este espacio?"), t("Dejarán de llegarte los cambios de los demás. Para volver a usar Atril tendrás que escribir otra vez el código de la congregación."), { si: t("Salir"), peligro: true }))) return;
     await N.salir();
-    refrescar();
+    location.reload();
   };
   cont.appendChild(yo);
 
@@ -163,7 +162,7 @@ async function ocupado(boton, fn) {
   finally { boton.disabled = false; boton.innerHTML = txt; }
 }
 
-function verCodigo(codigo, nuevo) {
+export function verCodigo(codigo, nuevo) {
   const cuerpo = el(`<div><p>${esc(nuevo ? t("Listo: los datos de este dispositivo ya están en línea. Este es el código para que entren los demás:") : t("Código de invitación:"))}</p>
     <div class="codigo-caja"><code>${esc(codigo)}</code></div>
     <p class="suave peq">${esc(t("Guárdalo bien. Si un día cambias de móvil, lo necesitarás para volver a entrar. Lo tienes siempre en Más › En línea."))}</p></div>`);
@@ -175,7 +174,7 @@ function verCodigo(codigo, nuevo) {
     } });
 }
 function mandarInvitacion(codigo) {
-  const msg = t("Te invito a Atril para preparar juntos la reunión, las hojitas y los servicios.\n\n1. Abre {e}\n2. Ve a Más › En línea › «Unirme con un código»\n3. Escribe este código: {c}\n\nNo lo pases a nadie más: con él se ven los datos de la congregación.", { e: ENLACE, c: codigo });
+  const msg = t("Te invito a Atril para preparar juntos la reunión, las hojitas y los servicios.\n\n1. Abre {e}\n2. Escribe este código y tu nombre: {c}\n\nNo lo pases a nadie más: con él se ven los datos de la congregación.", { e: ENLACE, c: codigo });
   if (navigator.share) navigator.share({ text: msg }).catch(() => {});
   else window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
 }
