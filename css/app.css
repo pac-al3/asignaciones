@@ -1028,3 +1028,42 @@ select.nivel.cambiado { border-color: var(--acento); color: var(--acento); font-
   .dialogo:has(.hojita-ver) .pie { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .dialogo:has(.hojita-ver) .pie .btn { min-height: 42px; padding: 6px 8px; }
 }
+/* ---- 1.0.48: móvil más sencillo (menos botones a la vista, barra de abajo en un solo color, filas más cortas) */
+.en-menu { display: none !important; }
+.menu-movil { display: grid; gap: 4px; }
+.mm-op { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 10px 12px; border: 0; border-radius: 12px;
+  background: none; color: var(--tinta); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.mm-op:hover, .mm-op:active { background: var(--hover); }
+.mm-op svg { width: 22px; height: 22px; flex: none; color: var(--acento); }
+@media (max-width: 860px) {
+  /* barra de arriba: título y mes en una fila; el botón principal, Deshacer y «⋯» en la siguiente */
+  .barra.compacta { gap: 8px; }
+  .barra.compacta .titulo-pag { flex: 1 1 auto; }
+  .barra.compacta select, .barra.compacta .elegir-meses { flex: 1 1 50%; min-width: 0; }
+  .barra.compacta > .esp { flex-basis: 100%; height: 0; }
+  .barra.compacta > .btn.acento { flex: 1 1 auto; min-height: 46px; font-size: 16px; }
+  .barra.compacta > .btn.icono-solo { flex: 0 0 46px; min-height: 46px; padding: 0; justify-content: center; }
+  .barra.compacta > .btn.icono-solo span { display: none; }
+  body[data-pag=servicios] .barra.compacta .btn.elegir-meses { flex: 1 1 50%; }
+  body[data-pag=servicios] .barra.compacta .btn.acento { flex: 1 1 auto; }
+  /* Hermanos: el buscador ocupa toda la fila */
+  .herr-hermanos input[type=search] { flex: 1 1 100%; max-width: none !important; order: -1; }
+  .herr-hermanos select { flex: 1 1 auto; }
+  .herr-hermanos .esp { display: none; }
+  /* barra de abajo: iconos en un solo color, el activo en azul, letra algo más grande */
+  .pestanas button { font-size: 12px; color: var(--suave); }
+  .pestanas button svg, .pestanas button[data-pag] svg { color: inherit !important; }
+  .pestanas button.activa { color: var(--acento); }
+  /* Hojitas: una fila por persona → ✓ a la izquierda, nombre en medio, «Hojita» a la derecha */
+  .asig { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 10px 12px; }
+  .asig .esp { flex: 1 1 auto; min-width: 0; flex-basis: auto; }
+  .asig .acciones { display: contents; }
+  .asig .marcar-hoj { order: -1; padding: 0; min-height: 44px; min-width: 44px; justify-content: center; }
+  .asig .marcar-hoj > span:not(.check-hoj) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .asig .marcar-hoj .check-hoj { width: 32px; height: 32px; }
+  .asig .acciones .btn { flex: none; padding: 8px 14px; min-height: 44px; }
+  .semana h3 .btn span { display: none; }
+  /* avisos: más aire y letra que se lee bien */
+  .aviso-fila { line-height: 1.45; }
+}
+html[data-tema="oscuro"] .mm-op svg { color: var(--acento); }

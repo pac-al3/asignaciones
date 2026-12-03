@@ -1201,4 +1201,8 @@ export const VA = {
   "Envía la hojita y el mensaje.": "Envia la fulleta i el missatge.",
   "Hojita copiada. Pégala en su chat.": "Fulleta copiada. Apega-la en el seu xat.",
   "«Hojita» enseña su hojita. Toca «Abrir su chat»: WhatsApp se abre con el mensaje ya escrito y la hojita copiada; solo tienes que pegarla. Queda marcada con ✓ como mandada.": "«Fulleta» mostra la seua fulleta. Toca «Obrir el seu xat»: WhatsApp s'obri amb el missatge ja escrit i la fulleta copiada; només has d'apegar-la. Queda marcada amb ✓ com a enviada.",
+  "(En el móvil está dentro de «⋯».)": "(En el mòbil està dins de «⋯».)",
+  "Más opciones en «⋯»": "Més opcions en «⋯»",
+  "En el móvil, arriba solo está el botón principal. Lo que se usa menos está aquí, en «⋯», para que la pantalla esté despejada.": "En el mòbil, dalt només està el botó principal. El que s'usa menys està ací, en «⋯», perquè la pantalla estiga despejada.",
+  "Otras opciones": "Altres opcions",
 };

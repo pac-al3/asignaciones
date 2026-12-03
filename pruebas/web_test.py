@@ -133,12 +133,33 @@ async def entrada_y_enlinea(b):
     await ctxa.close(); await ctxb.close()
 
 
+async def movil(b):
+    print("Móvil sencillo (390px)")
+    ctx, pg, err = await pagina(b, 390)
+    await pg.goto(WEB + "index.html#hojitas"); await pg.wait_for_timeout(900)
+    comprobar(await pg.is_visible(".barra .mas-movil"), "botón «⋯» arriba")
+    comprobar(not await pg.is_visible(".barra [data-a=recordar]"), "Recordatorios dentro de «⋯»")
+    comprobar(not await pg.locator(".banda-rec").count(), "sin banda verde fuera de Inicio")
+    await pg.click(".barra .mas-movil"); await pg.wait_for_timeout(400)
+    comprobar(await pg.locator(".mm-op").count() >= 2, "el menú «⋯» tiene opciones")
+    await pg.locator(".mm-op").first.click(); await pg.wait_for_timeout(600)
+    comprobar(await pg.locator(".velo").count() >= 1, "una opción del menú abre su ventana")
+    await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
+    comprobar(await pg.is_visible(".barra [data-a=rellenar]") and await pg.is_visible(".barra [data-a=pdf]"), "Reunión: Rellenar y PDF a la vista")
+    comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+    await ctx.close()
+    ctx, pg, err = await pagina(b, 1300)
+    await pg.goto(WEB + "index.html#hojitas"); await pg.wait_for_timeout(900)
+    comprobar(await pg.is_visible(".barra [data-a=recordar]") and not await pg.locator(".mas-movil").count(), "en el ordenador, todo igual")
+    await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("enlinea", entrada_y_enlinea)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("enlinea", entrada_y_enlinea)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

@@ -7,7 +7,11 @@ import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, esMovil, dialogo } from "./ui.js";
 
 // ---------------------------------------------------------------- abrir y cerrar cosas durante el recorrido
-const pulsar = (sel) => () => { const e = [...document.querySelectorAll(sel)].find((x) => x.getBoundingClientRect().width > 0); if (e) e.click(); };
+const pulsar = (sel) => () => {
+  const todos = [...document.querySelectorAll(sel)];
+  const e = todos.find((x) => x.getBoundingClientRect().width > 0) || todos.find((x) => x.closest(".en-menu"));   // en el móvil puede estar dentro de «⋯»
+  if (e) e.click();
+};
 const siNoHay = (hay, fn) => () => { if (!document.querySelector(hay)) fn(); };
 const cerrarVentanas = () => document.querySelectorAll("#capas .velo .cerrar").forEach((b) => b.click());
 
@@ -20,6 +24,8 @@ export const GUIA = [
     titulo: "Por hacer", texto: "Partes sin nadie, servicios por poner, recordatorios por mandar o el programa del mes que viene. Cuando esté todo, sale «Todo al día»." },
   { desde: "1.0.0", pagina: "hermanos", sel: ["#pestanas [data-pag=hermanos]", "#nav [data-pag=hermanos]"],
     titulo: "Hermanos", texto: "Aquí tienes a todos los hermanos de la congregación. Empieza por aquí." },
+  { desde: "1.0.48", pagina: "hermanos", sel: [".barra .mas-movil"],
+    titulo: "Más opciones en «⋯»", texto: "En el móvil, arriba solo está el botón principal. Lo que se usa menos está aquí, en «⋯», para que la pantalla esté despejada." },
   { desde: "1.0.0", pagina: "hermanos", sel: ["[data-a=nuevo]"],
     titulo: "Añadir un hermano", texto: "Para añadir a alguien: escribe su nombre y elige si es hermano o hermana y su privilegio." },
   { desde: "1.0.0", pagina: "hermanos", sel: ["[data-a=varios]"],
@@ -224,6 +230,12 @@ async function buscar(sel) {
       const e = [...document.querySelectorAll(s)].find(visible);
       if (e) return e;
     }
+    // en el móvil, lo que se usa menos está dentro de «⋯»: se señala ese botón
+    for (const s of sel) {
+      const oculto = [...document.querySelectorAll(s)].find((x) => x.closest(".en-menu"));
+      const mas = oculto && [...document.querySelectorAll(".mas-movil")].find(visible);
+      if (mas) { mas.dataset.dentro = "1"; return mas; }
+    }
     await esperar(80);
   }
   return null;
@@ -291,7 +303,8 @@ function recorrido(pasos, { novedades = false } = {}) {
       await esperar(60);
       $(".guia-num", capa).textContent = `${i + 1} / ${pasos.length}`;
       $("h3", capa).textContent = t(p.titulo);
-      $("p", capa).textContent = t(p.texto);
+      $("p", capa).textContent = t(p.texto) + (e.dataset.dentro ? " " + t("(En el móvil está dentro de «⋯».)") : "");
+      delete e.dataset.dentro;
       textos();
       capa.classList.add("lista");
       colocar();

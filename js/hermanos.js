@@ -60,14 +60,14 @@ export function paginaHermanos(cont) {
   $("[data-a=equi]", barra).onclick = () => { location.hash = "#equilibrio"; };
   cont.appendChild(barra);
 
-  const herr = el(`<div class="barra">
+  const herr = el(`<div class="barra herr-hermanos">
     <div class="segmento"><button data-v="lista">${esc(t("Lista"))}</button><button data-v="tabla">${esc(t("Responsabilidades"))}</button></div>
     <input type="search" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
     <select data-a="orden" style="width:auto" aria-label="${esc(t("Ordenar"))}">
       <option value="bloques">${esc(t("Por bloques"))}</option><option value="az">${esc(t("De la A a la Z"))}</option>
       <option value="menos">${esc(t("Menos asignaciones primero"))}</option></select>
     <div class="esp"></div>
-    <button class="btn ${estado.eligiendo ? "acento" : ""}" data-a="elegir">${ico("hecho")}<span>${esc(estado.eligiendo ? t("Terminar") : t("Seleccionar varios"))}</span></button></div>`);
+    <button class="btn ${estado.eligiendo ? "acento" : ""}" data-a="elegir" ${estado.eligiendo ? "" : "data-menu-movil"}>${ico("hecho")}<span>${esc(estado.eligiendo ? t("Terminar") : t("Seleccionar varios"))}</span></button></div>`);
   $$("[data-v]", herr).forEach((b) => { b.classList.toggle("activa", b.dataset.v === estado.vista); b.onclick = () => { estado.vista = b.dataset.v; refrescar(); }; });
   const q = $("input", herr);
   const so = $("[data-a=orden]", herr);

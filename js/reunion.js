@@ -179,7 +179,7 @@ function revisa(p, s) {
   for (const [tipo] of avisos) n[tipo] = (n[tipo] || 0) + 1;
   const caja = el(`<div class="revisa"><h3>${esc(t("Revisa esta semana"))}
     <span class="suave peq" style="font-weight:400">${Object.entries(n).map(([k, v]) => `${v} ${esc(t(TIPOS_AVISO[k]).toLowerCase())}`).join(" · ")}</span></h3></div>`);
-  const max = 3;
+  const max = esMovil() ? 1 : 3;
   avisos.forEach(([tipo, nombre, texto], i) => {
     const f = el(`<div class="aviso-fila ${i >= max ? "oculto mas-av" : ""}"><span class="chip ${tipo}">${esc(t(TIPOS_AVISO[tipo]))}</span>
       <b>${esc(nombre)}</b> <span class="suave">${esc(texto)}</span></div>`);

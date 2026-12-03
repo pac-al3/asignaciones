@@ -232,3 +232,33 @@ export function pantallaInicio({ icono, color = "var(--acento)", titulo, texto, 
   $("[data-a=preparar]", c).onclick = fn;
   return c;
 }
+
+// ---------------------------------------------------------------- móvil: barra de arriba más sencilla (1.0.48)
+/** En el móvil deja a la vista solo lo principal de la barra de arriba (el botón azul, el mes y Deshacer)
+ *  y pasa el resto a un solo botón «⋯». Los botones de la página con data-menu-movil también van ahí. */
+export function compactarBarra(barra, raiz = document) {
+  if (!barra || !esMovil() || barra.querySelector(".mas-movil")) return;
+  const extra = $$("[data-menu-movil]", raiz);
+  const mover = $$(":scope > .btn", barra).filter((b) => !b.classList.contains("acento") && !b.classList.contains("elegir-meses")
+    && b.dataset.a !== "deshacer" && b.dataset.a !== "rellenar");
+  if (mover.length + extra.length < 2) return;
+  for (const b of [...mover, ...extra]) b.classList.add("en-menu");
+  const d = $(':scope > [data-a="deshacer"]', barra);
+  if (d) d.classList.add("icono-solo");
+  barra.classList.add("compacta");
+  const mas = el(`<button class="btn icono-solo mas-movil" aria-label="${esc(t("Más opciones"))}" title="${esc(t("Más opciones"))}">${ico("mas")}</button>`);
+  mas.onclick = () => {
+    const cuerpo = el(`<div class="menu-movil"></div>`);
+    let dlg;
+    for (const b of [...mover, ...extra]) {
+      const txt = b.querySelector("span")?.textContent.trim() || (b.dataset.a === "mas-op" || b.dataset.a === "opciones" ? t("Otras opciones")
+        : (b.getAttribute("aria-label") || b.title || "").trim());
+      const svg = b.querySelector("svg")?.outerHTML || "";
+      const o = el(`<button class="mm-op">${svg}<span>${esc(txt)}</span></button>`);
+      o.onclick = () => { dlg.cerrar(null); setTimeout(() => b.click(), 30); };
+      cuerpo.appendChild(o);
+    }
+    dlg = dialogo({ titulo: t("Más opciones"), cuerpo, clase: "dlg-menu-movil" });
+  };
+  barra.appendChild(mas);
+}

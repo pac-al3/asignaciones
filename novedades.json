@@ -409,6 +409,24 @@
    "va": [
     "Enviar la fulleta: «Obrir el seu xat» obri WhatsApp amb el missatge ja escrit i deixa la fulleta copiada per a apegar-la. Funciona igual en l'ordinador, el mòbil i l'iPad (abans, en apegar, WhatsApp es quedava només amb la imatge)."
    ]
+  },
+  "1.0.48": {
+   "es": [
+    "Móvil más sencillo: arriba solo queda el botón principal; lo demás está en «⋯».",
+    "El aviso verde de recordatorios ya solo sale en Inicio, no en todas las pantallas.",
+    "Hojitas: cada persona en una sola fila, con el ✓ de «Mandada» a la izquierda.",
+    "Barra de abajo más tranquila: iconos de un solo color y letra más grande.",
+    "Reunión: en «Revisa esta semana» se ve un aviso y el resto con «Ver los avisos».",
+    "Hermanos: el buscador ocupa toda la fila."
+   ],
+   "va": [
+    "Mòbil més senzill: dalt només queda el botó principal; la resta està en «⋯».",
+    "L'avís verd de recordatoris ja només ix en Inici, no en totes les pantalles.",
+    "Fulletes: cada persona en una sola fila, amb el ✓ de «Enviada» a l'esquerra.",
+    "Barra de baix més tranquil·la: icones d'un sol color i lletra més gran.",
+    "Reunió: en «Revisa esta setmana» es veu un avís i la resta amb «Vore els avisos».",
+    "Germans: el cercador ocupa tota la fila."
+   ]
   }
  }
 }

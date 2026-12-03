@@ -1,7 +1,7 @@
 // Arranque de la app: datos, idioma, navegación, actualizaciones y avisos de errores.
 import * as S from "./store.js";
 import { t, ponerIdioma } from "./i18n.js";
-import { el, esc, ico, toast, dialogo, $ } from "./ui.js";
+import { el, esc, ico, toast, dialogo, $, esMovil, compactarBarra } from "./ui.js";
 import { CONTACTO, VERSION, ACCESO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
 import { paginaHojitas } from "./hojitas.js";
@@ -132,9 +132,11 @@ function pintar() {
   cont.innerHTML = "";
   bandaActualizacion(cont);
   try { sincronizar(); } catch (e) { S.registrarError(e, "sincronizar semanas"); }
-  if (nombre !== "mas" && (veo("hojitas"))) { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
+  // en el móvil, el aviso de recordatorios solo sale en Inicio (en las demás pantallas estorbaba)
+  if (nombre !== "mas" && veo("hojitas") && (!esMovil() || !PAGINAS[nombre] || nombre === "inicio")) { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
   try {
     p.fn(cont, sub || "");
+    compactarBarra([...cont.querySelectorAll(":scope > .barra")].find((b) => b.querySelector(".titulo-pag")), cont);
   } catch (e) {
     S.registrarError(e, "pintar " + nombre);
     cont.appendChild(el(`<div class="carta pad"><h2>${esc(t("Algo no ha ido bien."))}</h2>
@@ -143,6 +145,7 @@ function pintar() {
   }
   window.scrollTo(0, 0);
 }
+window.matchMedia("(max-width: 860px)").addEventListener("change", () => { if (document.getElementById("pagina").childElementCount) refrescar(); });
 export function refrescar() {
   const y = window.scrollY;
   pintar();
