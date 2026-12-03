@@ -401,6 +401,14 @@
     "Imprimir-ne només una i «Canviar persona» estan ara dins de la seua fulleta (canviar també continua en Substitucions).",
     "En la finestra de la fulleta, un sol botó blau («Copiar fulleta i missatge») i els botons de copiar ben col·locats."
    ]
+  },
+  "1.0.47": {
+   "es": [
+    "Mandar la hojita: «Abrir su chat» abre WhatsApp con el mensaje ya escrito y deja la hojita copiada para pegarla. Funciona igual en el ordenador, el móvil y el iPad (antes, al pegar, WhatsApp se quedaba solo con la imagen)."
+   ],
+   "va": [
+    "Enviar la fulleta: «Obrir el seu xat» obri WhatsApp amb el missatge ja escrit i deixa la fulleta copiada per a apegar-la. Funciona igual en l'ordinador, el mòbil i l'iPad (abans, en apegar, WhatsApp es quedava només amb la imatge)."
+   ]
   }
  }
 }

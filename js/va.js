@@ -1195,4 +1195,10 @@ export const VA = {
   "Toca «Mandada» en las hojitas que ya has mandado: se marcan con ✓ y las que faltan quedan arriba.": "Toca «Enviada» en les fulletes que ja has enviat: es marquen amb ✓ i les que falten queden dalt.",
   "Abre su «Hojita» y toca «Cambiar persona» para poner a otro hermano o hermana (o usa Sustituciones). Arriba salen los que llevan más tiempo sin parte.": "Obri la seua «Fulleta» i toca «Canviar persona» per a posar un altre germà o germana (o usa Substitucions). Dalt ixen els que porten més temps sense part.",
   "Para imprimir solo una, abre su «Hojita» y toca «Imprimir». Junto a cada semana tienes también para imprimir esa semana.": "Per a imprimir-ne només una, obri la seua «Fulleta» i toca «Imprimir». Al costat de cada setmana també tens per a imprimir eixa setmana.",
+  "Copiar solo la hojita": "Copiar només la fulleta",
+  "Toca «Abrir su chat»: se abre WhatsApp con el mensaje ya escrito y la hojita queda copiada.": "Toca «Obrir el seu xat»: s'obri WhatsApp amb el missatge ja escrit i la fulleta queda copiada.",
+  "Pega la hojita en el chat: en el ordenador, Ctrl+V; en el móvil o el iPad, mantén pulsado donde se escribe y toca «Pegar».": "Apega la fulleta en el xat: en l'ordinador, Ctrl+V; en el mòbil o l'iPad, mantín premut on s'escriu i toca «Apegar».",
+  "Envía la hojita y el mensaje.": "Envia la fulleta i el missatge.",
+  "Hojita copiada. Pégala en su chat.": "Fulleta copiada. Apega-la en el seu xat.",
+  "«Hojita» enseña su hojita. Toca «Abrir su chat»: WhatsApp se abre con el mensaje ya escrito y la hojita copiada; solo tienes que pegarla. Queda marcada con ✓ como mandada.": "«Fulleta» mostra la seua fulleta. Toca «Obrir el seu xat»: WhatsApp s'obri amb el missatge ja escrit i la fulleta copiada; només has d'apegar-la. Queda marcada amb ✓ com a enviada.",
 };
