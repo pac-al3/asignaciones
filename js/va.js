@@ -1174,4 +1174,10 @@ export const VA = {
   "Te invito a Atril para preparar juntos la reunión, las hojitas y los servicios.\n\n1. Abre {e}\n2. Escribe este código y tu nombre: {c}\n\nNo lo pases a nadie más: con él se ven los datos de la congregación.": "T'invite a Atril per a preparar junts la reunió, les fulles i els serveis.\n\n1. Obri {e}\n2. Escriu este codi i el teu nom: {c}\n\nNo el passes a ningú més: amb ell es veuen les dades de la congregació.",
   "El código de la congregación": "El codi de la congregació",
   "Para entrar en Atril hace falta el código de tu congregación. Quien creó el espacio lo tiene aquí para pasarlo a los demás. Los datos van cifrados: solo los ve quien tiene el código.": "Per a entrar en Atril cal el codi de la teua congregació. Qui va crear l'espai el té ací per a passar-lo als altres. Les dades van xifrades: només les veu qui té el codi.",
+  "Elige una o varias. Así te enseño solo lo que necesitas; lo puedes cambiar cuando quieras en «Más».": "Tria'n una o diverses. Així t'ensenye només el que necessites; ho pots canviar quan vulgues en «Més».",
+  "Elige una o varias.": "Tria'n una o diverses.",
+  "Lo que va a salir": "El que eixirà",
+  "De cada 4 semanas, más o menos. Cada mes salen de todos los grupos, aunque más del que esté en «Más».": "De cada 4 setmanes, més o menys. Cada mes n'ixen de tots els grups, encara que més del que estiga en «Més».",
+  "Cuántos de cada grupo saldrán de cada 4 semanas con lo que has puesto. Cada mes salen de todos los grupos, aunque más del que esté en «Más».": "Quants de cada grup eixiran de cada 4 setmanes amb el que has posat. Cada mes n'ixen de tots els grups, encara que més del que estiga en «Més».",
+  "Puedes elegir una o varias cosas: por ejemplo, preparar la reunión y también los servicios. Verás solo lo tuyo.": "Pots triar una o diverses coses: per exemple, preparar la reunió i també els serveis. Veuràs només el teu.",
 };

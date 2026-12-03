@@ -59,20 +59,59 @@ export const PERFILES = {
   servicios: { titulo: "Hago los servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#a8770f",
     pags: ["inicio", "servicios", "eventos", "hermanos", "equilibrio", "mas"] },
 };
-export const perfil = () => (PERFILES[S.datos.cfg.perfil] ? S.datos.cfg.perfil : "todo");
-export const veo = (pag) => PERFILES[perfil()].pags.includes(pag);
+const TAREAS = ["reunion", "hojitas", "servicios"];
+/** Las tareas elegidas (se pueden elegir varias). */
+export function misTareas() {
+  const c = S.datos.cfg;
+  const l = Array.isArray(c.perfiles) ? c.perfiles.filter((k) => TAREAS.includes(k)) : [];
+  if (l.length) return l;
+  return PERFILES[c.perfil] && c.perfil !== "todo" && c.perfil !== "varios" ? [c.perfil] : [...TAREAS];
+}
+/** Una sola palabra para lo elegido: la tarea si es una, «todo» si son todas, «varios» si son dos. */
+export const perfil = () => { const l = misTareas(); return l.length === 1 ? l[0] : l.length === TAREAS.length ? "todo" : "varios"; };
+export const veo = (pag) => misTareas().some((k) => PERFILES[k].pags.includes(pag));
+/** El texto de lo que hace alguien: «Preparo el programa… · Hago los servicios». */
+export const textoTareas = (v = perfil()) => {
+  const l = v === "todo" ? ["todo"] : String(v).split("+").filter((k) => PERFILES[k]);
+  return (l.length ? l : ["todo"]).map((k) => t(PERFILES[k].titulo)).join(" · ");
+};
 export function elegirPerfil({ primeraVez = false } = {}) {
   return new Promise((ok) => {
-    const cuerpo = el(`<div class="perfiles">${primeraVez ? `<p class="suave" style="margin-top:0">${esc(t("Así te enseño solo lo que necesitas. Lo puedes cambiar cuando quieras en «Más»."))}</p>` : ""}</div>`);
-    let d;
+    const cuerpo = el(`<div class="perfiles"><p class="suave" style="margin-top:0">${esc(primeraVez
+      ? t("Elige una o varias. Así te enseño solo lo que necesitas; lo puedes cambiar cuando quieras en «Más».")
+      : t("Elige una o varias."))}</p></div>`);
+    const elegidas = new Set(S.datos.cfg.perfil ? misTareas() : []);
+    const botones = {};
+    const pinta = () => {
+      for (const k of TAREAS) botones[k].classList.toggle("activa", elegidas.has(k));
+      botones.todo.classList.toggle("activa", elegidas.size === TAREAS.length);
+      listo.disabled = !elegidas.size;
+    };
     for (const [k, p] of Object.entries(PERFILES)) {
-      const b = el(`<button class="perfil-op ${perfil() === k && S.datos.cfg.perfil ? "activa" : ""}"><span class="ini-ico" style="--c:${p.color}">${ico(p.icono)}</span>
-        <span class="esp"><b>${esc(t(p.titulo))}</b><span class="suave peq">${esc(t(p.texto))}</span></span></button>`);
-      b.onclick = () => { S.datos.cfg.perfil = k; S.guardar("cfg"); N.cambiarMiPerfil(k).catch(() => {}); d.cerrar(k); };
+      const b = el(`<button class="perfil-op"><span class="ini-ico" style="--c:${p.color}">${ico(p.icono)}</span>
+        <span class="esp"><b>${esc(t(p.titulo))}</b><span class="suave peq">${esc(t(p.texto))}</span></span><span class="marca-sel">${ico("check")}</span></button>`);
+      b.onclick = () => {
+        if (k === "todo") { const todas = elegidas.size === TAREAS.length; elegidas.clear(); if (!todas) TAREAS.forEach((x) => elegidas.add(x)); }
+        else if (elegidas.has(k)) elegidas.delete(k); else elegidas.add(k);
+        pinta();
+      };
+      botones[k] = b;
       cuerpo.appendChild(b);
     }
+    const listo = el(`<button class="btn acento" data-a="listo" style="width:100%;margin-top:6px">${esc(t("Listo"))}</button>`);
+    cuerpo.appendChild(listo);
+    let d;
+    listo.onclick = () => {
+      const l = TAREAS.filter((k) => elegidas.has(k));
+      S.datos.cfg.perfiles = l;
+      S.datos.cfg.perfil = l.length === 1 ? l[0] : l.length === TAREAS.length ? "todo" : "varios";
+      S.guardar("cfg");
+      N.cambiarMiPerfil(l.length === TAREAS.length ? "todo" : l.join("+")).catch(() => {});
+      d.cerrar(true);
+    };
+    pinta();
     d = dialogo({ titulo: t("¿Qué vas a hacer con la app?"), cuerpo, alCerrar: (v) => {
-      if (!S.datos.cfg.perfil) { S.datos.cfg.perfil = "todo"; S.guardar("cfg"); }
+      if (!S.datos.cfg.perfil) { S.datos.cfg.perfil = "todo"; S.datos.cfg.perfiles = [...TAREAS]; S.guardar("cfg"); }
       montarNavegacion();
       ok(v);
     } });

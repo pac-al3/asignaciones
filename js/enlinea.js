@@ -3,7 +3,7 @@ import * as S from "./store.js";
 import * as N from "./nube.js";
 import { t } from "./i18n.js";
 import { el, esc, ico, $, dialogo, confirmar, toast } from "./ui.js";
-import { ir, refrescar, PERFILES } from "./app.js";
+import { ir, refrescar, textoTareas, misTareas } from "./app.js";
 
 const ENLACE = "https://pac-al3.github.io/asignaciones/";
 
@@ -108,7 +108,7 @@ function conEspacio(cont) {
       const yo = m.usuario === x.yoId;
       const f = el(`<div class="miembro"><div style="flex:1;min-width:0"><b>${esc(m.nombre || "?")}</b>${yo ? ` <span class="suave peq">(${esc(t("tú"))})</span>` : ""}
         ${m.admin ? `<span class="chip-resp">${esc(t("Responsable"))}</span>` : ""}
-        <div class="suave peq">${esc(t((PERFILES[m.perfil] || PERFILES.todo).titulo))} · ${esc(t("entró"))} ${esc(hace(new Date(m.visto).getTime()))}</div></div></div>`);
+        <div class="suave peq">${esc(textoTareas(m.perfil))} · ${esc(t("entró"))} ${esc(hace(new Date(m.visto).getTime()))}</div></div></div>`);
       if (soyAdmin && !yo) {
         const op = el(`<div class="botones"><button class="btn peq" data-a="resp">${esc(m.admin ? t("Quitar responsable") : t("Hacer responsable"))}</button>
           <button class="btn peq peligro" data-a="quitar">${esc(t("Quitar"))}</button></div>`);

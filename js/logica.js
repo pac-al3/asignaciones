@@ -878,6 +878,13 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
   const n = cuantos(cfg);
   const diaF = Number(cfg.dia_finde ?? 5), diaE = Number(cfg.dia_reunion ?? 2);
   const uso = usoServicios(servicios, diaF, diaE);
+  // «Equilibrio» por grupos (ancianos, siervos, los demás): qué parte de cada puesto le toca a cada grupo,
+  // para que cada mes haya de todos (más del que está en «Más», pero no solo de ese)
+  const grupoDe = new Map(hs.lista.map((h) => [clave(h.nombre), grupoFrec(h)]));
+  const partes = {};
+  // solo donde se ha ajustado algún grupo (y siempre en La Atalaya); en lo demás manda la rueda entre puestos
+  const gruposAjustados = (cap) => cap === "atalaya" || Object.values((cfg.frec_grupos || FREC_DEFECTO)[cap] || {}).some((v) => Number(v) > 0 && Number(v) !== 1);
+  const parteDe = (cap) => (partes[cap] ||= gruposAjustados(cap) ? repartoGrupos(hs, cap, cfg) : {});
   let puestos = 0;
   for (const mier of miercoles) {
     const sv = (servicios[mier] ||= {});
@@ -938,6 +945,14 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
           const ultimo = otros.filter((u) => u[0] < fecha).sort((a, b) => (a[0] < b[0] ? 1 : -1))[0];
           if (ultimo && (SIGUIENTE_PUESTO[ultimo[1]] || []).includes(cap)) p += 3.5e5;
           if (cercaMismo) p -= 1e7;                                                   // el mismo puesto, seguido
+          // el grupo que va por detrás de lo que le toca (en las últimas y próximas 5 semanas) pasa delante
+          const reparto = parteDe(cap);
+          if (Object.keys(reparto).length > 1) {
+            const cerca = uso.filter((u) => u[1] === cap && Math.abs(diasEntre(fecha, u[0])) < 35);
+            const g = grupoFrec(h);
+            const hechos = cerca.filter((u) => grupoDe.get(u[2]) === g).length;
+            p += ((reparto[g] || 0) * (cerca.length + 1) - hechos) * 1.2e6;
+          }
           if (pu !== "oracion") {
             const mes = fecha.slice(0, 7);
             const enMes = otros.filter((u) => u[0].slice(0, 7) === mes).length;
@@ -976,6 +991,17 @@ export const AREAS_FREC = ["atalaya", "acomodador", "micros", "plataforma", "vid
 /** Lo que viene ajustado de serie: en La Atalaya leen más los siervos que los ancianos. */
 export const FREC_DEFECTO = { atalaya: { siervo: 2 } };
 export const grupoFrec = (h) => (["anciano", "siervo"].includes(h.privilegio) ? h.privilegio : "otros");
+/** Qué parte de un puesto le toca a cada grupo: {anciano: 0.4, siervo: 0.6, …} (solo grupos con alguien que pueda). */
+export function repartoGrupos(hs, cap, cfg = {}) {
+  const suma = {};
+  for (const h of hs.lista) {
+    if (h.activo === false || h.situacion || !puedePuesto(h, cap)) continue;
+    const g = grupoFrec(h);
+    suma[g] = (suma[g] || 0) + frecuencia(h, cap, cfg);
+  }
+  const total = Object.values(suma).reduce((a, b) => a + b, 0);
+  return total ? Object.fromEntries(Object.entries(suma).map(([g, v]) => [g, v / total])) : {};
+}
 /** Cuánto debe salir esa persona en ese sitio (1 = lo normal; 2 = el doble…). */
 export function frecuencia(h, area, cfg = {}) {
   const g = ((cfg.frec_grupos || FREC_DEFECTO)[area] || {})[grupoFrec(h)];

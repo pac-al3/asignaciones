@@ -2,7 +2,7 @@
 import * as S from "./store.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, descargar, compartir, b64, mensaje } from "./ui.js";
-import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo } from "./app.js";
+import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, textoTareas, misTareas } from "./app.js";
 import { anadirPlantilla } from "./hojitas.js";
 import { VERSION } from "./config.js";
 import * as L from "./logica.js";
@@ -23,7 +23,7 @@ export function paginaMas(cont, sub) {
   const menu = el(`<div class="menu-mas"></div>`);
   const g1 = el(`<div class="carta"></div>`);
   g1.appendChild(opcion("nube", "#2b4f9e", t("En línea"), N.activo() ? textoEstado() : t("Trabaja con los demás de tu congregación sobre los mismos datos."), () => ir("enlinea")));
-  g1.appendChild(opcion(PERFILES[perfil()].icono, PERFILES[perfil()].color, t("Qué hago en la app"), t(PERFILES[perfil()].titulo), async () => { await elegirPerfil(); ir("inicio"); }));
+  g1.appendChild(opcion((PERFILES[perfil()] || PERFILES.todo).icono, (PERFILES[perfil()] || PERFILES.todo).color, t("Qué hago en la app"), textoTareas(perfil() === "varios" ? misTareas().join("+") : perfil()), async () => { await elegirPerfil(); ir("inicio"); }));
   g1.appendChild(opcion("estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…"), () => ir("eventos")));
   g1.appendChild(opcion("ajustes", "#5c6b73", t("Ajustes"), t("Congregación, día de la reunión, plantillas de las hojitas y logotipo."), () => ir("mas", "ajustes")));
   g1.appendChild(opcion("idioma", "#2e6b78", t("Idioma"), idiomaActual() === "va" ? "Valencià" : "Castellano", elegirIdioma));

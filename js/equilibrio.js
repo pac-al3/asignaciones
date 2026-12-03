@@ -63,13 +63,32 @@ export function paginaEquilibrio(cont) {
         g[a] ||= {};
         if (v === 1) delete g[a][k]; else g[a][k] = v;
         S.guardar("cfg");
-        pintaComoVa();
+        pintaComoVa(); pintaPrevision();
       }));
       tr.appendChild(td);
     }
     tb.appendChild(tr);
   }
+  tabla.appendChild(el(`<div class="prevision"></div>`));
   cont.appendChild(tabla);
+  // lo que va a salir: de cada 4 semanas, cuántas de cada grupo
+  function pintaPrevision() {
+    const caja = $(".prevision", tabla);
+    caja.innerHTML = "";
+    const filas = [];
+    for (const a of areas.filter((x) => x !== "reunion")) {
+      const r = L.repartoGrupos(S.datos.hermanos, a, S.datos.cfg);
+      const gs = GRUPOS.filter(([k]) => r[k]);
+      if (gs.length < 2) continue;
+      const n = (v) => (v * 4).toLocaleString("es", { maximumFractionDigits: 1 });
+      filas.push(`<li><b>${esc(t(NOMBRE_AREA[a]))}:</b> ${gs.map(([k, nom]) => `${n(r[k])} ${esc(t(nom).toLowerCase())}`).join(" · ")}</li>`);
+    }
+    if (!filas.length) return;
+    caja.appendChild(el(`<div><h3>${esc(t("Lo que va a salir"))}</h3>
+      <p class="suave peq">${esc(t("De cada 4 semanas, más o menos. Cada mes salen de todos los grupos, aunque más del que esté en «Más»."))}</p>
+      <ul>${filas.join("")}</ul></div>`));
+  }
+  pintaPrevision();
 
   // --- cómo va (para comprobarlo con números)
   const comoVa = el(`<div class="tarjeta equi equi-comova"><h2>${esc(t("Cómo va"))}</h2><div class="cuerpo-cv"></div></div>`);
@@ -138,8 +157,8 @@ export function paginaEquilibrio(cont) {
       };
       resumen();
       $(".c", fila).appendChild(el(`<span class="suave peq">${esc(t("En todo"))}</span>`));
-      $(".c", fila).appendChild(selectNivel((h.frec || {}).todo ?? 1, (v) => { ponerFrec(h, "todo", v); pintaComoVa(); }));
-      $("[data-a=puesto]", fila).onclick = () => porPuesto(h, areas, () => { resumen(); pintaComoVa(); });
+      $(".c", fila).appendChild(selectNivel((h.frec || {}).todo ?? 1, (v) => { ponerFrec(h, "todo", v); pintaComoVa(); pintaPrevision(); }));
+      $("[data-a=puesto]", fila).onclick = () => porPuesto(h, areas, () => { resumen(); pintaComoVa(); pintaPrevision(); });
       lista.appendChild(fila);
     }
   }

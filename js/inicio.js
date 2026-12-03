@@ -192,7 +192,7 @@ export function paginaInicio(cont) {
   };
 
   if (perfil() === "servicios") { izq.appendChild(tarjetaServicios()); der.appendChild(tarjetaEventos()); der.appendChild(tarjetaPartes()); }
-  else if (perfil() === "todo") { izq.appendChild(tarjetaPartes()); der.appendChild(tarjetaServicios()); der.appendChild(tarjetaEventos()); }
+  else if (perfil() === "todo" || (perfil() === "varios" && veo("servicios"))) { izq.appendChild(tarjetaPartes()); der.appendChild(tarjetaServicios()); der.appendChild(tarjetaEventos()); }
   else { izq.appendChild(tarjetaPartes()); der.appendChild(tarjetaEventos()); }
 
 }

@@ -10,7 +10,7 @@ import { NUBE_URL, NUBE_CLAVE } from "./config.js";
 const K_CONF = "asig.nube";          // {cong, codigo, yo, nombre}
 const K_BASE = "asig.nube.base";     // {clave: {v, j}}  (j = JSON de la última versión común)
 // lo que es de cada dispositivo y no se comparte
-const CFG_PROPIA = new Set(["perfil", "idioma", "tema", "tutorial_visto", "ultima_copia", "serv_ver", "sin_aviso", "dia_aviso",
+const CFG_PROPIA = new Set(["perfil", "perfiles", "idioma", "tema", "tutorial_visto", "ultima_copia", "serv_ver", "sin_aviso", "dia_aviso",
   "rec_oculto", "por_hoja", "nube"]);
 
 let sb = null, canal = null, conf = leerConf(), base = leerBase();
@@ -357,13 +357,19 @@ export async function nombreCongregacion() {
 }
 
 // ---------------------------------------------------------------- crear, unirse, salir
+function miPerfilTexto() {
+  const l = Array.isArray(S.datos.cfg.perfiles) ? S.datos.cfg.perfiles : [];
+  if (l.length && l.length < 3) return l.join("+");
+  const p = S.datos.cfg.perfil;
+  return p && p !== "varios" ? p : "todo";
+}
 /** Crea el espacio de una congregación con los datos de este dispositivo. Devuelve el código de invitación. */
 export async function crear({ congregacion, yo }) {
   const codigo = nuevoCodigo();
   const key = await claveDe(codigo);
   const c = await sesion();
   const { data: cong, error: e } = await c.rpc("crear_congregacion", { p_hash: await huella(codigo), p_nombre: await cifrar(congregacion, key),
-    p_yo: await cifrar(yo, key), p_perfil: S.datos.cfg.perfil || "todo" });
+    p_yo: await cifrar(yo, key), p_perfil: miPerfilTexto() });
   if (e) throw new Error(textoError(e));
   conf = { cong, codigo, yo, nombre: congregacion };
   guardarConf();
@@ -379,7 +385,7 @@ export async function unirse({ codigo, yo, modo = "suyos" }) {
   if (!codigoValido(codigo)) throw new Error("El código tiene 20 letras y números (con guiones o sin ellos).");
   const key = await claveDe(codigo);
   const c = await sesion();
-  const { data: cong, error: e } = await c.rpc("unirse", { p_hash: await huella(codigo), p_yo: await cifrar(yo, key), p_perfil: S.datos.cfg.perfil || "todo" });
+  const { data: cong, error: e } = await c.rpc("unirse", { p_hash: await huella(codigo), p_yo: await cifrar(yo, key), p_perfil: miPerfilTexto() });
   if (e) throw new Error(textoError(e));
   const { data: cg } = await c.from("congregaciones").select("nombre").eq("id", cong).single();
   const nombre = cg ? await descifrar(cg.nombre, key).catch(() => "") : "";

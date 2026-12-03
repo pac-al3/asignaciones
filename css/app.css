@@ -993,3 +993,12 @@ select.nivel.cambiado { border-color: var(--acento); color: var(--acento); font-
 .acceso-form label.check { display: flex; gap: 8px; align-items: center; justify-content: center; text-align: left; }
 .acceso .enlace { margin-top: 14px; background: none; border: 0; color: var(--acento); text-decoration: underline; cursor: pointer; }
 .acceso .error-acceso { color: #b3412e; margin: 10px 0 0; }
+.prevision { margin-top: 14px; max-width: 720px; }
+.prevision h3 { font-size: .95rem; margin: 0 0 4px; }
+.prevision p { margin: 0 0 6px; }
+.prevision ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.perfil-op .marca-sel { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--linea-2); display: grid; place-items: center; flex: none; color: transparent; }
+.perfil-op .marca-sel svg { width: 15px; height: 15px; }
+.perfil-op.activa .marca-sel { background: var(--acento); border-color: var(--acento); color: #fff; }
+.chip-nube { white-space: nowrap; flex: none; }
+@media (max-width: 1250px) { .chip-nube .txt { display: none; } .chip-nube { padding: 5px; } }
