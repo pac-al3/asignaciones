@@ -1,0 +1,84 @@
+// Pruebas de la lógica (sin navegador). node --test pruebas/
+import "./entorno.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { datosPrueba } from "./datos.mjs";
+const L = await import("../js/logica.js");
+const { fusion } = await import("../js/nube.js");
+
+const semanasDe = (d) => Object.values(d.programas).flatMap((p) => p.semanas);
+function rellenarAnio(d, cfg = {}) {
+  const sem = semanasDe(d), mier = sem.map((s) => s.fecha).sort();
+  const serv = {};
+  L.rellenarServicios(mier, serv, (f) => sem.find((s) => s.fecha === f) || null, d.hermanos, cfg);
+  const mas = [];
+  for (let k = 1; k <= 2; k++) for (const m of mier) mas.push(L.masDias(m, 7 * mier.length * k));
+  L.rellenarServicios(mas, serv, () => null, d.hermanos, cfg);
+  return { serv, mier, todas: [...mier, ...mas] };
+}
+
+test("servicios: nadie con dos puestos la misma semana ni choques con la reunión", () => {
+  const d = datosPrueba();
+  const { serv, mier } = rellenarAnio(d);
+  const sem = semanasDe(d);
+  for (const m of mier) {
+    const sv = serv[m];
+    const nombres = L.PUESTOS_SEMANA.flatMap((p) => (sv[p] || []).filter(Boolean));
+    assert.equal(new Set(nombres).size, nombres.length, `repetido en ${m}`);
+    const s = sem.find((x) => x.fecha === m);
+    for (const p of L.PUESTOS_SEMANA) for (const n of (sv[p] || []).filter(Boolean)) {
+      const c = L.choqueConReunion(n, s, p);
+      assert.ok(!(c && c.duro), `${n} en ${p} choca con la reunión el ${m}`);
+    }
+  }
+});
+
+test("La Atalaya: con siervos en «Más», cada mes leen de los dos grupos y los siervos más", () => {
+  const d = datosPrueba();
+  const { serv, todas } = rellenarAnio(d);
+  const priv = (n) => d.hermanos.lista.find((h) => h.nombre === n)?.privilegio;
+  const porMes = {};
+  for (const m of todas) { const n = (serv[m].atalaya || [])[0]; if (n) (porMes[m.slice(0, 7)] ||= []).push(priv(n)); }
+  let s = 0, a = 0;
+  for (const [mes, v] of Object.entries(porMes)) {
+    if (v.length >= 4) {
+      assert.ok(v.includes("siervo") && v.includes("anciano"), `${mes}: solo un grupo (${v.join(",")})`);
+    }
+    s += v.filter((x) => x === "siervo").length; a += v.filter((x) => x === "anciano").length;
+  }
+  const ns = d.hermanos.lista.filter((h) => h.privilegio === "siervo").length, na = d.hermanos.lista.filter((h) => h.privilegio === "anciano").length;
+  assert.ok(s / ns > 1.4 * (a / na), `cada siervo debería leer bastante más que cada anciano (${s}/${ns} vs ${a}/${na})`);
+});
+
+test("rueda: cada uno pasa por varios puestos", () => {
+  const d = datosPrueba();
+  const { serv } = rellenarAnio(d);
+  const porP = {};
+  for (const u of L.usoServicios(serv)) if (u[1] !== "oracion") (porP[u[2]] ||= new Set()).add(u[1]);
+  const media = Object.values(porP).reduce((k, x) => k + x.size, 0) / Object.keys(porP).length;
+  assert.ok(media >= 3, `media de puestos distintos por persona: ${media.toFixed(1)}`);
+});
+
+test("Equilibrio: «Mucho más» en micros sale más que la media", () => {
+  const d = datosPrueba();
+  const fav = d.hermanos.lista.find((h) => L.puedePuesto(h, "micros"));
+  fav.frec = { micros: 3 };
+  const { serv } = rellenarAnio(d);
+  const mic = L.usoServicios(serv).filter((u) => u[1] === "micros");
+  const suyas = mic.filter((u) => u[2] === L.clave(fav.nombre)).length;
+  const media = mic.length / new Set(mic.map((u) => u[2])).size;
+  assert.ok(suyas > media * 1.5, `${suyas} vs media ${media.toFixed(1)}`);
+});
+
+test("En línea: juntar cambios de dos personas", () => {
+  const base = { "2027-01-06": { micros: ["A", "B"] }, "2027-01-13": { micros: ["C", "D"] } };
+  assert.deepEqual(fusion(base, { ...base, "2027-01-06": { micros: ["X", "B"] } }, { ...base, "2027-01-13": { micros: ["C", "Y"] } }),
+    { "2027-01-06": { micros: ["X", "B"] }, "2027-01-13": { micros: ["C", "Y"] } });
+  const h = { lista: [{ nombre: "Ana", tel: "1" }, { nombre: "Luis", tel: "2" }] };
+  assert.deepEqual(fusion(h, { lista: [...h.lista, { nombre: "Nuevo" }] }, { lista: [{ nombre: "Ana", tel: "9" }, h.lista[1]] }).lista,
+    [{ nombre: "Ana", tel: "9" }, { nombre: "Luis", tel: "2" }, { nombre: "Nuevo" }]);
+  assert.deepEqual(fusion(["a"], ["a", "b"], ["a", "c"]).sort(), ["a", "b", "c"]);
+  assert.deepEqual(fusion({ x: 1 }, { x: 2 }, { x: 3 }), { x: 2 });          // choque: se queda lo de aquí
+  const hi = [{ fecha: "a", sala: "A", parte: 3 }, { fecha: "a", sala: "A", parte: 4 }];
+  assert.equal(fusion(hi, [...hi, { fecha: "b", sala: "A", parte: 3 }], [...hi, { fecha: "b", sala: "A", parte: 4 }]).length, 4);
+});

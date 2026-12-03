@@ -1,0 +1,8 @@
+# datos de la congregación: NUNCA aquí
+hermanos.json
+historial.json
+visitas.json
+# pruebas
+pruebas/nube/node_modules/
+pruebas/.datos-prueba.json
+__pycache__/
