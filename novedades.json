@@ -389,6 +389,18 @@
     "Torna el disseny d'abans.",
     "Nou en Més: «Compartir Atril», per a passar l'enllaç de l'app per WhatsApp o copiar-lo."
    ]
+  },
+  "1.0.46": {
+   "es": [
+    "Hojitas más claras: cada fila tiene solo «Mandada» y «Hojita», con su nombre escrito también en el móvil.",
+    "Imprimir una sola y «Cambiar persona» están ahora dentro de su hojita (cambiar también sigue en Sustituciones).",
+    "En la ventana de la hojita, un solo botón azul («Copiar hojita y mensaje») y los botones de copiar bien colocados."
+   ],
+   "va": [
+    "Fulletes més clares: cada fila té només «Enviada» i «Fulleta», amb el nom escrit també en el mòbil.",
+    "Imprimir-ne només una i «Canviar persona» estan ara dins de la seua fulleta (canviar també continua en Substitucions).",
+    "En la finestra de la fulleta, un sol botó blau («Copiar fulleta i missatge») i els botons de copiar ben col·locats."
+   ]
   }
  }
 }

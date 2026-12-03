@@ -1002,3 +1002,24 @@ select.nivel.cambiado { border-color: var(--acento); color: var(--acento); font-
 .perfil-op.activa .marca-sel { background: var(--acento); border-color: var(--acento); color: #fff; }
 .chip-nube { white-space: nowrap; flex: none; }
 @media (max-width: 1250px) { .chip-nube .txt { display: none; } .chip-nube { padding: 5px; } }
+/* ---- 1.0.46: Hojitas más claras (cada fila: «Mandada» y «Hojita»; lo demás, dentro de la hojita) */
+.marcar-hoj { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 12px 4px 4px; border: 0; background: none;
+  border-radius: 99px; cursor: pointer; color: var(--suave); font-weight: 500; white-space: nowrap; }
+.marcar-hoj:hover { background: var(--hover); color: var(--tinta); }
+.marcar-hoj:hover .check-hoj { border-color: #2c9a5a; color: #9fd8b5; }
+.marcar-hoj:focus-visible { outline: 2px solid rgba(44, 90, 160, .35); outline-offset: 1px; }
+.marcar-hoj .check-hoj { width: 30px; height: 30px; cursor: inherit; }
+.hecha .marcar-hoj { color: #2c7a4b; }
+.asig .acciones { align-items: center; gap: 8px; flex-wrap: nowrap; }
+.hoj-copiar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.hoj-copiar .btn { white-space: normal; text-align: center; }
+.chip-mini { font-size: 12.5px; padding: 2px 8px; }
+@media (max-width: 860px) {
+  .asig { flex-wrap: wrap; row-gap: 6px; }
+  .asig .esp { flex-basis: 100%; }
+  .asig .acciones { width: 100%; justify-content: space-between; }
+  .asig .acciones .btn span { display: inline; }
+  .asig .acciones .btn { padding: 8px 16px; min-height: 44px; }
+  .marcar-hoj { min-height: 44px; }
+  .hoj-copiar { grid-template-columns: 1fr; }
+}

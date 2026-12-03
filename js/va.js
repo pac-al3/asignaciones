@@ -1190,4 +1190,9 @@ export const VA = {
   "Copiar el enlace": "Copiar l'enllaç",
   "Enlace copiado.": "Enllaç copiat.",
   "Pasa el enlace de la app por WhatsApp o cópialo. Para entrar, la otra persona necesitará el código de la congregación.": "Passa l'enllaç de l'app per WhatsApp o copia'l. Per a entrar, l'altra persona necessitarà el codi de la congregació.",
+  "Mandada": "Enviada",
+  "Cambiar persona": "Canviar persona",
+  "Toca «Mandada» en las hojitas que ya has mandado: se marcan con ✓ y las que faltan quedan arriba.": "Toca «Enviada» en les fulletes que ja has enviat: es marquen amb ✓ i les que falten queden dalt.",
+  "Abre su «Hojita» y toca «Cambiar persona» para poner a otro hermano o hermana (o usa Sustituciones). Arriba salen los que llevan más tiempo sin parte.": "Obri la seua «Fulleta» i toca «Canviar persona» per a posar un altre germà o germana (o usa Substitucions). Dalt ixen els que porten més temps sense part.",
+  "Para imprimir solo una, abre su «Hojita» y toca «Imprimir». Junto a cada semana tienes también para imprimir esa semana.": "Per a imprimir-ne només una, obri la seua «Fulleta» i toca «Imprimir». Al costat de cada setmana també tens per a imprimir eixa setmana.",
 };

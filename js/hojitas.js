@@ -181,16 +181,13 @@ export function paginaHojitas(cont, sub = "") {
     const fila = (a) => {
       const hecha = hojitaHecha(a);
       const r = el(`<div class="asig ${hecha ? "hecha" : ""}">
-        <button class="check-hoj" title="${esc(hecha ? t("Mandada. Toca para quitar la marca") : t("Marcar como mandada"))}">${ico("check")}</button>
         <div class="esp"><div><b>${esc(a.estudiante)}</b>${a.ayudante ? ` <span class="suave">${esc(t("con"))} ${esc(a.ayudante)}</span>` : ""}</div>
           <div class="sala">${a.parte}. ${esc(a.intervencion)} · ${esc(a.sala === "P" ? t("Sala principal") : t("Sala auxiliar"))}</div></div>
-        <div class="acciones"><button class="btn peq icono" data-a="imprimir" title="${esc(t("Imprimir su hojita"))}">${ico("imprimir")}</button>
-          <button class="btn peq icono" data-a="cambiar" title="${esc(t("Si no puede, pon a otro hermano o hermana"))}">${ico("persona")}</button>
+        <div class="acciones">
+          <button class="marcar-hoj" role="checkbox" aria-checked="${hecha}" title="${esc(hecha ? t("Mandada. Toca para quitar la marca") : t("Marcar como mandada"))}"><span class="check-hoj">${ico("check")}</span><span>${esc(t("Mandada"))}</span></button>
           <button class="btn peq ${hecha ? "" : "acento"}" data-a="hojita">${ico("hojitas")}<span>${esc(t("Hojita"))}</span></button></div></div>`);
-      $(".check-hoj", r).onclick = () => { marcarHojita(a, !hecha); refrescar(); };
-      $("[data-a=hojita]", r).onclick = () => mandarHojita(a, delaSemana, idioma);
-      $("[data-a=cambiar]", r).onclick = () => cambiarPersona(p, a);
-      $("[data-a=imprimir]", r).onclick = () => imprimirHojita(a, delaSemana, idioma);
+      $(".marcar-hoj", r).onclick = () => { marcarHojita(a, !hecha); refrescar(); };
+      $("[data-a=hojita]", r).onclick = () => mandarHojita(a, delaSemana, idioma, p);
       return r;
     };
     for (const a of faltan) caja.appendChild(fila(a));
@@ -213,17 +210,6 @@ async function pdfDeHoja(hoja, idioma) {
 }
 function faltaPlantilla() {
   return false;
-}
-/** Imprime solo la hojita de esa persona. */
-async function imprimirHojita(a, delaSemana, idioma) {
-  if (faltaPlantilla(idioma)) return;
-  const fin = cargando(t("Preparando su hojita…"));
-  let bytes;
-  try {
-    const hoja = PDF.agruparEnHojas(delaSemana).find((h) => h.grupo.includes(a));
-    bytes = await pdfDeHoja({ ...hoja, grupo: [a] }, idioma);
-  } finally { fin(); }
-  await imprimirPdf(bytes);
 }
 /** Elegir qué hojitas imprimir: sueltas, semanas enteras o todo el mes menos lo que quites. */
 function elegirParaImprimir(p, asigs, idioma, soloSemana = null) {
@@ -374,7 +360,7 @@ async function copiarImagenYTexto(blob, texto, dataUrl) {
     return null;
   }
 }
-async function mandarHojita(a, delaSemana, idioma) {
+async function mandarHojita(a, delaSemana, idioma, p) {
   if (faltaPlantilla(idioma)) return;
   const fin = cargando(t("Preparando su hojita…"));
   try {
@@ -384,9 +370,9 @@ async function mandarHojita(a, delaSemana, idioma) {
     const blob = await PDF.aBlob(img);
     const dataUrl = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(blob); });
     const nombre = `${a.estudiante} - ${a.intervencion}.png`.replace(/[\\/:*?"<>|]/g, "");
-    const vista = el(`<div class="hojita-ver"><img alt="" style="display:block;max-width:100%;max-height:46vh;margin:0 auto;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15)">
+    const vista = el(`<div class="hojita-ver"><img alt="" style="display:block;max-width:100%;max-height:40vh;margin:0 auto;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15)">
       <label class="campo" style="margin-top:12px"><span>${esc(t("Mensaje"))}</span><textarea rows="2"></textarea></label>
-      <div class="fila-botones" style="margin-top:10px">
+      <div class="fila-botones hoj-copiar">
         <button class="btn acento" data-a="copiar">${ico("copia")}<span>${esc(t("Copiar hojita y mensaje"))}</span></button>
         <button class="btn" data-a="texto">${ico("texto")}<span>${esc(t("Copiar solo el mensaje"))}</span></button>
         <a class="btn" data-a="wa" target="_blank" rel="noopener">${ico("whatsapp")}<span>${esc(t("Abrir su chat"))}</span></a></div>
@@ -413,8 +399,9 @@ async function mandarHojita(a, delaSemana, idioma) {
     wa.addEventListener("click", () => { copiarImagenYTexto(blob, ta.value, dataUrl); marcar(); });
     dialogo({ titulo: a.estudiante, cuerpo: vista, alCerrar: () => { if (cambiado) refrescar(); }, pie: [
       { texto: t("Imprimir"), icono: "imprimir", accion: () => imprimirPdf(bytes) },
+      ...(p ? [{ texto: t("Cambiar persona"), icono: "persona", accion: (d) => { d.cerrar(); cambiarPersona(p, a); } }] : []),
       { texto: t("Compartir"), icono: "compartir", accion: () => { compartir(blob, nombre, "image/png", ta.value); marcar(); } },
-      { texto: marcada ? t("Ya mandada") : t("Marcar como mandada"), icono: "check", clase: "acento", accion: (d) => { marcar(); d.cerrar(); toast(t("Hojita marcada como mandada.")); } },
+      { texto: marcada ? t("Ya mandada") : t("Marcar como mandada"), icono: "check", accion: (d) => { marcar(); d.cerrar(); toast(t("Hojita marcada como mandada.")); } },
     ] });
   } finally { fin(); }
 }
