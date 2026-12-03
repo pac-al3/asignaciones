@@ -367,6 +367,18 @@
     "En «Què faràs amb l'app?» pots triar diverses coses (per exemple, la reunió i els serveis).",
     "Equilibri: cada mes n'ixen de tots els grups. Si els servents estan en «Més», lligen més La Talaia, però també lligen ancians tots els mesos. I veuràs «El que eixirà» de cada 4 setmanes."
    ]
+  },
+  "1.0.44": {
+   "es": [
+    "Diseño más sereno: un solo color en el menú de arriba, la página en la que estás se marca con una raya azul y desaparecen los círculos de colores de «Más».",
+    "El aviso de los recordatorios ya no es una franja verde entera: es una tarjeta blanca con el botón «Mandar».",
+    "Hojitas: en el ordenador, los botones de cada fila dicen «Imprimir» y «Cambiar», y «Hojita» ya no es una columna de botones azules."
+   ],
+   "va": [
+    "Disseny més seré: un sol color en el menú de dalt, la pàgina on estàs es marca amb una ratlla blava i desapareixen els cercles de colors de «Més».",
+    "L'avís dels recordatoris ja no és una franja verda sencera: és una targeta blanca amb el botó «Enviar».",
+    "Fulletes: en l'ordinador, els botons de cada fila diuen «Imprimir» i «Canviar», i «Fulleta» ja no és una columna de botons blaus."
+   ]
   }
  }
 }

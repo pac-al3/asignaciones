@@ -184,8 +184,8 @@ export function paginaHojitas(cont, sub = "") {
         <button class="check-hoj" title="${esc(hecha ? t("Mandada. Toca para quitar la marca") : t("Marcar como mandada"))}">${ico("check")}</button>
         <div class="esp"><div><b>${esc(a.estudiante)}</b>${a.ayudante ? ` <span class="suave">${esc(t("con"))} ${esc(a.ayudante)}</span>` : ""}</div>
           <div class="sala">${a.parte}. ${esc(a.intervencion)} · ${esc(a.sala === "P" ? t("Sala principal") : t("Sala auxiliar"))}</div></div>
-        <div class="acciones"><button class="btn peq icono" data-a="imprimir" title="${esc(t("Imprimir su hojita"))}">${ico("imprimir")}</button>
-          <button class="btn peq icono" data-a="cambiar" title="${esc(t("Si no puede, pon a otro hermano o hermana"))}">${ico("persona")}</button>
+        <div class="acciones"><button class="btn peq icono" data-a="imprimir" title="${esc(t("Imprimir su hojita"))}">${ico("imprimir")}<span class="solo-ancho">${esc(t("Imprimir"))}</span></button>
+          <button class="btn peq icono" data-a="cambiar" title="${esc(t("Si no puede, pon a otro hermano o hermana"))}">${ico("persona")}<span class="solo-ancho">${esc(t("Cambiar"))}</span></button>
           <button class="btn peq ${hecha ? "" : "acento"}" data-a="hojita">${ico("hojitas")}<span>${esc(t("Hojita"))}</span></button></div></div>`);
       $(".check-hoj", r).onclick = () => { marcarHojita(a, !hecha); refrescar(); };
       $("[data-a=hojita]", r).onclick = () => mandarHojita(a, delaSemana, idioma);
