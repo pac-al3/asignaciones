@@ -235,7 +235,7 @@ async def drive(b):
     print("S-13 del Drive (Google de imitación)")
     ctx = await b.new_context(viewport={"width": 1300, "height": 900})
     cfgjs = open(os.path.join(RAIZ, "js", "config.js"), encoding="utf-8").read()
-    cfgjs = cfgjs.replace('GOOGLE_CLIENT_ID = ""', 'GOOGLE_CLIENT_ID = "x.apps.googleusercontent.com"').replace('GOOGLE_API_KEY = ""', 'GOOGLE_API_KEY = "k"')
+    cfgjs = cfgjs  # ya trae los datos de Google
     await ctx.route("**/js/config.js", lambda r: r.fulfill(status=200, body=cfgjs, headers={"Content-Type": "text/javascript"}))
     await ctx.route("https://accounts.google.com/gsi/client", lambda r: r.fulfill(status=200, headers={"Content-Type": "text/javascript"},
         body="window.google={accounts:{oauth2:{initTokenClient:(o)=>{const c={callback:o.callback,requestAccessToken(){setTimeout(()=>c.callback({access_token:'tok',expires_in:3600}),10)}};return c}}}};"))

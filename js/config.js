@@ -7,7 +7,7 @@ export const CONTACTO = {
 // Intermediario (Cloudflare Worker gratuito) para descargar la Guía de jw.org e importarla en un paso.
 // Vacío = no hay: la app abre el PDF de jw.org y luego se añade con un toque. Código en herramientas/cloudflare-worker.js
 export const PROXY_JW = "";
-export const VERSION = "1.0.51";
+export const VERSION = "1.0.52";
 
 // Código de acceso: se guarda solo su huella (SHA-256 del código en mayúsculas y sin espacios).
 // Para cambiarlo: python3 -c "import hashlib;print(hashlib.sha256('NUEVO-CODIGO'.encode()).hexdigest())"
@@ -20,6 +20,6 @@ export const NUBE_CLAVE = "sb_publishable_lRrlMHzr6NNlTxTvg7BfVw_71Yu17jW";
 // Google Drive (para apuntar solo en el S-13 del Drive al entregar y devolver territorios). Son datos públicos: solo
 // funcionan desde la web de la app y cada persona tiene que dar permiso con su cuenta. Vacíos = sin Drive.
 // Se sacan de Google Cloud › APIs y servicios (ver herramientas/google-drive.md).
-export const GOOGLE_CLIENT_ID = "";   // «ID de cliente» de OAuth (aplicación web), termina en .apps.googleusercontent.com
-export const GOOGLE_API_KEY = "";     // «Clave de API» (limitada a pac-al3.github.io)
-export const GOOGLE_PROYECTO = "";    // «Número del proyecto» (solo cifras)
+export const GOOGLE_CLIENT_ID = "1070207793459-8f8hdbvdd8dn4koa5barkvvfj9e6k6a4.apps.googleusercontent.com";   // «ID de cliente» de OAuth (aplicación web), termina en .apps.googleusercontent.com
+export const GOOGLE_API_KEY = "AIzaSyDSEdvdn0b_mRcTM-yg22nhVqbDU6zagBQ";     // «Clave de API» (limitada a pac-al3.github.io)
+export const GOOGLE_PROYECTO = "1070207793459";    // «Número del proyecto» (solo cifras)

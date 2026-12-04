@@ -479,6 +479,14 @@
     "El QR ja es veu mentre fas el mapa, amb un enllaç per a comprovar on porta; en la targeta ix més gran.",
     "S-13 del Drive: en Territoris › Opcions tries el teu S-13 de Word i, en lliurar o tornar, s'apunta a soles allí (nom i dates en la seua casella)."
    ]
+  },
+  "1.0.52": {
+   "es": [
+    "Atril ya está conectado con Google: en Territorios › Opciones toca «Elegir el S-13 del Drive» y elige tu S-13. Desde entonces, al entregar o devolver se apunta solo allí."
+   ],
+   "va": [
+    "Atril ja està connectat amb Google: en Territoris › Opcions toca «Triar el S-13 del Drive» i tria el teu S-13. Des d'aleshores, en lliurar o tornar s'apunta a soles allí."
+   ]
   }
  }
 }
