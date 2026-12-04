@@ -1430,4 +1430,5 @@ export const VA = {
   "La fila del territorio {n} ya está llena en el S-13 del Drive: no lo he apuntado allí.": "La fila del territori {n} ja està plena en el S-13 del Drive: no l'he apuntat allí.",
   "El territorio {n} no está en el S-13 del Drive: no lo he apuntado allí.": "El territori {n} no està en el S-13 del Drive: no l'he apuntat allí.",
   "En el S-13 del Drive no hay ninguna entrega sin devolver del {n}: no he apuntado la devolución.": "En el S-13 del Drive no hi ha cap lliurament sense tornar del {n}: no he apuntat la devolució.",
+  "El selector de archivos de Google no ha llegado a salir. Cierra Atril, vuelve a abrirlo y prueba otra vez. Si sigue igual, toca «Más › Avisar de un error» para que lo vea.": "El selector d'arxius de Google no ha arribat a eixir. Tanca Atril, torna a obrir-lo i prova una altra vegada. Si continua igual, toca «Més › Avisar d'un error» perquè ho veja.",
 };

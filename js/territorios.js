@@ -655,7 +655,11 @@ function seccionDrive(reabrir) {
       cfg().terr_drive = f; S.guardar("cfg");
       toast(t("Conectado con «{n}».", { n: f.nombre }));
       reabrir();
-    } catch (e) { S.registrarError(e, "drive elegir"); toast(t("No he podido abrir el Drive."), { error: true }); }
+    } catch (e) {
+      S.registrarError(e, "drive elegir");
+      if (e.codigo === "selector") mensaje(t("S-13 del Drive"), t("El selector de archivos de Google no ha llegado a salir. Cierra Atril, vuelve a abrirlo y prueba otra vez. Si sigue igual, toca «Más › Avisar de un error» para que lo vea."));
+      else toast(t("No he podido abrir el Drive."), { error: true });
+    }
   };
   fila.appendChild(elegir);
   if (arch) {

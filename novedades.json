@@ -487,6 +487,14 @@
    "va": [
     "Atril ja està connectat amb Google: en Territoris › Opcions toca «Triar el S-13 del Drive» i tria el teu S-13. Des d'aleshores, en lliurar o tornar s'apunta a soles allí."
    ]
+  },
+  "1.0.53": {
+   "es": [
+    "S-13 del Drive: el selector de Google se ajusta al tamaño de la pantalla y, si no llega a salir, ya no se queda la pantalla en gris."
+   ],
+   "va": [
+    "S-13 del Drive: el selector de Google s'ajusta a la grandària de la pantalla i, si no arriba a eixir, ja no es queda la pantalla en gris."
+   ]
   }
  }
 }

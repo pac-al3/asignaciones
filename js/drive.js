@@ -54,17 +54,25 @@ export async function elegirS13() {
     await new Promise((ok) => window.gapi.load("picker", ok));
   }
   const P = window.google.picker;
-  return new Promise((ok) => {
+  return new Promise((ok, mal) => {
+    let cargado = false, hecho = false, picker = null;
+    const fin = (fn, v) => { if (hecho) return; hecho = true; clearTimeout(reloj); fn(v); };
+    // si en 20 segundos no ha salido el selector, se quita (si no, se queda la pantalla en gris) y se avisa
+    const reloj = setTimeout(() => { if (!cargado) { try { picker && picker.dispose(); } catch {} fin(mal, Object.assign(new Error("el selector de Google no ha cargado"), { codigo: "selector" })); } }, 20000);
     const vista = new P.DocsView(P.ViewId.DOCS).setMimeTypes("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
       .setMode(P.DocsViewMode.LIST).setQuery("S-13");
     const b = new P.PickerBuilder().addView(vista).addView(new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMimeTypes("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
       .setOAuthToken(token).setDeveloperKey(GOOGLE_API_KEY).setLocale("es").setTitle("Elige el S-13 (Word)")
+      .setOrigin(location.protocol + "//" + location.host)
+      .setSize(Math.max(320, Math.min(1051, window.innerWidth - 20)), Math.max(400, Math.min(650, window.innerHeight - 40)))
       .setCallback((d) => {
-        if (d.action === P.Action.PICKED) ok({ id: d.docs[0].id, nombre: d.docs[0].name });
-        else if (d.action === P.Action.CANCEL) ok(null);
+        if (d.action === "loaded" || d.action === P.Action.LOADED) cargado = true;
+        else if (d.action === P.Action.PICKED) fin(ok, { id: d.docs[0].id, nombre: d.docs[0].name });
+        else if (d.action === P.Action.CANCEL) fin(ok, null);
       });
     if (GOOGLE_PROYECTO) b.setAppId(GOOGLE_PROYECTO);
-    b.build().setVisible(true);
+    picker = b.build();
+    picker.setVisible(true);
   });
 }
 async function llamar(url, opciones = {}) {
