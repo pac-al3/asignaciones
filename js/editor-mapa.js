@@ -4,6 +4,7 @@
 import * as S from "./store.js";
 import * as T from "./terr.js";
 import * as Mapas from "./mapas.js";
+import * as Atras from "./terr-deshacer.js";
 import { t } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, toast, descargar, compartir, cargando, esMovil } from "./ui.js";
 
@@ -302,10 +303,11 @@ function vistaPrevia(numero, blob, faltan, alGuardar) {
 }
 /** Guarda una imagen como el mapa propio de un territorio (borra el anterior propio, si lo había). */
 export async function guardarComoMapa(numero, blob) {
+  Atras.antes(t("cambiar el mapa del {n}", { n: T.numTxt(numero) }));
   const antes = T.mapaDe(D(), numero);
   const nombre = `territorio-${numero}-${Date.now().toString(36)}.png`;
   await Mapas.guardar(nombre, blob);
   T.ponerMapaPropio(D(), numero, nombre);
-  if (antes && antes.startsWith("territorio-") && antes !== nombre) { delete D().mapas[antes]; Mapas.borrar(antes).catch(() => {}); }
+  if (antes && antes.startsWith("territorio-") && antes !== nombre) delete D().mapas[antes];   // la imagen se queda guardada, por si se deshace
   S.guardar("territorios");
 }

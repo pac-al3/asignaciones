@@ -258,6 +258,7 @@ export function leerS13Xml(xml) {
       i++;
     }
   }
+  if (!anio) { const m = xml.replace(/<[^>]+>/g, "").match(/servicio:?\s*(\d{4})\s*[-/]\s*\d{2,4}/i); if (m) anio = Number(m[1]); }
   lista.sort((a, b) => a.numero - b.numero);
   return { anio, lista, registros };
 }

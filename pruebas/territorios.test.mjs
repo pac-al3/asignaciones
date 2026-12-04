@@ -95,17 +95,16 @@ test("territorios: ubicación desde un enlace o unas coordenadas", () => {
   assert.ok(T.enlaceMaps([39.1, -0.2]).includes("query=39.100000,-0.200000"));
 });
 
-test("territorios: apuntar en el S-13 de Word (entregar y devolver) sin estropear el archivo", async () => {
-  const fs = await import("node:fs");
-  const X = await import("../js/s13docx.js");
-  let u = new Uint8Array(fs.readFileSync(new URL("./s13-ejemplo.docx", import.meta.url)));   // inventado
-  u = await X.cambiarDocx(u, (x) => X.apuntarDevolucion(x, 3, "Persona Uno", "2026-12-01"));
-  u = await X.cambiarDocx(u, (x) => X.apuntarEntrega(x, 3, "Persona & Dos", "2026-12-02"));
+test("territorios: el S-13 en Word se vuelve a leer igual", async () => {
+  const W = await import("../js/s13word.js");
+  const D = T.vacio();
+  for (let n = 1; n <= 3; n++) T.territorio(D, n).ultima = "2026-05-0" + n;
+  T.entregar(D, 2, "Persona & Uno", "2026-09-10"); T.devolver(D, 2, "2026-10-01");
+  T.entregar(D, 2, "Persona Dos", "2026-10-02");
+  const u = W.generarS13Word(T.filasS13(D, 2026), 2026, { fechaTxt: T.fechaS13 });
   const r = await T.leerS13Docx(u);
-  assert.deepEqual(r.registros.map((x) => [x.hermano, x.asignado, x.completado]),
-    [["Persona Uno", "2026-08-03", "2026-12-01"], ["Persona & Dos", "2026-12-02", ""]]);
-  assert.equal(T.leerZip(u).length, 3, "los demás archivos siguen ahí");
-  let v = u;
-  await assert.rejects(async () => { for (let i = 0; i < 4; i++) v = await X.cambiarDocx(v, (x) => X.apuntarEntrega(x, 3, "P" + i, "2026-12-03")); }, (e) => e.codigo === "llena");
-  assert.throws(() => X.apuntarEntrega("<w:tbl></w:tbl>", 9, "X", "2026-12-01"), (e) => e.codigo === "no-esta");
+  assert.equal(r.anio, 2026);
+  assert.deepEqual(r.lista.map((x) => [x.numero, x.ultima]), [[1, "2026-05-01"], [2, "2026-05-02"], [3, "2026-05-03"]]);
+  assert.deepEqual(r.registros.map((x) => [x.numero, x.hermano, x.asignado, x.completado]),
+    [[2, "Persona & Uno", "2026-09-10", "2026-10-01"], [2, "Persona Dos", "2026-10-02", ""]]);
 });

@@ -1128,3 +1128,18 @@ html[data-tema="oscuro"] .mm-op svg { color: var(--acento); }
 .em-qr { position: absolute; z-index: 500; left: 8.4%; bottom: 13.4%; width: 19.9%; aspect-ratio: 1; background: #fff; padding: 1.1%; pointer-events: none; }
 .em-qr canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .em-enlace { margin: 0; }
+/* editar el S-13 (1.0.54) */
+.dialogo.ancho.dlg-s13 { width: min(1180px, 96vw); max-width: none; }
+.s13-herr { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.s13-herr .terr-busca { max-width: 220px; }
+.s13-caja { max-height: 62vh; overflow: auto; border: 1px solid var(--linea-2); border-radius: 8px; }
+.s13-tabla { border-collapse: collapse; width: 100%; min-width: 980px; font-size: 13px; }
+.s13-tabla th { position: sticky; background: #f1efea; color: var(--tinta); font-weight: 600; font-size: 11.5px; padding: 4px; border: 1px solid #c9c3b8; z-index: 2; }
+.s13-tabla thead tr:first-child th { top: 0; }
+.s13-tabla thead tr:nth-child(2) th { top: 27px; }
+.s13-tabla td { border: 1px solid #c9c3b8; padding: 0; background: var(--carta); }
+.s13-tabla tr.s13-primera td { border-top: 2px solid #8b857a; }
+.s13-tabla .s13-num { text-align: center; font-weight: 700; width: 44px; }
+.s13-tabla tr.s13-oculto .s13-num { color: var(--suave); }
+.s13-tabla input { width: 100%; border: 0; background: transparent; color: var(--tinta); font: inherit; padding: 5px 4px; min-width: 0; text-align: center; }
+.s13-tabla input:focus { outline: 2px solid var(--acento); outline-offset: -2px; background: var(--selec); }

@@ -495,6 +495,18 @@
    "va": [
     "S-13 del Drive: el selector de Google s'ajusta a la grandària de la pantalla i, si no arriba a eixir, ja no es queda la pantalla en gris."
    ]
+  },
+  "1.0.54": {
+   "es": [
+    "Territorios: se quita la conexión con Google Drive. El S-13 se lleva en Atril y, cuando haga falta, se descarga en Word para subirlo al Drive.",
+    "S-13: se puede corregir casilla a casilla (nombres y fechas), como en el papel.",
+    "Deshacer: después de entregar, devolver, borrar, cambiar un número o corregir algo, sale «Deshacer». Si está bien, se deja así."
+   ],
+   "va": [
+    "Territoris: es lleva la connexió amb Google Drive. El S-13 es porta en Atril i, quan calga, es descarrega en Word per a pujar-lo al Drive.",
+    "S-13: es pot corregir casella a casella (noms i dates), com en el paper.",
+    "Desfer: després de lliurar, tornar, esborrar, canviar un número o corregir alguna cosa, ix «Desfer». Si està bé, es deixa així."
+   ]
   }
  }
 }
