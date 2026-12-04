@@ -56,7 +56,7 @@ export function paginaTerritorios(cont, sub = "") {
     const bd0 = $("[data-a=deshacer]", b0);
     if (bd0) bd0.onclick = deshacerYa;
     cont.appendChild(b0);
-    const extra = `<div class="fila-botones" style="margin-top:14px"><button class="btn peq" data-a="crear">${esc(t("Empezar sin el S-13"))}</button></div>`;
+    const extra = `<div class="fila-botones" style="margin-top:14px"><button class="btn peq" data-a="csv">${ico("subir")}<span>${esc(t("Importar una lista (CSV)"))}</span></button><button class="btn peq" data-a="crear">${esc(t("Empezar sin el S-13"))}</button></div>`;
     const c = pantallaInicio({ icono: "mapa", color: "#6b4f2a", titulo: t("Territorios"),
       texto: t("Entrega y recoge los territorios, manda el mapa a quien no tiene la app y saca el S-13 sin escribir nada en el Drive."),
       boton: t("Importar el S-13 de Word"), fn: importarS13, extra,
@@ -64,6 +64,7 @@ export function paginaTerritorios(cont, sub = "") {
         t("Descarga la carpeta de los mapas en PNG (sale un .zip) y añádela en «Mapas»."),
         t("Para dar uno, toca «Entregar». Se apunta solo en el S-13.")] });
     $("[data-a=crear]", c).onclick = crearVacios;
+    $("[data-a=csv]", c).onclick = importarCsv;
     cont.appendChild(c);
     return;
   }
@@ -80,7 +81,7 @@ export function paginaTerritorios(cont, sub = "") {
     <button class="btn" data-a="s13">${ico("pdf")}<span>${esc(t("S-13"))}</span></button>
     <button class="btn" data-a="mapas">${ico("mapa")}<span>${esc(t("Mapas"))}</span></button>
     <button class="btn" data-a="nuevo">${ico("mas1")}<span>${esc(t("Añadir territorio"))}</span></button>
-    <button class="btn" data-a="importar">${ico("subir")}<span>${esc(t("Importar el S-13"))}</span></button>
+    <button class="btn" data-a="importar" title="${esc(t("El S-13 en Word (.docx) o una lista de territorios (.csv)"))}">${ico("subir")}<span>${esc(t("Importar"))}</span></button>
     <button class="btn" data-a="opciones">${ico("ajustes")}<span>${esc(t("Opciones"))}</span></button></div>`);
   $("[data-a=entregar]", barra).onclick = () => entregar();
   const bd = $("[data-a=deshacer]", barra);
@@ -540,10 +541,13 @@ async function abrirMapas() {
   dialogo({ titulo: t("Mapas"), cuerpo, ancho: true, pie: [{ texto: t("Listo"), clase: "acento" }], alCerrar: () => refrescar() });
 }
 
-// ---------------------------------------------------------------- importar el S-13 de Word
+// ---------------------------------------------------------------- importar el S-13 de Word (o una lista en CSV)
+const TIPOS_CSV = ".csv,.tsv,.txt,.dsv,text/csv,text/tab-separated-values,text/plain";
+const esCsv = (a) => /\.(csv|tsv|txt|dsv)$/i.test(a.name) || /^text\//.test(a.type || "");
 async function importarS13() {
-  const a = await elegirArchivo(".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  const a = await elegirArchivo(".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document," + TIPOS_CSV);
   if (!a) return;
+  if (esCsv(a)) return importarCsv(a);
   if (!/\.docx$/i.test(a.name)) { mensaje(t("Importar el S-13"), t("Necesito el S-13 en Word (.docx). En el Drive: abre el documento y toca Archivo › Descargar › Microsoft Word.")); return; }
   const fin = cargando(t("Leyendo el S-13…"));
   try {
@@ -561,6 +565,28 @@ async function importarS13() {
     S.registrarError(e, "importar S-13");
     mensaje(t("Importar el S-13"), t("No he podido leer ese documento."));
   } finally { fin(); }
+}
+
+/** Una lista de territorios en CSV (de Excel, Google Sheets, Hourglass…): añade los que faltan y completa los demás. */
+async function importarCsv(archivo = null) {
+  const a = archivo instanceof Blob ? archivo : await elegirArchivo(TIPOS_CSV);
+  if (!a) return;
+  if (!esCsv(a)) { mensaje(t("Importar una lista (CSV)"), t("Necesito un archivo .csv. En Excel o Google Sheets: Archivo › Guardar como (o Descargar) › CSV.")); return; }
+  try {
+    const leido = T.leerCsvTerritorios(T.textoDeBytes(await leerBytes(a)));
+    if (!leido.lista.length) { mensaje(t("Importar una lista (CSV)"), t("No he encontrado territorios en ese archivo. La primera columna (o la que se llame «Número») tiene que llevar el número de cada territorio.")); return; }
+    Atras.antes(t("importar la lista de territorios"));
+    const r = T.juntarLista(D(), leido);
+    guardar();
+    refrescar();
+    const partes = [t("{t} territorios en el archivo: {n} nuevos y {c} actualizados.", { t: leido.lista.length, n: r.nuevos, c: r.cambiados })];
+    if (r.entregas) partes.push(t("También {r} entregas para el S-13.", { r: r.entregas }));
+    if (leido.sinNumero) partes.push(t("{n} filas sin número se han saltado.", { n: leido.sinNumero }));
+    await mensaje(t("Lista importada"), partes.join("\n\n"));
+  } catch (e) {
+    S.registrarError(e, "importar CSV de territorios");
+    mensaje(t("Importar una lista (CSV)"), t("No he podido leer ese archivo."));
+  }
 }
 
 // ---------------------------------------------------------------- S-13 en PDF

@@ -136,3 +136,38 @@ test("territorios: etiquetas", () => {
   T.borrarEtiqueta(D, "Centro");
   assert.deepEqual(T.etiquetas(D), []);
 });
+
+test("territorios: importar una lista en CSV (Excel con «;», comillas y acentos)", () => {
+  const csv = "﻿Nº;Zona;Notas;Etiquetas;Oculto;Coordenadas\r\n1;Barrio Inventado;\"Portal 3; timbre roto\";Cerca del centro;;39.47, -0.37\r\n2;Calle de Prueba;;\"Cerca del centro, Ciudad Bella\";sí;\r\nT-03;Otra zona;;;;\r\n;;;;;\r\nTotal;;;;;\r\n";
+  const l = T.leerCsvTerritorios(csv);
+  assert.equal(l.conTitulos, true);
+  assert.deepEqual(l.lista.map((x) => x.numero), [1, 2, 3]);
+  assert.equal(l.lista[0].notas, "Portal 3; timbre roto");
+  assert.deepEqual(l.lista[0].punto, [39.47, -0.37]);
+  assert.deepEqual(l.lista[1].etiquetas, ["Cerca del centro", "Ciudad Bella"]);
+  assert.equal(l.lista[1].oculto, true);
+  assert.equal(l.sinNumero, 1);
+  const D = T.vacio();
+  T.territorio(D, 2).nombre = "Viejo";
+  const r = T.juntarLista(D, l);
+  assert.deepEqual(r, { nuevos: 2, cambiados: 1, entregas: 0 });
+  assert.equal(T.territorio(D, 2).nombre, "Calle de Prueba");
+  assert.ok(T.etiquetas(D).includes("Ciudad Bella"));
+});
+
+test("territorios: CSV con comas, en inglés, con historial y sin títulos", () => {
+  const csv = "Territory,Description,Publisher,Date assigned,Date completed,Last completed\n5,North,Hermano Prueba,2026-01-10,2026-03-02,\n5,North,Hermana Ejemplo,10/03/2026,,\n6,South,,,,01-02-26\n";
+  const l = T.leerCsvTerritorios(csv);
+  assert.equal(l.registros.length, 2);
+  assert.equal(l.lista[1].ultima, "2026-02-01");
+  const D = T.vacio();
+  assert.equal(T.juntarLista(D, l).entregas, 2);
+  assert.equal(T.juntarLista(D, l).entregas, 0, "importar dos veces no repite");
+  assert.equal(T.estado(D, 5, "2026-04-01").hermano, "Hermana Ejemplo");
+  const s = T.leerCsvTerritorios("7\tCentro\n8\tHuerta\n");
+  assert.equal(s.conTitulos, false);
+  assert.deepEqual(s.lista.map((x) => [x.numero, x.nombre]), [[7, "Centro"], [8, "Huerta"]]);
+  const d = T.leerCsvTerritorios("Territorio;Nº\nCentro;10\nHuerta;11\n");
+  assert.deepEqual(d.lista.map((x) => [x.numero, x.nombre]), [[10, "Centro"], [11, "Huerta"]]);
+  assert.equal(T.textoDeBytes(new Uint8Array([0x4e, 0xba, 0x3b, 0x5a, 0x6f, 0x6e, 0x61])), "Nº;Zona");
+});

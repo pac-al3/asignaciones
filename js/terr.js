@@ -334,3 +334,147 @@ export function juntarS13(T, leido) {
   }
   return nuevos;
 }
+
+// ---------------------------------------------------------------- importar una lista de territorios (CSV / DSV)
+// Sirve para la hoja de cálculo exportada de Excel, Google Sheets, Hourglass…: separada por «;», «,», tabulador o «|».
+// Columnas que entiende (por su título, en castellano, valenciano o inglés): número, nombre/zona, notas, etiquetas,
+// oculto, coordenadas (o latitud y longitud), última vez completado y, si trae historial, hermano, asignado y completado.
+// Sin títulos: 1.ª columna el número, 2.ª el nombre y 3.ª las notas.
+/** Los bytes de un .csv → texto (UTF-8 o, si no lo es, el de Excel en Windows). */
+export function textoDeBytes(u8) {
+  let t;
+  try { t = new TextDecoder("utf-8", { fatal: true }).decode(u8); } catch { t = new TextDecoder("windows-1252").decode(u8); }
+  return t.replace(/^﻿/, "");
+}
+/** El separador más probable mirando las primeras líneas (fuera de comillas). */
+function separadorDe(texto) {
+  const lineas = texto.split(/\r?\n/).filter((l) => l.trim()).slice(0, 10);
+  let mejor = ",", puntos = -1;
+  for (const s of [";", ",", "\t", "|"]) {
+    const cuentas = lineas.map((l) => l.replace(/"[^"]*"/g, "").split(s).length - 1);
+    const p = cuentas.filter((c) => c > 0).length * 100 + Math.min(...cuentas.concat(99));
+    if (cuentas.some((c) => c > 0) && p > puntos) { puntos = p; mejor = s; }
+  }
+  return mejor;
+}
+/** Texto separado → filas de celdas (con comillas "…" y "" dentro, como Excel). */
+export function filasDsv(texto, sep = separadorDe(texto)) {
+  const filas = [];
+  let fila = [], celda = "", comillas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (comillas) {
+      if (c === '"') { if (texto[i + 1] === '"') { celda += '"'; i++; } else comillas = false; } else celda += c;
+    } else if (c === '"' && !celda.trim()) { comillas = true; celda = ""; }
+    else if (c === sep) { fila.push(celda.trim()); celda = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && texto[i + 1] === "\n") i++;
+      fila.push(celda.trim()); celda = "";
+      if (fila.some((x) => x)) filas.push(fila);
+      fila = [];
+    } else celda += c;
+  }
+  fila.push(celda.trim());
+  if (fila.some((x) => x)) filas.push(fila);
+  return filas;
+}
+const norma = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/º|ª/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const COLUMNAS = {
+  numero: ["numero", "num", "n", "no", "nr", "numero de territorio", "num territorio", "n territorio", "territorio", "territori", "numero territorio", "terr", "number", "territory", "territory number", "territory no", "card", "card number"],
+  nombre: ["nombre", "nom", "zona", "barrio", "barri", "localidad", "localitat", "descripcion", "descripcio", "nombre o zona", "calle", "calles", "direccion", "name", "description", "locality", "area", "address"],
+  notas: ["notas", "nota", "notes", "observaciones", "observacions", "comentarios", "comments"],
+  etiquetas: ["etiquetas", "etiqueta", "etiquetes", "tipo", "tipus", "grupo", "grup", "categoria", "tags", "tag", "type", "category", "group"],
+  oculto: ["oculto", "oculta", "ocultar", "amagat", "hidden", "otra congregacion"],
+  punto: ["coordenadas", "coordenades", "coordenada", "ubicacion", "ubicacio", "google maps", "maps", "enlace", "enllac", "link", "gps", "coordinates", "location", "url"],
+  lat: ["lat", "latitud", "latitude"],
+  lng: ["lng", "lon", "long", "longitud", "longitude"],
+  ultima: ["ultima", "ultima vez", "ultima fecha", "ultima vegada", "ultima vez completado", "fecha ultima vez", "completado por ultima vez", "last completed", "last worked", "last", "date last worked"],
+  hermano: ["hermano", "hermana", "germa", "publicador", "asignado a", "persona", "quien", "publisher", "assigned to", "name of publisher"],
+  asignado: ["asignado", "fecha asignado", "fecha de asignacion", "fecha asignacion", "se asigno", "entregado", "fecha de entrega", "fecha entrega", "assignat", "date assigned", "assigned", "checked out", "check out"],
+  completado: ["completado", "fecha completado", "se completo", "devuelto", "fecha de devolucion", "fecha devolucion", "completat", "tornat", "date completed", "completed", "checked in", "check in", "returned"],
+};
+/** Qué es cada columna por su título (o null si no se reconoce). */
+function tipoColumna(titulo) {
+  const n = norma(titulo);
+  if (!n) return null;
+  for (const [k, l] of Object.entries(COLUMNAS)) if (l.includes(n)) return k;
+  if (/\b(ultima|last)\b/.test(n)) return "ultima";
+  if (/\b(lat|latitud|latitude)\b/.test(n)) return "lat";
+  if (/\b(lng|lon|longitud|longitude)\b/.test(n)) return "lng";
+  if (/coorden|maps|ubicaci/.test(n)) return "punto";
+  if (/complet|devuel|tornat|checked in/.test(n)) return "completado";
+  if (/asign|entreg|checked out/.test(n)) return "asignado";
+  if (/\b(numero|num|number)\b/.test(n)) return "numero";
+  if (/\b(nombre|zona|descrip|name)\b/.test(n)) return "nombre";
+  if (/\b(nota|observ|coment|note)/.test(n)) return "notas";
+  if (/\b(hermano|publicador|publisher)\b/.test(n)) return "hermano";
+  return null;
+}
+const siNo = (s) => /^(s|si|sí|x|1|true|yes|y|oculto|oculta|amagat)$/i.test(String(s || "").trim());
+/** Fecha de una celda: la del S-13, y también «2026-08-03 10:00» o «2026-08-03T10:00:00». */
+const fechaCelda = (s) => fechaDeTxt(String(s || "").trim().split(/[ T]/)[0]);
+/** Del texto de un CSV: territorios (y su historial, si lo trae). */
+export function leerCsvTerritorios(texto) {
+  const filas = filasDsv(String(texto || ""));
+  const lista = [], registros = [];
+  let col = null, desde = 0, sinNumero = 0;
+  for (let i = 0; i < Math.min(filas.length, 6); i++) {
+    const tipos = filas[i].map(tipoColumna);
+    if (tipos.includes("numero")) {
+      // Si hay varias columnas que parecen el número («Territorio» y «Nº»), la de números es el número y la otra, el nombre.
+      const cand = tipos.map((k, j) => (k === "numero" ? j : -1)).filter((j) => j >= 0);
+      const numericas = (j) => filas.slice(i + 1, i + 30).filter((f) => /^\D{0,3}\d{1,4}\D{0,2}$/.test(String(f[j] || "").trim())).length;
+      const elegida = cand.sort((a, b) => numericas(b) - numericas(a))[0];
+      cand.forEach((j) => { if (j !== elegida) tipos[j] = tipos.includes("nombre") ? null : "nombre"; });
+      col = {};
+      tipos.forEach((k, j) => { if (k && col[k] == null) col[k] = j; });
+      desde = i + 1;
+      break;
+    }
+  }
+  const conTitulos = !!col;
+  if (!col) col = { numero: 0, nombre: 1, notas: 2 };
+  const celda = (f, k) => (col[k] == null ? "" : String(f[col[k]] ?? "").trim());
+  for (const f of filas.slice(desde)) {
+    const m = celda(f, "numero").match(/\d{1,4}/);
+    if (!m || Number(m[0]) < 1) { if (f.some((c) => c)) sinNumero++; continue; }
+    const numero = Number(m[0]);
+    let x = lista.find((y) => y.numero === numero);
+    if (!x) { x = { numero, nombre: "", notas: "", ultima: "" }; lista.push(x); }
+    const nombre = celda(f, "nombre"), notas = celda(f, "notas");
+    if (nombre && !x.nombre) x.nombre = nombre;
+    if (notas && !x.notas) x.notas = notas;
+    const et = celda(f, "etiquetas").split(/\s*[|;,/]\s*/).filter(Boolean);
+    if (et.length) x.etiquetas = [...new Set([...(x.etiquetas || []), ...et])];
+    if (siNo(celda(f, "oculto"))) x.oculto = true;
+    const p = puntoDeTexto(celda(f, "punto")) || (celda(f, "lat") && puntoDeTexto(celda(f, "lat") + "," + celda(f, "lng")));
+    if (p && !x.punto) x.punto = p;
+    const u = fechaCelda(celda(f, "ultima"));
+    if (u && u > (x.ultima || "")) x.ultima = u;
+    const hermano = celda(f, "hermano"), asignado = fechaCelda(celda(f, "asignado")), completado = fechaCelda(celda(f, "completado"));
+    if (hermano && (asignado || completado))
+      registros.push({ id: nuevoId(), numero, hermano, asignado: asignado || completado, completado: completado && completado >= (asignado || completado) ? completado : "" });
+  }
+  lista.sort((a, b) => a.numero - b.numero);
+  return { lista, registros, sinNumero, conTitulos };
+}
+/** Junta una lista de territorios leída (CSV) con lo que ya hay: añade los que faltan, completa nombre, notas,
+ *  etiquetas, ocultos y coordenadas (lo que trae el archivo manda) y añade el historial sin repetir. */
+export function juntarLista(T, leido) {
+  let nuevos = 0, cambiados = 0;
+  for (const y of leido.lista) {
+    const esNuevo = !T.lista.some((z) => z.numero === y.numero);
+    if (esNuevo) nuevos++;
+    const x = territorio(T, y.numero);
+    const antes = JSON.stringify(x);
+    if (y.nombre) x.nombre = y.nombre;
+    if (y.notas) x.notas = y.notas;
+    for (const e of y.etiquetas || []) ponerEtiqueta(T, y.numero, e);
+    if (y.oculto) x.oculto = true;
+    if (y.punto) x.punto = y.punto;
+    if (y.ultima && y.ultima > (x.ultima || "")) x.ultima = y.ultima;
+    if (!esNuevo && JSON.stringify(x) !== antes) cambiados++;
+  }
+  const entregas = juntarS13(T, { lista: [], registros: leido.registros });
+  return { nuevos, cambiados, entregas };
+}

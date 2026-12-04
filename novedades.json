@@ -531,6 +531,16 @@
     "Nou «Renovat»: quan algú es queda el territori una altra temporada, es tanca l'anterior i se li torna a apuntar en el S-13.",
     "En la fitxa de cada territori, el botó de WhatsApp de cada lliurament avisa en el grup d'un lliurament passat."
    ]
+  },
+  "1.0.57": {
+   "es": [
+    "Territorios: ahora puedes importar la lista de territorios desde un archivo CSV (de Excel, Google Sheets, Hourglass…). Salen todos de golpe con su número, nombre, notas, etiquetas y, si los trae, quién lo tiene y las fechas.",
+    "Si importas el mismo archivo otra vez, no se repite nada: solo se añade o se corrige lo que haya cambiado. Y se puede deshacer."
+   ],
+   "va": [
+    "Territoris: ara pots importar la llista de territoris des d'un fitxer CSV (d'Excel, Google Sheets, Hourglass…). Ixen tots de colp amb el seu número, nom, notes, etiquetes i, si els porta, qui el té i les dates.",
+    "Si importes el mateix fitxer una altra vegada, no es repetix res: només s'afig o es corregix el que haja canviat. I es pot desfer."
+   ]
   }
  }
 }

@@ -144,6 +144,8 @@ export const GUIA = [
     titulo: "Territorios", texto: "Aquí llevas los territorios: quién tiene cada uno, desde cuándo y cuáles llevan más tiempo sin trabajarse." },
   { desde: "1.0.49", pagina: "territorios", sel: ["[data-a=importar]", ".pantalla-inicio [data-a=preparar]"],
     titulo: "Importar el S-13", texto: "Descarga del Drive el S-13 en Word (.docx) e impórtalo: salen todos los territorios y quién tiene cada uno. Si lo importas otra vez, solo se añade lo nuevo." },
+  { desde: "1.0.57", pagina: "territorios", sel: ["[data-a=importar]", ".pantalla-inicio [data-a=csv]"],
+    titulo: "Importar una lista (CSV)", texto: "Si tienes los territorios en Excel, Google Sheets u Hourglass, guárdalos en CSV e impórtalos: salen todos de golpe con su número, nombre, notas y etiquetas. Si lo importas otra vez, solo se añade o se corrige lo que cambie." },
   { desde: "1.0.49", pagina: "territorios", sel: ["[data-a=entregar]"],
     titulo: "Entregar un territorio", texto: "Eliges el territorio (arriba, los que llevan más tiempo sin trabajarse), a quién y la fecha. Se apunta solo en el S-13. Recuerda asignarlo también en Hourglass." },
   { desde: "1.0.49", pagina: "territorios", sel: [".terr-fila:not(.libre) .btn"],
