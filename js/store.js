@@ -1,8 +1,9 @@
 // Datos de la app: se guardan en este dispositivo (navegador). Copia de seguridad en un archivo.
 import * as L from "./logica.js";
+import * as T from "./terr.js";
 
 const PREFIJO = "asig.";
-const CLAVES = ["cfg", "hermanos", "programas", "historial", "servicios", "archivos"];
+const CLAVES = ["cfg", "hermanos", "programas", "historial", "servicios", "archivos", "territorios"];
 
 export const datos = {
   cfg: { congregacion: "", idioma: "es", dia_reunion: 2, sala_auxiliar: true, por_hoja: 2, ultima_copia: "" },
@@ -11,6 +12,7 @@ export const datos = {
   historial: [],          // asignaciones de estudiante ya repartidas (de la app de Windows)
   servicios: {},          // "AAAA-MM-DD" (miércoles): {oracion, acomodador, micros, audio, plataforma}
   archivos: {},           // plantilla_es, plantilla_va, logo: {nombre, b64}
+  territorios: T.vacio(), // lista, registros (S-13) y qué territorios hay en cada mapa (js/terr.js)
 };
 
 function leer(clave) {
@@ -29,6 +31,7 @@ export function cargar() {
   datos.hermanos.lista = (datos.hermanos.lista || []).map((h) => ({ ...L.CAMPOS_HERMANO, puede: {}, ...h }));
   datos.hermanos.correcciones ||= {};
   datos.hermanos.dudosos ||= [];
+  datos.territorios = { ...T.vacio(), ...(datos.territorios || {}) };
   for (const p of Object.values(datos.programas)) p.semanas.forEach(L.completarSemana);
   ultimo = foto();
   // que el navegador no borre los datos si el móvil va justo de espacio
@@ -43,9 +46,9 @@ export const enEjemplo = () => respaldo !== null;
 export function entrarEjemplo(ejemplo) {
   guardarYa();
   respaldo = {};
-  for (const k of ["hermanos", "programas", "historial", "servicios"]) {
+  for (const k of ["hermanos", "programas", "historial", "servicios", "territorios"]) {
     respaldo[k] = datos[k];
-    datos[k] = ejemplo[k];
+    datos[k] = ejemplo[k] || (k === "territorios" ? T.vacio() : ejemplo[k]);
   }
 }
 export function salirEjemplo() {
@@ -174,6 +177,7 @@ export function restaurar(obj) {
   }
   if (obj.historial) datos.historial = obj.historial;
   if (obj.servicios) datos.servicios = obj.servicios;
+  if (obj.territorios) datos.territorios = { ...T.vacio(), ...obj.territorios };
   if (obj.archivos) datos.archivos = { ...datos.archivos, ...obj.archivos };
   if (obj.visitas) {
     for (const p of Object.values(datos.programas)) for (const s of p.semanas) if (obj.visitas.includes(s.fecha)) s.visita = true;

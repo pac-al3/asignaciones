@@ -81,6 +81,7 @@ export function documentosLocales() {
   const d = S.datos, r = {};
   r.hermanos = d.hermanos;
   r.historial = d.historial;
+  if (d.territorios && (d.territorios.lista.length || d.territorios.registros.length)) r.terr = d.territorios;
   r.cfg = Object.fromEntries(Object.entries(d.cfg).filter(([k]) => !CFG_PROPIA.has(k) && !k.startsWith("mig_")));
   for (const [k, p] of Object.entries(d.programas)) r["prog:" + k] = p;
   const porMes = {};
@@ -97,6 +98,7 @@ function ponerDocumento(clave, v) {
     return "hermanos";
   }
   if (clave === "historial") { d.historial = v || []; return "historial"; }
+  if (clave === "terr") { d.territorios = { lista: [], registros: [], mapas: {}, ...(v || {}) }; return "territorios"; }
   if (clave === "cfg") {
     if (!v) return;
     for (const k of Object.keys(d.cfg)) if (!CFG_PROPIA.has(k) && !k.startsWith("mig_") && !(k in v)) delete d.cfg[k];
@@ -359,7 +361,7 @@ export async function nombreCongregacion() {
 // ---------------------------------------------------------------- crear, unirse, salir
 function miPerfilTexto() {
   const l = Array.isArray(S.datos.cfg.perfiles) ? S.datos.cfg.perfiles : [];
-  if (l.length && l.length < 3) return l.join("+");
+  if (l.length && l.length < 4) return l.join("+");
   const p = S.datos.cfg.perfil;
   return p && p !== "varios" ? p : "todo";
 }
@@ -393,7 +395,7 @@ export async function unirse({ codigo, yo, modo = "suyos" }) {
     try { localStorage.setItem("asig.antes_de_unirse", JSON.stringify(S.copia())); } catch {}
     // lo de este dispositivo se cambia por lo de la congregación
     S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
-    S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = [];
+    S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = []; S.datos.territorios = { lista: [], registros: [], mapas: {} };
   }
   conf = { cong, codigo: limpiarCodigo(codigo).match(/.{4}/g).join("-"), yo, nombre };
   guardarConf();

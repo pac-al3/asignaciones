@@ -427,6 +427,26 @@
     "Reunió: en «Revisa esta setmana» es veu un avís i la resta amb «Vore els avisos».",
     "Germans: el cercador ocupa tota la fila."
    ]
+  },
+  "1.0.49": {
+   "es": [
+    "Nuevo apartado Territorios: quién tiene cada territorio, desde cuándo y cuáles llevan más tiempo sin trabajarse.",
+    "Importa el S-13 de Word que ya tenías en el Drive: salen todos los territorios y quién tiene cada uno.",
+    "«Entregar» y «Devuelto» apuntan solos el nombre y las fechas; el S-13 sale en PDF con el diseño del impreso.",
+    "Mapas: añade las imágenes o el .zip de la carpeta del Drive y, a quien no tiene la app, se le manda el mapa por WhatsApp en un toque (con recorte para dejar solo su territorio).",
+    "Aviso cuando un territorio lleva más de 4 meses fuera (se cambia en «Opciones»).",
+    "En la ficha de cada hermano (Contacto) puedes marcar que no tiene la app de territorios.",
+    "Nueva tarea en «Qué hago en la app»: «Llevo los territorios»."
+   ],
+   "va": [
+    "Nou apartat Territoris: qui té cada territori, des de quan i quins porten més temps sense treballar-se.",
+    "Importa el S-13 de Word que ja tenies en el Drive: ixen tots els territoris i qui té cadascun.",
+    "«Lliurar» i «Tornat» apunten a soles el nom i les dates; el S-13 ix en PDF amb el disseny de l'imprés.",
+    "Mapes: afig les imatges o el .zip de la carpeta del Drive i, a qui no té l'app, se li envia el mapa per WhatsApp en un toc (amb retall per a deixar només el seu territori).",
+    "Avís quan un territori porta més de 4 mesos fora (es canvia en «Opcions»).",
+    "En la fitxa de cada germà (Contacte) pots marcar que no té l'app de territoris.",
+    "Nova tasca en «Què faig en l'app»: «Porte els territoris»."
+   ]
   }
  }
 }

@@ -610,3 +610,82 @@ export async function recortes(bytes) {
   });
 }
 export const aBlob = (canvas, tipo = "image/png") => new Promise((ok) => canvas.toBlob(ok, tipo, 0.92));
+
+// ---------------------------------------------------------------- S-13: Registro de asignación de territorio
+/** El S-13 de un año de servicio con el diseño del impreso: 20 territorios por hoja, 4 asignaciones por fila. */
+export async function generarS13(filas, anio, { fechaTxt = (x) => x || "", congregacion = "" } = {}) {
+  const { lib, doc, F } = await prepararDoc(`S-13 ${anio}-${anio + 1}`);
+  const negro = lib.rgb(0, 0, 0), gris = lib.rgb(0.93, 0.93, 0.93);
+  const W = 595.28, H = 841.89, M = 30;
+  const cNum = 36, cUlt = 58, cAsig = (W - 2 * M - cNum - cUlt) / 4;
+  const POR_HOJA = 20, hFila = 15, hCab = 24;
+  const ajustar = (txt, f, tam, ancho) => {
+    let t = String(txt || "");
+    while (tam > 5.5 && f.widthOfTextAtSize(t, tam) > ancho) tam -= 0.25;
+    while (t.length > 1 && f.widthOfTextAtSize(t, tam) > ancho) t = t.slice(0, -2) + "…";
+    return [t, tam];
+  };
+  const texto = (pg, txt, x, y, ancho, { f = F.N, tam = 8, centro = true } = {}) => {
+    const [t, s] = ajustar(txt, f, tam, ancho - 4);
+    const w = f.widthOfTextAtSize(t, s);
+    pg.drawText(t, { x: centro ? x + (ancho - w) / 2 : x + 3, y, size: s, font: f, color: negro });
+  };
+  const caja = (pg, x, y, w, h, fondo = null) => pg.drawRectangle({ x, y, width: w, height: h, borderColor: negro, borderWidth: 0.6, color: fondo || undefined });
+  const paginas = Math.max(1, Math.ceil(filas.length / POR_HOJA));
+  for (let p = 0; p < paginas; p++) {
+    const pg = doc.addPage([W, H]);
+    let y = H - M - 14;
+    const tit = "REGISTRO DE ASIGNACIÓN DE TERRITORIO";
+    pg.drawText(tit, { x: (W - F.B.widthOfTextAtSize(tit, 13)) / 2, y, size: 13, font: F.B, color: negro });
+    y -= 24;
+    const anioTxt = `${anio}-${anio + 1}`;
+    pg.drawText("Año de servicio:", { x: M, y, size: 10, font: F.S, color: negro });
+    pg.drawText(anioTxt, { x: M + 86, y, size: 10, font: F.N, color: negro });
+    pg.drawLine({ start: { x: M + 82, y: y - 3 }, end: { x: M + 170, y: y - 3 }, thickness: 0.6, color: negro });
+    if (congregacion) { const c = `Congregación ${congregacion}`; pg.drawText(c, { x: W - M - F.N.widthOfTextAtSize(c, 10), y, size: 10, font: F.N, color: negro }); }
+    y -= 16;
+    // cabecera: dos filas
+    const yc = y - 2 * hCab;
+    caja(pg, M, yc, cNum, 2 * hCab, gris);
+    caja(pg, M + cNum, yc, cUlt, 2 * hCab, gris);
+    texto(pg, "Núm. de", M, yc + hCab + 4, cNum, { f: F.S, tam: 7.5 });
+    texto(pg, "terr.", M, yc + hCab - 6, cNum, { f: F.S, tam: 7.5 });
+    ["Última fecha", "en que se", "completó*"].forEach((l, i) => texto(pg, l, M + cNum, yc + hCab + 9 - i * 9, cUlt, { f: F.S, tam: 7.5 }));
+    for (let k = 0; k < 4; k++) {
+      const x = M + cNum + cUlt + k * cAsig;
+      caja(pg, x, yc + hCab, cAsig, hCab, gris);
+      texto(pg, "Asignado a", x, yc + hCab + 8, cAsig, { f: F.S, tam: 8.5 });
+      for (let j = 0; j < 2; j++) {
+        caja(pg, x + j * cAsig / 2, yc, cAsig / 2, hCab, gris);
+        const l = j ? ["Fecha en que", "se completó"] : ["Fecha en que", "se asignó"];
+        texto(pg, l[0], x + j * cAsig / 2, yc + 13, cAsig / 2, { f: F.S, tam: 6.5 });
+        texto(pg, l[1], x + j * cAsig / 2, yc + 5, cAsig / 2, { f: F.S, tam: 6.5 });
+      }
+    }
+    y = yc;
+    for (const fila of filas.slice(p * POR_HOJA, (p + 1) * POR_HOJA)) {
+      const y0 = y - 2 * hFila;
+      caja(pg, M, y0, cNum, 2 * hFila);
+      caja(pg, M + cNum, y0, cUlt, 2 * hFila);
+      texto(pg, String(fila.numero).padStart(2, "0"), M, y0 + hFila - 3, cNum, { f: F.B, tam: 10 });
+      texto(pg, fechaTxt(fila.ultima), M + cNum, y0 + hFila - 3, cUlt, { tam: 8.5 });
+      for (let k = 0; k < 4; k++) {
+        const x = M + cNum + cUlt + k * cAsig, r = fila.asigs[k];
+        caja(pg, x, y0 + hFila, cAsig, hFila);
+        caja(pg, x, y0, cAsig / 2, hFila);
+        caja(pg, x + cAsig / 2, y0, cAsig / 2, hFila);
+        if (!r) continue;
+        texto(pg, r.hermano, x, y0 + hFila + 4.5, cAsig, { tam: 8.5 });
+        texto(pg, fechaTxt(r.asignado), x, y0 + 4.5, cAsig / 2, { tam: 8.5 });
+        texto(pg, fechaTxt(r.completado), x + cAsig / 2, y0 + 4.5, cAsig / 2, { tam: 8.5 });
+      }
+      y = y0;
+    }
+    const nota = "*Cuando comience una nueva hoja, anote en esta columna la última fecha en que cada territorio se completó.";
+    pg.drawText(nota, { x: M, y: y - 14, size: 7.5, font: F.N, color: negro });
+    pg.drawText("S-13-S", { x: M, y: M - 8, size: 7.5, font: F.N, color: negro });
+    const np = `${p + 1}/${paginas}`;
+    pg.drawText(np, { x: W - M - F.N.widthOfTextAtSize(np, 7.5), y: M - 8, size: 7.5, font: F.N, color: negro });
+  }
+  return doc.save();
+}

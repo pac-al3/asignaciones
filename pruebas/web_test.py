@@ -154,12 +154,56 @@ async def movil(b):
     await ctx.close()
 
 
+async def territorios(b):
+    print("Territorios")
+    ctx, pg, err = await pagina(b)
+    await pg.evaluate("""async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');const M=await import('./js/mapas.js');
+      const D=T.vacio(); for(let n=1;n<=10;n++) T.territorio(D,n).ultima='2026-01-0'+(n%9+1);
+      const hs=S.datos.hermanos.lista; T.entregar(D,4,hs[0].nombre,'2025-01-10'); T.entregar(D,5,'Congregación Vecina','2024-01-01');
+      const c=document.createElement('canvas'); c.width=600; c.height=300; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,600,300); x.strokeRect(10,10,180,280);
+      const blob=await new Promise(ok=>c.toBlob(ok,'image/png')); await M.guardar('1,2,3-1.png',blob); D.mapas['1,2,3-1.png']=T.numerosDeArchivo('1,2,3-1.png');
+      S.datos.territorios=D; S.guardar('territorios'); S.guardarYa();}""")
+    await pg.goto(WEB + "index.html#territorios"); await pg.wait_for_timeout(900)
+    comprobar(await pg.locator(".terr-fila").count() == 10, "salen los 10 territorios")
+    comprobar("Un territorio lleva más de 4 meses" in await pg.inner_text("#pagina .banda:not(.banda-rec)"), "avisa del que lleva mucho tiempo (no del de otra congregación)")
+    await pg.click("[data-a=entregar]"); await pg.wait_for_timeout(400)
+    nombre = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista[1].nombre})()")
+    await pg.fill(".velo [data-c=quien]", nombre); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(500)
+    n = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.territorios.registros.length})()")
+    comprobar(n == 3, "entregar apunta la entrega")
+    await pg.fill(".terr-busca", "4"); await pg.wait_for_timeout(200)
+    await pg.click(".terr-fila .btn"); await pg.wait_for_timeout(300); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(500)
+    c = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.territorios.registros.find(r=>r.numero===4).completado})()")
+    comprobar(bool(c), "«Devuelto» pone la fecha")
+    await pg.fill(".terr-busca", "2"); await pg.wait_for_timeout(200)
+    await pg.click(".terr-fila"); await pg.wait_for_timeout(700)
+    comprobar(await pg.locator(".velo .terr-mapa img").count() == 1, "la ficha enseña el mapa")
+    await pg.click(".velo .pie .btn >> nth=0"); await pg.wait_for_timeout(700)
+    caja = await pg.locator(".rec-zona img").bounding_box()
+    await pg.mouse.move(caja["x"] + 20, caja["y"] + 20); await pg.mouse.down()
+    await pg.mouse.move(caja["x"] + caja["width"] / 3, caja["y"] + caja["height"] - 10, steps=5); await pg.mouse.up()
+    await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(400)
+    r = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.territorios.lista.find(x=>x.numero===2).recorte})()")
+    comprobar(bool(r) and r["w"] < 0.5, "se guarda el recorte del mapa")
+    await pg.fill(".terr-busca", ""); await pg.click("[data-a=s13]"); await pg.wait_for_timeout(300); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(3500)
+    comprobar(await pg.locator(".vista-pdf canvas").count() >= 1, "sale el S-13 en PDF")
+    comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+    await ctx.close()
+    ctx, pg, err = await pagina(b, 390)
+    await pg.goto(WEB + "index.html#territorios"); await pg.wait_for_timeout(800)
+    comprobar(await pg.is_visible(".pantalla-inicio"), "móvil: pantalla de inicio de Territorios")
+    await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(600)
+    comprobar(await pg.locator("[data-op=mapa]").count() == 1, "móvil: Territorios en «Más»")
+    comprobar(not err, "sin errores en el móvil" + (f": {err[:2]}" if err else ""))
+    await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("enlinea", entrada_y_enlinea)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("enlinea", entrada_y_enlinea)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

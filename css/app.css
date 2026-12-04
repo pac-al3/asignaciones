@@ -1067,3 +1067,34 @@ select.nivel.cambiado { border-color: var(--acento); color: var(--acento); font-
   .aviso-fila { line-height: 1.45; }
 }
 html[data-tema="oscuro"] .mm-op svg { color: var(--acento); }
+
+/* ---------------------------------------------------------------- Territorios (1.0.49) */
+.terr-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.terr-busca { flex: 1; min-width: 180px; padding: 8px 12px; border: 1px solid var(--linea-2); border-radius: 10px; background: var(--carta); color: var(--tinta); font: inherit; }
+.terr-num { flex: none; width: 46px; height: 34px; display: grid; place-items: center; border-radius: 9px; background: var(--selec); color: var(--acento); font-weight: 700; font-variant-numeric: tabular-nums; }
+.terr-fila.libre .terr-num { background: #ececea; color: #555; }
+.terr-fila .esp { flex: 1; min-width: 0; }
+.terr-fila .chip { margin-left: 4px; }
+.terr-fila > .btn { flex: none; }
+.terr-mapa { text-align: center; margin-bottom: 10px; }
+.terr-mapa img { max-width: 100%; max-height: 38vh; border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,.15); }
+.terr-h3 { font-size: 15px; margin: 14px 0 6px; }
+.terr-reg { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: end; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+.terr-reg label { display: flex; flex-direction: column; gap: 2px; }
+.terr-reg input { padding: 6px 8px; border: 1px solid var(--linea-2); border-radius: 8px; background: var(--carta); color: var(--tinta); font: inherit; min-width: 0; }
+.terr-aviso { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--selec); }
+.terr-aviso svg { width: 20px; height: 20px; flex: none; color: var(--acento); }
+.terr-aviso .esp { flex: 1; }
+.rec-zona { position: relative; display: inline-block; max-width: 100%; touch-action: none; user-select: none; cursor: crosshair; }
+.rec-zona img { display: block; max-width: 100%; max-height: 62vh; }
+.rec-marco { position: absolute; border: 2px solid #d33; background: rgba(221, 51, 51, .12); box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; }
+.terr-recorte { text-align: center; overflow: hidden; }
+.terr-mapa-fila { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--linea); }
+.terr-mapa-fila .esp { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.terr-mapa-fila input { width: 130px; padding: 6px 8px; border: 1px solid var(--linea-2); border-radius: 8px; background: var(--carta); color: var(--tinta); font: inherit; }
+@media (max-width: 860px) {
+  .terr-reg { grid-template-columns: 1fr 1fr auto; }
+  .terr-reg > input { grid-column: 1 / -1; }
+  .terr-fila > .btn span { display: none; }
+  .terr-filtros .segmento { overflow-x: auto; max-width: 100%; }
+}

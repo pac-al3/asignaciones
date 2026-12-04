@@ -1,5 +1,6 @@
 // Datos inventados para el tutorial (no se guardan nunca): hermanos y un mes de programa ya rellenado.
 import * as L from "./logica.js";
+import * as T from "./terr.js";
 
 const HERMANOS = [
   ["Antonio Gómez", "H", "anciano"], ["Daniel Ruiz", "H", "anciano"], ["Pablo Herrera", "H", "anciano"],
@@ -42,5 +43,11 @@ export function datosEjemplo(idioma = "es") {
   for (const n of ["Daniel Ruiz", "Rubén Castillo", "Iván Morales"]) L.ponerPuesto(lista.find((h) => h.nombre === n), "atalaya", true);
   const servicios = {};
   L.rellenarServicios(p.semanas.map((s) => s.fecha), servicios, (f) => p.semanas.find((s) => s.fecha === f), hs, {}, () => 0.5);
-  return { hermanos: hs, programas: { [`${p.anio}-${String(p.mes).padStart(2, "0")}`]: p }, historial: [], servicios };
+  // territorios: unos entregados (uno hace mucho) y otros libres
+  const terr = T.vacio();
+  for (let n = 1; n <= 12; n++) T.territorio(terr, n).ultima = L.masDias(L.hoyIso(), -40 * n);
+  T.entregar(terr, 3, "Ana Gómez", L.masDias(L.hoyIso(), -20));
+  T.entregar(terr, 7, "Hugo Navarro", L.masDias(L.hoyIso(), -150));
+  lista.find((h) => h.nombre === "Rosa Navarro").sin_app = true;
+  return { territorios: terr, hermanos: hs, programas: { [`${p.anio}-${String(p.mes).padStart(2, "0")}`]: p }, historial: [], servicios };
 }

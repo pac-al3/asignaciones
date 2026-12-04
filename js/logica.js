@@ -189,7 +189,7 @@ export function conAyudante(titulo) {
 export const CAMPOS_HERMANO = {
   nombre: "", sexo: "M", lectura: false, discurso: false, demostracion: true, ayudante: true, contacto: "",
   telefono: "", privilegio: "", lector: false, solo_auxiliar: false, solo_ayudante: false, puede: {},
-  situacion: "", activo: true, notas: "",
+  situacion: "", activo: true, notas: "", sin_app: false,
 };
 export function nuevoHermano(nombre, extra = {}) {
   return { ...CAMPOS_HERMANO, puede: {}, nombre, ...extra };

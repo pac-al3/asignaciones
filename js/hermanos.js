@@ -265,6 +265,9 @@ function ficha(h) {
       };
       if (!nuevo) zona.appendChild(campo("nombre", t("Nombre")));
       zona.appendChild(campo("telefono", t("Teléfono (para WhatsApp)"), "tel", t("Por ejemplo 664 12 34 56")));
+      const sinApp = el(`<label class="check" style="margin-bottom:10px"><input type="checkbox" ${x.sin_app ? "checked" : ""}> ${esc(t("No tiene la app de territorios: mandarle el mapa por WhatsApp"))}</label>`);
+      $("input", sinApp).onchange = (e) => { x.sin_app = e.target.checked; guardar(); };
+      zona.appendChild(sinApp);
       zona.appendChild(campo("notas", t("Notas")));
       if (!nuevo) {
         const hist = S.datos.historial.filter((y) => [y.estudiante, y.ayudante].some((n) => L.clave(n || "") === L.clave(x.nombre)))

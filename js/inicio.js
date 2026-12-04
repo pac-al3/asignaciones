@@ -7,6 +7,8 @@ import { el, esc, ico, $ } from "./ui.js";
 import { ir, veo, perfil } from "./app.js";
 import { abrirRecordatorios, pendientes, semanaQueViene } from "./recordatorios.js";
 import { hojitaHecha } from "./hojitas.js";
+import { tardeCuantos, mesesAviso } from "./territorios.js";
+import * as T from "./terr.js";
 
 const cfg = () => S.datos.cfg;
 const diaE = () => Number(cfg().dia_reunion ?? 2);
@@ -51,8 +53,9 @@ function porHacer(hoy) {
   const dondePrograma = veo("reunion") && perfil() !== "hojitas" ? "reunion" : veo("hojitas") ? "hojitas" : "servicios";
   const txtProg = perfil() === "servicios" ? t("El PDF que prepara el hermano de la reunión: así nadie tiene servicio la semana que tiene parte.")
     : perfil() === "hojitas" ? t("El PDF con los nombres: salen las hojitas y los recordatorios.") : t("Así lo tienes listo con tiempo.");
-  if (!S.programa(a, m)) items.push({ ico: "reunion", color: "#2c5aa0", tit: t("Añade el programa de {m}", { m: L.mesTxt(m, idiomaActual()) }), txt: txtProg, fn: () => ir(dondePrograma) });
-  else if (d >= 12 && !S.programa(sa, sm)) items.push({ ico: "reunion", color: "#2c5aa0", tit: t("Añade el programa de {m}", { m: L.mesTxt(sm, idiomaActual()) }), txt: txtProg, fn: () => ir(dondePrograma) });
+  const conReunion = ["reunion", "hojitas", "servicios"].some(veo);
+  if (conReunion && !S.programa(a, m)) items.push({ ico: "reunion", color: "#2c5aa0", tit: t("Añade el programa de {m}", { m: L.mesTxt(m, idiomaActual()) }), txt: txtProg, fn: () => ir(dondePrograma) });
+  else if (conReunion && d >= 12 && !S.programa(sa, sm)) items.push({ ico: "reunion", color: "#2c5aa0", tit: t("Añade el programa de {m}", { m: L.mesTxt(sm, idiomaActual()) }), txt: txtProg, fn: () => ir(dondePrograma) });
   // partes sin nadie
   let partes = 0, serv = 0;
   for (let i = 0; i < 4; i++) {
@@ -81,6 +84,10 @@ function porHacer(hoy) {
   }
   const rec = veo("hojitas") ? pendientes(semanaQueViene(hoy)) : 0;
   if (rec) items.push({ ico: "whatsapp", color: "#2c7a4b", tit: t("{n} recordatorios por mandar", { n: rec }), txt: t("Para la semana que viene."), fn: () => abrirRecordatorios() });
+  if (veo("territorios")) {
+    const n = tardeCuantos(hoy);
+    if (n) items.push({ ico: "mapa", color: "#6b4f2a", tit: (n === 1 ? t("Un territorio lleva más de {m} meses", { m: mesesAviso() }) : t("{n} territorios llevan más de {m} meses", { n, m: mesesAviso() })), txt: t("Quizá toque preguntar cómo van."), fn: () => ir("territorios", "tarde") });
+  }
   if (!S.datos.hermanos.lista.length) items.unshift({ ico: "hermanos", color: "#5b3a99", tit: t("Añade a los hermanos"), txt: t("Es lo primero: con ellos se reparte todo."), fn: () => ir("hermanos") });
   return items;
 }
@@ -191,8 +198,24 @@ export function paginaInicio(cont) {
     return ce;
   };
 
+  // ---- territorios
+  const tarjetaTerritorios = () => {
+    const D = S.datos.territorios;
+    const est = D.lista.map((x) => T.estado(D, x.numero, hoy, mesesAviso()));
+    const fuera = est.filter((e) => !e.libre).length;
+    const ct = el(`<section class="carta pad ini-terr"><div class="ini-cab"><h2>${ico("mapa")} ${esc(t("Territorios"))}</h2></div><div class="ini-cuerpo"></div>
+      <div class="ini-pie"><button class="btn peq">${esc(D.lista.length ? t("Ver territorios") : t("Empezar"))} ${ico("der")}</button></div></section>`);
+    $(".ini-cuerpo", ct).appendChild(el(D.lista.length
+      ? `<div><div class="ini-fila"><span class="ini-que">${esc(t("Entregados"))}</span><span class="ini-quien">${fuera}</span></div>
+         <div class="ini-fila"><span class="ini-que">${esc(t("Libres"))}</span><span class="ini-quien">${D.lista.length - fuera}</span></div></div>`
+      : `<p class="suave">${esc(t("Importa el S-13 para empezar."))}</p>`));
+    $(".ini-pie button", ct).onclick = () => ir("territorios");
+    return ct;
+  };
+  if (perfil() === "territorios") { izq.appendChild(tarjetaTerritorios()); der.appendChild(tarjetaEventos()); return; }
   if (perfil() === "servicios") { izq.appendChild(tarjetaServicios()); der.appendChild(tarjetaEventos()); der.appendChild(tarjetaPartes()); }
   else if (perfil() === "todo" || (perfil() === "varios" && veo("servicios"))) { izq.appendChild(tarjetaPartes()); der.appendChild(tarjetaServicios()); der.appendChild(tarjetaEventos()); }
   else { izq.appendChild(tarjetaPartes()); der.appendChild(tarjetaEventos()); }
+  if (veo("territorios")) der.appendChild(tarjetaTerritorios());
 
 }

@@ -9,6 +9,7 @@ import { paginaHermanos } from "./hermanos.js";
 import { paginaEquilibrio } from "./equilibrio.js";
 import { paginaServicios } from "./servicios.js";
 import { paginaEventos } from "./eventos.js";
+import { paginaTerritorios } from "./territorios.js";
 import { bandaRecordatorios } from "./recordatorios.js";
 import { aplicarTema } from "./tema.js";
 import { sincronizar } from "./semanas.js";
@@ -42,6 +43,7 @@ const PAGINAS = {
   hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
   servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
   eventos: { titulo: "Eventos", icono: "estrella", fn: paginaEventos },
+  territorios: { titulo: "Territorios", icono: "mapa", fn: paginaTerritorios },
   hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
   equilibrio: { titulo: "Equilibrio", icono: "balanza", fn: paginaEquilibrio, movil: false },
   mas: { titulo: "Más", icono: "mas", fn: paginaMas },
@@ -50,16 +52,27 @@ const PAGINAS = {
 // ---------------------------------------------------------------- perfil: qué hace cada uno con la app
 // (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
 export const PERFILES = {
-  todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios y eventos.", icono: "estrella", color: "#2f5bd3",
-    pags: ["inicio", "reunion", "hojitas", "servicios", "eventos", "hermanos", "equilibrio", "mas"] },
+  todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios, territorios y eventos.", icono: "estrella", color: "#2f5bd3",
+    pags: ["inicio", "reunion", "hojitas", "servicios", "eventos", "territorios", "hermanos", "equilibrio", "mas"] },
   reunion: { titulo: "Preparo el programa de la reunión", texto: "Pongo quién hace cada parte y saco el PDF del programa.", icono: "reunion", color: "#2c5aa0",
     pags: ["inicio", "reunion", "eventos", "hermanos", "equilibrio", "mas"] },
   hojitas: { titulo: "Hago las hojitas y los recordatorios", texto: "Añado el PDF del programa ya hecho, mando las hojitas y recuerdo las asignaciones.", icono: "hojitas", color: "#2c7a4b",
     pags: ["inicio", "hojitas", "reunion", "eventos", "hermanos", "equilibrio", "mas"] },
   servicios: { titulo: "Hago los servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#a8770f",
     pags: ["inicio", "servicios", "eventos", "hermanos", "equilibrio", "mas"] },
+  territorios: { titulo: "Llevo los territorios", texto: "Entrego y recojo los territorios, mando los mapas y saco el S-13.", icono: "mapa", color: "#6b4f2a",
+    pags: ["inicio", "territorios", "hermanos", "mas"] },
 };
-const TAREAS = ["reunion", "hojitas", "servicios"];
+const TAREAS = ["reunion", "hojitas", "servicios", "territorios"];
+// 1.0.49: quien lo hacía todo, ahora también lleva los territorios (lo puede quitar en «Más › Qué hago en la app»)
+function migrarTerritorios() {
+  const c = S.datos.cfg;
+  if (c.mig_terr) return;
+  c.mig_terr = true;
+  const l = Array.isArray(c.perfiles) ? c.perfiles : [];
+  if (c.perfil === "todo" || ["reunion", "hojitas", "servicios"].every((k) => l.includes(k))) { c.perfiles = [...TAREAS]; c.perfil = "todo"; }
+  S.guardar("cfg");
+}
 /** Las tareas elegidas (se pueden elegir varias). */
 export function misTareas() {
   const c = S.datos.cfg;
@@ -161,7 +174,7 @@ function montarNavegacion() {
     b1.addEventListener("click", () => ir(k));
     nav.appendChild(b1);
     if (p.movil === false) continue;                   // en el móvil, «Equilibrio» se abre desde Hermanos
-    if (k === "eventos" && vis.filter(([, x]) => x.movil !== false).length > 6) continue;   // en el móvil, si no caben, Eventos está en Inicio y en Más
+    if ((k === "eventos" || k === "territorios") && vis.filter(([, x]) => x.movil !== false).length > 6 && !(k === "territorios" && misTareas().length === 1)) continue;   // en el móvil, si no caben, Eventos y Territorios están en Inicio y en Más
     const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
     b2.addEventListener("click", () => ir(k));
     pest.appendChild(b2);
@@ -396,6 +409,7 @@ function pantallaAcceso() {
 
 // ---------------------------------------------------------------- arranque
 S.cargar();
+migrarTerritorios();
 ponerIdioma(S.datos.cfg.idioma);
 aplicarTema();
 registrarSW();
