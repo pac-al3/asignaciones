@@ -34,6 +34,19 @@ test("territorios: entregar, devolver y avisos", () => {
   assert.deepEqual(T.sugeridos(D, "2026-06-03"), [7, 5], "primero el nunca trabajado");
 });
 
+test("territorios: renovar y aviso para el grupo", () => {
+  const D = T.vacio();
+  T.entregar(D, 81, "Hermana Prueba", "2026-09-01");
+  const r = T.renovar(D, 81, "2026-12-03");
+  assert.equal(T.registrosDe(D, 81).length, 2);
+  assert.equal(T.registrosDe(D, 81)[0].completado, "2026-12-03");
+  assert.equal(T.abierto(D, 81), r);
+  assert.equal(r.hermano, "Hermana Prueba");
+  assert.equal(T.renovar(D, 99, "2026-12-03"), null, "no se renueva uno libre");
+  assert.equal(T.avisoGrupo("Hermana Prueba", 81, "2026-12-03", "entregado"), "Hermana Prueba\n81\n03-12-26\nEntregado");
+  assert.equal(T.avisoGrupo("Hermana Prueba", 7, "2026-12-03", "renovado", "va"), "Hermana Prueba\n07\n03-12-26\nRenovat");
+});
+
 test("territorios: leer el S-13 de Word y sacar sus filas", () => {
   const c = (t, extra = "") => `<w:tc>${extra}<w:p><w:r><w:t>${t}</w:t></w:r></w:p></w:tc>`;
   const fila = (...cs) => `<w:tr>${cs.join("")}</w:tr>`;

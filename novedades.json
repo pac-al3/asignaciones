@@ -519,6 +519,18 @@
     "En canviar el número d'un territori, o llevar-ne un i córrer els següents, també canvia el número dins del seu mapa.",
     "Etiquetes: «Prop del centre», «Prop de la Sala del Regne»… o les que vulgues. Servixen per a filtrar la llista i, en lliurar, per a buscar-ne un prop d'un lloc."
    ]
+  },
+  "1.0.56": {
+   "es": [
+    "Territorios: al entregar, devolver o renovar, te preparo el aviso para el grupo de territorios de WhatsApp (nombre, número, fecha y si está entregado, devuelto o renovado).",
+    "Nuevo «Renovado»: cuando alguien se queda el territorio otra temporada, se cierra lo anterior y se le vuelve a apuntar en el S-13.",
+    "En la ficha de cada territorio, el botón de WhatsApp de cada entrega avisa en el grupo de una entrega pasada."
+   ],
+   "va": [
+    "Territoris: en lliurar, tornar o renovar, et prepare l'avís per al grup de territoris de WhatsApp (nom, número, data i si està lliurat, tornat o renovat).",
+    "Nou «Renovat»: quan algú es queda el territori una altra temporada, es tanca l'anterior i se li torna a apuntar en el S-13.",
+    "En la fitxa de cada territori, el botó de WhatsApp de cada lliurament avisa en el grup d'un lliurament passat."
+   ]
   }
  }
 }

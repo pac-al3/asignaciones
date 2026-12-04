@@ -110,6 +110,23 @@ export function devolver(T, numero, fecha) {
   if (r) r.completado = fecha < r.asignado ? r.asignado : fecha;
   return r;
 }
+/** Renovado: se cierra lo que tenía y se le vuelve a apuntar a la misma persona ese día (así sale en el S-13). */
+export function renovar(T, numero, fecha) {
+  const r = abierto(T, numero);
+  if (!r) return null;
+  devolver(T, numero, fecha);
+  return entregar(T, numero, r.hermano, fecha < r.asignado ? r.asignado : fecha);
+}
+const PALABRAS = {
+  es: { entregado: "Entregado", devuelto: "Devuelto", renovado: "Renovado" },
+  va: { entregado: "Lliurat", devuelto: "Tornat", renovado: "Renovat" },
+};
+/** El aviso para el grupo de territorios de WhatsApp: nombre, número, fecha (como en el S-13) y qué ha pasado.
+ *  «Juliana Laserna\n81\n03-12-26\nEntregado» */
+export function avisoGrupo(hermano, numero, fecha, que, idioma = "es") {
+  const p = (PALABRAS[idioma] || PALABRAS.es)[que] || que;
+  return [String(hermano || "").trim(), numTxt(numero), fechaS13(fecha), p].filter(Boolean).join("\n");
+}
 /** Los libres primero, empezando por el que lleva más tiempo sin trabajarse (los nunca trabajados, antes). */
 export function sugeridos(T, hoy) {
   return T.lista.filter((x) => !x.oculto).map((x) => ({ x, e: estado(T, x.numero, hoy) })).filter((o) => o.e.libre)

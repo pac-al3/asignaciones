@@ -174,6 +174,7 @@ export function entregar(numero = null) {
     <label class="campo" style="margin-top:10px"><span>${esc(t("¿A quién?"))}</span><input data-c="quien" list="terr-hermanos" autocomplete="off" placeholder="${esc(t("Nombre del hermano o la hermana"))}">
       <datalist id="terr-hermanos">${opcionesHermanos()}</datalist></label>
     <label class="campo" style="margin-top:10px"><span>${esc(t("Fecha"))}</span><input type="date" data-c="fecha" value="${hoy}"></label>
+    ${casillaGrupo()}
     <p class="suave peq" data-c="nota" style="margin:10px 0 0"></p></div>`);
   const sel = $("[data-c=num]", cuerpo);
   const llenar = () => {
@@ -201,25 +202,82 @@ export function entregar(numero = null) {
     if (!nombre) { quien.focus(); toast(t("Escribe a quién se lo das.")); return; }
     const n = Number(sel.value), fecha = $("[data-c=fecha]", cuerpo).value || hoy;
     const h = hermanoDe(nombre);
+    const avisar = leerCasillaGrupo(cuerpo);
     Atras.antes(t("entregar el {n}", { n: T.numTxt(n) }));
-    T.entregar(D(), n, h ? h.nombre : nombre, fecha);
+    const r = T.entregar(D(), n, h ? h.nombre : nombre, fecha);
     guardar(); d.cerrar(); refrescar();
-    if (h && h.sin_app) mandarMapa(n);
-    else hecho(t("Territorio {n} entregado a {h}.", { n: T.numTxt(n), h: h ? h.nombre : nombre }), { texto: t("Mandar el mapa"), fn: () => mandarMapa(n) });
+    const luego = () => {
+      if (h && h.sin_app) mandarMapa(n);
+      else hecho(t("Territorio {n} entregado a {h}.", { n: T.numTxt(n), h: r.hermano }), { texto: t("Mandar el mapa"), fn: () => mandarMapa(n) });
+    };
+    if (avisar) avisarGrupo(n, "entregado", r.hermano, fecha, luego); else luego();
   } }] });
 }
 export function devolver(numero) {
   const r = T.abierto(D(), numero);
   if (!r) return;
-  const cuerpo = el(`<div><p style="margin-top:0">${esc(t("{h} devuelve el territorio {n}.", { h: r.hermano || t("Sin nombre"), n: T.numTxt(numero) }))}</p>
-    <label class="campo"><span>${esc(t("Fecha en que se completó"))}</span><input type="date" value="${L.hoyIso()}" min="${r.asignado}"></label></div>`);
-  dialogo({ titulo: t("Devuelto"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Devuelto"), clase: "acento", accion: (d) => {
-    const fecha = $("input", cuerpo).value || L.hoyIso();
-    Atras.antes(t("devolver el {n}", { n: T.numTxt(numero) }));
-    T.devolver(D(), numero, fecha);
+  const quien = r.hermano || t("Sin nombre");
+  const cuerpo = el(`<div class="terr-devolver"><p style="margin-top:0">${esc(t("Territorio {n} · {h}", { n: T.numTxt(numero), h: quien }))}</p>
+    <div class="terr-que">
+      <label class="check"><input type="radio" name="terr-que" value="devuelto" checked> <span><b>${esc(t("Devuelto"))}</b> · <span class="suave">${esc(t("lo ha terminado y queda libre"))}</span></span></label>
+      <label class="check"><input type="radio" name="terr-que" value="renovado"> <span><b>${esc(t("Renovado"))}</b> · <span class="suave">${esc(t("se lo queda otra temporada"))}</span></span></label></div>
+    <label class="campo" style="margin-top:10px"><span data-c="etq">${esc(t("Fecha en que se completó"))}</span><input type="date" value="${L.hoyIso()}" min="${r.asignado}"></label>
+    ${casillaGrupo()}</div>`);
+  const que = () => $("input[name=terr-que]:checked", cuerpo).value;
+  $$("input[name=terr-que]", cuerpo).forEach((i) => (i.onchange = () => {
+    $("[data-c=etq]", cuerpo).textContent = que() === "renovado" ? t("Fecha en que se renovó") : t("Fecha en que se completó");
+  }));
+  dialogo({ titulo: t("Devuelto o renovado"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", accion: (d) => {
+    const fecha = $("input[type=date]", cuerpo).value || L.hoyIso();
+    const q = que(), avisar = leerCasillaGrupo(cuerpo);
+    if (q === "renovado") {
+      Atras.antes(t("renovar el {n}", { n: T.numTxt(numero) }));
+      T.renovar(D(), numero, fecha);
+    } else {
+      Atras.antes(t("devolver el {n}", { n: T.numTxt(numero) }));
+      T.devolver(D(), numero, fecha);
+    }
     guardar(); d.cerrar(); refrescar();
-    hecho(t("Territorio {n} libre otra vez.", { n: T.numTxt(numero) }));
+    const luego = () => hecho(q === "renovado" ? t("Territorio {n} renovado a {h}.", { n: T.numTxt(numero), h: quien }) : t("Territorio {n} libre otra vez.", { n: T.numTxt(numero) }));
+    if (avisar) avisarGrupo(numero, q, r.hermano, fecha, luego); else luego();
   } }] });
+}
+
+// ---------------------------------------------------------------- avisar en el grupo de territorios (WhatsApp)
+const avisarPorDefecto = () => cfg().terr_aviso_grupo !== false;
+function casillaGrupo() {
+  return `<label class="check" style="margin-top:12px"><input type="checkbox" data-c="grupo" ${avisarPorDefecto() ? "checked" : ""}> ${esc(t("Avisar en el grupo de territorios"))}</label>`;
+}
+function leerCasillaGrupo(cuerpo) {
+  const si = $("[data-c=grupo]", cuerpo).checked;
+  if (si !== avisarPorDefecto()) { cfg().terr_aviso_grupo = si; S.guardar("cfg"); }   // se recuerda para la próxima vez
+  return si;
+}
+/** Ventana con el aviso ya escrito («Nombre / 81 / 03-12-26 / Entregado») para pegarlo en el grupo. */
+export function avisarGrupo(numero, que, hermano, fecha, luego = null) {
+  const cuerpo = el(`<div class="terr-aviso-grupo">
+    <label class="campo"><span>${esc(t("Mensaje para el grupo"))}</span><textarea rows="4"></textarea></label>
+    <div class="fila-botones" style="margin-top:10px">
+      <a class="btn acento" data-a="wa" target="_blank" rel="noopener">${ico("whatsapp")}<span>${esc(t("Abrir WhatsApp"))}</span></a>
+      <button class="btn" data-a="copiar">${ico("copia")}<span>${esc(t("Copiar"))}</span></button></div>
+    <p class="suave peq" style="margin:10px 0 0">${esc(t("Se abre WhatsApp con el mensaje ya escrito: elige el grupo de territorios y envíalo."))}</p></div>`);
+  const ta = $("textarea", cuerpo), wa = $("[data-a=wa]", cuerpo);
+  ta.value = T.avisoGrupo(hermano, numero, fecha, que, idiomaActual());
+  const enlace = () => { wa.href = `https://wa.me/?text=${encodeURIComponent(ta.value)}`; };
+  enlace(); ta.oninput = enlace;
+  $("[data-a=copiar]", cuerpo).onclick = async () => {
+    let ok = true;
+    try { await navigator.clipboard.writeText(ta.value); } catch { ok = false; }
+    toast(ok ? t("Copiado. Pégalo en el grupo.") : t("No se ha podido copiar."), { error: !ok });
+  };
+  dialogo({ titulo: t("Avisar en el grupo"), cuerpo, alCerrar: () => { if (luego) luego(); }, pie: [
+    { texto: t("Compartir"), icono: "compartir", accion: () => compartirTexto(ta.value) },
+    { texto: t("Hecho"), clase: "acento", accion: (d) => d.cerrar() },
+  ] });
+}
+async function compartirTexto(texto) {
+  if (navigator.share) { try { await navigator.share({ text: texto }); return; } catch { return; } }
+  try { await navigator.clipboard.writeText(texto); toast(t("Copiado. Pégalo en el grupo.")); } catch { toast(t("No se ha podido copiar."), { error: true }); }
 }
 
 // ---------------------------------------------------------------- la ficha de un territorio
@@ -269,14 +327,15 @@ function ficha(numero) {
       const f = el(`<div class="terr-reg"><input data-k="hermano" value="${esc(r.hermano)}" list="terr-hermanos2" aria-label="${esc(t("¿A quién?"))}">
         <label><span class="peq suave">${esc(t("Se asignó"))}</span><input type="date" data-k="asignado" value="${r.asignado}"></label>
         <label><span class="peq suave">${esc(t("Se completó"))}</span><input type="date" data-k="completado" value="${r.completado || ""}"></label>
-        <button class="btn peq enlace peligro" aria-label="${esc(t("Quitar"))}">${ico("papelera")}</button></div>`);
+        <span class="terr-reg-bot"><button class="btn peq enlace" data-a="grupo" title="${esc(t("Avisar en el grupo"))}" aria-label="${esc(t("Avisar en el grupo"))}">${ico("whatsapp")}</button><button class="btn peq enlace peligro" data-a="quitar" aria-label="${esc(t("Quitar"))}">${ico("papelera")}</button></span></div>`);
       $$("input", f).forEach((i) => (i.onchange = () => {
         const v = i.value.trim();
         if (i.dataset.k === "asignado" && !v) { i.value = r.asignado; return; }
         Atras.antes(t("corregir el historial del {n}", { n: T.numTxt(numero) }));
         r[i.dataset.k] = v; guardar(); cambiado = true; pintar();
       }));
-      $("button", f).onclick = async () => {
+      $("[data-a=grupo]", f).onclick = () => (r.completado ? avisarGrupo(numero, "devuelto", r.hermano, r.completado) : avisarGrupo(numero, "entregado", r.hermano, r.asignado));
+      $("[data-a=quitar]", f).onclick = async () => {
         if (!(await confirmar(t("Quitar"), t("¿Quitar esta entrega del historial?"), { si: t("Quitar"), peligro: true }))) return;
         Atras.antes(t("quitar una entrega del {n}", { n: T.numTxt(numero) }));
         D().registros = D().registros.filter((y) => y !== r); guardar(); cambiado = true; pintar();
