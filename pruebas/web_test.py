@@ -202,16 +202,22 @@ async def territorios(b):
     nums = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.territorios.lista.map(x=>x.numero)})()")
     comprobar(nums == list(range(1, 10)), f"quitar uno corre los siguientes ({nums})")
     # hacer el mapa en la app (las teselas del mapa, de mentira)
-    await ctx.route("https://*.basemaps.cartocdn.com/**", lambda r: r.fulfill(status=200, body=TESELA, headers={"Content-Type": "image/png", "Access-Control-Allow-Origin": "*"}))
+    for host in ("https://www.ign.es/**", "https://ovc.catastro.meh.es/**"):
+        await ctx.route(host, lambda r: r.fulfill(status=200, body=TESELA, headers={"Content-Type": "image/png", "Access-Control-Allow-Origin": "*"}))
     await pg.evaluate("(async()=>{const E=await import('./js/editor-mapa.js'); E.editorMapa(5,{})})()"); await pg.wait_for_timeout(1500)
     caja = await pg.locator(".em-mapa").bounding_box()
     for fx, fy in [(.25, .3), (.75, .25), (.8, .7), (.3, .75)]:
         await pg.mouse.click(caja["x"] + caja["width"] * fx, caja["y"] + caja["height"] * fy); await pg.wait_for_timeout(120)
+    comprobar(await pg.locator(".em-qr canvas").count() == 1, "el QR se ve en el editor")
+    await pg.click("[data-a=fincas]"); await pg.wait_for_timeout(300)
     await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(2500)
     comprobar(await pg.locator(".em-previa img").count() == 1, "sale la tarjeta del mapa")
     await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(700)
     r = await pg.evaluate("(async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');const D=S.datos.territorios;return [T.mapaDe(D,5).startsWith('territorio-5'), D.lista.find(x=>x.numero===5).zona.length, !!D.lista.find(x=>x.numero===5).punto]})()")
     comprobar(r == [True, 4, True], f"la tarjeta pasa a ser su mapa, con su zona y su punto ({r})")
+    await pg.click("[data-a=opciones]"); await pg.wait_for_timeout(400)
+    comprobar("S-13 del Drive" in await pg.inner_text(".velo"), "Opciones: apartado del S-13 del Drive")
+    await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
     await pg.fill(".terr-busca", ""); await pg.click("[data-a=s13]"); await pg.wait_for_timeout(300); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(3500)
     comprobar(await pg.locator(".vista-pdf canvas").count() >= 1, "sale el S-13 en PDF")
     comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
@@ -225,12 +231,48 @@ async def territorios(b):
     await ctx.close()
 
 
+async def drive(b):
+    print("S-13 del Drive (Google de imitación)")
+    ctx = await b.new_context(viewport={"width": 1300, "height": 900})
+    cfgjs = open(os.path.join(RAIZ, "js", "config.js"), encoding="utf-8").read()
+    cfgjs = cfgjs.replace('GOOGLE_CLIENT_ID = ""', 'GOOGLE_CLIENT_ID = "x.apps.googleusercontent.com"').replace('GOOGLE_API_KEY = ""', 'GOOGLE_API_KEY = "k"')
+    await ctx.route("**/js/config.js", lambda r: r.fulfill(status=200, body=cfgjs, headers={"Content-Type": "text/javascript"}))
+    await ctx.route("https://accounts.google.com/gsi/client", lambda r: r.fulfill(status=200, headers={"Content-Type": "text/javascript"},
+        body="window.google={accounts:{oauth2:{initTokenClient:(o)=>{const c={callback:o.callback,requestAccessToken(){setTimeout(()=>c.callback({access_token:'tok',expires_in:3600}),10)}};return c}}}};"))
+    docx = open(os.path.join(RAIZ, "pruebas", "s13-ejemplo.docx"), "rb").read()
+    subidas = []
+    async def api(route):
+        if route.request.method == "PATCH":
+            subidas.append(route.request.post_data_buffer)
+            await route.fulfill(status=200, body="{}", headers={"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"})
+        else:
+            await route.fulfill(status=200, body=subidas[-1] if subidas else docx, headers={"Content-Type": "application/octet-stream", "Access-Control-Allow-Origin": "*"})
+    await ctx.route("https://www.googleapis.com/**", api)
+    pg = await ctx.new_page(); err = []
+    pg.on("pageerror", lambda e: err.append(str(e)))
+    await pg.goto(WEB + "index.html"); await pg.wait_for_timeout(400)
+    await pg.evaluate("""async([t])=>{const S=await import('./js/store.js');const T=await import('./js/terr.js'); S.restaurar(JSON.parse(t)); S.datos.cfg.tutorial_visto='9.9.9'; S.datos.cfg.perfil='todo';
+      const D=T.vacio(); T.territorio(D,3); T.entregar(D,3,'Persona Uno','2026-08-03'); S.datos.territorios=D; S.datos.cfg.terr_drive={id:'abc',nombre:'S-13.docx'}; S.guardar(); S.guardarYa();}""", [DATOS])
+    await pg.evaluate(ESPACIO_FALSO); await pg.reload(); await pg.wait_for_timeout(1000)
+    await pg.goto(WEB + "index.html#territorios"); await pg.wait_for_timeout(800)
+    await pg.click(".terr-fila .btn"); await pg.wait_for_timeout(300); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(1500)
+    await pg.click(".terr-fila .btn"); await pg.wait_for_timeout(300)
+    await pg.fill(".velo [data-c=quien]", "Persona Dos"); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(1500)
+    leido = await pg.evaluate("""async(b)=>{const T=await import('./js/terr.js'); const r=await T.leerS13Docx(new Uint8Array(b)); return r.registros.map(x=>[x.hermano,x.completado?1:0])}""", list(subidas[-1]) if subidas else [])
+    comprobar(len(subidas) == 2, f"se sube el S-13 al Drive al devolver y al entregar ({len(subidas)})")
+    comprobar(leido == [["Persona Uno", 1], ["Persona Dos", 0]], f"en el Word queda la devolución y la entrega nueva ({leido})")
+    cola = await pg.evaluate("JSON.parse(localStorage.getItem('asig.drive.cola')||'[]').length")
+    comprobar(cola == 0, "no queda nada pendiente")
+    comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+    await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("enlinea", entrada_y_enlinea)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("drive", drive), ("enlinea", entrada_y_enlinea)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

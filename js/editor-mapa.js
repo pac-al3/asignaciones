@@ -12,10 +12,20 @@ const D = () => S.datos.territorios;
 
 // la tarjeta: las mismas proporciones que la plantilla de siempre
 export const TARJETA = { w: 735, h: 1160, mapa: 1062, azul: "rgb(76,110,169)", rosa: "rgba(229,94,86,0.52)", borde: "rgba(200,60,55,0.9)" };
+// Mapas oficiales y al día de España (Instituto Geográfico Nacional): el callejero (con el mismo aire que My Maps) y la
+// foto aérea (PNOA). Encima, si se quiere, las fincas del Catastro. Los tres dejan usarse desde la app (CORS).
+const IGN = (capa, fmt) => `https://www.ign.es/wmts/${capa}?service=WMTS&request=GetTile&version=1.0.0&layer=${fmt}&style=default&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}`;
 const CAPAS = {
-  calles: { url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", sub: "abcd", max: 20, atrib: "© OpenStreetMap · © CARTO" },
-  satelite: { url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", sub: "", max: 19, atrib: "© Esri" },
+  calles: { url: IGN("ign-base", "IGNBaseTodo&format=image/png"), sub: "", max: 20, atrib: "© IGN España" },
+  satelite: { url: IGN("pnoa-ma", "OI.OrthoimageCoverage&format=image/jpeg"), sub: "", max: 20, atrib: "PNOA © IGN España" },
 };
+const CATASTRO = "https://ovc.catastro.meh.es/Cartografia/WMS/ServidorWMS.aspx";
+/** La imagen de las fincas del Catastro para una tesela (z, x, y). */
+function urlCatastro(z, x, y) {
+  const o = 20037508.342789244, n = Math.pow(2, z), t = (2 * o) / n;
+  const bbox = [x * t - o, o - (y + 1) * t, (x + 1) * t - o, o - y * t].join(",");
+  return `${CATASTRO}?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=Catastro&STYLES=&SRS=EPSG:3857&BBOX=${bbox}&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=true`;
+}
 
 function cargarScript(src) {
   return new Promise((ok, mal) => {
@@ -51,7 +61,7 @@ function cargarImg(url) {
 
 // ---------------------------------------------------------------- dibujar la tarjeta
 /** Dibuja la tarjeta de un territorio. vista: {centro:[lat,lng], zoom, ancho, alto} (lo que se ve en el editor). */
-export async function dibujarTarjeta({ numero, zona = [], punto = null, conPunto = false, nombre = "", capa = "calles", vista }) {
+export async function dibujarTarjeta({ numero, zona = [], punto = null, conPunto = false, nombre = "", capa = "calles", fincas = false, vista }) {
   const Lf = await leaflet();
   const qr = await libQr();
   const c = document.createElement("canvas");
@@ -70,12 +80,15 @@ export async function dibujarTarjeta({ numero, zona = [], punto = null, conPunto
   const teselas = [];
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (ty < 0 || ty >= n) continue;
-    teselas.push(cargarImg(urlTesela(capa, z, ((tx % n) + n) % n, ty)).then((img) => ({ img, tx, ty })));
+    const xx = ((tx % n) + n) % n;
+    teselas.push(cargarImg(urlTesela(capa, z, xx, ty)).then((img) => ({ img, tx, ty })));
+    if (fincas) teselas.push(cargarImg(urlCatastro(z, xx, ty)).then((img) => ({ img, tx, ty, encima: true })));
   }
   g.save();
   g.beginPath(); g.rect(0, 0, TARJETA.w, TARJETA.mapa); g.clip();
   let faltan = 0;
-  for (const { img, tx, ty } of await Promise.all(teselas)) {
+  const todas = await Promise.all(teselas);
+  for (const { img, tx, ty } of [...todas.filter((x) => !x.encima), ...todas.filter((x) => x.encima)]) {
     if (!img) { faltan++; continue; }
     g.drawImage(img, (tx * 256 - ox) * k, (ty * 256 - oy) * k, 256 * k + 0.5, 256 * k + 0.5);
   }
@@ -97,13 +110,13 @@ export async function dibujarTarjeta({ numero, zona = [], punto = null, conPunto
   }
   // créditos del mapa (los pide quien lo da)
   g.font = "11px sans-serif"; g.fillStyle = "rgba(60,60,60,.85)";
-  g.fillText(CAPAS[capa].atrib, 8, TARJETA.mapa - 6);
+  g.fillText(CAPAS[capa].atrib + (fincas ? " · Catastro" : ""), 8, TARJETA.mapa - 6);
   g.restore();
   // 4. el QR (abre Google Maps en el punto)
   const enlace = T.enlaceMaps(punto || T.centroDe(zona));
   if (enlace) {
     const q = qr(0, "M"); q.addData(enlace); q.make();
-    const m = q.getModuleCount(), lado = 112, celda = lado / m, bx = 92, by = 888, margen = 8;
+    const m = q.getModuleCount(), celda = Math.max(3, Math.floor(130 / m)), lado = celda * m, bx = 70, by = 996 - lado, margen = 8;
     g.fillStyle = "#fff"; g.fillRect(bx - margen, by - margen, lado + 2 * margen, lado + 2 * margen);
     g.fillStyle = "#000";
     for (let r = 0; r < m; r++) for (let cc = 0; cc < m; cc++) if (q.isDark(r, cc)) g.fillRect(bx + cc * celda, by + r * celda, Math.ceil(celda), Math.ceil(celda));
@@ -142,17 +155,39 @@ export async function editorMapa(numero, { alGuardar = () => {} } = {}) {
         <button class="btn peq" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Quitar el último"))}</span></button>
         <button class="btn peq enlace peligro" data-a="borrar">${ico("papelera")}<span>${esc(t("Borrar la zona"))}</span></button>
         <button class="btn peq" data-a="capa">${ico("ojo")}<span></span></button>
+        <button class="btn peq" data-a="fincas">${ico("tabla")}<span>${esc(t("Ver las fincas (Catastro)"))}</span></button>
       </div>
       <p class="em-ayuda suave peq"></p>
     </div>
-    <div class="em-marco"><div class="em-mapa"></div><div class="em-numero">${T.numTxt(numero)}</div><div class="em-azul"></div></div>
+    <div class="em-marco"><div class="em-mapa"></div><div class="em-qr" title="${esc(t("El QR abre Google Maps en el punto"))}"></div><div class="em-numero">${T.numTxt(numero)}</div><div class="em-azul"></div></div>
     <div class="em-pie">
       <label class="campo"><span>${esc(t("O pega aquí las coordenadas o el enlace de Google Maps del punto"))}</span><input data-c="coord" placeholder="39.4699, -0.3763"></label>
       <label class="check"><input type="checkbox" data-c="conpunto" ${x.con_punto ? "checked" : ""}> ${esc(t("Que se vea el punto en el mapa"))}</label>
+      <label class="check"><input type="checkbox" data-c="confincas" ${x.con_fincas ? "checked" : ""}> ${esc(t("Que se vean las fincas en la tarjeta"))}</label>
+      <p class="peq em-enlace"></p>
     </div></div>`);
   const ayuda = $(".em-ayuda", cuerpo);
   const centroIni = zona.length ? T.centroDe(zona) : punto || S.datos.cfg.terr_centro || [39.4699, -0.3763];
-  let mapa, capaTeselas, poli, marcas = [], pin = null;
+  let mapa, capaTeselas, capaFincas = null, poli, marcas = [], pin = null;
+  const qrLib = await libQr();
+  function pintarQr() {
+    const p = punto || T.centroDe(zona), caja = $(".em-qr", cuerpo), enl = $(".em-enlace", cuerpo);
+    caja.innerHTML = ""; enl.innerHTML = "";
+    if (!p) { caja.classList.add("oculto"); return; }
+    caja.classList.remove("oculto");
+    const url = T.enlaceMaps(p), q = qrLib(0, "M"); q.addData(url); q.make();
+    const m = q.getModuleCount(), c = document.createElement("canvas");
+    c.width = c.height = m * 4;
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#000";
+    for (let r = 0; r < m; r++) for (let k = 0; k < m; k++) if (q.isDark(r, k)) g.fillRect(k * 4, r * 4, 4, 4);
+    caja.appendChild(c);
+    enl.innerHTML = `${esc(t("El QR lleva a:"))} <a href="${url}" target="_blank" rel="noopener">${esc(t("ver en Google Maps"))}</a>`;
+  }
+  function ponerFincas(si) {
+    if (capaFincas) { mapa.removeLayer(capaFincas); capaFincas = null; }
+    if (si) capaFincas = Lf.tileLayer.wms(CATASTRO, { layers: "Catastro", format: "image/png", transparent: true, crossOrigin: true, maxZoom: 20, attribution: "Catastro" }).addTo(mapa);
+    $("[data-a=fincas]", cuerpo).classList.toggle("activa", !!si);
+  }
   const icono = (clase) => Lf.divIcon({ className: clase, iconSize: clase === "em-pin" ? [26, 34] : [16, 16], iconAnchor: clase === "em-pin" ? [13, 34] : [8, 8] });
   function ponerCapa() {
     if (capaTeselas) mapa.removeLayer(capaTeselas);
@@ -177,6 +212,7 @@ export async function editorMapa(numero, { alGuardar = () => {} } = {}) {
       pin.on("dragend", (e) => { punto = [e.latlng.lat, e.latlng.lng]; pintar(); });
     }
     $$("[data-m]", cuerpo).forEach((b) => b.classList.toggle("activa", b.dataset.m === modo));
+    pintarQr();
     ayuda.textContent = modo === "zona" ? t("Toca en el mapa cada esquina de la zona, en orden. Puedes arrastrar los puntos para ajustarla.")
       : modo === "punto" ? t("Toca en el mapa donde quieras el punto: el QR abrirá Google Maps justo ahí.")
       : t("Mueve y acerca el mapa: la tarjeta sale tal cual se ve en el recuadro.");
@@ -184,6 +220,8 @@ export async function editorMapa(numero, { alGuardar = () => {} } = {}) {
   $$("[data-m]", cuerpo).forEach((b) => (b.onclick = () => { modo = modo === b.dataset.m ? "" : b.dataset.m; pintar(); }));
   $("[data-a=deshacer]", cuerpo).onclick = () => { if (zona.length) { zona.pop(); pintar(); } };
   $("[data-a=borrar]", cuerpo).onclick = () => { zona = []; modo = "zona"; pintar(); };
+  $("[data-a=fincas]", cuerpo).onclick = () => ponerFincas(!capaFincas);
+  $("[data-c=confincas]", cuerpo).onchange = (e) => { if (e.target.checked && !capaFincas) ponerFincas(true); };
   $("[data-a=capa]", cuerpo).onclick = () => { capa = capa === "calles" ? "satelite" : "calles"; S.datos.cfg.terr_capa = capa; S.guardar("cfg"); ponerCapa(); };
   $("[data-c=coord]", cuerpo).onchange = (e) => {
     const p = T.puntoDeTexto(e.target.value);
@@ -209,6 +247,7 @@ export async function editorMapa(numero, { alGuardar = () => {} } = {}) {
     const p = punto || T.centroDe(zona);
     if (p) x.punto = p.map((v) => Math.round(v * 1e6) / 1e6); else delete x.punto;
     x.con_punto = $("[data-c=conpunto]", cuerpo).checked;
+    x.con_fincas = $("[data-c=confincas]", cuerpo).checked;
     const c = mapa.getCenter();
     x.vista = { centro: [Math.round(c.lat * 1e6) / 1e6, Math.round(c.lng * 1e6) / 1e6], zoom: mapa.getZoom() };
     S.datos.cfg.terr_centro = x.vista.centro; S.guardar("cfg");
@@ -222,7 +261,7 @@ export async function editorMapa(numero, { alGuardar = () => {} } = {}) {
       const espera = cargando(t("Creando la tarjeta…"));
       let res;
       try {
-        res = await dibujarTarjeta({ numero, zona, punto: punto || T.centroDe(zona), conPunto: x.con_punto, nombre: x.nombre || "", capa,
+        res = await dibujarTarjeta({ numero, zona, punto: punto || T.centroDe(zona), conPunto: x.con_punto, fincas: x.con_fincas, nombre: x.nombre || "", capa,
           vista: { centro: x.vista.centro, zoom: x.vista.zoom, ancho: marco.width, alto: marco.height } });
       } finally { espera(); }
       d.cerrar();
@@ -236,6 +275,7 @@ export async function editorMapa(numero, { alGuardar = () => {} } = {}) {
     else if (zona.length >= 3) mapa.fitBounds(zona, { padding: [30, 30] });
     else mapa.setView(centroIni, zona.length || punto ? 18 : 16);
     ponerCapa();
+    if (x.con_fincas) ponerFincas(true);
     mapa.on("click", (e) => {
       const p = [e.latlng.lat, e.latlng.lng];
       if (modo === "zona") zona.push(p);

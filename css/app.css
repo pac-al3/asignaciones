@@ -1125,3 +1125,6 @@ html[data-tema="oscuro"] .mm-op svg { color: var(--acento); }
   .em-marco { width: min(100%, calc(52vh * 735 / 1160)); grid-row: auto; }
   .em-ayuda { min-height: 0; }
 }
+.em-qr { position: absolute; z-index: 500; left: 8.4%; bottom: 13.4%; width: 19.9%; aspect-ratio: 1; background: #fff; padding: 1.1%; pointer-events: none; }
+.em-qr canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.em-enlace { margin: 0; }

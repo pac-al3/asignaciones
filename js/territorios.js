@@ -4,6 +4,7 @@ import * as L from "./logica.js";
 import * as S from "./store.js";
 import * as T from "./terr.js";
 import * as Mapas from "./mapas.js";
+import * as Drive from "./drive.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, toast, elegirArchivo, leerBytes, compartir, descargar, cargando, pantallaInicio, esMovil, menuOpciones } from "./ui.js";
 import { refrescar, ir } from "./app.js";
@@ -51,6 +52,13 @@ export function paginaTerritorios(cont, sub = "") {
     return;
   }
   recortarSolos().then((n) => { if (n) refrescar(); });
+  Drive.preparar();
+  const pend = colaDrive().length;
+  if (pend && cfg().terr_drive) {
+    const b = el(`<div class="banda">${ico("subir")}<div class="esp"><b>${esc(t("{n} cambios sin apuntar en el S-13 del Drive", { n: pend }))}</b></div><button class="btn peq">${esc(t("Apuntar ahora"))}</button></div>`);
+    $("button", b).onclick = () => vaciarCola();
+    cont.appendChild(b);
+  }
   const estados = new Map(datos.lista.map((x) => [x.numero, T.estado(datos, x.numero, hoy, mesesAviso())]));
   const visibles = datos.lista.filter((x) => !x.oculto).map((x) => estados.get(x.numero));
   const ocultos = datos.lista.length - visibles.length;
@@ -165,6 +173,7 @@ export function entregar(numero = null) {
     const h = hermanoDe(nombre);
     T.entregar(D(), n, h ? h.nombre : nombre, fecha);
     guardar(); d.cerrar(); refrescar();
+    apuntarEnDrive({ tipo: "entrega", numero: n, hermano: h ? h.nombre : nombre, fecha });
     if (h && h.sin_app) mandarMapa(n);
     else toast(t("Territorio {n} entregado a {h}.", { n: T.numTxt(n), h: h ? h.nombre : nombre }), { accion: { texto: t("Mandar el mapa"), fn: () => mandarMapa(n) } });
   } }] });
@@ -175,8 +184,10 @@ export function devolver(numero) {
   const cuerpo = el(`<div><p style="margin-top:0">${esc(t("{h} devuelve el territorio {n}.", { h: r.hermano || t("Sin nombre"), n: T.numTxt(numero) }))}</p>
     <label class="campo"><span>${esc(t("Fecha en que se completó"))}</span><input type="date" value="${L.hoyIso()}" min="${r.asignado}"></label></div>`);
   dialogo({ titulo: t("Devuelto"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Devuelto"), clase: "acento", accion: (d) => {
-    T.devolver(D(), numero, $("input", cuerpo).value || L.hoyIso());
+    const fecha = $("input", cuerpo).value || L.hoyIso();
+    T.devolver(D(), numero, fecha);
     guardar(); d.cerrar(); refrescar();
+    apuntarEnDrive({ tipo: "devolucion", numero, hermano: r.hermano, fecha });
     toast(t("Territorio {n} libre otra vez.", { n: T.numTxt(numero) }));
   } }] });
 }
@@ -462,6 +473,7 @@ function opciones() {
   sel.appendChild(el(`<option value="0">${esc(t("No avisarme"))}</option>`));
   sel.value = String(mesesAviso());
   sel.onchange = () => { cfg().terr_meses = Number(sel.value); S.guardar("cfg"); };
+  cuerpo.appendChild(seccionDrive(() => { dlg.cerrar(); opciones(); }));
   const prest = D().lista.filter((x) => !x.oculto && T.estado(D(), x.numero, L.hoyIso()).prestado);
   if (prest.length) {
     const b = el(`<button class="btn peq" style="margin-top:14px;display:flex">${esc(t("Ocultar los {n} que tiene otra congregación", { n: prest.length }))}</button>`);
@@ -580,4 +592,77 @@ async function cambiarImagen(numero) {
     refrescar();
   } catch (e) { S.registrarError(e, "cambiar imagen"); toast(t("No he podido leer ese archivo."), { error: true }); }
   finally { fin(); }
+}
+
+// ---------------------------------------------------------------- el S-13 del Drive: se apunta solo al entregar y devolver
+const K_COLA = "asig.drive.cola";
+function colaDrive() { try { return JSON.parse(localStorage.getItem(K_COLA) || "[]"); } catch { return []; } }
+const ponerCola = (l) => { try { localStorage.setItem(K_COLA, JSON.stringify(l)); } catch {} };
+function apuntarEnDrive(op) {
+  if (!cfg().terr_drive || !Drive.configurado() || S.enEjemplo()) return;
+  ponerCola([...colaDrive(), { ...op, id: Math.random().toString(36).slice(2) }]);
+  vaciarCola();
+}
+const AVISO_DRIVE = {
+  llena: "La fila del territorio {n} ya está llena en el S-13 del Drive: no lo he apuntado allí.",
+  "no-esta": "El territorio {n} no está en el S-13 del Drive: no lo he apuntado allí.",
+  "sin-abierta": "En el S-13 del Drive no hay ninguna entrega sin devolver del {n}: no he apuntado la devolución.",
+};
+let vaciando = false;
+export async function vaciarCola() {
+  if (vaciando) return;
+  const l = colaDrive(), arch = cfg().terr_drive;
+  if (!l.length || !arch) return;
+  vaciando = true;
+  const fin = cargando(t("Apuntando en el S-13 del Drive…"));
+  try {
+    const X = await import("./s13docx.js");
+    let u = await Drive.bajar(arch.id);
+    const avisos = [];
+    for (const op of l) {
+      try {
+        u = await X.cambiarDocx(u, (x) => op.tipo === "entrega" ? X.apuntarEntrega(x, op.numero, op.hermano, op.fecha) : X.apuntarDevolucion(x, op.numero, op.hermano, op.fecha));
+      } catch (e) {
+        if (!e.codigo) throw e;
+        avisos.push(t(AVISO_DRIVE[e.codigo], { n: T.numTxt(op.numero) }));
+      }
+    }
+    await Drive.subir(arch.id, u);
+    const hechos = new Set(l.map((o) => o.id));
+    ponerCola(colaDrive().filter((o) => !hechos.has(o.id)));
+    if (avisos.length) mensaje(t("S-13 del Drive"), avisos.join("\n"));
+    else toast(t("Apuntado en el S-13 del Drive."));
+  } catch (e) {
+    S.registrarError(e, "drive S-13");
+    toast(t("No he podido apuntarlo en el S-13 del Drive. Lo intento otra vez luego."), { error: true, accion: { texto: t("Reintentar"), fn: vaciarCola } });
+  } finally { fin(); vaciando = false; }
+}
+function seccionDrive(reabrir) {
+  const c = el(`<div class="terr-drive"><h3 class="terr-h3">${esc(t("S-13 del Drive"))}</h3></div>`);
+  if (!Drive.configurado()) {
+    c.appendChild(el(`<p class="suave peq" style="margin:0">${esc(t("Para que al entregar y devolver se apunte solo en el S-13 del Drive, falta conectar Atril con Google (se hace una vez)."))}</p>`));
+    return c;
+  }
+  const arch = cfg().terr_drive;
+  c.appendChild(el(`<p class="peq" style="margin:0 0 8px">${arch ? `${esc(t("Conectado:"))} <b>${esc(arch.nombre)}</b>. ${esc(t("Al entregar y devolver, se apunta solo allí."))}`
+    : esc(t("Elige el S-13 (en Word) de tu Drive: al entregar y devolver, se apuntará solo allí."))}</p>`));
+  const fila = el(`<div class="fila-botones" style="justify-content:flex-start"></div>`);
+  const elegir = el(`<button class="btn peq ${arch ? "" : "acento"}">${ico("subir")}<span>${esc(arch ? t("Cambiar de archivo") : t("Elegir el S-13 del Drive"))}</span></button>`);
+  elegir.onclick = async () => {
+    try {
+      const f = await Drive.elegirS13();
+      if (!f) return;
+      cfg().terr_drive = f; S.guardar("cfg");
+      toast(t("Conectado con «{n}».", { n: f.nombre }));
+      reabrir();
+    } catch (e) { S.registrarError(e, "drive elegir"); toast(t("No he podido abrir el Drive."), { error: true }); }
+  };
+  fila.appendChild(elegir);
+  if (arch) {
+    const quitar = el(`<button class="btn peq enlace peligro">${esc(t("Desconectar"))}</button>`);
+    quitar.onclick = () => { delete cfg().terr_drive; S.guardar("cfg"); Drive.olvidar(); reabrir(); };
+    fila.appendChild(quitar);
+  }
+  c.appendChild(fila);
+  return c;
 }

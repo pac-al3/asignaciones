@@ -94,3 +94,18 @@ test("territorios: ubicación desde un enlace o unas coordenadas", () => {
   assert.equal(T.puntoDeTexto("hola"), null);
   assert.ok(T.enlaceMaps([39.1, -0.2]).includes("query=39.100000,-0.200000"));
 });
+
+test("territorios: apuntar en el S-13 de Word (entregar y devolver) sin estropear el archivo", async () => {
+  const fs = await import("node:fs");
+  const X = await import("../js/s13docx.js");
+  let u = new Uint8Array(fs.readFileSync(new URL("./s13-ejemplo.docx", import.meta.url)));   // inventado
+  u = await X.cambiarDocx(u, (x) => X.apuntarDevolucion(x, 3, "Persona Uno", "2026-12-01"));
+  u = await X.cambiarDocx(u, (x) => X.apuntarEntrega(x, 3, "Persona & Dos", "2026-12-02"));
+  const r = await T.leerS13Docx(u);
+  assert.deepEqual(r.registros.map((x) => [x.hermano, x.asignado, x.completado]),
+    [["Persona Uno", "2026-08-03", "2026-12-01"], ["Persona & Dos", "2026-12-02", ""]]);
+  assert.equal(T.leerZip(u).length, 3, "los demás archivos siguen ahí");
+  let v = u;
+  await assert.rejects(async () => { for (let i = 0; i < 4; i++) v = await X.cambiarDocx(v, (x) => X.apuntarEntrega(x, 3, "P" + i, "2026-12-03")); }, (e) => e.codigo === "llena");
+  assert.throws(() => X.apuntarEntrega("<w:tbl></w:tbl>", 9, "X", "2026-12-01"), (e) => e.codigo === "no-esta");
+});

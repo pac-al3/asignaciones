@@ -465,6 +465,20 @@
     "Territoris ocults (els d'una altra congregació): no ixen en la llista però sí en el S-13.",
     "El missatge de WhatsApp porta l'enllaç de la ubicació quan el territori té el seu punt."
    ]
+  },
+  "1.0.51": {
+   "es": [
+    "Mapas de los territorios al día: el callejero y la foto aérea oficiales del Instituto Geográfico Nacional (el de antes había dejado de funcionar).",
+    "Al hacer un mapa puedes ver las fincas del Catastro para dibujar la zona justo por su borde, y que salgan en la tarjeta si quieres.",
+    "El QR se ve ya mientras haces el mapa, con un enlace para comprobar a dónde lleva; en la tarjeta sale más grande.",
+    "S-13 del Drive: en Territorios › Opciones eliges tu S-13 de Word y, al entregar o devolver, se apunta solo allí (nombre y fechas en su casilla)."
+   ],
+   "va": [
+    "Mapes dels territoris al dia: el carrerer i la foto aèria oficials de l'Institut Geogràfic Nacional (el d'abans havia deixat de funcionar).",
+    "En fer un mapa pots vore les finques del Cadastre per a dibuixar la zona just pel seu límit, i que isquen en la targeta si vols.",
+    "El QR ja es veu mentre fas el mapa, amb un enllaç per a comprovar on porta; en la targeta ix més gran.",
+    "S-13 del Drive: en Territoris › Opcions tries el teu S-13 de Word i, en lliurar o tornar, s'apunta a soles allí (nom i dates en la seua casella)."
+   ]
   }
  }
 }
