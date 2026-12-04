@@ -1098,3 +1098,30 @@ html[data-tema="oscuro"] .mm-op svg { color: var(--acento); }
   .terr-fila > .btn span { display: none; }
   .terr-filtros .segmento { overflow-x: auto; max-width: 100%; }
 }
+.terr-fila.oculto-t { opacity: .6; }
+.terr-filtros .check { white-space: nowrap; }
+/* editor del mapa de un territorio (1.0.50) */
+.dlg-editor-mapa { max-width: 980px; }
+.editor-mapa { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+.em-herr { display: flex; flex-direction: column; gap: 10px; }
+.em-buscar { display: flex; gap: 6px; }
+.em-buscar input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--linea-2); border-radius: 9px; background: var(--carta); color: var(--tinta); font: inherit; }
+.em-botones { display: flex; flex-direction: column; gap: 6px; }
+.em-botones .btn { justify-content: flex-start; }
+.em-botones .btn.activa { background: var(--selec); border-color: var(--acento); color: var(--acento); font-weight: 600; }
+.em-ayuda { margin: 0; min-height: 3em; }
+.em-marco { grid-row: span 2; position: relative; width: min(100%, calc(64vh * 735 / 1160)); justify-self: center; border: 1px solid #111; }
+.em-mapa { width: 100%; aspect-ratio: 735 / 1062; background: #efe9e1; }
+.em-azul { width: 100%; aspect-ratio: 735 / 98; background: rgb(76,110,169); }
+.em-numero { position: absolute; z-index: 500; right: 8.2%; bottom: 14%; width: 15.6%; aspect-ratio: 115 / 96; display: grid; place-items: center; background: #fff; border: 2px solid #111; font: 700 clamp(14px, 2.4vw, 26px) Arial, sans-serif; color: #111; pointer-events: none; }
+.em-pie { display: flex; flex-direction: column; gap: 8px; }
+.em-vertice { background: #fff; border: 3px solid #c83c37; border-radius: 50%; }
+.em-pin { background: #1a73e8; border: 3px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.em-previa { text-align: center; }
+.em-previa img { max-width: 100%; max-height: 62vh; box-shadow: 0 1px 6px rgba(0,0,0,.2); }
+@media (max-width: 860px) {
+  .editor-mapa { grid-template-columns: 1fr; }
+  .em-botones { flex-direction: row; flex-wrap: wrap; }
+  .em-marco { width: min(100%, calc(52vh * 735 / 1160)); grid-row: auto; }
+  .em-ayuda { min-height: 0; }
+}

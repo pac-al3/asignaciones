@@ -12,6 +12,8 @@ SUPABASE = "https://lgzifyeeexnqrwlcrjzz.supabase.co"
 DATOS = subprocess.run(["node", os.path.join(RAIZ, "pruebas", "datos.mjs")], capture_output=True, text=True, check=True).stdout
 ESPACIO_FALSO = "localStorage.setItem('asig.nube', JSON.stringify({cong:'00000000-0000-0000-0000-000000000000',codigo:'AAAA-AAAA-AAAA-AAAA-AAAA',yo:'Prueba'}))"
 fallos = []
+# una tesela de mapa de mentira (PNG gris de 1×1) para no depender de internet
+TESELA = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000""1f15c4890000000d49444154789c63f8cfc0f01f0005000201a0ae5d6b0000000049454e44ae426082")
 
 
 def comprobar(cond, texto):
@@ -178,13 +180,38 @@ async def territorios(b):
     await pg.fill(".terr-busca", "2"); await pg.wait_for_timeout(200)
     await pg.click(".terr-fila"); await pg.wait_for_timeout(700)
     comprobar(await pg.locator(".velo .terr-mapa img").count() == 1, "la ficha enseña el mapa")
-    await pg.click(".velo .pie .btn >> nth=0"); await pg.wait_for_timeout(700)
+    await pg.click(".velo .pie .btn >> nth=0"); await pg.wait_for_timeout(400)
+    await pg.click(".opcion[data-v=recortar]"); await pg.wait_for_timeout(700)
     caja = await pg.locator(".rec-zona img").bounding_box()
     await pg.mouse.move(caja["x"] + 20, caja["y"] + 20); await pg.mouse.down()
     await pg.mouse.move(caja["x"] + caja["width"] / 3, caja["y"] + caja["height"] - 10, steps=5); await pg.mouse.up()
     await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(400)
     r = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.territorios.lista.find(x=>x.numero===2).recorte})()")
     comprobar(bool(r) and r["w"] < 0.5, "se guarda el recorte del mapa")
+    # ocultar: no sale en la lista, sí en el S-13
+    await pg.click(".terr-fila"); await pg.wait_for_timeout(500)
+    await pg.click(".velo .pie .btn >> nth=0"); await pg.wait_for_timeout(400)
+    await pg.click(".opcion[data-v=ocultar]"); await pg.wait_for_timeout(500)
+    await pg.fill(".terr-busca", ""); await pg.wait_for_timeout(200)
+    comprobar(await pg.locator(".terr-fila").count() == 9, "un territorio oculto ya no sale en la lista")
+    # quitar el 1 y correr los siguientes
+    await pg.locator(".terr-fila").first.click(); await pg.wait_for_timeout(500)
+    await pg.click(".velo .pie .btn >> nth=0"); await pg.wait_for_timeout(400)
+    await pg.click(".opcion[data-v=quitar]"); await pg.wait_for_timeout(400)
+    await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(500)
+    nums = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.territorios.lista.map(x=>x.numero)})()")
+    comprobar(nums == list(range(1, 10)), f"quitar uno corre los siguientes ({nums})")
+    # hacer el mapa en la app (las teselas del mapa, de mentira)
+    await ctx.route("https://*.basemaps.cartocdn.com/**", lambda r: r.fulfill(status=200, body=TESELA, headers={"Content-Type": "image/png", "Access-Control-Allow-Origin": "*"}))
+    await pg.evaluate("(async()=>{const E=await import('./js/editor-mapa.js'); E.editorMapa(5,{})})()"); await pg.wait_for_timeout(1500)
+    caja = await pg.locator(".em-mapa").bounding_box()
+    for fx, fy in [(.25, .3), (.75, .25), (.8, .7), (.3, .75)]:
+        await pg.mouse.click(caja["x"] + caja["width"] * fx, caja["y"] + caja["height"] * fy); await pg.wait_for_timeout(120)
+    await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(2500)
+    comprobar(await pg.locator(".em-previa img").count() == 1, "sale la tarjeta del mapa")
+    await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(700)
+    r = await pg.evaluate("(async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');const D=S.datos.territorios;return [T.mapaDe(D,5).startsWith('territorio-5'), D.lista.find(x=>x.numero===5).zona.length, !!D.lista.find(x=>x.numero===5).punto]})()")
+    comprobar(r == [True, 4, True], f"la tarjeta pasa a ser su mapa, con su zona y su punto ({r})")
     await pg.fill(".terr-busca", ""); await pg.click("[data-a=s13]"); await pg.wait_for_timeout(300); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(3500)
     comprobar(await pg.locator(".vista-pdf canvas").count() >= 1, "sale el S-13 en PDF")
     comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))

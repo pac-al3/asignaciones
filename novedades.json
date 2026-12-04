@@ -447,6 +447,24 @@
     "En la fitxa de cada germà (Contacte) pots marcar que no té l'app de territoris.",
     "Nova tasca en «Què faig en l'app»: «Porte els territoris»."
    ]
+  },
+  "1.0.50": {
+   "es": [
+    "Territorios: cada uno sale recortado solo de su hoja de mapas, en su ficha y al mandarlo por WhatsApp.",
+    "Hacer el mapa en la app: buscas la calle, dibujas la zona, pones el punto y sale la tarjeta de siempre con su número y su QR (abre Google Maps justo ahí). Sin My Maps, sin InDesign y sin página de QR.",
+    "«Añadir territorio» para los nuevos, y en cada ficha «Editar»: cambiar la imagen (PNG o PDF), recortar, cambiar el número, ocultarlo o quitarlo.",
+    "Quitar un territorio que ya no existe corre los siguientes un número, con su historial y su mapa.",
+    "Territorios ocultos (los de otra congregación): no salen en la lista pero sí en el S-13.",
+    "El mensaje de WhatsApp lleva el enlace de la ubicación cuando el territorio tiene su punto."
+   ],
+   "va": [
+    "Territoris: cadascun ix retallat a soles de la seua fulla de mapes, en la seua fitxa i en enviar-lo per WhatsApp.",
+    "Fer el mapa en l'app: busques el carrer, dibuixes la zona, poses el punt i ix la targeta de sempre amb el seu número i el seu QR (obri Google Maps just ací). Sense My Maps, sense InDesign i sense pàgina de QR.",
+    "«Afegir territori» per als nous, i en cada fitxa «Editar»: canviar la imatge (PNG o PDF), retallar, canviar el número, ocultar-lo o llevar-lo.",
+    "Llevar un territori que ja no existix corre els següents un número, amb el seu historial i el seu mapa.",
+    "Territoris ocults (els d'una altra congregació): no ixen en la llista però sí en el S-13.",
+    "El missatge de WhatsApp porta l'enllaç de la ubicació quan el territori té el seu punt."
+   ]
   }
  }
 }

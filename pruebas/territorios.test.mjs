@@ -59,3 +59,38 @@ test("territorios: leer el S-13 de Word y sacar sus filas", () => {
   assert.equal(f.length, 2);
   assert.equal(T.filasS13(D, 2026).filter((x) => x.numero === 4).length, 2, "más de 4: sigue en otra fila");
 });
+
+test("territorios: quitar uno y correr los siguientes, cambiar número, ocultar", () => {
+  const D = T.vacio();
+  for (let n = 1; n <= 6; n++) T.territorio(D, n);
+  D.mapas["1,2,3-1.png"] = [1, 2, 3]; D.mapas["4,5,6-1.png"] = [4, 5, 6];
+  T.entregar(D, 5, "Persona Cinco", "2026-01-01");
+  T.territorio(D, 6).recorte = { x: 0.6, y: 0, w: 0.3, h: 0.7 };
+  T.quitarYCorrer(D, 3);
+  assert.deepEqual(D.lista.map((x) => x.numero), [1, 2, 3, 4, 5]);
+  assert.equal(T.abierto(D, 4).hermano, "Persona Cinco", "el historial se corre con el número");
+  assert.deepEqual(D.mapas["1,2,3-1.png"], [1, 2, 0], "el hueco del quitado queda vacío");
+  assert.deepEqual(D.mapas["4,5,6-1.png"], [3, 4, 5]);
+  assert.equal(T.huecoDe(D, 5), 2);
+  assert.equal(T.territorio(D, 5).recorte.x, 0.6, "el recorte va con su territorio");
+  assert.equal(T.cambiarNumero(D, 5, 4), false, "no pisa uno que ya existe");
+  assert.equal(T.cambiarNumero(D, 5, 9), true);
+  assert.equal(T.mapaDe(D, 9), "4,5,6-1.png");
+  T.hacerHueco(D, 2);
+  assert.deepEqual(D.lista.map((x) => x.numero), [1, 2, 3, 4, 5, 10]);
+  assert.equal(T.siguienteNumero(D), 11);
+  T.ponerMapaPropio(D, 4, "propio.png");
+  assert.deepEqual(D.mapas["4,5,6-1.png"], [0, 5, 10]);
+  assert.equal(T.mapaDe(D, 4), "propio.png");
+  T.territorio(D, 1).oculto = true;
+  assert.ok(!T.sugeridos(D, "2026-06-01").includes(1), "los ocultos no se sugieren");
+  assert.ok(T.filasS13(D, 2025).some((f) => f.numero === 1), "pero salen en el S-13");
+});
+
+test("territorios: ubicación desde un enlace o unas coordenadas", () => {
+  assert.deepEqual(T.puntoDeTexto("39.4699, -0.3763"), [39.4699, -0.3763]);
+  assert.deepEqual(T.puntoDeTexto("https://www.google.com/maps/@39.47,-0.37,17z"), [39.47, -0.37]);
+  assert.deepEqual(T.puntoDeTexto("https://maps.google.com/?q=39.1,-0.2"), [39.1, -0.2]);
+  assert.equal(T.puntoDeTexto("hola"), null);
+  assert.ok(T.enlaceMaps([39.1, -0.2]).includes("query=39.100000,-0.200000"));
+});

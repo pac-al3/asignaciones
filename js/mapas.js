@@ -48,3 +48,36 @@ export async function recortar(blob, recorte = null) {
   c.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
   return new Promise((ok) => c.toBlob(ok, "image/png"));
 }
+
+/** Los huecos de una hoja de mapas (la plantilla de siempre: 3 tarjetas una al lado de otra con la franja azul abajo).
+ *  Devuelve un recorte (fracciones 0-1) por hueco, o null si la imagen no tiene esa forma. */
+export async function huecos(blob, cuantos = 3) {
+  const img = await imagen(blob);
+  const W = 600, H = Math.max(1, Math.round((img.naturalHeight * W) / img.naturalWidth));
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data;
+  const azul = (x, y) => { const i = (y * W + x) * 4; return Math.abs(d[i] - 77) < 32 && Math.abs(d[i + 1] - 110) < 32 && Math.abs(d[i + 2] - 168) < 32; };
+  const filas = [];
+  for (let y = 0; y < H; y++) { let n = 0; for (let x = 0; x < W; x += 3) if (azul(x, y)) n++; if (n > W / 3 / 2) filas.push(y); }
+  const blanco = (x, y) => { const i = (y * W + x) * 4; return d[i] > 245 && d[i + 1] > 245 && d[i + 2] > 245; };
+  let x0, x1, abajo;
+  if (filas.length >= 3) {
+    abajo = filas[filas.length - 1] + 1;
+    const ym = filas[Math.floor(filas.length / 2)];
+    x0 = 0; while (x0 < W && !azul(x0, ym)) x0++;
+    x1 = W - 1; while (x1 > 0 && !azul(x1, ym)) x1--;
+    if (x1 - x0 < W / 3) return null;
+    cuantos = 3;                           // la plantilla siempre tiene 3 huecos (aunque alguno esté vacío)
+  } else {
+    // sin franja azul: lo que no es blanco, partido a partes iguales
+    abajo = H; while (abajo > 1 && [...Array(60)].every((_, k) => blanco(Math.floor((k * W) / 60), abajo - 1))) abajo--;
+    x0 = 0; x1 = W - 1;
+    if (cuantos < 2) return null;
+  }
+  const ancho = (x1 - x0 + 1) / cuantos;
+  const r = (v) => Math.round(v * 10000) / 10000;
+  return [...Array(cuantos)].map((_, i) => ({ x: r((x0 + i * ancho + 1) / W), y: 0, w: r((ancho - 2) / W), h: r(Math.min(abajo, H) / H) }));
+}

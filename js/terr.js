@@ -2,9 +2,11 @@
 // y leer el S-13 en Word (.docx) que ya se llevaba a mano.
 //
 // Datos (S.datos.territorios):
-//   lista:     [{ numero: 30, nombre: "", notas: "", ultima: "AAAA-MM-DD", recorte: {x,y,w,h} (0-1) }]
+//   lista:     [{ numero: 30, nombre: "", notas: "", ultima: "AAAA-MM-DD", recorte: {x,y,w,h} (0-1), oculto: true,
+//                 zona: [[lat,lng]…], punto: [lat,lng] }]      (oculto: no sale en la lista, sí en el S-13)
 //   registros: [{ id, numero, hermano, asignado: "AAAA-MM-DD", completado: "AAAA-MM-DD" | "" }]
-//   mapas:     { "28,29,30-1.png": [28, 29, 30] }   (las imágenes, en el dispositivo: js/mapas.js)
+//   mapas:     { "28,29,30-1.png": [28, 29, 30] }   (las imágenes, en el dispositivo: js/mapas.js). La posición es el
+//              hueco de la imagen (1.º, 2.º, 3.º); un 0 es un hueco que ya no es de ningún territorio.
 
 export const vacio = () => ({ lista: [], registros: [], mapas: {} });
 
@@ -76,7 +78,7 @@ export function devolver(T, numero, fecha) {
 }
 /** Los libres primero, empezando por el que lleva más tiempo sin trabajarse (los nunca trabajados, antes). */
 export function sugeridos(T, hoy) {
-  return T.lista.map((x) => ({ x, e: estado(T, x.numero, hoy) })).filter((o) => o.e.libre)
+  return T.lista.filter((x) => !x.oculto).map((x) => ({ x, e: estado(T, x.numero, hoy) })).filter((o) => o.e.libre)
     .sort((a, b) => (a.e.ultima || "") < (b.e.ultima || "") ? -1 : (a.e.ultima || "") > (b.e.ultima || "") ? 1 : a.x.numero - b.x.numero)
     .map((o) => o.x.numero);
 }
@@ -119,6 +121,67 @@ export function numerosDeArchivo(nombre) {
     return r;
   }
   return [...new Set(nums)].filter((n) => n > 0 && n < 10000);
+}
+/** El hueco (0, 1, 2…) que ocupa un territorio en su imagen. */
+export function huecoDe(T, numero) {
+  const a = mapaDe(T, numero);
+  return a ? T.mapas[a].indexOf(Number(numero)) : -1;
+}
+/** Pone una imagen solo para un territorio (lo quita de la que tuviera, dejando su hueco vacío). */
+export function ponerMapaPropio(T, numero, archivo) {
+  numero = Number(numero);
+  for (const [k, ns] of Object.entries(T.mapas)) if (ns.includes(numero)) T.mapas[k] = ns.map((n) => (n === numero ? 0 : n));
+  T.mapas[archivo] = [numero];
+  delete territorio(T, numero).recorte;
+}
+
+// ---------------------------------------------------------------- cambiar números
+const usado = (T, n) => T.lista.some((x) => x.numero === n);
+/** Cambia el número de un territorio (con su historial y su mapa). No deja pisar otro que ya exista. */
+export function cambiarNumero(T, de, a) {
+  de = Number(de); a = Number(a);
+  if (!a || a < 1 || de === a) return false;
+  if (usado(T, a)) return false;
+  renumerar(T, (n) => (n === de ? a : n));
+  return true;
+}
+/** Quita un territorio (con su historial) y corre los siguientes un número hacia abajo: el 31 pasa a ser el 30… */
+export function quitarYCorrer(T, numero) {
+  numero = Number(numero);
+  T.lista = T.lista.filter((x) => x.numero !== numero);
+  T.registros = T.registros.filter((r) => r.numero !== numero);
+  for (const [k, ns] of Object.entries(T.mapas)) T.mapas[k] = ns.map((n) => (n === numero ? 0 : n));
+  renumerar(T, (n) => (n > numero ? n - 1 : n));
+}
+/** Hace hueco en un número: ese y los siguientes suben uno (para meter uno nuevo en medio). */
+export function hacerHueco(T, numero) {
+  numero = Number(numero);
+  renumerar(T, (n) => (n >= numero ? n + 1 : n));
+  territorio(T, numero);
+}
+function renumerar(T, f) {
+  for (const x of T.lista) x.numero = f(x.numero);
+  for (const r of T.registros) r.numero = f(r.numero);
+  for (const [k, ns] of Object.entries(T.mapas)) T.mapas[k] = ns.map((n) => (n ? f(n) : 0));
+  T.lista.sort((a, b) => a.numero - b.numero);
+}
+export const siguienteNumero = (T) => T.lista.reduce((m, x) => Math.max(m, x.numero), 0) + 1;
+/** Enlace de Google Maps a un punto. */
+export const enlaceMaps = (p) => (p ? `https://www.google.com/maps/search/?api=1&query=${p[0].toFixed(6)},${p[1].toFixed(6)}` : "");
+/** El punto que se pone por defecto: el centro de la zona dibujada. */
+export function centroDe(zona) {
+  if (!zona || !zona.length) return null;
+  const s = zona.reduce((a, p) => [a[0] + p[0], a[1] + p[1]], [0, 0]);
+  return [s[0] / zona.length, s[1] / zona.length];
+}
+/** «39.4699, -0.3763», un enlace de Google Maps con @lat,lng o ?q=lat,lng → [lat, lng] (o null). */
+export function puntoDeTexto(txt) {
+  const s = String(txt || "");
+  const m = s.match(/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/) || s.match(/[?&](?:q|query|ll)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/)
+    || s.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/) || s.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+  if (!m) return null;
+  const p = [Number(m[1]), Number(m[2])];
+  return Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180 ? p : null;
 }
 /** El archivo de mapa en el que sale un territorio (o ""). */
 export function mapaDe(T, numero) {
