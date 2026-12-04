@@ -108,3 +108,18 @@ test("territorios: el S-13 en Word se vuelve a leer igual", async () => {
   assert.deepEqual(r.registros.map((x) => [x.numero, x.hermano, x.asignado, x.completado]),
     [[2, "Persona & Uno", "2026-09-10", "2026-10-01"], [2, "Persona Dos", "2026-10-02", ""]]);
 });
+
+test("territorios: etiquetas", () => {
+  const D = T.vacio();
+  T.territorio(D, 1); T.territorio(D, 2);
+  T.ponerEtiqueta(D, 1, "Cerca del centro");
+  T.ponerEtiqueta(D, 2, "cerca del centro");
+  assert.deepEqual(T.etiquetas(D), ["Cerca del centro"], "no se repite por mayúsculas");
+  assert.deepEqual(D.lista.map((x) => x.etiquetas), [["Cerca del centro"], ["Cerca del centro"]]);
+  T.renombrarEtiqueta(D, "Cerca del centro", "Centro");
+  assert.deepEqual(D.lista[1].etiquetas, ["Centro"]);
+  T.ponerEtiqueta(D, 1, "Centro", false);
+  assert.equal(D.lista[0].etiquetas, undefined);
+  T.borrarEtiqueta(D, "Centro");
+  assert.deepEqual(T.etiquetas(D), []);
+});

@@ -81,3 +81,41 @@ export async function huecos(blob, cuantos = 3) {
   const r = (v) => Math.round(v * 10000) / 10000;
   return [...Array(cuantos)].map((_, i) => ({ x: r((x0 + i * ancho + 1) / W), y: 0, w: r((ancho - 2) / W), h: r(Math.min(abajo, H) / H) }));
 }
+
+/** Busca en una tarjeta (ya recortada) el recuadro blanco del número, abajo a la derecha. Devuelve {x,y,w,h} en píxeles. */
+function recuadroNumero(g, W, H) {
+  const d = g.getImageData(0, 0, W, H).data;
+  const oscuro = (x, y) => { const i = (y * W + x) * 4; return d[i] + d[i + 1] + d[i + 2] < 200; };
+  const blanco = (x, y) => { const i = (y * W + x) * 4; return d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235; };
+  // lo de siempre (plantilla y tarjetas de Atril): x 76–92 %, y 78–87 %
+  let caja = { x: Math.round(W * 0.762), y: Math.round(H * 0.784), w: Math.round(W * 0.156), h: Math.round(H * 0.084) };
+  // afinarlo buscando el borde negro en la fila y la columna del centro de esa zona
+  // (por encima de las cifras y a la izquierda de ellas, para no tropezar con el número que ya hay)
+  const cy = Math.round(H * 0.80), cx = Math.round(W * 0.84), vx = Math.round(W * 0.775);
+  if (blanco(cx, cy) && blanco(vx, cy)) {
+    let l = cx; while (l > W * 0.6 && !oscuro(l, cy)) l--;
+    let r = cx; while (r < W - 1 && !oscuro(r, cy)) r++;
+    let t = cy; while (t > H * 0.6 && !oscuro(vx, t)) t--;
+    let b = cy; while (b < H - 1 && !oscuro(vx, b)) b++;
+    if (r - l > W * 0.08 && r - l < W * 0.3 && b - t > H * 0.04 && b - t < H * 0.2) caja = { x: l, y: t, w: r - l, h: b - t };
+  }
+  return caja;
+}
+/** La tarjeta del territorio con otro número en su recuadro (para cuando cambia el número). Devuelve un PNG. */
+export async function cambiarNumero(blob, recorte, numero) {
+  const img = await imagen(await recortar(blob, recorte));
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const k = recuadroNumero(g, W, H);
+  const borde = Math.max(2, Math.round(k.w * 0.03));
+  g.fillStyle = "#fff";
+  g.fillRect(k.x + borde, k.y + borde, k.w - 2 * borde, k.h - 2 * borde);
+  g.fillStyle = "#111";
+  g.font = `bold ${Math.round(k.h * 0.44)}px Arial, Helvetica, sans-serif`;
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(String(numero).padStart(2, "0"), k.x + k.w / 2, k.y + k.h / 2 + 1);
+  return new Promise((ok) => c.toBlob(ok, "image/png"));
+}

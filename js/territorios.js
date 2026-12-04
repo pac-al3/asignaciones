@@ -38,7 +38,7 @@ function haceTxt(n) {
 }
 const pila = (n) => String(n || "").trim().split(" ")[0];
 const hermanoDe = (n) => (n ? L.buscarHermano(S.datos.hermanos, n) : null);
-let filtro = "todos", busca = "", verOcultos = false;
+let filtro = "todos", busca = "", verOcultos = false, etiqueta = "";
 
 /** Cuántos territorios llevan más tiempo del aviso (para Inicio). */
 export function tardeCuantos(hoy = L.hoyIso()) {
@@ -101,9 +101,15 @@ export function paginaTerritorios(cont, sub = "") {
       <button data-f="todos">${esc(t("Todos"))}</button><button data-f="fuera">${esc(t("Entregados"))}</button>
       <button data-f="libres">${esc(t("Libres"))}</button><button data-f="tarde">${esc(t("Más de {m} meses", { m: mesesAviso() }))}</button></div>
     <input type="search" class="terr-busca" placeholder="${esc(t("Buscar número o nombre"))}" value="${esc(busca)}">
-    ${ocultos ? `<label class="check peq"><input type="checkbox" data-c="ocultos" ${verOcultos ? "checked" : ""}> ${esc(t("Ver los ocultos ({n})", { n: ocultos }))}</label>` : ""}</div>`);
+    ${ocultos ? `<label class="check peq"><input type="checkbox" data-c="ocultos" ${verOcultos ? "checked" : ""}> ${esc(t("Ver los ocultos ({n})", { n: ocultos }))}</label>` : ""}
+    ${T.etiquetas(datos).length ? `<div class="terr-etiq-filtro">${T.etiquetas(datos).map((e) => `<button class="chip-etiq ${e === etiqueta ? "activa" : ""}" data-e="${esc(e)}">${esc(e)}</button>`).join("")}</div>` : ""}</div>`);
   $$("[data-f]", filtros).forEach((b) => { b.classList.toggle("activa", b.dataset.f === filtro); b.onclick = () => { filtro = b.dataset.f; pintarLista(); $$("[data-f]", filtros).forEach((x) => x.classList.toggle("activa", x === b)); }; });
   $(".terr-busca", filtros).oninput = (e) => { busca = e.target.value; pintarLista(); };
+  $$("[data-e]", filtros).forEach((b) => (b.onclick = () => {
+    etiqueta = etiqueta === b.dataset.e ? "" : b.dataset.e;
+    $$("[data-e]", filtros).forEach((x) => x.classList.toggle("activa", x.dataset.e === etiqueta));
+    pintarLista();
+  }));
   const co = $("[data-c=ocultos]", filtros);
   if (co) co.onchange = (e) => { verOcultos = e.target.checked; pintarLista(); };
   cont.appendChild(filtros);
@@ -116,8 +122,9 @@ export function paginaTerritorios(cont, sub = "") {
     if (filtro === "libres") nums = T.sugeridos(datos, hoy).filter((n) => nums.includes(n));
     else if (filtro === "fuera") nums = nums.filter((n) => !estados.get(n).libre).sort((a, b) => (estados.get(a).desde < estados.get(b).desde ? -1 : 1));
     else if (filtro === "tarde") nums = nums.filter((n) => estados.get(n).tarde).sort((a, b) => (estados.get(a).desde < estados.get(b).desde ? -1 : 1));
+    if (etiqueta) nums = nums.filter((n) => (T.territorio(datos, n).etiquetas || []).includes(etiqueta));
     const q = L.clave(busca);
-    if (busca.trim()) nums = nums.filter((n) => String(n) === busca.trim().replace(/^0+/, "") || (q && (L.clave(estados.get(n).hermano || "").includes(q) || L.clave(T.territorio(datos, n).nombre || "").includes(q))));
+    if (busca.trim()) nums = nums.filter((n) => String(n) === busca.trim().replace(/^0+/, "") || (q && (L.clave(estados.get(n).hermano || "").includes(q) || L.clave(T.territorio(datos, n).nombre || "").includes(q) || (T.territorio(datos, n).etiquetas || []).some((e) => L.clave(e).includes(q)))));
     if (!nums.length) { ul.appendChild(el(`<li class="suave">${esc(filtro === "tarde" ? t("Ninguno lleva tanto tiempo.") : t("No hay ninguno."))}</li>`)); return; }
     for (const n of nums) ul.appendChild(filaTerritorio(n, estados.get(n)));
   }
@@ -133,7 +140,7 @@ function filaTerritorio(n, e) {
        ${e.prestado ? `<span class="chip ficha">${esc(t("Otra congregación"))}</span>` : ""}
        ${h && h.sin_app ? `<span class="chip seguido">${esc(t("Sin la app"))}</span>` : ""}`;
   const li = el(`<li class="toca terr-fila ${e.libre ? "libre" : ""} ${x.oculto ? "oculto-t" : ""}"><span class="terr-num">${T.numTxt(n)}</span>
-    <div class="esp"><div>${linea}${x.oculto ? ` <span class="chip ficha">${esc(t("Oculto"))}</span>` : ""}</div>${x.nombre ? `<div class="suave peq">${esc(x.nombre)}</div>` : ""}</div>
+    <div class="esp"><div>${linea}${x.oculto ? ` <span class="chip ficha">${esc(t("Oculto"))}</span>` : ""}</div>${x.nombre || x.etiquetas ? `<div class="suave peq">${esc(x.nombre || "")}${(x.etiquetas || []).map((e) => ` <span class="chip-etiq mini">${esc(e)}</span>`).join("")}</div>` : ""}</div>
     <button class="btn peq">${ico(e.libre ? "mas1" : "devolver")}<span>${esc(e.libre ? t("Entregar") : t("Devuelto"))}</span></button></li>`);
   $("button", li).onclick = (ev) => { ev.stopPropagation(); if (e.libre) entregar(n); else devolver(n); };
   li.onclick = () => ficha(n);
@@ -159,7 +166,9 @@ export function entregar(numero = null) {
   const hoy = L.hoyIso();
   const libres = T.sugeridos(D(), hoy);
   if (!libres.length) { mensaje(t("Entregar"), t("Ahora mismo no hay ningún territorio libre.")); return; }
+  const etqs = T.etiquetas(D()).filter((e) => libres.some((n) => (T.territorio(D(), n).etiquetas || []).includes(e)));
   const cuerpo = el(`<div class="terr-entregar">
+    ${etqs.length ? `<label class="campo" style="margin-bottom:10px"><span>${esc(t("¿Lo quiere cerca de algún sitio?"))}</span><select data-c="cerca"><option value="">${esc(t("Da igual"))}</option>${etqs.map((e) => `<option>${esc(e)}</option>`).join("")}</select></label>` : ""}
     <label class="campo"><span>${esc(t("Territorio"))}</span><select data-c="num"></select>
       <span class="peq">${esc(t("Arriba, los que llevan más tiempo sin trabajarse."))}</span></label>
     <label class="campo" style="margin-top:10px"><span>${esc(t("¿A quién?"))}</span><input data-c="quien" list="terr-hermanos" autocomplete="off" placeholder="${esc(t("Nombre del hermano o la hermana"))}">
@@ -167,10 +176,18 @@ export function entregar(numero = null) {
     <label class="campo" style="margin-top:10px"><span>${esc(t("Fecha"))}</span><input type="date" data-c="fecha" value="${hoy}"></label>
     <p class="suave peq" data-c="nota" style="margin:10px 0 0"></p></div>`);
   const sel = $("[data-c=num]", cuerpo);
-  for (const n of libres) {
-    const e = T.estado(D(), n, hoy), x = T.territorio(D(), n);
-    sel.appendChild(el(`<option value="${n}">${esc(`${T.numTxt(n)}${x.nombre ? " · " + x.nombre : ""} · ${e.ultima ? t("completado {h}", { h: haceTxt(e.sinTrabajar) }) : t("sin fecha")}`)}</option>`));
-  }
+  const llenar = () => {
+    const cerca = ($("[data-c=cerca]", cuerpo) || {}).value || "";
+    sel.innerHTML = "";
+    for (const n of libres) {
+      const e = T.estado(D(), n, hoy), x = T.territorio(D(), n);
+      if (cerca && !(x.etiquetas || []).includes(cerca)) continue;
+      sel.appendChild(el(`<option value="${n}">${esc(`${T.numTxt(n)}${x.nombre ? " · " + x.nombre : ""} · ${e.ultima ? t("completado {h}", { h: haceTxt(e.sinTrabajar) }) : t("sin fecha")}`)}</option>`));
+    }
+  };
+  llenar();
+  const selCerca = $("[data-c=cerca]", cuerpo);
+  if (selCerca) selCerca.onchange = llenar;
   if (numero != null) sel.value = String(numero);
   const quien = $("[data-c=quien]", cuerpo), nota = $("[data-c=nota]", cuerpo);
   const ponNota = () => {
@@ -213,9 +230,32 @@ function ficha(numero) {
     <div class="terr-estado"></div>
     ${x.punto ? `<p class="peq" style="margin:6px 0 0"><a href="${T.enlaceMaps(x.punto)}" target="_blank" rel="noopener">${esc(t("Abrir la ubicación en Google Maps"))}</a></p>` : ""}
     <label class="campo" style="margin:12px 0"><span>${esc(t("Nombre o zona (opcional)"))}</span><input data-c="nombre" value="${esc(x.nombre || "")}"></label>
+    <h3 class="terr-h3">${esc(t("Etiquetas"))}</h3><div class="terr-etiq"></div>
     <h3 class="terr-h3">${esc(t("Historial"))}</h3><div class="terr-hist"></div></div>`);
   $("[data-c=nombre]", cuerpo).onchange = (e) => { Atras.antes(t("cambiar el nombre del {n}", { n: T.numTxt(numero) })); x.nombre = e.target.value.trim(); guardar(); };
   let cambiado = false;
+  const pintarEtiq = () => {
+    const c = $(".terr-etiq", cuerpo);
+    c.innerHTML = "";
+    const todas = [...new Set([...T.etiquetas(D()), ...T.ETIQUETAS_EJEMPLO])];
+    for (const e of todas) {
+      const si = (x.etiquetas || []).includes(e);
+      if (!si && !T.etiquetas(D()).includes(e) && T.etiquetas(D()).length >= 3) continue;   // los ejemplos, solo al principio
+      const b = el(`<button class="chip-etiq ${si ? "activa" : ""}">${si ? ico("check") : ""}${esc(e)}</button>`);
+      b.onclick = () => { Atras.antes(t("cambiar las etiquetas del {n}", { n: T.numTxt(numero) })); T.ponerEtiqueta(D(), numero, e, !si); guardar(); cambiado = true; pintarEtiq(); };
+      c.appendChild(b);
+    }
+    const nueva = el(`<form class="terr-etiq-nueva"><input placeholder="${esc(t("Otra etiqueta (por ejemplo: Cerca del mercado)"))}"><button class="btn peq">${ico("mas1")}<span>${esc(t("Añadir"))}</span></button></form>`);
+    nueva.onsubmit = (ev) => {
+      ev.preventDefault();
+      const v = $("input", nueva).value.trim();
+      if (!v) return;
+      Atras.antes(t("cambiar las etiquetas del {n}", { n: T.numTxt(numero) }));
+      T.ponerEtiqueta(D(), numero, v, true); guardar(); cambiado = true; pintarEtiq();
+    };
+    c.appendChild(nueva);
+  };
+  pintarEtiq();
   const pintar = () => {
     const e = T.estado(D(), numero, L.hoyIso(), mesesAviso());
     $(".terr-estado", cuerpo).innerHTML = e.libre
@@ -579,6 +619,29 @@ function opciones() {
   sel.appendChild(el(`<option value="0">${esc(t("No avisarme"))}</option>`));
   sel.value = String(mesesAviso());
   sel.onchange = () => { cfg().terr_meses = Number(sel.value); S.guardar("cfg"); };
+  const etq = el(`<div class="terr-etiq-gestion"><h3 class="terr-h3">${esc(t("Etiquetas"))}</h3><p class="suave peq" style="margin:0 0 8px">${esc(t("Se ponen en la ficha de cada territorio. Toca una para cambiarle el nombre."))}</p><div class="lista-etiq"></div></div>`);
+  const pintarGestion = () => {
+    const l = $(".lista-etiq", etq);
+    l.innerHTML = "";
+    const todas = T.etiquetas(D());
+    if (!todas.length) l.appendChild(el(`<p class="suave peq" style="margin:0">${esc(t("Aún no hay ninguna."))}</p>`));
+    for (const e of todas) {
+      const n = D().lista.filter((x) => (x.etiquetas || []).includes(e)).length;
+      const f = el(`<div class="etiq-fila"><button class="chip-etiq">${esc(e)}</button><span class="suave peq">${esc(t("{n} territorios", { n }))}</span>
+        <button class="btn peq enlace peligro" aria-label="${esc(t("Quitar"))}">${ico("papelera")}</button></div>`);
+      $(".chip-etiq", f).onclick = () => {
+        const c = el(`<div><label class="campo"><span>${esc(t("Nombre"))}</span><input value="${esc(e)}"></label></div>`);
+        dialogo({ titulo: t("Cambiar el nombre"), cuerpo: c, pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", accion: (d) => {
+          const v = $("input", c).value.trim(); if (!v || v === e) { d.cerrar(); return; }
+          Atras.antes(t("cambiar una etiqueta")); T.renombrarEtiqueta(D(), e, v); guardar(); d.cerrar(); pintarGestion();
+        } }] });
+      };
+      $("button.peligro", f).onclick = () => { Atras.antes(t("quitar una etiqueta")); T.borrarEtiqueta(D(), e); guardar(); pintarGestion(); hecho(t("Etiqueta quitada.")); };
+      l.appendChild(f);
+    }
+  };
+  pintarGestion();
+  cuerpo.appendChild(etq);
   const prest = D().lista.filter((x) => !x.oculto && T.estado(D(), x.numero, L.hoyIso()).prestado);
   if (prest.length) {
     const b = el(`<button class="btn peq" style="margin-top:14px;display:flex">${esc(t("Ocultar los {n} que tiene otra congregación", { n: prest.length }))}</button>`);
@@ -644,6 +707,7 @@ function anadirTerritorio() {
     if (D().lista.some((x) => x.numero === n)) {
       if (!(await confirmar(t("Añadir territorio"), t("El {n} ya existe. ¿Meter el nuevo como {n} y subir un número a todos los siguientes (también en el historial)?", { n: T.numTxt(n) }), { si: t("Sí, correrlos") }))) return;
       T.hacerHueco(D(), n);
+      await numerosEnMapas(D().lista.filter((y) => y.numero > n).map((y) => y.numero));
     }
     const x = T.territorio(D(), n);
     x.nombre = $("[data-c=nombre]", cuerpo).value.trim();
@@ -658,7 +722,8 @@ async function editarTerritorio(numero) {
     { valor: "crear", icono: "mapa", color: "#6b4f2a", titulo: x.zona ? t("Rehacer su mapa") : t("Hacer su mapa aquí"), texto: t("Dibujas la zona, pones el punto y sale la tarjeta con su QR. Sin My Maps ni la plantilla.") },
     { valor: "imagen", icono: "subir", color: "#2c5aa0", titulo: t("Cambiar la imagen del mapa"), texto: t("Una imagen (PNG o JPG) o un PDF solo para este territorio.") },
     { valor: "recortar", icono: "recortar", color: "#2e6b78", titulo: t("Recortar el mapa"), texto: t("Si la imagen trae más territorios, deja solo el suyo.") },
-    { valor: "numero", icono: "texto", color: "#5c6b73", titulo: t("Cambiar el número"), texto: t("Se lleva su historial y su mapa.") },
+    { valor: "numero", icono: "texto", color: "#5c6b73", titulo: t("Cambiar el número"), texto: t("Se lleva su historial y su mapa, y el número también cambia en la imagen.") },
+    { valor: "numimg", icono: "mapa", color: "#2e6b78", titulo: t("Poner su número en el mapa"), texto: t("Si la imagen trae otro número, se cambia por el {n}.", { n: T.numTxt(numero) }) },
     { valor: "ocultar", icono: "ojo", color: "#6b6a66", titulo: x.oculto ? t("Volver a mostrarlo") : t("Ocultarlo"), texto: t("Los ocultos no salen en la lista pero sí en el S-13. Para los que tiene otra congregación.") },
     { valor: "quitar", icono: "papelera", color: "#a8261b", titulo: t("Quitar este territorio"), texto: t("Si ya no existe. Los siguientes bajan un número (el {s} pasa a ser el {n}).", { s: T.numTxt(numero + 1), n: T.numTxt(numero) }) },
   ]);
@@ -666,6 +731,11 @@ async function editarTerritorio(numero) {
   if (v === "crear") { const { editorMapa } = await import("./editor-mapa.js"); editorMapa(numero, { alGuardar: refrescar }); }
   else if (v === "imagen") cambiarImagen(numero);
   else if (v === "recortar") recortarMapa(numero);
+  else if (v === "numimg") {
+    Atras.antes(t("poner el número en el mapa del {n}", { n: T.numTxt(numero) }));
+    const n = await numerosEnMapas([numero]);
+    if (n) { refrescar(); hecho(t("Número cambiado en el mapa.")); } else toast(t("Este territorio no tiene mapa en este dispositivo."));
+  }
   else if (v === "ocultar") { Atras.antes(x.oculto ? t("mostrar el {n}", { n: T.numTxt(numero) }) : t("ocultar el {n}", { n: T.numTxt(numero) })); x.oculto = !x.oculto; guardar(); refrescar(); hecho(x.oculto ? t("Oculto. Sigue saliendo en el S-13.") : t("Vuelve a salir en la lista.")); }
   else if (v === "numero") {
     const cuerpo = el(`<div><label class="campo"><span>${esc(t("Número nuevo"))}</span><input type="number" min="1" value="${numero}"></label></div>`);
@@ -675,14 +745,17 @@ async function editarTerritorio(numero) {
       const foto = JSON.stringify(D());
       if (!T.cambiarNumero(D(), numero, n)) { toast(t("El {n} ya existe. Si sobra uno, usa «Quitar este territorio».", { n: T.numTxt(n) })); return; }
       Atras.antesFoto(t("cambiar el número del {n}", { n: T.numTxt(numero) }), foto);
-      guardar(); d.cerrar(); refrescar(); hecho(t("Ahora es el territorio {n}.", { n: T.numTxt(n) }));
+      guardar(); d.cerrar();
+      numerosEnMapas([n]).then(() => { refrescar(); hecho(t("Ahora es el territorio {n}.", { n: T.numTxt(n) })); });
     } }] });
   } else if (v === "quitar") {
     const regs = T.registrosDe(D(), numero).length;
     if (!(await confirmar(t("Quitar este territorio"), t("Se quita el {n}{h} y los siguientes bajan un número: el {s} pasa a ser el {n}, y así todos. Su historial y su mapa se mueven con ellos.", { n: T.numTxt(numero), s: T.numTxt(numero + 1), h: regs ? t(" (y sus {r} entregas)", { r: regs }) : "" }), { si: t("Quitar y correr"), peligro: true }))) return;
     Atras.antes(t("quitar el territorio {n}", { n: T.numTxt(numero) }));
     T.quitarYCorrer(D(), numero);
-    guardar(); refrescar(); hecho(t("Hecho. Revisa los S-13 antiguos: allí siguen los números de antes."));
+    guardar();
+    await numerosEnMapas(D().lista.filter((y) => y.numero >= numero).map((y) => y.numero));
+    refrescar(); hecho(t("Hecho. Revisa los S-13 antiguos: allí siguen los números de antes."));
   }
 }
 async function cambiarImagen(numero) {
@@ -702,4 +775,30 @@ async function cambiarImagen(numero) {
     refrescar();
   } catch (e) { S.registrarError(e, "cambiar imagen"); toast(t("No he podido leer ese archivo."), { error: true }); }
   finally { fin(); }
+}
+
+// ---------------------------------------------------------------- el número dentro de la imagen del mapa
+/** Pone en la imagen de cada territorio su número de ahora (cuando se cambian o se corren números).
+ *  Cada uno pasa a tener su propia imagen; las de antes se quedan guardadas, por si se deshace. Devuelve cuántos. */
+async function numerosEnMapas(nums) {
+  const conMapa = nums.filter((n) => T.mapaDe(D(), n));
+  if (!conMapa.length) return 0;
+  const fin = cargando(t("Cambiando los números en los mapas…"));
+  let hechos = 0;
+  try {
+    for (const n of conMapa) {
+      const archivo = T.mapaDe(D(), n), blob = await Mapas.leer(archivo);
+      if (!blob) continue;
+      const nuevo = await Mapas.cambiarNumero(blob, T.territorio(D(), n).recorte, n);
+      const nombre = `territorio-${n}-${Date.now().toString(36)}${hechos}.png`;
+      await Mapas.guardar(nombre, nuevo);
+      const antes = archivo;
+      T.ponerMapaPropio(D(), n, nombre);
+      if (antes.startsWith("territorio-")) delete D().mapas[antes];
+      hechos++;
+    }
+    guardar();
+  } catch (e) { S.registrarError(e, "número en el mapa"); toast(t("No he podido cambiar el número en algún mapa."), { error: true }); }
+  finally { fin(); }
+  return hechos;
 }

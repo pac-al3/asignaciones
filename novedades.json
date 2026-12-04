@@ -507,6 +507,18 @@
     "S-13: es pot corregir casella a casella (noms i dates), com en el paper.",
     "Desfer: després de lliurar, tornar, esborrar, canviar un número o corregir alguna cosa, ix «Desfer». Si està bé, es deixa així."
    ]
+  },
+  "1.0.55": {
+   "es": [
+    "Mapas: eliges el proveedor al hacer un territorio (OpenStreetMap, Esri calles y satélite, IGN…) y también MapTiler, MapBox o Thunderforest con tu clave gratuita, como en Hourglass.",
+    "Al cambiar el número de un territorio, o quitar uno y correr los siguientes, también cambia el número dentro de su mapa.",
+    "Etiquetas: «Cerca del centro», «Cerca del Salón del Reino»… o las que quieras. Sirven para filtrar la lista y, al entregar, para buscar uno cerca de un sitio."
+   ],
+   "va": [
+    "Mapes: tries el proveïdor en fer un territori (OpenStreetMap, Esri carrers i satèl·lit, IGN…) i també MapTiler, MapBox o Thunderforest amb la teua clau gratuïta, com en Hourglass.",
+    "En canviar el número d'un territori, o llevar-ne un i córrer els següents, també canvia el número dins del seu mapa.",
+    "Etiquetes: «Prop del centre», «Prop de la Sala del Regne»… o les que vulgues. Servixen per a filtrar la llista i, en lliurar, per a buscar-ne un prop d'un lloc."
+   ]
   }
  }
 }

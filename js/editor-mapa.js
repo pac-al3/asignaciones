@@ -16,10 +16,39 @@ export const TARJETA = { w: 735, h: 1160, mapa: 1062, azul: "rgb(76,110,169)", r
 // Mapas oficiales y al día de España (Instituto Geográfico Nacional): el callejero (con el mismo aire que My Maps) y la
 // foto aérea (PNOA). Encima, si se quiere, las fincas del Catastro. Los tres dejan usarse desde la app (CORS).
 const IGN = (capa, fmt) => `https://www.ign.es/wmts/${capa}?service=WMTS&request=GetTile&version=1.0.0&layer=${fmt}&style=default&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}`;
-const CAPAS = {
-  calles: { url: IGN("ign-base", "IGNBaseTodo&format=image/png"), sub: "", max: 20, atrib: "© IGN España" },
-  satelite: { url: IGN("pnoa-ma", "OI.OrthoimageCoverage&format=image/jpeg"), sub: "", max: 20, atrib: "PNOA © IGN España" },
+const ESRI = (s) => `https://server.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/{z}/{y}/{x}`;
+const MT = (estilo, ext) => `https://api.maptiler.com/maps/${estilo}/256/{z}/{x}/{y}@2x.${ext}?key={k}`;
+const MB = (estilo) => `https://api.mapbox.com/styles/v1/mapbox/${estilo}/tiles/256/{z}/{x}/{y}@2x?access_token={k}`;
+// Los proveedores de mapas (los mismos que en Hourglass). Los que tienen «clave» necesitan una cuenta propia, gratuita.
+export const CAPAS = {
+  osm: { nombre: "OpenStreetMap", urls: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], max: 19, atrib: "© OpenStreetMap" },
+  esri_calles: { nombre: "Esri Calles", urls: [ESRI("World_Street_Map")], max: 19, atrib: "© Esri" },
+  esri_sat: { nombre: "Esri Imaging (satélite)", urls: [ESRI("World_Imagery")], max: 19, atrib: "© Esri" },
+  esri_hibrido: { nombre: "Esri satélite con calles", urls: [ESRI("World_Imagery"), ESRI("Reference/World_Transportation"), ESRI("Reference/World_Boundaries_and_Places")], max: 19, atrib: "© Esri" },
+  calles: { nombre: "IGN callejero", urls: [IGN("ign-base", "IGNBaseTodo&format=image/png")], max: 20, atrib: "© IGN España" },
+  satelite: { nombre: "IGN foto aérea (PNOA)", urls: [IGN("pnoa-ma", "OI.OrthoimageCoverage&format=image/jpeg")], max: 20, atrib: "PNOA © IGN España" },
+  mt_basic: { nombre: "MapTiler Basic", urls: [MT("basic-v2", "png")], max: 20, atrib: "© MapTiler © OpenStreetMap", clave: "maptiler" },
+  mt_streets: { nombre: "MapTiler Streets", urls: [MT("streets-v2", "png")], max: 20, atrib: "© MapTiler © OpenStreetMap", clave: "maptiler" },
+  mt_osm: { nombre: "MapTiler OpenStreetMap", urls: [MT("openstreetmap", "jpg")], max: 20, atrib: "© MapTiler © OpenStreetMap", clave: "maptiler" },
+  mt_sat: { nombre: "MapTiler Satellite", urls: [MT("satellite", "jpg")], max: 20, atrib: "© MapTiler", clave: "maptiler" },
+  mt_hibrido: { nombre: "MapTiler Hybrid Satellite", urls: [MT("hybrid", "jpg")], max: 20, atrib: "© MapTiler © OpenStreetMap", clave: "maptiler" },
+  mb_calles: { nombre: "MapBox Streets", urls: [MB("streets-v12")], max: 20, atrib: "© Mapbox © OpenStreetMap", clave: "mapbox" },
+  mb_hibrido: { nombre: "MapBox Satellite Streets", urls: [MB("satellite-streets-v12")], max: 20, atrib: "© Mapbox © OpenStreetMap", clave: "mapbox" },
+  tf_transporte: { nombre: "Thunderforest Transport", urls: ["https://tile.thunderforest.com/transport/{z}/{x}/{y}@2x.png?apikey={k}"], max: 20, atrib: "© Thunderforest © OpenStreetMap", clave: "thunderforest" },
+  propio: { nombre: "Personalizado", urls: [], max: 20, atrib: "", propio: true },
 };
+export const CLAVES = {
+  maptiler: { nombre: "MapTiler", donde: "https://cloud.maptiler.com/account/keys/" },
+  mapbox: { nombre: "Mapbox", donde: "https://account.mapbox.com/access-tokens/" },
+  thunderforest: { nombre: "Thunderforest", donde: "https://manage.thunderforest.com/dashboard" },
+};
+/** Las direcciones de las teselas de un proveedor, con la clave puesta (o null si le falta). */
+export function urlsDe(capa) {
+  const c = CAPAS[capa] || CAPAS.osm, cfg = S.datos.cfg;
+  if (c.propio) { const u = (cfg.terr_mapa_url || "").trim(); return u ? [u] : null; }
+  if (c.clave) { const k = ((cfg.terr_claves || {})[c.clave] || "").trim(); return k ? c.urls.map((u) => u.replace("{k}", encodeURIComponent(k))) : null; }
+  return c.urls;
+}
 const CATASTRO = "https://ovc.catastro.meh.es/Cartografia/WMS/ServidorWMS.aspx";
 /** La imagen de las fincas del Catastro para una tesela (z, x, y). */
 function urlCatastro(z, x, y) {
@@ -48,8 +77,7 @@ async function libQr() {
   if (!window.qrcode) await cargarScript(base + "vendor/qrcode.js");
   return window.qrcode;
 }
-const urlTesela = (capa, z, x, y) => CAPAS[capa].url.replace("{s}", CAPAS[capa].sub ? CAPAS[capa].sub[(x + y) % CAPAS[capa].sub.length] : "")
-  .replace("{z}", z).replace("{x}", x).replace("{y}", y).replace("{r}", "@2x");
+const urlTesela = (plantilla, z, x, y) => plantilla.replace("{s}", "abc"[(x + y) % 3]).replace("{z}", z).replace("{x}", x).replace("{y}", y).replace("{r}", "@2x");
 function cargarImg(url) {
   return new Promise((ok) => {
     const i = new Image();
@@ -62,7 +90,9 @@ function cargarImg(url) {
 
 // ---------------------------------------------------------------- dibujar la tarjeta
 /** Dibuja la tarjeta de un territorio. vista: {centro:[lat,lng], zoom, ancho, alto} (lo que se ve en el editor). */
-export async function dibujarTarjeta({ numero, zona = [], punto = null, conPunto = false, nombre = "", capa = "calles", fincas = false, vista }) {
+export async function dibujarTarjeta({ numero, zona = [], punto = null, conPunto = false, nombre = "", capa = "osm", fincas = false, vista }) {
+  if (!CAPAS[capa]) capa = "osm";
+  const urls = urlsDe(capa) || CAPAS.osm.urls;
   const Lf = await leaflet();
   const qr = await libQr();
   const c = document.createElement("canvas");
@@ -82,14 +112,14 @@ export async function dibujarTarjeta({ numero, zona = [], punto = null, conPunto
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (ty < 0 || ty >= n) continue;
     const xx = ((tx % n) + n) % n;
-    teselas.push(cargarImg(urlTesela(capa, z, xx, ty)).then((img) => ({ img, tx, ty })));
+    urls.forEach((u, capaN) => teselas.push(cargarImg(urlTesela(u, z, xx, ty)).then((img) => ({ img, tx, ty, orden: capaN }))));
     if (fincas) teselas.push(cargarImg(urlCatastro(z, xx, ty)).then((img) => ({ img, tx, ty, encima: true })));
   }
   g.save();
   g.beginPath(); g.rect(0, 0, TARJETA.w, TARJETA.mapa); g.clip();
   let faltan = 0;
   const todas = await Promise.all(teselas);
-  for (const { img, tx, ty } of [...todas.filter((x) => !x.encima), ...todas.filter((x) => x.encima)]) {
+  for (const { img, tx, ty } of [...todas.filter((x) => !x.encima).sort((a, b) => a.orden - b.orden), ...todas.filter((x) => x.encima)]) {
     if (!img) { faltan++; continue; }
     g.drawImage(img, (tx * 256 - ox) * k, (ty * 256 - oy) * k, 256 * k + 0.5, 256 * k + 0.5);
   }
@@ -146,7 +176,7 @@ export async function editorMapa(numero, { alGuardar = () => {} } = {}) {
   let zona = (x.zona || []).map((p) => [...p]);
   let punto = x.punto ? [...x.punto] : null;
   let modo = zona.length ? "" : "zona";
-  let capa = S.datos.cfg.terr_capa || "calles";
+  let capa = CAPAS[S.datos.cfg.terr_capa] ? S.datos.cfg.terr_capa : "osm";
   const cuerpo = el(`<div class="editor-mapa">
     <div class="em-herr">
       <form class="em-buscar"><input type="search" placeholder="${esc(t("Buscar una calle o un sitio"))}"><button class="btn peq">${ico("buscar")}<span>${esc(t("Buscar"))}</span></button></form>
@@ -155,7 +185,7 @@ export async function editorMapa(numero, { alGuardar = () => {} } = {}) {
         <button class="btn peq" data-m="punto">${ico("persona")}<span>${esc(t("Poner el punto"))}</span></button>
         <button class="btn peq" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Quitar el último"))}</span></button>
         <button class="btn peq enlace peligro" data-a="borrar">${ico("papelera")}<span>${esc(t("Borrar la zona"))}</span></button>
-        <button class="btn peq" data-a="capa">${ico("ojo")}<span></span></button>
+        <label class="campo"><span>${esc(t("Mapa"))}</span><select data-a="capa">${Object.entries(CAPAS).map(([k, c]) => `<option value="${k}">${esc(c.propio ? t("Personalizado") : c.nombre)}${c.clave ? " · " + esc(t("con clave")) : ""}</option>`).join("")}</select></label>
         <button class="btn peq" data-a="fincas">${ico("tabla")}<span>${esc(t("Ver las fincas (Catastro)"))}</span></button>
       </div>
       <p class="em-ayuda suave peq"></p>
@@ -191,10 +221,10 @@ export async function editorMapa(numero, { alGuardar = () => {} } = {}) {
   }
   const icono = (clase) => Lf.divIcon({ className: clase, iconSize: clase === "em-pin" ? [26, 34] : [16, 16], iconAnchor: clase === "em-pin" ? [13, 34] : [8, 8] });
   function ponerCapa() {
-    if (capaTeselas) mapa.removeLayer(capaTeselas);
-    const cfg = CAPAS[capa];
-    capaTeselas = Lf.tileLayer(cfg.url, { subdomains: cfg.sub || "abc", maxZoom: cfg.max, r: "@2x", crossOrigin: true, attribution: cfg.atrib }).addTo(mapa);
-    $("[data-a=capa] span", cuerpo).textContent = capa === "calles" ? t("Ver satélite") : t("Ver calles");
+    if (capaTeselas) capaTeselas.forEach((c) => mapa.removeLayer(c));
+    const cfg = CAPAS[capa], urls = urlsDe(capa) || CAPAS.osm.urls;
+    capaTeselas = urls.map((u) => Lf.tileLayer(u, { subdomains: "abc", maxZoom: 21, maxNativeZoom: cfg.max, r: "@2x", crossOrigin: true, attribution: cfg.atrib }).addTo(mapa));
+    $("[data-a=capa]", cuerpo).value = capa;
   }
   function pintar() {
     if (poli) mapa.removeLayer(poli);
@@ -223,7 +253,11 @@ export async function editorMapa(numero, { alGuardar = () => {} } = {}) {
   $("[data-a=borrar]", cuerpo).onclick = () => { zona = []; modo = "zona"; pintar(); };
   $("[data-a=fincas]", cuerpo).onclick = () => ponerFincas(!capaFincas);
   $("[data-c=confincas]", cuerpo).onchange = (e) => { if (e.target.checked && !capaFincas) ponerFincas(true); };
-  $("[data-a=capa]", cuerpo).onclick = () => { capa = capa === "calles" ? "satelite" : "calles"; S.datos.cfg.terr_capa = capa; S.guardar("cfg"); ponerCapa(); };
+  $("[data-a=capa]", cuerpo).onchange = async (e) => {
+    const nueva = e.target.value;
+    if (!urlsDe(nueva) && !(await pedirClave(nueva))) { e.target.value = capa; return; }
+    capa = nueva; S.datos.cfg.terr_capa = capa; S.guardar("cfg"); ponerCapa();
+  };
   $("[data-c=coord]", cuerpo).onchange = (e) => {
     const p = T.puntoDeTexto(e.target.value);
     if (!p) { toast(t("No entiendo esas coordenadas.")); return; }
@@ -310,4 +344,26 @@ export async function guardarComoMapa(numero, blob) {
   T.ponerMapaPropio(D(), numero, nombre);
   if (antes && antes.startsWith("territorio-") && antes !== nombre) delete D().mapas[antes];   // la imagen se queda guardada, por si se deshace
   S.guardar("territorios");
+}
+
+/** Pide la clave de un proveedor (o la dirección del mapa personalizado). Devuelve true si se ha puesto. */
+export function pedirClave(capa) {
+  const c = CAPAS[capa];
+  return new Promise((ok) => {
+    const cfg = S.datos.cfg;
+    const cuerpo = c.propio
+      ? el(`<div><p class="suave" style="margin-top:0">${esc(t("Pega la dirección de las teselas del mapa, con {z}, {x} e {y}. Por ejemplo: https://servidor/{z}/{x}/{y}.png"))}</p>
+          <label class="campo"><span>${esc(t("Dirección"))}</span><input value="${esc(cfg.terr_mapa_url || "")}" placeholder="https://…/{z}/{x}/{y}.png"></label></div>`)
+      : el(`<div><p class="suave" style="margin-top:0">${esc(t("{p} necesita una clave propia. Es gratis: crea una cuenta, copia tu clave y pégala aquí. Se guarda en Atril para la próxima vez.", { p: CLAVES[c.clave].nombre }))}</p>
+          <p class="peq"><a href="${CLAVES[c.clave].donde}" target="_blank" rel="noopener">${esc(t("Conseguir la clave de {p}", { p: CLAVES[c.clave].nombre }))}</a></p>
+          <label class="campo"><span>${esc(t("Clave"))}</span><input value="${esc((cfg.terr_claves || {})[c.clave] || "")}" autocomplete="off"></label></div>`);
+    let si = false;
+    dialogo({ titulo: c.propio ? t("Mapa personalizado") : CLAVES[c.clave].nombre, cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", accion: (d) => {
+      const v = $("input", cuerpo).value.trim();
+      if (!v) { toast(c.propio ? t("Pega la dirección.") : t("Pega la clave.")); return; }
+      if (c.propio) { if (!/\{z\}/.test(v) || !/\{x\}/.test(v) || !/\{y\}/.test(v)) { toast(t("La dirección tiene que llevar {z}, {x} e {y}.")); return; } cfg.terr_mapa_url = v; }
+      else cfg.terr_claves = { ...(cfg.terr_claves || {}), [c.clave]: v };
+      S.guardar("cfg"); si = true; d.cerrar();
+    } }], alCerrar: () => ok(si) });
+  });
 }

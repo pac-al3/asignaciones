@@ -194,6 +194,13 @@ async def territorios(b):
     await pg.click(".opcion[data-v=ocultar]"); await pg.wait_for_timeout(500)
     await pg.fill(".terr-busca", ""); await pg.wait_for_timeout(200)
     comprobar(await pg.locator(".terr-fila").count() == 9, "un territorio oculto ya no sale en la lista")
+    # etiquetas: ponerla en la ficha y filtrar la lista
+    await pg.locator(".terr-fila").nth(2).click(); await pg.wait_for_timeout(500)
+    await pg.fill(".terr-etiq-nueva input", "Cerca de la prueba"); await pg.click(".terr-etiq-nueva button"); await pg.wait_for_timeout(300)
+    await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
+    await pg.click('.terr-etiq-filtro [data-e="Cerca de la prueba"]'); await pg.wait_for_timeout(300)
+    comprobar(await pg.locator(".terr-fila").count() == 1, "filtrar por etiqueta")
+    await pg.click('.terr-etiq-filtro [data-e="Cerca de la prueba"]'); await pg.wait_for_timeout(300)
     # quitar el 1 y correr los siguientes
     await pg.locator(".terr-fila").first.click(); await pg.wait_for_timeout(500)
     await pg.click(".velo .pie .btn >> nth=0"); await pg.wait_for_timeout(400)

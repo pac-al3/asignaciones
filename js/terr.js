@@ -8,7 +8,41 @@
 //   mapas:     { "28,29,30-1.png": [28, 29, 30] }   (las imágenes, en el dispositivo: js/mapas.js). La posición es el
 //              hueco de la imagen (1.º, 2.º, 3.º); un 0 es un hueco que ya no es de ningún territorio.
 
-export const vacio = () => ({ lista: [], registros: [], mapas: {} });
+export const vacio = () => ({ lista: [], registros: [], mapas: {}, etiquetas: [] });
+
+// ---------------------------------------------------------------- etiquetas («Cerca del centro», «Cerca del Salón del Reino»…)
+export const ETIQUETAS_EJEMPLO = ["Cerca de la Rambleta", "Cerca de Tráfico", "Cerca del centro", "Cerca del Salón del Reino", "Ciudad Bella"];
+/** Todas las etiquetas: las creadas y las que ya lleva algún territorio. */
+export function etiquetas(T) {
+  const l = [...(T.etiquetas || [])];
+  for (const x of T.lista) for (const e of x.etiquetas || []) if (!l.includes(e)) l.push(e);
+  return l;
+}
+export function crearEtiqueta(T, nombre) {
+  const n = String(nombre || "").trim().replace(/\s+/g, " ");
+  if (!n) return "";
+  const ya = etiquetas(T).find((e) => e.toLowerCase() === n.toLowerCase());
+  if (ya) return ya;
+  (T.etiquetas ||= []).push(n);
+  return n;
+}
+export function ponerEtiqueta(T, numero, nombre, si = true) {
+  const x = territorio(T, numero), n = crearEtiqueta(T, nombre);
+  const l = new Set(x.etiquetas || []);
+  if (si) l.add(n); else l.delete(n);
+  x.etiquetas = [...l];
+  if (!x.etiquetas.length) delete x.etiquetas;
+}
+export function renombrarEtiqueta(T, vieja, nueva) {
+  nueva = String(nueva || "").trim();
+  if (!nueva) return;
+  T.etiquetas = [...new Set((T.etiquetas || []).map((e) => (e === vieja ? nueva : e)))];
+  for (const x of T.lista) if (x.etiquetas) x.etiquetas = [...new Set(x.etiquetas.map((e) => (e === vieja ? nueva : e)))];
+}
+export function borrarEtiqueta(T, nombre) {
+  T.etiquetas = (T.etiquetas || []).filter((e) => e !== nombre);
+  for (const x of T.lista) if (x.etiquetas) { x.etiquetas = x.etiquetas.filter((e) => e !== nombre); if (!x.etiquetas.length) delete x.etiquetas; }
+}
 
 // ---------------------------------------------------------------- fechas
 const dos = (n) => String(n).padStart(2, "0");

@@ -395,7 +395,7 @@ export async function unirse({ codigo, yo, modo = "suyos" }) {
     try { localStorage.setItem("asig.antes_de_unirse", JSON.stringify(S.copia())); } catch {}
     // lo de este dispositivo se cambia por lo de la congregación
     S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
-    S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = []; S.datos.territorios = { lista: [], registros: [], mapas: {} };
+    S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = []; S.datos.territorios = { lista: [], registros: [], mapas: {}, etiquetas: [] };
   }
   conf = { cong, codigo: limpiarCodigo(codigo).match(/.{4}/g).join("-"), yo, nombre };
   guardarConf();
