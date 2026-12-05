@@ -23,7 +23,8 @@ const oyentes = new Set();
 
 // ---------------------------------------------------------------- estado (para la pantalla)
 export const activo = () => !!conf;
-export const info = () => ({ estado, ultimaVez, error, conf, miembros, yoId: sesionId });
+export const info = () => ({ estado, ultimaVez, error, conf, miembros, yoId: sesionId, mapas: progresoMapas });
+let progresoMapas = null;   // {hechos, total} mientras se suben o bajan los mapas
 // ---------------------------------------------------------------- permisos (los da solo el responsable)
 /** ¿Soy responsable? (true/false; undefined si aún no se sabe) */
 export const soyResponsable = () => (conf ? conf.admin : undefined);
@@ -528,8 +529,21 @@ async function descifrarBytes(txt, key = cifra) {
   const todo = deB64(txt.slice(3));
   return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: todo.subarray(0, 12) }, key, todo.subarray(12)));
 }
+/** Las imágenes muy grandes se mandan más ligeras (los demás no necesitan el original; el recorte no cambia). */
+async function aligerar(blob) {
+  if (!blob || blob.size < 1_500_000) return blob;
+  try {
+    const img = await Mapas.imagen(blob);
+    const k = Math.min(1, 2600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const b = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9));
+    return b && b.size < blob.size ? b : blob;
+  } catch { return blob; }
+}
 async function subirMapa(nombre) {
-  const blob = await Mapas.leer(nombre);
+  const blob = await aligerar(await Mapas.leer(nombre));
   if (!blob) return;
   const c = await sesion();
   const id = await idMapa(nombre);
@@ -556,26 +570,37 @@ export function sincronizarMapas() {
       const hechos = leerJ(K_MAPAS, {});
       const aqui = new Set(await Mapas.nombres().catch(() => []));
       const usados = Object.keys((S.datos.territorios || {}).mapas || {});
-      let bajados = 0;
+      const tareas = [];
       for (const nombre of new Set([...usados, ...aqui])) {
         const id = await idMapa(nombre), cu = remoto.get(id);
-        if (cu && (!aqui.has(nombre) || hechos[id] !== cu)) {
-          if (aqui.has(nombre) && !hechos[id]) { await subirMapa(nombre); continue; }   // lo tenía de antes: el de aquí cuenta
+        if (cu && aqui.has(nombre) && !hechos[id]) hechos[id] = cu;     // ya lo tenía de antes: no hace falta subirlo ni bajarlo
+        else if (cu && hechos[id] !== cu) tareas.push(["bajar", nombre, id]);
+        else if (!cu && aqui.has(nombre) && usados.includes(nombre)) tareas.push(["subir", nombre, id]);
+      }
+      localStorage.setItem(K_MAPAS, JSON.stringify(hechos));
+      let bajados = 0, hechas = 0;
+      if (tareas.length) { progresoMapas = { hechos: 0, total: tareas.length }; avisar(); }
+      const una = async ([que, nombre, id]) => {
+        if (que === "subir") await subirMapa(nombre);
+        else {
           const { data: f, error: e2 } = await c.from("mapas").select("meta,datos,actualizado").eq("cong", conf.cong).eq("id", id).single();
           if (e2) throw e2;
           const meta = await descifrar(f.meta);
           await Mapas.guardarLocal(nombre, new Blob([await descifrarBytes(f.datos)], { type: meta.t || "image/png" }));
-          hechos[id] = f.actualizado; localStorage.setItem(K_MAPAS, JSON.stringify(hechos));
+          const h = leerJ(K_MAPAS, {}); h[id] = f.actualizado; localStorage.setItem(K_MAPAS, JSON.stringify(h));
           bajados++;
-        } else if (!cu && aqui.has(nombre) && usados.includes(nombre)) {
-          await subirMapa(nombre);
         }
-      }
+        progresoMapas = { hechos: ++hechas, total: tareas.length }; avisar();
+      };
+      // de 3 en 3
+      const cola = [...tareas];
+      await Promise.all([0, 1, 2].map(async () => { while (cola.length) await una(cola.shift()); }));
       if (bajados) {
         avisar({ mapas: bajados });
         window.dispatchEvent(new CustomEvent("nube-cambio", { detail: { cambios: [{ clave: "mapas" }], deOtros: [] } }));
       }
     } catch (e) { S.registrarError(e, "nube mapas"); }
+    finally { if (progresoMapas) { progresoMapas = null; avisar(); } }
   })();
   return mapasEnMarcha.finally(() => { mapasEnMarcha = null; });
 }

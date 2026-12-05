@@ -8,6 +8,8 @@ import { ir, refrescar, textoTareas, misTareas, PERFILES } from "./app.js";
 const ENLACE = "https://pac-al3.github.io/asignaciones/";
 
 export function textoEstado(e = N.info().estado) {
+  const m = N.info().mapas;
+  if (m && e === "al-dia") return t("Pasando los mapas ({a} de {b})…", { a: m.hechos, b: m.total });
   return { apagado: t("Solo en este dispositivo"), conectando: t("Conectando…"), sincronizando: t("Sincronizando…"), subiendo: t("Guardando en línea…"),
     "al-dia": t("En línea · al día"), "sin-conexion": t("Sin conexión: se guardará al volver") }[e] || e;
 }

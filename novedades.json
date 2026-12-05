@@ -555,6 +555,16 @@
     "«Llevar» trau de veritat algú de l'espai: si torna a entrar amb el codi, haurà d'esperar que li dones permís una altra vegada.",
     "Territoris: amb En línia, les imatges dels mapes ja no es queden només en un mòbil. Es pugen xifrades i els arriben soles al responsable i a qui porta els territoris."
    ]
+  },
+  "1.0.59": {
+   "es": [
+    "Los mapas de los territorios se pasan más rápido (de tres en tres y más ligeros) y arriba se ve cuántos faltan.",
+    "Si un móvil u ordenador ya tenía los mapas, no los vuelve a subir."
+   ],
+   "va": [
+    "Els mapes dels territoris es passen més ràpid (de tres en tres i més lleugers) i dalt es veu quants en falten.",
+    "Si un mòbil o ordinador ja tenia els mapes, no els torna a pujar."
+   ]
   }
  }
 }

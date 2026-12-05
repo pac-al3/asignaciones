@@ -479,7 +479,8 @@ function montarChipNube() {
     const x = N.info();
     b.classList.toggle("oculto", !N.activo());
     $(".punto", b).className = "punto " + x.estado;
-    $(".txt", b).textContent = x.estado === "al-dia" ? t("En línea") : x.estado === "sin-conexion" ? t("Sin conexión") : t("Sincronizando…");
+    $(".txt", b).textContent = x.mapas && x.estado === "al-dia" ? t("Mapas {a}/{b}", { a: x.mapas.hechos, b: x.mapas.total })
+      : x.estado === "al-dia" ? t("En línea") : x.estado === "sin-conexion" ? t("Sin conexión") : t("Sincronizando…");
     b.title = textoEstado(x.estado);
   };
   pinta();

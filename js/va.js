@@ -1551,4 +1551,6 @@ export const VA = {
   "Con En línea, las imágenes se comparten (cifradas) con el responsable y con quien lleva los territorios: basta con que uno las añada.": "Amb En línia, les imatges es compartixen (xifrades) amb el responsable i amb qui porta els territoris: n'hi ha prou que un les afija.",
   "Mapas compartidos": "Mapes compartits",
   "Con En línea, las imágenes de los mapas que añade uno les llegan solas al responsable y a quien lleva los territorios. Los demás no las ven.": "Amb En línia, les imatges dels mapes que afig un els arriben soles al responsable i a qui porta els territoris. Els altres no les veuen.",
+  "Pasando los mapas ({a} de {b})…": "Passant els mapes ({a} de {b})…",
+  "Mapas {a}/{b}": "Mapes {a}/{b}",
 };
