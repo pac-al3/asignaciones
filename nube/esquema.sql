@@ -15,7 +15,7 @@ create table if not exists public.miembros (
   cong    uuid not null references public.congregaciones(id) on delete cascade,
   usuario uuid not null default auth.uid(),
   nombre  text not null default '',          -- cifrado
-  perfil  text not null default 'todo',
+  perfil  text not null default 'pendiente',   -- lo que puede hacer (lo decide el responsable): «pendiente», «todo» o «reunion+hojitas»…
   admin   boolean not null default false,
   desde   timestamptz not null default now(),
   visto   timestamptz not null default now(),
@@ -34,9 +34,26 @@ create table if not exists public.docs (
   constraint docs_clave check (clave ~ '^[a-z0-9:_-]{1,40}$')
 );
 
+-- Las imágenes de los mapas de los territorios (cifradas). Solo las ve el responsable y quien lleva los territorios.
+create table if not exists public.mapas (
+  cong        uuid not null references public.congregaciones(id) on delete cascade,
+  id          text not null,                 -- huella del nombre de la imagen (no el nombre)
+  meta        text not null default '',      -- cifrado: nombre y tipo
+  datos       text not null,                 -- cifrado: la imagen
+  por         uuid not null default auth.uid(),
+  actualizado timestamptz not null default now(),
+  primary key (cong, id),
+  constraint mapas_tamano check (length(datos) < 16000000),
+  constraint mapas_id check (id ~ '^[a-f0-9]{64}$')
+);
+
+-- (si las tablas ya existían: quien entre a partir de ahora, esperando permiso)
+alter table public.miembros alter column perfil set default 'pendiente';
+
 alter table public.congregaciones enable row level security;
 alter table public.miembros       enable row level security;
 alter table public.docs           enable row level security;
+alter table public.mapas          enable row level security;
 
 -- ¿Soy de esa congregación? (security definer para que la regla no se llame a sí misma)
 create or replace function public.soy_miembro(c uuid) returns boolean
@@ -46,6 +63,27 @@ $$;
 create or replace function public.soy_admin(c uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.miembros m where m.cong = c and m.usuario = auth.uid() and m.admin);
+$$;
+-- ¿Ya me han dado permiso? (quien entra con el código espera a que el responsable le acepte)
+create or replace function public.soy_activo(c uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.miembros m where m.cong = c and m.usuario = auth.uid() and (m.admin or m.perfil <> 'pendiente'));
+$$;
+-- ¿Puedo guardar este documento? Según lo que el responsable me ha dejado hacer.
+create or replace function public.puedo_guardar(c uuid, p_clave text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.miembros m where m.cong = c and m.usuario = auth.uid() and (
+    m.admin or m.perfil = 'todo' or (m.perfil <> 'pendiente' and (
+      p_clave in ('hermanos', 'cfg')
+      or ((p_clave = 'historial' or p_clave like 'prog:%') and m.perfil ~ '(reunion|hojitas)')
+      or (p_clave like 'serv:%' and m.perfil ~ 'servicios')
+      or (p_clave = 'terr' and m.perfil ~ 'territorios')))));
+$$;
+-- ¿Llevo los territorios? (responsable, «todo» o con permiso de territorios)
+create or replace function public.puedo_territorios(c uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.miembros m where m.cong = c and m.usuario = auth.uid()
+    and (m.admin or m.perfil = 'todo' or m.perfil ~ 'territorios'));
 $$;
 
 drop policy if exists cong_ver on public.congregaciones;
@@ -57,23 +95,28 @@ drop policy if exists cong_borrar on public.congregaciones;
 create policy cong_borrar on public.congregaciones for delete to authenticated using (public.soy_admin(id));
 
 drop policy if exists mi_ver on public.miembros;
-create policy mi_ver on public.miembros for select to authenticated using (public.soy_miembro(cong));
+create policy mi_ver on public.miembros for select to authenticated using (public.soy_activo(cong) or usuario = auth.uid());
 drop policy if exists mi_cambiar on public.miembros;
 create policy mi_cambiar on public.miembros for update to authenticated using (usuario = auth.uid());
 drop policy if exists mi_quitar on public.miembros;
 create policy mi_quitar on public.miembros for delete to authenticated using (usuario = auth.uid() or public.soy_admin(cong));
 
 drop policy if exists docs_ver on public.docs;
-create policy docs_ver on public.docs for select to authenticated using (public.soy_miembro(cong));
+create policy docs_ver on public.docs for select to authenticated using (public.soy_activo(cong));
 drop policy if exists docs_borrar on public.docs;
 create policy docs_borrar on public.docs for delete to authenticated using (public.soy_admin(cong));
+drop policy if exists mapas_ver on public.mapas;
+create policy mapas_ver on public.mapas for select to authenticated using (public.puedo_territorios(cong));
+drop policy if exists mapas_borrar on public.mapas;
+create policy mapas_borrar on public.mapas for delete to authenticated using (public.puedo_territorios(cong));
 
 -- Permisos: nadie sin sesión; con sesión, solo lo justo. Escribir documentos, solo con guardar_doc.
-revoke all on public.congregaciones, public.miembros, public.docs from anon, authenticated;
-grant select on public.congregaciones, public.miembros, public.docs to authenticated;
+revoke all on public.congregaciones, public.miembros, public.docs, public.mapas from anon, authenticated;
+grant select on public.congregaciones, public.miembros, public.docs, public.mapas to authenticated;
+grant delete on public.mapas to authenticated;
 grant update (nombre) on public.congregaciones to authenticated;
 grant delete on public.congregaciones to authenticated;
-grant update (nombre, perfil, visto) on public.miembros to authenticated;
+grant update (nombre, visto) on public.miembros to authenticated;   -- lo que puede hacer cada uno, solo con poner_permisos
 grant delete on public.miembros, public.docs to authenticated;
 
 -- Crear el espacio de una congregación (quien lo crea queda como responsable)
@@ -99,8 +142,9 @@ begin
   if auth.uid() is null then raise exception 'sin sesión'; end if;
   select id into c from public.congregaciones where codigo_hash = p_hash;
   if c is null then raise exception 'código no encontrado'; end if;
-  insert into public.miembros (cong, usuario, nombre, perfil) values (c, auth.uid(), coalesce(p_yo, ''), coalesce(p_perfil, 'todo'))
-    on conflict (cong, usuario) do update set nombre = excluded.nombre, perfil = excluded.perfil, visto = now();
+  -- entra esperando permiso: el responsable decide qué puede hacer (p_perfil ya no se usa)
+  insert into public.miembros (cong, usuario, nombre, perfil) values (c, auth.uid(), coalesce(p_yo, ''), 'pendiente')
+    on conflict (cong, usuario) do update set nombre = excluded.nombre, visto = now();
   return c;
 end $$;
 
@@ -111,6 +155,7 @@ returns bigint language plpgsql security definer set search_path = '' as $$
 declare v bigint;
 begin
   if not public.soy_miembro(p_cong) then raise exception 'no eres de esta congregación'; end if;
+  if not public.puedo_guardar(p_cong, p_clave) then raise exception 'sin permiso'; end if;
   update public.docs set datos = p_datos, version = version + 1, por = auth.uid(), actualizado = now()
     where cong = p_cong and clave = p_clave and version = p_version
     returning version into v;
@@ -128,14 +173,47 @@ create or replace function public.hacer_admin(p_cong uuid, p_usuario uuid, p_si 
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
+  if not p_si and not exists (select 1 from public.miembros where cong = p_cong and admin and usuario <> p_usuario) then
+    raise exception 'tiene que quedar un responsable';
+  end if;
   update public.miembros set admin = p_si where cong = p_cong and usuario = p_usuario;
+end $$;
+
+-- Subir (o cambiar) la imagen de un mapa. Devuelve cuándo quedó guardada.
+create or replace function public.guardar_mapa(p_cong uuid, p_id text, p_meta text, p_datos text)
+returns timestamptz language plpgsql security definer set search_path = '' as $$
+declare cu timestamptz;
+begin
+  if not public.puedo_territorios(p_cong) then raise exception 'sin permiso'; end if;
+  insert into public.mapas (cong, id, meta, datos) values (p_cong, p_id, p_meta, p_datos)
+    on conflict (cong, id) do update set meta = excluded.meta, datos = excluded.datos, por = auth.uid(), actualizado = now()
+    returning actualizado into cu;
+  return cu;
+end $$;
+
+-- Solo el responsable: qué puede hacer cada uno (y si también es responsable)
+create or replace function public.poner_permisos(p_cong uuid, p_usuario uuid, p_perfil text, p_admin boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
+  if p_perfil !~ '^(todo|pendiente|(reunion|hojitas|servicios|territorios)(\+(reunion|hojitas|servicios|territorios))*)$' then
+    raise exception 'permisos no válidos';
+  end if;
+  if not p_admin and not exists (select 1 from public.miembros where cong = p_cong and admin and usuario <> p_usuario) then
+    raise exception 'tiene que quedar un responsable';
+  end if;
+  update public.miembros set perfil = p_perfil, admin = p_admin where cong = p_cong and usuario = p_usuario;
 end $$;
 
 revoke all on function public.crear_congregacion(text, text, text, text), public.unirse(text, text, text),
   public.guardar_doc(uuid, text, text, bigint), public.hacer_admin(uuid, uuid, boolean),
+  public.poner_permisos(uuid, uuid, text, boolean), public.soy_activo(uuid), public.puedo_guardar(uuid, text),
+  public.puedo_territorios(uuid), public.guardar_mapa(uuid, text, text, text),
   public.soy_miembro(uuid), public.soy_admin(uuid) from public, anon;
 grant execute on function public.crear_congregacion(text, text, text, text), public.unirse(text, text, text),
   public.guardar_doc(uuid, text, text, bigint), public.hacer_admin(uuid, uuid, boolean),
+  public.poner_permisos(uuid, uuid, text, boolean), public.soy_activo(uuid), public.puedo_guardar(uuid, text),
+  public.puedo_territorios(uuid), public.guardar_mapa(uuid, text, text, text),
   public.soy_miembro(uuid), public.soy_admin(uuid) to authenticated;
 
 -- Avisos en directo cuando otro guarda algo

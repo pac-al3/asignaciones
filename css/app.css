@@ -987,6 +987,12 @@ select.nivel.cambiado { border-color: var(--acento); color: var(--acento); font-
 .miembro { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linea, #e6e2da); flex-wrap: wrap; }
 .miembro:last-child { border-bottom: 0; }
 .chip-resp { margin-left: 6px; font-size: .72rem; padding: 1px 7px; border-radius: 99px; background: #e8eefb; color: #2b4f9e; font-weight: 600; }
+.miembros-espera { background: #fbf6e9; border: 1px solid #ecdfb8; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.miembros-espera h3 { margin: 0 0 4px; font-size: .95rem; }
+.esperando { max-width: 460px; margin: 8vh auto 0; text-align: center; }
+.esperando > svg { width: 40px; height: 40px; color: var(--acento); }
+.esperando .botones { justify-content: center; }
+.permisos .check { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; }
 @media (max-width: 600px) { .chip-nube .txt { display: none; } .chip-nube { padding: 5px; margin-left: 6px; } }
 .acceso-form { display: grid !important; gap: 10px; }
 .acceso-form input.normal { text-transform: none; letter-spacing: normal; }

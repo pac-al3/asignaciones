@@ -541,6 +541,20 @@
     "Territoris: ara pots importar la llista de territoris des d'un fitxer CSV (d'Excel, Google Sheets, Hourglass…). Ixen tots de colp amb el seu número, nom, notes, etiquetes i, si els porta, qui el té i les dates.",
     "Si importes el mateix fitxer una altra vegada, no es repetix res: només s'afig o es corregix el que haja canviat. I es pot desfer."
    ]
+  },
+  "1.0.58": {
+   "es": [
+    "En línea: quien entra con el código se queda esperando hasta que el responsable le da permiso. Mientras, no ve ni cambia nada.",
+    "Solo el responsable decide qué puede hacer cada uno (reunión, hojitas, servicios, territorios) con el botón «Permisos». Cada uno solo puede cambiar lo suyo.",
+    "«Quitar» saca de verdad a alguien del espacio: si vuelve a entrar con el código, tendrá que esperar a que le des permiso otra vez.",
+    "Territorios: con En línea, las imágenes de los mapas ya no se quedan solo en un móvil. Se suben cifradas y les llegan solas al responsable y a quien lleva los territorios."
+   ],
+   "va": [
+    "En línia: qui entra amb el codi es queda esperant fins que el responsable li dona permís. Mentrestant, no veu ni canvia res.",
+    "Només el responsable decidix què pot fer cadascú (reunió, fulletes, serveis, territoris) amb el botó «Permisos». Cadascú només pot canviar el que és seu.",
+    "«Llevar» trau de veritat algú de l'espai: si torna a entrar amb el codi, haurà d'esperar que li dones permís una altra vegada.",
+    "Territoris: amb En línia, les imatges dels mapes ja no es queden només en un mòbil. Es pugen xifrades i els arriben soles al responsable i a qui porta els territoris."
+   ]
   }
  }
 }

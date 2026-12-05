@@ -1,6 +1,6 @@
 """Pruebas en el navegador (Playwright). Usa SOLO datos inventados (pruebas/datos.mjs).
 Uso:  python3 pruebas/web_test.py            (todo)
-      python3 pruebas/web_test.py tutorial   (una parte: tutorial, equilibrio, tareas, entrada, enlinea)
+      python3 pruebas/web_test.py tutorial   (una parte: tutorial, equilibrio, tareas, entrada, enlinea, permisos)
 Para «entrada» y «enlinea» hace falta la imitación de Supabase: bash pruebas/nube/preparar.sh
 Necesita: pip install playwright && playwright install chromium"""
 import asyncio, json, os, socket, subprocess, sys, time
@@ -124,6 +124,9 @@ async def entrada_y_enlinea(b):
     await B.fill("[data-c=codigo]", "AAAA-BBBB-CCCC-DDDD-EEEE"); await B.fill("[data-c=yo]", "Persona B"); await B.click("button[type=submit]"); await B.wait_for_timeout(1500)
     comprobar("no existe" in await B.inner_text(".error-acceso"), "código inventado: avisa")
     await B.fill("[data-c=codigo]", codigo.lower()); await B.click("button[type=submit]"); await B.wait_for_timeout(4000)
+    # desde 1.0.58 entra esperando: el responsable le da permiso
+    await A.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora();const m=N.info().miembros.find(x=>!x.admin);await N.ponerPermisos(m.usuario,'todo',false)})()")
+    await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await B.wait_for_timeout(3000)
     n = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.length})()")
     comprobar(n == 50, f"la otra persona recibe los hermanos ({n})")
     k = await B.evaluate("(async()=>{const S=await import('./js/store.js');const k=Object.keys(S.datos.programas).sort()[0];S.datos.programas[k].semanas[0].presidente='Presidente Nuevo';S.guardar('programas');return k})()")
@@ -131,6 +134,58 @@ async def entrada_y_enlinea(b):
     await A.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await A.wait_for_timeout(800)
     p = await A.evaluate(f"(async()=>{{const S=await import('./js/store.js');return S.datos.programas['{k}'].semanas[0].presidente}})()")
     comprobar(p == "Presidente Nuevo", "el cambio de una le llega a la otra")
+    comprobar(not (ea + eb), "sin errores" + (f": {(ea + eb)[:2]}" if ea + eb else ""))
+    await ctxa.close(); await ctxb.close()
+
+
+async def permisos(b):
+    if not mock_listo():
+        print("Permisos en línea: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
+        return
+    print("Permisos en línea (responsable + quien pide entrar)")
+    ctxa, A, ea = await pagina(b, datos=True, espacio=False, perfil="todo", mock=True)
+    codigo = await A.evaluate("(async()=>{const N=await import('./js/nube.js');return await N.crear({congregacion:'Ejemplo',yo:'Persona A'})})()")
+    await A.reload(); await A.wait_for_timeout(2500)
+    ctxb, B, eb = await pagina(b, datos=False, espacio=False, mock=True)
+    await B.fill("[data-c=codigo]", codigo); await B.fill("[data-c=yo]", "Persona B"); await B.click("button[type=submit]"); await B.wait_for_timeout(3000)
+    comprobar(await B.is_visible(".esperando"), "quien entra con el código se queda esperando")
+    n = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.length})()")
+    comprobar(n == 0, f"esperando no recibe nada ({n})")
+    nav = await B.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
+    comprobar(nav == ["mas"], f"esperando solo ve «Más» ({nav})")
+    await A.goto(A.url.split("#")[0] + "#enlinea"); await A.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await A.wait_for_timeout(800)
+    comprobar(await A.is_visible(".miembros-espera [data-a=dar]"), "el responsable ve a quien espera")
+    await A.click(".miembros-espera [data-a=dar]"); await A.wait_for_timeout(300)
+    await A.check(".permisos [data-t=servicios]"); await A.click(".velo .pie .acento"); await A.wait_for_timeout(1200)
+    await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await B.wait_for_timeout(3000)
+    n = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.length})()")
+    comprobar(n == 50, f"al darle permiso recibe los datos ({n})")
+    nav = await B.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
+    comprobar("servicios" in nav and "reunion" not in nav, f"solo ve lo que le dejan ({nav})")
+    k = await B.evaluate("(async()=>{const S=await import('./js/store.js');const k=Object.keys(S.datos.programas).sort()[0];S.datos.programas[k].semanas[0].presidente='Cambio Prohibido';S.guardar('programas');return k})()")
+    await B.wait_for_timeout(2500)
+    await A.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await A.wait_for_timeout(800)
+    p = await A.evaluate(f"(async()=>{{const S=await import('./js/store.js');return S.datos.programas['{k}'].semanas[0].presidente}})()")
+    comprobar(p != "Cambio Prohibido", "lo que no le dejan cambiar no llega a los demás")
+    est = await B.evaluate("(async()=>{const N=await import('./js/nube.js');return N.info().estado})()")
+    comprobar(est == "al-dia", f"y no se queda con error ({est})")
+    pb = await B.evaluate(f"(async()=>{{const S=await import('./js/store.js');return S.datos.programas['{k}'].semanas[0].presidente}})()")
+    comprobar(pb == p, "y en su dispositivo vuelve a lo de la congregación")
+    # mapas de territorios: A añade uno; B (solo servicios) no lo recibe; con territorios, sí
+    await A.evaluate("""(async()=>{const S=await import('./js/store.js');const M=await import('./js/mapas.js');
+      const c=document.createElement('canvas');c.width=40;c.height=30;const b=await new Promise(o=>c.toBlob(o,'image/png'));
+      S.datos.territorios.mapas['7,8-1.png']=[7,8];S.guardar('territorios');await M.guardar('7,8-1.png',b)})()""")
+    await A.wait_for_timeout(2500)
+    await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora();await N.sincronizarMapas()})()"); await B.wait_for_timeout(1500)
+    tiene = "(async()=>{const M=await import('./js/mapas.js');return (await M.nombres()).includes('7,8-1.png')})()"
+    comprobar(not await B.evaluate(tiene), "sin permiso de territorios no recibe los mapas")
+    await A.evaluate("(async()=>{const N=await import('./js/nube.js');const m=N.info().miembros.find(x=>!x.admin);await N.ponerPermisos(m.usuario,'servicios+territorios',false)})()")
+    await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora();await N.sincronizarMapas()})()"); await B.wait_for_timeout(2500)
+    await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.sincronizarMapas()})()"); await B.wait_for_timeout(1000)
+    comprobar(await B.evaluate(tiene), "con permiso de territorios le llegan los mapas")
+    await A.evaluate("(async()=>{const N=await import('./js/nube.js');const m=N.info().miembros.find(x=>!x.admin);await N.quitarMiembro(m.usuario)})()")
+    await A.wait_for_timeout(500)
+    comprobar(len(await A.evaluate("(async()=>{const N=await import('./js/nube.js');return N.info().miembros})()")) == 1, "el responsable puede quitar a alguien")
     comprobar(not (ea + eb), "sin errores" + (f": {(ea + eb)[:2]}" if ea + eb else ""))
     await ctxa.close(); await ctxb.close()
 
@@ -282,7 +337,7 @@ async def main(que):
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("enlinea", entrada_y_enlinea)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("enlinea", entrada_y_enlinea), ("permisos", permisos)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

@@ -3,7 +3,7 @@ import * as S from "./store.js";
 import * as N from "./nube.js";
 import { t } from "./i18n.js";
 import { el, esc, ico, $, dialogo, confirmar, toast } from "./ui.js";
-import { ir, refrescar, textoTareas, misTareas } from "./app.js";
+import { ir, refrescar, textoTareas, misTareas, PERFILES } from "./app.js";
 
 const ENLACE = "https://pac-al3.github.io/asignaciones/";
 
@@ -88,7 +88,7 @@ function conEspacio(cont) {
   cont.appendChild(est);
 
   const inv = el(`<div class="carta pad"><h2>${esc(t("Invitar"))}</h2>
-    <p class="suave peq">${esc(t("Pasa este código a quien vaya a preparar la reunión, las hojitas o los servicios. Con él puede ver y cambiar los datos de la congregación: dáselo solo a ellos."))}</p>
+    <p class="suave peq">${esc(t("Pasa este código a quien vaya a preparar la reunión, las hojitas o los servicios. Al entrar, quedará esperando hasta que el responsable le dé permiso y elija qué puede hacer."))}</p>
     <div class="codigo-caja"><code class="cod">••••-••••-••••-••••-••••</code></div>
     <div class="botones"><button class="btn" data-a="ver">${esc(t("Mostrar"))}</button>
     <button class="btn" data-a="copiar">${ico("copia")}<span>${esc(t("Copiar"))}</span></button>
@@ -103,24 +103,43 @@ function conEspacio(cont) {
     const x = N.info(), caja = $(".miembros", mie);
     const soyAdmin = x.miembros.some((m) => m.usuario === x.yoId && m.admin);
     caja.innerHTML = "";
+    if (N.esperando()) {
+      caja.appendChild(el(`<p class="suave">${esc(t("Estás esperando a que el responsable te dé permiso. Cuando te lo dé, te aparecerá lo que te toca hacer."))}</p>`));
+      return;
+    }
     if (!x.miembros.length) { caja.appendChild(el(`<p class="suave peq">${esc(t("Cargando…"))}</p>`)); return; }
+    const espera = x.miembros.filter((m) => !m.admin && m.perfil === "pendiente");
+    if (espera.length && soyAdmin) {
+      const bloque = el(`<div class="miembros-espera"><h3>${esc(t("Esperando permiso"))}</h3>
+        <p class="suave peq" style="margin:0 0 6px">${esc(t("Han entrado con el código. Hasta que les des permiso no ven ni cambian nada."))}</p></div>`);
+      for (const m of espera) {
+        const f = el(`<div class="miembro"><div style="flex:1;min-width:0"><b>${esc(m.nombre || "?")}</b>
+          <div class="suave peq">${esc(t("pidió entrar"))} ${esc(hace(new Date(m.visto).getTime()))}</div></div>
+          <div class="botones"><button class="btn peq acento" data-a="dar">${esc(t("Dar permiso"))}</button>
+          <button class="btn peq peligro" data-a="quitar">${esc(t("Rechazar"))}</button></div></div>`);
+        $("[data-a=dar]", f).onclick = () => editarPermisos(m);
+        $("[data-a=quitar]", f).onclick = () => quitar(m, true);
+        bloque.appendChild(f);
+      }
+      caja.appendChild(bloque);
+    }
     for (const m of x.miembros) {
+      if (!m.admin && m.perfil === "pendiente" && soyAdmin) continue;
       const yo = m.usuario === x.yoId;
+      const que = !m.admin && m.perfil === "pendiente" ? t("esperando permiso") : textoTareas(m.perfil);
       const f = el(`<div class="miembro"><div style="flex:1;min-width:0"><b>${esc(m.nombre || "?")}</b>${yo ? ` <span class="suave peq">(${esc(t("tú"))})</span>` : ""}
         ${m.admin ? `<span class="chip-resp">${esc(t("Responsable"))}</span>` : ""}
-        <div class="suave peq">${esc(textoTareas(m.perfil))} · ${esc(t("entró"))} ${esc(hace(new Date(m.visto).getTime()))}</div></div></div>`);
+        <div class="suave peq">${esc(que)} · ${esc(t("entró"))} ${esc(hace(new Date(m.visto).getTime()))}</div></div></div>`);
       if (soyAdmin && !yo) {
-        const op = el(`<div class="botones"><button class="btn peq" data-a="resp">${esc(m.admin ? t("Quitar responsable") : t("Hacer responsable"))}</button>
+        const op = el(`<div class="botones"><button class="btn peq" data-a="perm">${esc(t("Permisos"))}</button>
           <button class="btn peq peligro" data-a="quitar">${esc(t("Quitar"))}</button></div>`);
-        $("[data-a=resp]", op).onclick = () => N.hacerResponsable(m.usuario, !m.admin).catch((e) => toast(t(e.message), { error: true }));
-        $("[data-a=quitar]", op).onclick = async () => {
-          if (!(await confirmar(t("¿Quitar a {n}?", { n: m.nombre }), t("Dejará de ver los datos. Si tiene el código, podría volver a entrar."), { si: t("Quitar"), peligro: true }))) return;
-          N.quitarMiembro(m.usuario).catch((e) => toast(t(e.message), { error: true }));
-        };
+        $("[data-a=perm]", op).onclick = () => editarPermisos(m);
+        $("[data-a=quitar]", op).onclick = () => quitar(m, false);
         f.appendChild(op);
       }
       caja.appendChild(f);
     }
+    if (!soyAdmin) caja.appendChild(el(`<p class="suave peq" style="margin:10px 0 0">${esc(t("Lo que puede hacer cada uno lo decide el responsable."))}</p>`));
   };
   pintaMie();
   cont.appendChild(mie);
@@ -152,6 +171,36 @@ function conEspacio(cont) {
     if (!document.body.contains(est)) { quitar(); return; }
     pintaEst(); pintaMie();
   });
+}
+
+async function quitar(m, rechazar) {
+  const titulo = rechazar ? t("¿Rechazar a {n}?", { n: m.nombre }) : t("¿Quitar a {n}?", { n: m.nombre });
+  const txt = t("Deja de ver y de cambiar los datos de la congregación. Si vuelve a entrar con el código, se quedará esperando hasta que tú le des permiso.");
+  if (!(await confirmar(titulo, txt, { si: rechazar ? t("Rechazar") : t("Quitar"), peligro: true }))) return;
+  try { await N.quitarMiembro(m.usuario); toast(rechazar ? t("Rechazado.") : t("{n} ya no está en el espacio.", { n: m.nombre })); }
+  catch (e) { toast(t(e.message), { error: true }); }
+}
+/** Solo el responsable: qué puede hacer alguien en la app. */
+function editarPermisos(m) {
+  const TAREAS = ["reunion", "hojitas", "servicios", "territorios"];
+  const actuales = new Set(m.perfil === "todo" ? TAREAS : String(m.perfil || "").split("+").filter((k) => TAREAS.includes(k)));
+  const cuerpo = el(`<div class="permisos"><p class="suave" style="margin-top:0">${esc(t("Marca lo que puede hacer {n}. Solo verá y podrá cambiar eso (los hermanos los ven todos).", { n: m.nombre || "?" }))}</p></div>`);
+  for (const k of TAREAS) {
+    const p = PERFILES[k];
+    cuerpo.appendChild(el(`<label class="check"><input type="checkbox" data-t="${k}" ${actuales.has(k) ? "checked" : ""}> <span><b>${esc(t(p.titulo))}</b><br><span class="suave peq">${esc(t(p.texto))}</span></span></label>`));
+  }
+  cuerpo.appendChild(el(`<label class="check" style="margin-top:8px"><input type="checkbox" data-t="admin" ${m.admin ? "checked" : ""}> <span><b>${esc(t("Responsable"))}</b><br><span class="suave peq">${esc(t("Puede hacerlo todo, dar permisos y quitar a otros."))}</span></span></label>`));
+  dialogo({ titulo: t("Permisos de {n}", { n: m.nombre || "?" }), cuerpo, pie: [
+    { texto: t("Cancelar"), valor: null }, { texto: t("Guardar"), clase: "acento", valor: "ok" }],
+    alCerrar: async (v) => {
+      if (v !== "ok") return;
+      const l = TAREAS.filter((k) => $(`[data-t=${k}]`, cuerpo).checked);
+      const admin = $("[data-t=admin]", cuerpo).checked;
+      if (!l.length && !admin) { toast(t("Marca al menos una cosa (o quítale del espacio).")); return; }
+      const perfil = admin || l.length === TAREAS.length ? "todo" : l.join("+");
+      try { await N.ponerPermisos(m.usuario, perfil, admin); toast(t("Permisos guardados.")); }
+      catch (e) { toast(t(e.message), { error: true }); }
+    } });
 }
 
 async function ocupado(boton, fn) {

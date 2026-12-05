@@ -4,6 +4,7 @@ import * as L from "./logica.js";
 import * as S from "./store.js";
 import * as T from "./terr.js";
 import * as Mapas from "./mapas.js";
+import * as N from "./nube.js";
 import * as Atras from "./terr-deshacer.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, toast, elegirArchivo, leerBytes, compartir, descargar, cargando, pantallaInicio, esMovil, menuOpciones } from "./ui.js";
@@ -476,7 +477,8 @@ async function abrirMapas() {
   const cuerpo = el(`<div class="terr-mapas"><p class="suave" style="margin-top:0">${esc(t("Añade las imágenes de los mapas (PNG o JPG) o la carpeta entera descargada del Drive en .zip. Por el nombre de cada imagen sé qué territorios trae: «28,29,30-1.png» es del 28, 29 y 30."))}</p>
     <div class="fila-botones" style="justify-content:flex-start"><button class="btn acento" data-a="anadir">${ico("subir")}<span>${esc(t("Añadir imágenes o .zip"))}</span></button>
       <button class="btn" data-a="recortar">${ico("recortar")}<span>${esc(t("Recortar todos otra vez"))}</span></button></div>
-    <p class="suave peq">${esc(t("Las imágenes se guardan solo en este dispositivo (en cada móvil u ordenador hay que añadirlas una vez). Qué territorios hay en cada una sí se comparte con En línea."))}</p>
+    <p class="suave peq">${esc(N.activo() ? t("Con En línea, las imágenes se comparten (cifradas) con el responsable y con quien lleva los territorios: basta con que uno las añada.")
+      : t("Las imágenes se guardan solo en este dispositivo (en cada móvil u ordenador hay que añadirlas una vez). Qué territorios hay en cada una sí se comparte con En línea."))}</p>
     <div class="terr-mapas-lista"></div></div>`);
   const lista = $(".terr-mapas-lista", cuerpo);
   async function pintar() {

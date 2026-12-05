@@ -1,5 +1,5 @@
 // Las imágenes de los mapas de los territorios: se guardan en este dispositivo (IndexedDB), no en el navegador
-// normal (no caben) ni en En línea. Qué territorios hay en cada imagen sí se comparte (S.datos.territorios.mapas).
+// normal (no caben). Con En línea se suben cifradas aparte (nube.js), solo para quien lleva los territorios.
 const BD = "atril-mapas", ALMACEN = "mapas";
 let abierta = null;
 function bd() {
@@ -21,7 +21,13 @@ async function hacer(modo, fn) {
     tx.onerror = () => mal(tx.error);
   });
 }
-export const guardar = (nombre, blob) => hacer("readwrite", (s) => s.put(blob, nombre));
+/** Guarda solo aquí (lo usa En línea al bajar un mapa de los demás). */
+export const guardarLocal = (nombre, blob) => hacer("readwrite", (s) => s.put(blob, nombre));
+/** Guarda aquí y, si está En línea, lo sube para los demás que llevan los territorios. */
+export async function guardar(nombre, blob) {
+  await guardarLocal(nombre, blob);
+  window.dispatchEvent(new CustomEvent("mapa-guardado", { detail: { nombre } }));
+}
 export const leer = (nombre) => hacer("readonly", (s) => s.get(nombre)).then((b) => b || null);
 export const nombres = () => hacer("readonly", (s) => s.getAllKeys()).then((l) => l || []);
 export const borrar = (nombre) => hacer("readwrite", (s) => s.delete(nombre));

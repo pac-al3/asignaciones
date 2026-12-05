@@ -75,6 +75,8 @@ function migrarTerritorios() {
 }
 /** Las tareas elegidas (se pueden elegir varias). */
 export function misTareas() {
+  const perm = N.misPermisos();                 // en línea, lo que me deja hacer el responsable
+  if (perm) return perm.filter((k) => TAREAS.includes(k));
   const c = S.datos.cfg;
   const l = Array.isArray(c.perfiles) ? c.perfiles.filter((k) => TAREAS.includes(k)) : [];
   if (l.length) return l;
@@ -89,6 +91,10 @@ export const textoTareas = (v = perfil()) => {
   return (l.length ? l : ["todo"]).map((k) => t(PERFILES[k].titulo)).join(" · ");
 };
 export function elegirPerfil({ primeraVez = false } = {}) {
+  if (N.mandaOtro()) {
+    if (!primeraVez) toast(t("Lo que haces en la app lo decide el responsable de tu congregación (Más › En línea)."));
+    return Promise.resolve();
+  }
   return new Promise((ok) => {
     const cuerpo = el(`<div class="perfiles"><p class="suave" style="margin-top:0">${esc(primeraVez
       ? t("Elige una o varias. Así te enseño solo lo que necesitas; lo puedes cambiar cuando quieras en «Más».")
@@ -138,6 +144,7 @@ export function ir(nombre, sub = "") {
 }
 function pintar() {
   const [nombre, sub] = (location.hash.slice(1) || "inicio").split("/");
+  if (N.esperando() && nombre !== "enlinea" && nombre !== "mas") { pantallaEsperando(); return; }
   const p = PAGINAS[nombre] || PAGINAS.inicio;
   for (const b of document.querySelectorAll("[data-pag]")) b.classList.toggle("activa", b.dataset.pag === (PAGINAS[nombre] ? nombre : "inicio"));
   document.body.dataset.pag = PAGINAS[nombre] ? nombre : "inicio";
@@ -158,6 +165,37 @@ function pintar() {
   }
   window.scrollTo(0, 0);
 }
+/** Entró con el código y el responsable aún no le ha dado permiso. */
+function pantallaEsperando() {
+  const cont = document.getElementById("pagina");
+  cont.innerHTML = "";
+  const c = el(`<div class="carta pad esperando">${ico("nube")}<h2>${esc(t("Esperando permiso"))}</h2>
+    <p class="suave">${esc(t("Ya has pedido entrar en el espacio de tu congregación. Cuando el responsable te dé permiso, aquí te aparecerá lo que te toca hacer."))}</p>
+    <p class="suave peq">${esc(t("No hace falta que cierres la app: se pone al día sola."))}</p>
+    <div class="botones"><button class="btn" data-a="ya">${esc(t("Comprobar ahora"))}</button>
+    <button class="btn" data-a="enlinea">${esc(t("En línea"))}</button></div></div>`);
+  $("[data-a=ya]", c).onclick = () => N.ahora().catch(() => {});
+  $("[data-a=enlinea]", c).onclick = () => ir("enlinea");
+  cont.appendChild(c);
+}
+// el responsable me ha cambiado lo que puedo hacer: la app se pone al día
+function aplicarPermisos() {
+  const perm = N.misPermisos();
+  if (perm) {
+    const l = TAREAS.filter((k) => perm.includes(k));
+    S.datos.cfg.perfiles = l;
+    S.datos.cfg.perfil = l.length === 1 ? l[0] : l.length === TAREAS.length ? "todo" : "varios";
+    S.guardar("cfg");
+  }
+}
+window.addEventListener("nube-permisos", (e) => {
+  const antes = (e.detail || {}).antes || {};
+  aplicarPermisos();
+  montarNavegacion();
+  pintar();
+  if (antes.perfil === "pendiente" && !N.esperando()) toast(t("El responsable ya te ha dado permiso."));
+  else if (antes.perfil !== undefined && N.mandaOtro()) toast(t("El responsable ha cambiado lo que puedes hacer en la app."));
+});
 window.matchMedia("(max-width: 860px)").addEventListener("change", () => { if (document.getElementById("pagina").childElementCount) refrescar(); });
 export function refrescar() {
   const y = window.scrollY;
@@ -168,7 +206,7 @@ function montarNavegacion() {
   const nav = document.getElementById("nav"), pest = document.getElementById("pestanas");
   nav.innerHTML = "";
   pest.innerHTML = "";
-  const vis = Object.entries(PAGINAS).filter(([k]) => veo(k));
+  const vis = Object.entries(PAGINAS).filter(([k]) => (N.esperando() ? k === "mas" : veo(k)));
   for (const [k, p] of vis) {
     const b1 = el(`<button data-pag="${k}" class="${k === "mas" ? "derecha" : ""}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
     b1.addEventListener("click", () => ir(k));
@@ -416,14 +454,15 @@ registrarSW();
 (async () => {
   await tieneAcceso();                         // el enlace antiguo con ?c= ya no basta: hay que estar en una congregación
   if (!N.activo()) await pantallaAcceso();
+  aplicarPermisos();
   montarNavegacion();
   window.addEventListener("hashchange", pintar);
   pintar();
   montarChipNube();
   N.arrancar();
   // la primera vez, el tutorial; después de una actualización, solo lo nuevo
-  if (!S.datos.cfg.perfil && !S.enEjemplo()) { await elegirPerfil({ primeraVez: true }); pintar(); }
-  const tuto = Tutorial.pendiente();
+  if (!S.datos.cfg.perfil && !S.enEjemplo() && !N.mandaOtro()) { await elegirPerfil({ primeraVez: true }); pintar(); }
+  const tuto = N.esperando() ? null : Tutorial.pendiente();
   if (tuto) {
     const pasos = tuto.pasos.filter((p) => (veo(p.pagina.split("/")[0]) || p.pagina === "enlinea"));
     if (pasos.length) await Tutorial.mostrar(pasos, { novedades: !tuto.nuevo });

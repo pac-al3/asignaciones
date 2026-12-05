@@ -7,8 +7,11 @@ PGBIN="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)"
 D=/tmp/atril-pg
 id postgres >/dev/null 2>&1 || useradd -m postgres
 if [ ! -d "$D/datos" ]; then mkdir -p $D && chown postgres $D; su postgres -c "$PGBIN/initdb -D $D/datos -A trust >/dev/null"; fi
-rm -f $D/datos/postmaster.pid
-su postgres -c "$PGBIN/pg_ctl -D $D/datos -o '-k $D -p 5499' -l $D/log start" >/dev/null 2>&1 || true
+# si ya está en marcha, no tocarlo (borrar su postmaster.pid lo apaga al rato)
+if ! su postgres -c "$PGBIN/pg_ctl -D $D/datos status" >/dev/null 2>&1; then
+  rm -f $D/datos/postmaster.pid
+  su postgres -c "$PGBIN/pg_ctl -D $D/datos -o '-k $D -p 5499' -l $D/log start" >/dev/null 2>&1 || true
+fi
 sleep 2
 P="psql -h $D -p 5499 -U postgres -q -v ON_ERROR_STOP=1"
 $P -c "do \$\$ begin create role anon nologin; exception when duplicate_object then null; end \$\$;

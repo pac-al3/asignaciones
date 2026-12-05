@@ -6,8 +6,9 @@
 import * as S from "./store.js";
 import * as L from "./logica.js";
 import { NUBE_URL, NUBE_CLAVE } from "./config.js";
+import * as Mapas from "./mapas.js";
 
-const K_CONF = "asig.nube";          // {cong, codigo, yo, nombre}
+const K_CONF = "asig.nube";          // {cong, codigo, yo, nombre, perfil, admin}  (perfil/admin: lo que el responsable me deja hacer)
 const K_BASE = "asig.nube.base";     // {clave: {v, j}}  (j = JSON de la última versión común)
 // lo que es de cada dispositivo y no se comparte
 const CFG_PROPIA = new Set(["perfil", "perfiles", "idioma", "tema", "tutorial_visto", "ultima_copia", "serv_ver", "sin_aviso", "dia_aviso",
@@ -23,6 +24,35 @@ const oyentes = new Set();
 // ---------------------------------------------------------------- estado (para la pantalla)
 export const activo = () => !!conf;
 export const info = () => ({ estado, ultimaVez, error, conf, miembros, yoId: sesionId });
+// ---------------------------------------------------------------- permisos (los da solo el responsable)
+/** ¿Soy responsable? (true/false; undefined si aún no se sabe) */
+export const soyResponsable = () => (conf ? conf.admin : undefined);
+/** Estoy en un espacio y lo que hago lo decide otro. */
+export const mandaOtro = () => !!conf && conf.admin === false;
+/** Entré con el código y el responsable aún no me ha aceptado. */
+export const esperando = () => !!conf && conf.admin === false && conf.perfil === "pendiente";
+/** Las tareas que me deja hacer el responsable (null si no lo decide otro). */
+export function misPermisos() {
+  if (!mandaOtro() || !conf.perfil || conf.perfil === "pendiente") return null;
+  return conf.perfil === "todo" ? ["reunion", "hojitas", "servicios", "territorios"] : conf.perfil.split("+");
+}
+/** Lo mismo que comprueba el servidor (puedo_guardar): qué documentos puedo cambiar. */
+/** ¿Veo los mapas de los territorios? (responsable, «todo» o con territorios; igual que el servidor) */
+export function llevoTerritorios(c = conf) {
+  if (!c) return false;
+  if (c.admin !== false) return true;
+  return c.perfil === "todo" || /territorios/.test(c.perfil || "");
+}
+export function puedoGuardar(clave, c = conf) {
+  if (!c || c.admin !== false || !c.perfil) return true;          // responsable, o aún no se sabe (lo comprueba el servidor)
+  const p = c.perfil;
+  if (p === "pendiente") return false;
+  if (p === "todo" || clave === "hermanos" || clave === "cfg") return true;
+  if (clave === "historial" || clave.startsWith("prog:")) return /reunion|hojitas/.test(p);
+  if (clave.startsWith("serv:")) return /servicios/.test(p);
+  if (clave === "terr") return /territorios/.test(p);
+  return false;
+}
 export function alCambiar(fn) { oyentes.add(fn); return () => oyentes.delete(fn); }
 function avisar(extra = {}) { for (const fn of oyentes) try { fn({ estado, ...extra }); } catch {} }
 function ponerEstado(e, err = "") { estado = e; error = err; avisar(); }
@@ -81,7 +111,7 @@ export function documentosLocales() {
   const d = S.datos, r = {};
   r.hermanos = d.hermanos;
   r.historial = d.historial;
-  if (d.territorios && (d.territorios.lista.length || d.territorios.registros.length)) r.terr = d.territorios;
+  if (d.territorios && (d.territorios.lista.length || d.territorios.registros.length || Object.keys(d.territorios.mapas || {}).length)) r.terr = d.territorios;
   r.cfg = Object.fromEntries(Object.entries(d.cfg).filter(([k]) => !CFG_PROPIA.has(k) && !k.startsWith("mig_")));
   for (const [k, p] of Object.entries(d.programas)) r["prog:" + k] = p;
   const porMes = {};
@@ -193,6 +223,9 @@ const textoError = (e) => {
   const m = String(e?.message || e || "");
   if (/código no encontrado/.test(m)) return "Ese código no existe. Revisa que esté bien escrito.";
   if (/fetch|network|Failed|conexi/i.test(m)) return "Sin conexión a internet.";
+  if (/solo el responsable/.test(m)) return "Eso solo lo puede hacer el responsable.";
+  if (/tiene que quedar un responsable/.test(m)) return "Tiene que quedar al menos un responsable.";
+  if (/sin permiso/.test(m)) return "El responsable no te ha dado permiso para cambiar eso.";
   return m;
 };
 
@@ -212,6 +245,9 @@ export async function arrancar() {
   tSondeo = setInterval(() => { if (document.visibilityState === "visible") sondeo(); }, 60000);
   window.addEventListener("online", sondeo);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sondeo(); });
+}
+async function sondeoTodo() {
+  try { desde = null; await traer(true); await subir(); } catch (e) { ponerEstado("sin-conexion", textoError(e)); }
 }
 async function sondeo() {
   if (!conf) return;
@@ -240,6 +276,7 @@ async function traer(todo = false) {
   await cargarMiembros().catch(() => {});
   ultimaVez = Date.now();
   ponerEstado("al-dia");
+  sincronizarMapas();
 }
 /** Una versión nueva de un documento: se junta con lo de aquí. Devuelve {clave, por} si cambió algo aquí. */
 async function recibir(fila, avisarYa = true) {
@@ -250,7 +287,8 @@ async function recibir(fila, avisarYa = true) {
   const locales = documentosLocales();
   const local = locales[fila.clave] ?? null;
   // sin versión común (primera vez): o manda lo de la congregación, o se juntan las dos cosas
-  const junto = b ? fusion(JSON.parse(b.j), local, remoto) : local == null || preferir === "remoto" ? remoto : fusion(null, local, remoto);
+  const junto = !puedoGuardar(fila.clave) ? remoto      // lo que no me dejan cambiar: siempre lo de la congregación
+    : b ? fusion(JSON.parse(b.j), local, remoto) : local == null || preferir === "remoto" ? remoto : fusion(null, local, remoto);
   base[fila.clave] = { v: fila.version, j: JSON.stringify(remoto) };
   guardarBase();
   let cambio = null;
@@ -285,6 +323,11 @@ async function subir() {
     const claves = new Set([...Object.keys(locales), ...Object.keys(base)]);
     let hubo = false;
     for (const clave of claves) {
+      if (!puedoGuardar(clave)) {                            // no me dejan cambiarlo (el servidor tampoco lo aceptaría):
+        const b = base[clave];                               // vuelve a lo de la congregación
+        if (b && !igual(JSON.parse(b.j), locales[clave] ?? null)) { const k = ponerDocumento(clave, JSON.parse(b.j)); if (k) S.guardarRemoto(k); }
+        continue;
+      }
       const valor = locales[clave] ?? null;
       const b = base[clave];
       if (b ? igual(JSON.parse(b.j), valor) : valor == null) continue;
@@ -348,8 +391,16 @@ async function cargarMiembros() {
     throw new Error("Ya no estás en este espacio.");
   }
   miembros = await Promise.all(data.map(async (m) => ({ ...m, nombre: await descifrar(m.nombre).catch(() => "?") })));
-  // que los demás vean cuándo entró cada uno (como mucho, una vez cada hora)
   const yo = data.find((m) => m.usuario === sesionId);
+  // lo que el responsable me deja hacer: si ha cambiado, la app se pone al día
+  if (conf.perfil !== yo.perfil || conf.admin !== yo.admin) {
+    const antes = { perfil: conf.perfil, admin: conf.admin };
+    conf.perfil = yo.perfil; conf.admin = !!yo.admin; guardarConf();
+    window.dispatchEvent(new CustomEvent("nube-permisos", { detail: { antes } }));
+    // me acaban de aceptar: traer los datos de la congregación
+    if (antes.perfil === "pendiente" && (yo.admin || yo.perfil !== "pendiente")) setTimeout(() => sondeoTodo(), 0);
+  }
+  // que los demás vean cuándo entró cada uno (como mucho, una vez cada hora)
   if (yo && Date.now() - new Date(yo.visto).getTime() > 3600e3) c.from("miembros").update({ visto: new Date().toISOString() }).eq("cong", conf.cong).eq("usuario", sesionId).then(() => {});
   return miembros;
 }
@@ -373,7 +424,7 @@ export async function crear({ congregacion, yo }) {
   const { data: cong, error: e } = await c.rpc("crear_congregacion", { p_hash: await huella(codigo), p_nombre: await cifrar(congregacion, key),
     p_yo: await cifrar(yo, key), p_perfil: miPerfilTexto() });
   if (e) throw new Error(textoError(e));
-  conf = { cong, codigo, yo, nombre: congregacion };
+  conf = { cong, codigo, yo, nombre: congregacion, perfil: miPerfilTexto(), admin: true };
   guardarConf();
   cifra = key;
   base = {}; guardarBase();
@@ -397,7 +448,7 @@ export async function unirse({ codigo, yo, modo = "suyos" }) {
     S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
     S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = []; S.datos.territorios = { lista: [], registros: [], mapas: {}, etiquetas: [] };
   }
-  conf = { cong, codigo: limpiarCodigo(codigo).match(/.{4}/g).join("-"), yo, nombre };
+  conf = { cong, codigo: limpiarCodigo(codigo).match(/.{4}/g).join("-"), yo, nombre, perfil: "pendiente", admin: false };
   guardarConf();
   cifra = key;
   base = {}; desde = null; guardarBase();
@@ -412,7 +463,7 @@ export async function unirse({ codigo, yo, modo = "suyos" }) {
 function salirLocal() {
   if (canal && sb) sb.removeChannel(canal);
   canal = null; conf = null; cifra = null; base = {}; desde = null; miembros = [];
-  guardarConf(); localStorage.removeItem(K_BASE);
+  guardarConf(); localStorage.removeItem(K_BASE); localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend");
   clearInterval(tSondeo);
   ponerEstado("apagado");
 }
@@ -434,6 +485,13 @@ export async function quitarMiembro(usuario) {
   if (e) throw new Error(textoError(e));
   await cargarMiembros(); avisar();
 }
+/** Solo el responsable: qué puede hacer alguien («pendiente», «todo», «reunion+servicios»…) y si es responsable. */
+export async function ponerPermisos(usuario, perfil, admin) {
+  const c = await sesion();
+  const { error: e } = await c.rpc("poner_permisos", { p_cong: conf.cong, p_usuario: usuario, p_perfil: perfil, p_admin: !!admin });
+  if (e) throw new Error(textoError(e));
+  await cargarMiembros(); avisar();
+}
 export async function hacerResponsable(usuario, si) {
   const c = await sesion();
   const { error: e } = await c.rpc("hacer_admin", { p_cong: conf.cong, p_usuario: usuario, p_si: si });
@@ -446,14 +504,89 @@ export async function cambiarMiNombre(yo) {
   conf.yo = yo; guardarConf();
   await cargarMiembros(); avisar();
 }
-/** Que los demás vean qué hace cada uno (al cambiar de perfil). */
+/** El responsable cambia lo suyo (los demás no pueden: lo decide el responsable). */
 export async function cambiarMiPerfil(perfil) {
-  if (!conf) return;
-  const c = await sesion();
-  await c.from("miembros").update({ perfil }).eq("cong", conf.cong).eq("usuario", sesionId);
-  await cargarMiembros().catch(() => {}); avisar();
+  if (!conf || !conf.admin) return;
+  await sesion();
+  await ponerPermisos(sesionId, perfil, true);
 }
 export async function ahora() { await sondeo(); }
+
+// ---------------------------------------------------------------- los mapas de los territorios (imágenes, aparte)
+// Se suben cifrados a su propia tabla y se bajan solo los que faltan o cambió otro. Solo para quien lleva los territorios.
+const K_MAPAS = "asig.nube.mapas";       // {id: actualizado} de lo que ya está igual aquí y en línea
+const K_MAPAS_PEND = "asig.nube.mapas.pend";   // nombres por subir (si no había conexión)
+const leerJ = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch { return def; } };
+const idMapa = async (nombre) => huella("mapa:" + conf.cong + ":" + nombre);
+async function cifrarBytes(u8, key = cifra) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, u8));
+  const todo = new Uint8Array(12 + ct.length); todo.set(iv); todo.set(ct, 12);
+  return "b1:" + b64(todo);
+}
+async function descifrarBytes(txt, key = cifra) {
+  const todo = deB64(txt.slice(3));
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: todo.subarray(0, 12) }, key, todo.subarray(12)));
+}
+async function subirMapa(nombre) {
+  const blob = await Mapas.leer(nombre);
+  if (!blob) return;
+  const c = await sesion();
+  const id = await idMapa(nombre);
+  const { data: cu, error: e } = await c.rpc("guardar_mapa", { p_cong: conf.cong, p_id: id,
+    p_meta: await cifrar({ n: nombre, t: blob.type || "image/png" }), p_datos: await cifrarBytes(new Uint8Array(await blob.arrayBuffer())) });
+  if (e) throw e;
+  const hechos = leerJ(K_MAPAS, {}); hechos[id] = cu; localStorage.setItem(K_MAPAS, JSON.stringify(hechos));
+}
+let mapasEnMarcha = null;
+/** Sube los mapas pendientes y baja los que faltan aquí o que otro cambió. */
+export function sincronizarMapas() {
+  if (!conf || !cifra || S.enEjemplo() || !llevoTerritorios() || esperando()) return Promise.resolve();
+  if (mapasEnMarcha) return mapasEnMarcha;
+  mapasEnMarcha = (async () => {
+    try {
+      const c = await sesion();
+      // 1. lo que no se pudo subir
+      const pend = leerJ(K_MAPAS_PEND, []);
+      for (const n of [...pend]) { await subirMapa(n); pend.splice(pend.indexOf(n), 1); localStorage.setItem(K_MAPAS_PEND, JSON.stringify(pend)); }
+      // 2. qué hay en línea (sin las imágenes)
+      const { data, error: e } = await c.from("mapas").select("id,actualizado").eq("cong", conf.cong);
+      if (e) throw e;
+      const remoto = new Map(data.map((f) => [f.id, f.actualizado]));
+      const hechos = leerJ(K_MAPAS, {});
+      const aqui = new Set(await Mapas.nombres().catch(() => []));
+      const usados = Object.keys((S.datos.territorios || {}).mapas || {});
+      let bajados = 0;
+      for (const nombre of new Set([...usados, ...aqui])) {
+        const id = await idMapa(nombre), cu = remoto.get(id);
+        if (cu && (!aqui.has(nombre) || hechos[id] !== cu)) {
+          if (aqui.has(nombre) && !hechos[id]) { await subirMapa(nombre); continue; }   // lo tenía de antes: el de aquí cuenta
+          const { data: f, error: e2 } = await c.from("mapas").select("meta,datos,actualizado").eq("cong", conf.cong).eq("id", id).single();
+          if (e2) throw e2;
+          const meta = await descifrar(f.meta);
+          await Mapas.guardarLocal(nombre, new Blob([await descifrarBytes(f.datos)], { type: meta.t || "image/png" }));
+          hechos[id] = f.actualizado; localStorage.setItem(K_MAPAS, JSON.stringify(hechos));
+          bajados++;
+        } else if (!cu && aqui.has(nombre) && usados.includes(nombre)) {
+          await subirMapa(nombre);
+        }
+      }
+      if (bajados) {
+        avisar({ mapas: bajados });
+        window.dispatchEvent(new CustomEvent("nube-cambio", { detail: { cambios: [{ clave: "mapas" }], deOtros: [] } }));
+      }
+    } catch (e) { S.registrarError(e, "nube mapas"); }
+  })();
+  return mapasEnMarcha.finally(() => { mapasEnMarcha = null; });
+}
+window.addEventListener("mapa-guardado", (e) => {
+  if (!conf || !llevoTerritorios() || esperando()) return;
+  const nombre = e.detail.nombre;
+  subirMapa(nombre).catch(() => {
+    const pend = leerJ(K_MAPAS_PEND, []);
+    if (!pend.includes(nombre)) { pend.push(nombre); localStorage.setItem(K_MAPAS_PEND, JSON.stringify(pend)); }
+  });
+});
 
 // cada vez que se guarda algo aquí, se sube (si este dispositivo está en un espacio)
 window.addEventListener("datos-guardados", () => pedirSubida());
