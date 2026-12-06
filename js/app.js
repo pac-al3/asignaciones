@@ -448,7 +448,7 @@ function pantallaAcceso() {
         if (ACCESO && (await huella(acc)) !== ACCESO) return error(c, t("Ese código de acceso no es correcto."));
         if (!cong || !yo) return error(c, t("Escribe la congregación y tu nombre."));
         ocupado(c, async () => {
-          const codigo = await N.crear({ congregacion: cong, yo });
+          const codigo = await N.crear({ congregacion: cong, yo, acceso: acc });
           localStorage.setItem("asig.acceso", ACCESO || "si");
           if (!S.datos.cfg.congregacion) { S.datos.cfg.congregacion = cong; S.guardar("cfg"); }
           hecho();

@@ -47,6 +47,12 @@ create table if not exists public.mapas (
   constraint mapas_id check (id ~ '^[a-f0-9]{64}$')
 );
 
+-- Ajustes privados del servidor (nadie los puede leer desde la app). Aquí va la huella del código de acceso de Atril,
+-- que hace falta para crear el espacio de una congregación nueva. La huella NO va en este archivo: se pega aparte.
+create table if not exists public.ajustes (clave text primary key, valor text not null);
+alter table public.ajustes enable row level security;
+revoke all on public.ajustes from anon, authenticated;
+
 -- versión de la clave: sube cada vez que el responsable cambia el código (los dispositivos con el antiguo lo notan)
 alter table public.congregaciones add column if not exists clave_ver int not null default 1;
 
@@ -123,11 +129,18 @@ grant update (nombre, visto) on public.miembros to authenticated;   -- lo que pu
 grant delete on public.miembros, public.docs to authenticated;
 
 -- Crear el espacio de una congregación (quien lo crea queda como responsable)
-create or replace function public.crear_congregacion(p_hash text, p_nombre text, p_yo text, p_perfil text)
+-- (la de antes, sin código de acceso, ya no vale)
+drop function if exists public.crear_congregacion(text, text, text, text);
+create or replace function public.crear_congregacion(p_hash text, p_nombre text, p_yo text, p_perfil text, p_acceso text)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare c uuid;
 begin
   if auth.uid() is null then raise exception 'sin sesión'; end if;
+  -- el código de acceso de Atril (lo comprueba el servidor, no solo la app)
+  if not exists (select 1 from public.ajustes a where a.clave = 'acceso'
+      and a.valor = encode(sha256(convert_to(upper(regexp_replace(coalesce(p_acceso, ''), '\s', '', 'g')), 'UTF8')), 'hex')) then
+    raise exception 'código de acceso no válido';
+  end if;
   if length(p_hash) <> 64 then raise exception 'código no válido'; end if;
   if (select count(*) from public.congregaciones where creada_por = auth.uid()) >= 5 then
     raise exception 'demasiadas congregaciones';
@@ -231,13 +244,13 @@ begin
   update public.miembros set perfil = p_perfil, admin = p_admin where cong = p_cong and usuario = p_usuario;
 end $$;
 
-revoke all on function public.crear_congregacion(text, text, text, text), public.unirse(text, text, text),
+revoke all on function public.crear_congregacion(text, text, text, text, text), public.unirse(text, text, text),
   public.guardar_doc(uuid, text, text, bigint), public.hacer_admin(uuid, uuid, boolean),
   public.poner_permisos(uuid, uuid, text, boolean), public.soy_activo(uuid), public.puedo_guardar(uuid, text),
   public.puedo_territorios(uuid), public.guardar_mapa(uuid, text, text, text),
   public.cambiar_codigo(uuid, text, text, jsonb, jsonb, boolean),
   public.soy_miembro(uuid), public.soy_admin(uuid) from public, anon;
-grant execute on function public.crear_congregacion(text, text, text, text), public.unirse(text, text, text),
+grant execute on function public.crear_congregacion(text, text, text, text, text), public.unirse(text, text, text),
   public.guardar_doc(uuid, text, text, bigint), public.hacer_admin(uuid, uuid, boolean),
   public.poner_permisos(uuid, uuid, text, boolean), public.soy_activo(uuid), public.puedo_guardar(uuid, text),
   public.puedo_territorios(uuid), public.guardar_mapa(uuid, text, text, text),

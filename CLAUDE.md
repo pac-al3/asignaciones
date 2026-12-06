@@ -13,7 +13,7 @@ archivos salvo que haga falta. En su congregación la usan varios: uno prepara l
 1. **Privacidad.** Este repositorio es **público**. Nunca subas datos de hermanos (nombres reales, teléfonos,
    `hermanos.json`, `historial.json`, `visitas.json`, copias de seguridad). Las pruebas usan solo `pruebas/datos.mjs`
    (inventados). No pongas nombres de personas reales en el código.
-2. **El código de acceso** de la app no va en ningún archivo (en `js/config.js` solo está su huella SHA-256). Si una
+2. **El código de acceso** de la app no va en ningún archivo (en `js/config.js` solo está su huella SHA-256). El servidor también lo comprueba: la misma huella está en la tabla privada `ajustes` de Supabase (clave `acceso`); si se cambia el código, hay que cambiarla en los dos sitios. Si una
    prueba lo necesita, se pasa con `ATRIL_ACCESO=…` y se lo pides al dueño.
 3. **En línea**: los datos van cifrados en el dispositivo (AES-GCM, clave del código de invitación con PBKDF2). Nunca
    subas nada sin cifrar a Supabase ni guardes el código de invitación fuera del dispositivo. La clave `sb_publishable_…`

@@ -144,7 +144,7 @@ async def permisos(b):
         return
     print("Permisos en línea (responsable + quien pide entrar)")
     ctxa, A, ea = await pagina(b, datos=True, espacio=False, perfil="todo", mock=True)
-    codigo = await A.evaluate("(async()=>{const N=await import('./js/nube.js');return await N.crear({congregacion:'Ejemplo',yo:'Persona A'})})()")
+    codigo = await A.evaluate("(async()=>{const N=await import('./js/nube.js');return await N.crear({congregacion:'Ejemplo',yo:'Persona A',acceso:'prueba-acceso'})})()")
     await A.reload(); await A.wait_for_timeout(2500)
     ctxb, B, eb = await pagina(b, datos=False, espacio=False, mock=True)
     await B.fill("[data-c=codigo]", codigo); await B.fill("[data-c=yo]", "Persona B"); await B.click("button[type=submit]"); await B.wait_for_timeout(3000)
@@ -185,6 +185,9 @@ async def permisos(b):
     comprobar(await B.evaluate(tiene), "con permiso de territorios le llegan los mapas")
     # cambiar el código: el antiguo deja de valer; B escribe el nuevo y sigue como estaba
     nuevo = await A.evaluate("(async()=>{const N=await import('./js/nube.js');return await N.cambiarCodigo()})()")
+    mal = await A.evaluate("(async()=>{const N=await import('./js/nube.js');try{await N.crear({congregacion:'Otra',yo:'X',acceso:'NO-VALE'});return 'creada'}catch(e){return e.message}})()")
+    comprobar("acceso" in mal, f"sin el código de acceso, el servidor no deja crear otra congregación ({mal})")
+    await A.reload(); await A.wait_for_timeout(2500)
     comprobar(nuevo and nuevo != codigo, "el responsable cambia el código")
     await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await B.wait_for_timeout(800)
     await B.goto(B.url.split("#")[0] + "#inicio"); await B.wait_for_timeout(800)

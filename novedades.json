@@ -591,6 +591,14 @@
     "En línia: el responsable pot canviar el codi d'invitació. Tot es torna a xifrar amb el nou i l'antic deixa de valer: qui el tinga ja no pot entrar ni vore res.",
     "Als que continuen, se'ls demana el codi nou una vegada i continuen com estaven, sense perdre res."
    ]
+  },
+  "1.0.62": {
+   "es": [
+    "Nuevo código de acceso de Atril. Ahora lo comprueba también el servidor: sin él nadie puede crear un espacio nuevo, aunque tenga el enlace de la app."
+   ],
+   "va": [
+    "Nou codi d'accés d'Atril. Ara també el comprova el servidor: sense ell ningú pot crear un espai nou, encara que tinga l'enllaç de l'app."
+   ]
   }
  }
 }

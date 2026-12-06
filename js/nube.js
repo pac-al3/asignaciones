@@ -230,6 +230,7 @@ const textoError = (e) => {
   if (/solo el responsable/.test(m)) return "Eso solo lo puede hacer el responsable.";
   if (/tiene que quedar un responsable/.test(m)) return "Tiene que quedar al menos un responsable.";
   if (/sin permiso/.test(m)) return "El responsable no te ha dado permiso para cambiar eso.";
+  if (/código de acceso no válido/.test(m)) return "Ese código de acceso no es correcto.";
   if (/cambiado entre medias/.test(m)) return "Alguien estaba guardando a la vez. Prueba otra vez.";
   return m;
 };
@@ -431,12 +432,12 @@ function miPerfilTexto() {
   return p && p !== "varios" ? p : "todo";
 }
 /** Crea el espacio de una congregación con los datos de este dispositivo. Devuelve el código de invitación. */
-export async function crear({ congregacion, yo }) {
+export async function crear({ congregacion, yo, acceso = "" }) {
   const codigo = nuevoCodigo();
   const key = await claveDe(codigo);
   const c = await sesion();
   const { data: cong, error: e } = await c.rpc("crear_congregacion", { p_hash: await huella(codigo), p_nombre: await cifrar(congregacion, key),
-    p_yo: await cifrar(yo, key), p_perfil: miPerfilTexto() });
+    p_yo: await cifrar(yo, key), p_perfil: miPerfilTexto(), p_acceso: acceso });
   if (e) throw new Error(textoError(e));
   conf = { cong, codigo, yo, nombre: congregacion, perfil: miPerfilTexto(), admin: true, clave_ver: 1 };
   guardarConf();
