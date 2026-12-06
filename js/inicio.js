@@ -4,10 +4,10 @@ import * as S from "./store.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $ } from "./ui.js";
-import { ir, veo, perfil } from "./app.js";
+import { ir, veo, perfil, misTareas } from "./app.js";
 import { abrirRecordatorios, pendientes, semanaQueViene } from "./recordatorios.js";
 import { hojitaHecha } from "./hojitas.js";
-import { tardeCuantos, mesesAviso } from "./territorios.js";
+import { tardeCuantos, mesesAviso, faltaReservarVisita, reservarVisita } from "./territorios.js";
 import * as T from "./terr.js";
 
 const cfg = () => S.datos.cfg;
@@ -82,10 +82,11 @@ function porHacer(hoy) {
     }
     if (nh) items.push({ ico: "hojitas", color: "#2c7a4b", tit: t("{n} hojitas por mandar", { n: nh }), txt: t("De las próximas tres semanas."), fn: () => ir("hojitas") });
   }
-  const rec = veo("hojitas") ? pendientes(semanaQueViene(hoy)) : 0;
+  const rec = veo("hojitas") && !document.querySelector("#pagina .banda-rec") ? pendientes(semanaQueViene(hoy)) : 0;   // si ya sale la banda verde, no repetirlo
   if (rec) items.push({ ico: "whatsapp", color: "#2c7a4b", tit: t("{n} recordatorios por mandar", { n: rec }), txt: t("Para la semana que viene."), fn: () => abrirRecordatorios() });
   if (veo("territorios")) {
     const n = tardeCuantos(hoy);
+    if (faltaReservarVisita(hoy)) items.push({ ico: "estrella", color: "#5b3a99", tit: t("Aparta dos territorios para la visita"), txt: t("Para el superintendente y su esposa."), fn: () => reservarVisita() });
     if (n) items.push({ ico: "mapa", color: "#6b4f2a", tit: (n === 1 ? t("Un territorio lleva más de {m} meses", { m: mesesAviso() }) : t("{n} territorios llevan más de {m} meses", { n, m: mesesAviso() })), txt: t("Quizá toque preguntar cómo van."), fn: () => ir("territorios", "tarde") });
   }
   if (!S.datos.hermanos.lista.length) items.unshift({ ico: "hermanos", color: "#5b3a99", tit: t("Añade a los hermanos"), txt: t("Es lo primero: con ellos se reparte todo."), fn: () => ir("hermanos") });
@@ -120,9 +121,29 @@ export function paginaInicio(cont) {
   }
   cont.appendChild(ph);
 
+  // ---- tus tareas: un botón grande por cada cosa que haces (te lleva directo)
+  const TAREA = {
+    reunion: { ico: "reunion", color: "#2c5aa0", tit: t("Reunión"), txt: t("Quién hace cada parte y el PDF") },
+    hojitas: { ico: "hojitas", color: "#2c7a4b", tit: t("Hojitas"), txt: t("Mandar hojitas y recordatorios") },
+    servicios: { ico: "servicios", color: "#a8770f", tit: t("Servicios"), txt: t("Acomodadores, micros, vídeo…") },
+    territorios: { ico: "mapa", color: "#6b4f2a", tit: t("Territorios"), txt: t("Entregar, recoger y el S-13") },
+  };
+  const tareas = misTareas().filter((k) => TAREA[k]);
+  const tt = el(`<section class="ini-mis"><h2 class="ini-h2">${esc(tareas.length === 1 ? t("Tu tarea") : t("Tus tareas"))}</h2><div class="atajos ini-atajos n${tareas.length}"></div></section>`);
+  for (const k of tareas) {
+    const x = TAREA[k];
+    const b = el(`<button class="atajo" data-t="${k}"><span class="atajo-ico" style="--c:${x.color}">${ico(x.ico)}</span><b>${esc(x.tit)}</b><span class="suave peq">${esc(x.txt)}</span></button>`);
+    b.onclick = () => ir(k);
+    $(".atajos", tt).appendChild(b);
+  }
+  cont.appendChild(tt);
+
+  // ---- el detalle de la semana, plegado (en el ordenador, abierto)
+  const plegable = el(`<details class="ini-detalle" ${window.matchMedia("(min-width: 861px)").matches ? "open" : ""}><summary>${esc(t("Ver la semana: partes, servicios y eventos"))}</summary></details>`);
   const rejilla = el(`<div class="inicio-rejilla"><div class="col"></div><div class="col"></div></div>`);
   const [izq, der] = rejilla.children;
-  cont.appendChild(rejilla);
+  plegable.appendChild(rejilla);
+  cont.appendChild(plegable);
 
   // ---- las partes de esa semana, por salas
   const tarjetaPartes = () => {
@@ -212,7 +233,7 @@ export function paginaInicio(cont) {
     $(".ini-pie button", ct).onclick = () => ir("territorios");
     return ct;
   };
-  if (perfil() === "territorios") { izq.appendChild(tarjetaTerritorios()); der.appendChild(tarjetaEventos()); return; }
+  if (perfil() === "territorios") { $("summary", plegable).textContent = t("Ver los territorios y los eventos"); izq.appendChild(tarjetaTerritorios()); der.appendChild(tarjetaEventos()); return; }
   if (perfil() === "servicios") { izq.appendChild(tarjetaServicios()); der.appendChild(tarjetaEventos()); der.appendChild(tarjetaPartes()); }
   else if (perfil() === "todo" || (perfil() === "varios" && veo("servicios"))) { izq.appendChild(tarjetaPartes()); der.appendChild(tarjetaServicios()); der.appendChild(tarjetaEventos()); }
   else { izq.appendChild(tarjetaPartes()); der.appendChild(tarjetaEventos()); }

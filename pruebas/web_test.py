@@ -261,13 +261,16 @@ async def territorios(b):
     await pg.click(".opcion[data-v=ocultar]"); await pg.wait_for_timeout(500)
     await pg.fill(".terr-busca", ""); await pg.wait_for_timeout(200)
     comprobar(await pg.locator(".terr-fila").count() == 9, "un territorio oculto ya no sale en la lista")
-    # etiquetas: ponerla en la ficha y filtrar la lista
+    # cómo es: sin etiquetas libres; el tamaño se elige entre opciones fijas y ordena la lista
+    comprobar(await pg.locator(".terr-etiq-nueva, .terr-etiq-filtro").count() == 0, "ya no hay etiquetas libres")
     await pg.locator(".terr-fila").nth(2).click(); await pg.wait_for_timeout(500)
-    await pg.fill(".terr-etiq-nueva input", "Cerca de la prueba"); await pg.click(".terr-etiq-nueva button"); await pg.wait_for_timeout(300)
+    await pg.locator(".terr-como .como-fila").first.locator("button").nth(2).click(); await pg.wait_for_timeout(300)
     await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
-    await pg.click('.terr-etiq-filtro [data-e="Cerca de la prueba"]'); await pg.wait_for_timeout(300)
-    comprobar(await pg.locator(".terr-fila").count() == 1, "filtrar por etiqueta")
-    await pg.click('.terr-etiq-filtro [data-e="Cerca de la prueba"]'); await pg.wait_for_timeout(300)
+    await pg.select_option(".terr-orden", "grandes"); await pg.wait_for_timeout(300)
+    primero = await pg.inner_text(".terr-fila .terr-num >> nth=0")
+    tercero = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.territorios.lista.filter(x=>!x.oculto)[2].numero})()")
+    comprobar(int(primero) == tercero, f"«Grandes primero» pone arriba el que es grande ({primero})")
+    await pg.select_option(".terr-orden", ""); await pg.wait_for_timeout(200)
     # quitar el 1 y correr los siguientes
     await pg.locator(".terr-fila").first.click(); await pg.wait_for_timeout(500)
     await pg.click(".velo .pie .btn >> nth=0"); await pg.wait_for_timeout(400)
@@ -327,8 +330,29 @@ async def territorios(b):
     await pg.click("[data-a=deshacer]"); await pg.wait_for_timeout(500)
     comprobar(await pg.is_visible(".pantalla-inicio"), "importar una lista en CSV: se puede deshacer")
     await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(600)
-    comprobar(await pg.locator("[data-op=mapa]").count() == 1, "móvil: Territorios en «Más»")
+    comprobar(await pg.locator("#pestanas [data-pag=territorios]").count() == 1, "móvil: Territorios abajo, con las tareas")
+    comprobar(await pg.locator("[data-op=hermanos]").count() == 1, "móvil: Hermanos en «Más»")
     comprobar(not err, "sin errores en el móvil" + (f": {err[:2]}" if err else ""))
+    await ctx.close()
+
+
+async def visita_e_inicio(b):
+    print("Visita del superintendente e Inicio")
+    ctx, pg, err = await pagina(b, 390)
+    await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');const Sem=await import('./js/semanas.js');const L=await import('./js/logica.js');
+      const D=T.vacio(); for(let n=1;n<=9;n++){const x=T.territorio(D,n); x.ultima='2026-0'+n+'-01'; const s=0.001*n; x.zona=[[39.47+n/100,-0.37],[39.47+n/100+s,-0.37],[39.47+n/100+s,-0.37+s],[39.47+n/100,-0.37+s]];}
+      S.datos.territorios=D; Sem.anadirEvento('visita', L.masDias(L.hoyIso(), 10)); S.guardar(); S.guardarYa();})()""")
+    await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(900)
+    comprobar(await pg.locator(".ini-mis .atajo").count() == 4, "Inicio: un botón por cada tarea")
+    comprobar("visita" in (await pg.inner_text(".ini-hacer")).lower(), "Inicio: pide apartar territorios para la visita")
+    await pg.click(".ini-mis .atajo[data-t=territorios]"); await pg.wait_for_timeout(800)
+    comprobar("territorios" in pg.url, "el botón lleva directo a la tarea")
+    await pg.click(".banda-visita .btn"); await pg.wait_for_timeout(400)
+    await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(600)
+    r = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.territorios.registros.filter(r=>r.visita).map(r=>r.numero)})()")
+    comprobar(len(r) == 2 and 1 in r, f"aparta dos, empezando por el que menos se hace ({r})")
+    comprobar(await pg.locator(".terr-visita-ok").count() == 1, "luego dice cuáles se apartaron")
+    comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
     await ctx.close()
 
 
@@ -337,7 +361,7 @@ async def main(que):
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("enlinea", entrada_y_enlinea), ("permisos", permisos)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("enlinea", entrada_y_enlinea), ("permisos", permisos)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()
@@ -348,4 +372,5 @@ async def main(que):
     sys.exit(1 if fallos else 0)
 
 
-asyncio.run(main(sys.argv[1:]))
+if __name__ == "__main__":
+    asyncio.run(main(sys.argv[1:]))

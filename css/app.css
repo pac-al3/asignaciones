@@ -689,6 +689,26 @@ h1 { font-size: 24px; font-weight: 700; }
 .atajo-ico { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: #fff; background: var(--c); margin-bottom: 6px; box-shadow: 0 4px 10px color-mix(in srgb, var(--c) 35%, transparent); }
 .atajo-ico svg { width: 22px; height: 22px; }
 
+/* Inicio: tus tareas y el detalle plegado (1.0.60) */
+.ini-mis { margin-top: 18px; }
+.atajos.ini-atajos { grid-template-columns: repeat(4, 1fr); margin-top: 8px; }
+.atajos.ini-atajos.n1 { grid-template-columns: 1fr; }
+.atajos.ini-atajos.n2 { grid-template-columns: 1fr 1fr; }
+.atajos.ini-atajos.n3 { grid-template-columns: repeat(3, 1fr); }
+.atajos.ini-atajos .atajo b { font-size: 16px; }
+.ini-detalle { margin-top: 18px; }
+.ini-detalle > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px; border: 1px solid var(--linea); border-radius: 14px; background: var(--carta); color: var(--acento); font-weight: 600; }
+.ini-detalle > summary::-webkit-details-marker { display: none; }
+.ini-detalle > summary::after { content: "▾"; font-size: 13px; }
+.ini-detalle[open] > summary { margin-bottom: 14px; }
+.ini-detalle[open] > summary::after { content: "▴"; }
+@media (max-width: 860px) {
+  .atajos.ini-atajos, .atajos.ini-atajos.n3 { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .atajos.ini-atajos.n1 { grid-template-columns: 1fr; }
+  .ini-atajos .atajo { padding: 14px; }
+  .ini-mis { margin-top: 14px; }
+}
+
 /* ---- Servicios en el móvil: semanas en vertical */
 .serv-movil { display: none; }
 @media (max-width: 700px) {
@@ -1150,15 +1170,41 @@ html[data-tema="oscuro"] .mm-op svg { color: var(--acento); }
 .s13-tabla tr.s13-oculto .s13-num { color: var(--suave); }
 .s13-tabla input { width: 100%; border: 0; background: transparent; color: var(--tinta); font: inherit; padding: 5px 4px; min-width: 0; text-align: center; }
 .s13-tabla input:focus { outline: 2px solid var(--acento); outline-offset: -2px; background: var(--selec); }
-/* etiquetas de los territorios (1.0.55) */
-.chip-etiq { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--linea-2); background: var(--carta); color: var(--tinta); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 13px; cursor: pointer; }
-.chip-etiq svg { width: 14px; height: 14px; }
-.chip-etiq.activa { background: #6b4f2a; border-color: #6b4f2a; color: #fff; }
-.chip-etiq.mini { padding: 0 7px; font-size: 11.5px; cursor: default; background: #f3efe8; border-color: #e4dccd; color: #6b4f2a; }
-.terr-etiq-filtro { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
-.terr-etiq { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.terr-etiq-nueva { display: flex; gap: 6px; width: 100%; margin-top: 4px; }
-.terr-etiq-nueva input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--linea-2); border-radius: 8px; background: var(--carta); color: var(--tinta); font: inherit; }
-.etiq-fila { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
-.etiq-fila .suave { flex: 1; }
+/* cómo es cada territorio, orden, «toca entregar» y la visita (1.0.60) */
+.chip-como { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 18px; background: #f3efe8; color: #6b4f2a; }
+.chip-como.t-p { background: #eef2f7; color: #4a5d78; }
+.chip-como.d-l { background: #f6ece4; color: #8a4b1e; }
+.chip-como.d-c { background: #e9f3ec; color: #2c6b45; }
+.terr-sub { margin-top: 2px; }
+.terr-sub .chip-como:first-child { margin-left: 0; }
+.terr-busca-fila { display: flex; gap: 8px; flex: 1; min-width: 260px; }
+.terr-orden { flex: none; width: 220px; max-width: 48%; padding: 8px 10px; border: 1px solid var(--linea-2); border-radius: 10px; background: var(--carta); color: var(--tinta); font: inherit; }
+.como-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 0; }
+.como-fila > .suave:first-child { width: 72px; }
+.segmento.mini button { padding: 5px 11px; font-size: 13px; }
+.como-auto { font-style: italic; }
+.terr-toca { margin-bottom: 12px; }
+.terr-toca-tit { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.terr-toca-l { display: flex; gap: 8px; flex-wrap: wrap; }
+.terr-toca-n { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 92px; padding: 8px 12px; border: 1px solid var(--linea-2); border-radius: 12px; background: var(--carta); color: var(--tinta); font: inherit; cursor: pointer; text-align: left; }
+.terr-toca-n b { font-size: 17px; color: var(--acento); font-variant-numeric: tabular-nums; }
+.terr-toca-n:hover { background: var(--hover); }
+.banda-visita { background: #5b3a99; }
+.banda-visita .btn { color: #5b3a99; }
+.terr-visita-ok { display: flex; align-items: center; gap: 6px; margin: 0 2px 12px; }
+.terr-visita-ok svg { width: 16px; height: 16px; color: #2c7a4b; }
+@media (max-width: 700px) {
+  .terr-busca-fila { min-width: 0; flex: 1 1 100%; }
+  .terr-orden { width: auto; }
+  .terr-filtros .segmento { flex: 1 1 100%; }
+  .terr-filtros .segmento button { flex: 1; padding-left: 6px; padding-right: 6px; }
+  body[data-pag=territorios] .barra.compacta .titulo-pag { flex-basis: 100%; }
+  .terr-busca { min-width: 0; }
+  .terr-fila { gap: 10px; padding: 10px 12px; }
+  .terr-fila .terr-num { width: 40px; height: 32px; }
+  .terr-toca-l { display: grid; grid-template-columns: 1fr 1fr; }
+  .terr-toca-n { min-width: 0; }
+  .banda { padding: 10px 12px; gap: 10px; }
+  .banda .peq { font-size: 12.5px; }
+}
 .editor-mapa .em-botones select { width: 100%; padding: 7px 8px; border: 1px solid var(--linea-2); border-radius: 9px; background: var(--carta); color: var(--tinta); font: inherit; }

@@ -565,6 +565,22 @@
     "Els mapes dels territoris es passen més ràpid (de tres en tres i més lleugers) i dalt es veu quants en falten.",
     "Si un mòbil o ordinador ja tenia els mapes, no els torna a pujar."
    ]
+  },
+  "1.0.60": {
+   "es": [
+    "Inicio más sencillo: arriba lo que falta por hacer y un botón grande por cada tarea, que te lleva directo. El detalle de la semana, plegado.",
+    "Territorios: ya no hay etiquetas que poner a mano. La app sabe si cada uno es pequeño, mediano o grande (por su zona dibujada) y si está cerca o lejos del Salón del Reino.",
+    "Territorios: se pueden ordenar por tamaño, distancia o por los que llevan más tiempo sin hacerse, y arriba salen los que toca entregar.",
+    "Visita del superintendente: te pide apartar dos territorios para él y su esposa y te propone los que menos se hacen, lejanos y grandes.",
+    "Móvil: abajo salen tus tareas (también Territorios); Hermanos y Eventos, en «Más»."
+   ],
+   "va": [
+    "Inici més senzill: dalt el que falta per fer i un botó gran per cada tasca, que et porta directament. El detall de la setmana, plegat.",
+    "Territoris: ja no hi ha etiquetes per posar a mà. L'app sap si cadascun és xicotet, mitjà o gran (per la zona dibuixada) i si està prop o lluny del Saló del Regne.",
+    "Territoris: es poden ordenar per grandària, distància o pels que porten més temps sense fer-se, i dalt ixen els que toca lliurar.",
+    "Visita del superintendent: et demana apartar dos territoris per a ell i la seua esposa i et proposa els que menys es fan, llunyans i grans.",
+    "Mòbil: baix ixen les teues tasques (també Territoris); Germans i Esdeveniments, en «Més»."
+   ]
   }
  }
 }

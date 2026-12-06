@@ -1,8 +1,8 @@
 // Más: ajustes, idioma, copia de seguridad, instalar en el móvil y avisar de errores.
 import * as S from "./store.js";
 import { t, idiomaActual } from "./i18n.js";
-import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, descargar, compartir, b64, mensaje, menuOpciones } from "./ui.js";
-import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, textoTareas, misTareas } from "./app.js";
+import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, descargar, compartir, b64, mensaje, menuOpciones, esMovil } from "./ui.js";
+import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, textoTareas, misTareas, pestanasMovil } from "./app.js";
 import { anadirPlantilla } from "./hojitas.js";
 import { VERSION } from "./config.js";
 import * as L from "./logica.js";
@@ -25,7 +25,9 @@ export function paginaMas(cont, sub) {
   g1.appendChild(opcion("nube", "#2b4f9e", t("En línea"), N.activo() ? textoEstado() : t("Trabaja con los demás de tu congregación sobre los mismos datos."), () => ir("enlinea")));
   g1.appendChild(opcion((PERFILES[perfil()] || PERFILES.todo).icono, (PERFILES[perfil()] || PERFILES.todo).color, t("Qué hago en la app"), textoTareas(perfil() === "varios" ? misTareas().join("+") : perfil()), async () => { await elegirPerfil(); ir("inicio"); }));
   g1.appendChild(opcion("estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…"), () => ir("eventos")));
-  if (veo("territorios")) g1.appendChild(opcion("mapa", "#6b4f2a", t("Territorios"), t("Entregar y recoger territorios, mapas por WhatsApp y el S-13."), () => ir("territorios")));
+  const abajo = pestanasMovil();
+  if (esMovil() && veo("hermanos") && !abajo.includes("hermanos")) g1.appendChild(opcion("hermanos", "#5b3a99", t("Hermanos"), t("La lista de hermanos y lo que puede hacer cada uno."), () => ir("hermanos")));
+  if (veo("territorios") && (!esMovil() || !abajo.includes("territorios"))) g1.appendChild(opcion("mapa", "#6b4f2a", t("Territorios"), t("Entregar y recoger territorios, mapas por WhatsApp y el S-13."), () => ir("territorios")));
   g1.appendChild(opcion("ajustes", "#5c6b73", t("Ajustes"), t("Congregación, día de la reunión, plantillas de las hojitas y logotipo."), () => ir("mas", "ajustes")));
   g1.appendChild(opcion("idioma", "#2e6b78", t("Idioma"), idiomaActual() === "va" ? "Valencià" : "Castellano", elegirIdioma));
   const TEMAS = { claro: t("Clara"), oscuro: t("Oscura"), auto: t("Como el dispositivo") };

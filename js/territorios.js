@@ -10,6 +10,7 @@ import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, toast, elegirArchivo, leerBytes, compartir, descargar, cargando, pantallaInicio, esMovil, menuOpciones } from "./ui.js";
 import { refrescar, ir } from "./app.js";
 import { verPdf, normalizarTelefono } from "./hojitas.js";
+import * as Sem from "./semanas.js";
 
 const D = () => S.datos.territorios;
 const cfg = () => S.datos.cfg;
@@ -39,7 +40,20 @@ function haceTxt(n) {
 }
 const pila = (n) => String(n || "").trim().split(" ")[0];
 const hermanoDe = (n) => (n ? L.buscarHermano(S.datos.hermanos, n) : null);
-let filtro = "todos", busca = "", verOcultos = false, etiqueta = "";
+let filtro = "todos", busca = "", verOcultos = false, orden = "";
+/** Tamaño y distancia de cada territorio (los pone la app). */
+const carac = () => T.caracteristicas(D(), cfg().terr_salon || null);
+const chipsComo = (c) => (c ? [c.tam && c.tam !== "m" ? `<span class="chip-como t-${c.tam}">${esc(t(T.TAMANOS[c.tam]))}</span>` : "",
+  c.dist === "l" ? `<span class="chip-como d-l">${esc(t("Lejos"))}</span>` : c.dist === "c" ? `<span class="chip-como d-c">${esc(t("Cerca"))}</span>` : ""].join("") : "");
+/** La próxima visita del superintendente (desde esta semana), o null. */
+export function proximaVisita(hoy = L.hoyIso()) {
+  return Sem.eventos().filter((e) => e.tipo === "visita" && e.fecha >= L.masDias(hoy, -6)).sort((a, b) => (a.fecha < b.fecha ? -1 : 1))[0] || null;
+}
+/** ¿Falta apartar los territorios de la próxima visita? (para Inicio) */
+export function faltaReservarVisita(hoy = L.hoyIso()) {
+  const v = proximaVisita(hoy);
+  return !!(v && D().lista.length && L.diasEntre(hoy, v.fecha) <= 45 && T.reservasVisita(D(), v.id).length < 2);
+}
 
 /** Cuántos territorios llevan más tiempo del aviso (para Inicio). */
 export function tardeCuantos(hoy = L.hoyIso()) {
@@ -99,19 +113,23 @@ export function paginaTerritorios(cont, sub = "") {
     $("button", b).onclick = () => { filtro = "tarde"; refrescar(); };
     cont.appendChild(b);
   }
+  bandaVisita(cont, hoy);
+  bandaParaEntregar(cont, hoy, estados);
   const filtros = el(`<div class="terr-filtros"><div class="segmento">
       <button data-f="todos">${esc(t("Todos"))}</button><button data-f="fuera">${esc(t("Entregados"))}</button>
-      <button data-f="libres">${esc(t("Libres"))}</button><button data-f="tarde">${esc(t("Más de {m} meses", { m: mesesAviso() }))}</button></div>
-    <input type="search" class="terr-busca" placeholder="${esc(t("Buscar número o nombre"))}" value="${esc(busca)}">
-    ${ocultos ? `<label class="check peq"><input type="checkbox" data-c="ocultos" ${verOcultos ? "checked" : ""}> ${esc(t("Ver los ocultos ({n})", { n: ocultos }))}</label>` : ""}
-    ${T.etiquetas(datos).length ? `<div class="terr-etiq-filtro">${T.etiquetas(datos).map((e) => `<button class="chip-etiq ${e === etiqueta ? "activa" : ""}" data-e="${esc(e)}">${esc(e)}</button>`).join("")}</div>` : ""}</div>`);
+      <button data-f="libres">${esc(t("Libres"))}</button><button data-f="tarde">${esc(t("+{m} meses", { m: mesesAviso() }))}</button></div>
+    <div class="terr-busca-fila"><input type="search" class="terr-busca" placeholder="${esc(t("Buscar"))}" value="${esc(busca)}">
+    <select class="terr-orden" aria-label="${esc(t("Ordenar"))}">
+      <option value="">${esc(t("Orden: normal"))}</option><option value="sin">${esc(t("Más tiempo sin hacerse"))}</option>
+      <option value="grandes">${esc(t("Grandes primero"))}</option><option value="pequenos">${esc(t("Pequeños primero"))}</option>
+      <option value="lejos">${esc(t("Lejanos primero"))}</option><option value="cerca">${esc(t("Cercanos primero"))}</option></select></div>
+    ${ocultos ? `<label class="check peq"><input type="checkbox" data-c="ocultos" ${verOcultos ? "checked" : ""}> ${esc(t("Ver los ocultos ({n})", { n: ocultos }))}</label>` : ""}</div>`);
   $$("[data-f]", filtros).forEach((b) => { b.classList.toggle("activa", b.dataset.f === filtro); b.onclick = () => { filtro = b.dataset.f; pintarLista(); $$("[data-f]", filtros).forEach((x) => x.classList.toggle("activa", x === b)); }; });
   $(".terr-busca", filtros).oninput = (e) => { busca = e.target.value; pintarLista(); };
-  $$("[data-e]", filtros).forEach((b) => (b.onclick = () => {
-    etiqueta = etiqueta === b.dataset.e ? "" : b.dataset.e;
-    $$("[data-e]", filtros).forEach((x) => x.classList.toggle("activa", x.dataset.e === etiqueta));
-    pintarLista();
-  }));
+  const selOrden = $(".terr-orden", filtros);
+  selOrden.value = orden;
+  selOrden.onchange = () => { orden = selOrden.value; pintarLista(); };
+  const cs = carac();
   const co = $("[data-c=ocultos]", filtros);
   if (co) co.onchange = (e) => { verOcultos = e.target.checked; pintarLista(); };
   cont.appendChild(filtros);
@@ -124,25 +142,35 @@ export function paginaTerritorios(cont, sub = "") {
     if (filtro === "libres") nums = T.sugeridos(datos, hoy).filter((n) => nums.includes(n));
     else if (filtro === "fuera") nums = nums.filter((n) => !estados.get(n).libre).sort((a, b) => (estados.get(a).desde < estados.get(b).desde ? -1 : 1));
     else if (filtro === "tarde") nums = nums.filter((n) => estados.get(n).tarde).sort((a, b) => (estados.get(a).desde < estados.get(b).desde ? -1 : 1));
-    if (etiqueta) nums = nums.filter((n) => (T.territorio(datos, n).etiquetas || []).includes(etiqueta));
     const q = L.clave(busca);
-    if (busca.trim()) nums = nums.filter((n) => String(n) === busca.trim().replace(/^0+/, "") || (q && (L.clave(estados.get(n).hermano || "").includes(q) || L.clave(T.territorio(datos, n).nombre || "").includes(q) || (T.territorio(datos, n).etiquetas || []).some((e) => L.clave(e).includes(q)))));
+    if (busca.trim()) nums = nums.filter((n) => String(n) === busca.trim().replace(/^0+/, "") || (q && (L.clave(estados.get(n).hermano || "").includes(q) || L.clave(T.territorio(datos, n).nombre || "").includes(q))));
+    if (orden) {
+      const V = { p: 0, m: 1, g: 2, c: 0, n: 1, l: 2 };
+      const clave = {
+        sin: (n) => { const e = estados.get(n); return e.libre ? -(e.sinTrabajar ?? 99999) : 1e6 - (e.dias || 0); },
+        grandes: (n) => -(cs.get(n).area || (V[cs.get(n).tam] ?? -1) * 1e-6),
+        pequenos: (n) => (cs.get(n).area || ((V[cs.get(n).tam] ?? 3) + 1) * 1e9),
+        lejos: (n) => -(cs.get(n).km ?? (V[cs.get(n).dist] ?? -1) * 1e-6),
+        cerca: (n) => (cs.get(n).km ?? ((V[cs.get(n).dist] ?? 3) + 1) * 1e9),
+      }[orden];
+      nums = [...nums].sort((a, b) => clave(a) - clave(b) || a - b);
+    }
     if (!nums.length) { ul.appendChild(el(`<li class="suave">${esc(filtro === "tarde" ? t("Ninguno lleva tanto tiempo.") : t("No hay ninguno."))}</li>`)); return; }
-    for (const n of nums) ul.appendChild(filaTerritorio(n, estados.get(n)));
+    for (const n of nums) ul.appendChild(filaTerritorio(n, estados.get(n), cs.get(n)));
   }
   pintarLista();
 }
-function filaTerritorio(n, e) {
+function filaTerritorio(n, e, c = null) {
   const x = T.territorio(D(), n);
   const h = e.libre ? null : hermanoDe(e.hermano);
   const linea = e.libre
-    ? `<span class="suave">${esc(t("Libre"))}${e.ultima ? " · " + esc(t("completado {h}", { h: haceTxt(e.sinTrabajar) })) : ""}</span>`
+    ? `<span class="suave">${esc(t("Libre"))} · ${e.ultima ? esc(t("hecho {h}", { h: haceTxt(e.sinTrabajar) })) : esc(t("sin fecha"))}</span>`
     : `<b>${esc(e.hermano || t("Sin nombre"))}</b> <span class="suave">· ${esc(t("desde el {f}", { f: fechaBonita(e.desde) }))} (${esc(haceTxt(e.dias))})</span>
        ${e.tarde ? `<span class="chip repite">${esc(t("Más de {m} meses", { m: mesesAviso() }))}</span>` : ""}
        ${e.prestado ? `<span class="chip ficha">${esc(t("Otra congregación"))}</span>` : ""}
        ${h && h.sin_app ? `<span class="chip seguido">${esc(t("Sin la app"))}</span>` : ""}`;
   const li = el(`<li class="toca terr-fila ${e.libre ? "libre" : ""} ${x.oculto ? "oculto-t" : ""}"><span class="terr-num">${T.numTxt(n)}</span>
-    <div class="esp"><div>${linea}${x.oculto ? ` <span class="chip ficha">${esc(t("Oculto"))}</span>` : ""}</div>${x.nombre || x.etiquetas ? `<div class="suave peq">${esc(x.nombre || "")}${(x.etiquetas || []).map((e) => ` <span class="chip-etiq mini">${esc(e)}</span>`).join("")}</div>` : ""}</div>
+    <div class="esp"><div>${linea}${x.oculto ? ` <span class="chip ficha">${esc(t("Oculto"))}</span>` : ""}</div>${x.nombre || chipsComo(c) ? `<div class="suave peq terr-sub">${esc(x.nombre || "")}${chipsComo(c)}</div>` : ""}</div>
     <button class="btn peq">${ico(e.libre ? "mas1" : "devolver")}<span>${esc(e.libre ? t("Entregar") : t("Devuelto"))}</span></button></li>`);
   $("button", li).onclick = (ev) => { ev.stopPropagation(); if (e.libre) entregar(n); else devolver(n); };
   li.onclick = () => ficha(n);
@@ -168,9 +196,11 @@ export function entregar(numero = null) {
   const hoy = L.hoyIso();
   const libres = T.sugeridos(D(), hoy);
   if (!libres.length) { mensaje(t("Entregar"), t("Ahora mismo no hay ningún territorio libre.")); return; }
-  const etqs = T.etiquetas(D()).filter((e) => libres.some((n) => (T.territorio(D(), n).etiquetas || []).includes(e)));
+  const cs = carac();
+  const hayComo = libres.some((n) => cs.get(n).tam || cs.get(n).dist);
   const cuerpo = el(`<div class="terr-entregar">
-    ${etqs.length ? `<label class="campo" style="margin-bottom:10px"><span>${esc(t("¿Lo quiere cerca de algún sitio?"))}</span><select data-c="cerca"><option value="">${esc(t("Da igual"))}</option>${etqs.map((e) => `<option>${esc(e)}</option>`).join("")}</select></label>` : ""}
+    ${hayComo ? `<label class="campo" style="margin-bottom:10px"><span>${esc(t("¿Cómo lo quiere?"))}</span><select data-c="cerca"><option value="">${esc(t("Da igual"))}</option>
+      <option value="t:p">${esc(t("Pequeño"))}</option><option value="t:g">${esc(t("Grande"))}</option><option value="d:c">${esc(t("Cerca"))}</option><option value="d:l">${esc(t("Lejos"))}</option></select></label>` : ""}
     <label class="campo"><span>${esc(t("Territorio"))}</span><select data-c="num"></select>
       <span class="peq">${esc(t("Arriba, los que llevan más tiempo sin trabajarse."))}</span></label>
     <label class="campo" style="margin-top:10px"><span>${esc(t("¿A quién?"))}</span><input data-c="quien" list="terr-hermanos" autocomplete="off" placeholder="${esc(t("Nombre del hermano o la hermana"))}">
@@ -184,14 +214,17 @@ export function entregar(numero = null) {
     sel.innerHTML = "";
     for (const n of libres) {
       const e = T.estado(D(), n, hoy), x = T.territorio(D(), n);
-      if (cerca && !(x.etiquetas || []).includes(cerca)) continue;
-      sel.appendChild(el(`<option value="${n}">${esc(`${T.numTxt(n)}${x.nombre ? " · " + x.nombre : ""} · ${e.ultima ? t("completado {h}", { h: haceTxt(e.sinTrabajar) }) : t("sin fecha")}`)}</option>`));
+      const c = cs.get(n);
+      if (cerca && (cerca[0] === "t" ? c.tam : c.dist) !== cerca.slice(2)) continue;
+      const como = [c.tam && c.tam !== "m" ? t(T.TAMANOS[c.tam]).toLowerCase() : "", c.dist === "l" ? t("lejos") : c.dist === "c" ? t("cerca") : ""].filter(Boolean).join(", ");
+      sel.appendChild(el(`<option value="${n}">${esc(`${T.numTxt(n)}${x.nombre ? " · " + x.nombre : ""} · ${e.ultima ? t("hecho {h}", { h: haceTxt(e.sinTrabajar) }) : t("sin fecha")}${como ? " · " + como : ""}`)}</option>`));
     }
+    if (!sel.options.length) sel.appendChild(el(`<option value="" disabled>${esc(t("No hay ninguno libre así."))}</option>`));
   };
   llenar();
   const selCerca = $("[data-c=cerca]", cuerpo);
   if (selCerca) selCerca.onchange = llenar;
-  if (numero != null) sel.value = String(numero);
+  if (numero != null) { sel.value = String(numero); if (sel.value !== String(numero) && selCerca) { selCerca.value = ""; llenar(); sel.value = String(numero); } }
   const quien = $("[data-c=quien]", cuerpo), nota = $("[data-c=nota]", cuerpo);
   const ponNota = () => {
     const h = hermanoDe(quien.value);
@@ -203,6 +236,7 @@ export function entregar(numero = null) {
     const nombre = L.capitalizar(quien.value.trim());
     if (!nombre) { quien.focus(); toast(t("Escribe a quién se lo das.")); return; }
     const n = Number(sel.value), fecha = $("[data-c=fecha]", cuerpo).value || hoy;
+    if (!n) { toast(t("Elige un territorio.")); return; }
     const h = hermanoDe(nombre);
     const avisar = leerCasillaGrupo(cuerpo);
     Atras.antes(t("entregar el {n}", { n: T.numTxt(n) }));
@@ -215,6 +249,69 @@ export function entregar(numero = null) {
     if (avisar) avisarGrupo(n, "entregado", r.hermano, fecha, luego); else luego();
   } }] });
 }
+// ---------------------------------------------------------------- los que llevan más tiempo sin hacerse
+function bandaParaEntregar(cont, hoy, estados) {
+  if (filtro !== "todos" && filtro !== "libres") return;
+  const nums = T.sugeridos(D(), hoy).filter((n) => { const e = estados.get(n); return e.sinTrabajar == null || e.sinTrabajar >= 365; }).slice(0, 4);
+  if (!nums.length) return;
+  const b = el(`<div class="terr-toca carta pad"><div class="terr-toca-tit"><b>${esc(t("Toca entregar"))}</b>
+    <span class="suave peq">${esc(t("Libres que llevan más tiempo sin hacerse"))}</span></div><div class="terr-toca-l"></div></div>`);
+  for (const n of nums) {
+    const e = estados.get(n);
+    const btn = el(`<button class="terr-toca-n"><b>${T.numTxt(n)}</b><span class="peq">${esc(e.ultima ? haceTxt(e.sinTrabajar) : t("sin fecha"))}</span></button>`);
+    btn.onclick = () => entregar(n);
+    $(".terr-toca-l", b).appendChild(btn);
+  }
+  cont.appendChild(b);
+}
+
+// ---------------------------------------------------------------- visita del superintendente: dos territorios para él y su esposa
+function bandaVisita(cont, hoy) {
+  const v = proximaVisita(hoy);
+  if (!v || L.diasEntre(hoy, v.fecha) > 60) return;
+  const res = T.reservasVisita(D(), v.id);
+  const cuando = fechaBonita(v.fecha);
+  if (res.length >= 2) {
+    cont.appendChild(el(`<p class="suave peq terr-visita-ok">${ico("hecho")} ${esc(t("Visita del superintendente ({f}): apartados el {a}", { f: cuando, a: res.map((r) => T.numTxt(r.numero)).join(" " + t("y") + " ") }))}</p>`));
+    return;
+  }
+  const b = el(`<div class="banda banda-visita">${ico("estrella")}<div class="esp"><b>${esc(t("Visita del superintendente: {f}", { f: cuando }))}</b>
+    <div class="peq">${esc(t("Aparta dos territorios para él y su esposa: de los que menos se hacen, lejanos y grandes."))}</div></div>
+    <button class="btn peq">${esc(t("Apartar"))}</button></div>`);
+  $("button", b).onclick = () => reservarVisita(v);
+  cont.appendChild(b);
+}
+export function reservarVisita(v = proximaVisita()) {
+  if (!v) { mensaje(t("Visita del superintendente"), t("Apunta antes la visita en Eventos especiales.")); return; }
+  const hoy = L.hoyIso(), cs = carac();
+  const mejores = T.paraLaVisita(D(), hoy, cs, 12);
+  if (mejores.length < 2) { mensaje(t("Visita del superintendente"), t("No hay dos territorios libres.")); return; }
+  const ya = T.reservasVisita(D(), v.id);
+  const opcion = (n) => {
+    const e = T.estado(D(), n, hoy), c = cs.get(n) || {};
+    const como = [c.tam ? t(T.TAMANOS[c.tam]).toLowerCase() : "", c.dist ? t(T.DISTANCIAS[c.dist]).toLowerCase() : ""].filter(Boolean).join(", ");
+    return `<option value="${n}">${esc(`${T.numTxt(n)} · ${e.ultima ? t("hecho {h}", { h: haceTxt(e.sinTrabajar) }) : t("sin fecha")}${como ? " · " + como : ""}`)}</option>`;
+  };
+  const quienes = [t("Superintendente de circuito"), t("Esposa del superintendente")].slice(ya.length);
+  const cuerpo = el(`<div class="terr-entregar"><p class="suave" style="margin-top:0">${esc(t("Te propongo los que menos se hacen, más lejanos y más grandes. Puedes cambiarlos."))}</p></div>`);
+  quienes.forEach((q, i) => {
+    const f = el(`<div class="carta pad" style="margin-top:8px"><label class="campo"><span>${esc(t("Territorio"))}</span><select data-k="n">${mejores.map(opcion).join("")}</select></label>
+      <label class="campo" style="margin-top:8px"><span>${esc(t("¿Para quién?"))}</span><input type="text" data-k="quien" value="${esc(q)}"></label></div>`);
+    $("[data-k=n]", f).value = String(mejores[i]);
+    cuerpo.appendChild(f);
+  });
+  cuerpo.appendChild(el(`<label class="campo" style="margin-top:10px"><span>${esc(t("Fecha"))}</span><input type="date" data-c="fecha" value="${v.fecha}"></label>`));
+  dialogo({ titulo: t("Territorios para la visita"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Apartar"), clase: "acento", accion: (d) => {
+    const filas = $$(".carta", cuerpo).map((f) => ({ n: Number($("[data-k=n]", f).value), quien: $("[data-k=quien]", f).value.trim() || t("Superintendente de circuito") }));
+    if (new Set(filas.map((f) => f.n)).size < filas.length) { toast(t("Elige dos territorios distintos.")); return; }
+    const fecha = $("[data-c=fecha]", cuerpo).value || v.fecha;
+    Atras.antes(t("apartar los territorios de la visita"));
+    for (const f of filas) { const r = T.entregar(D(), f.n, f.quien, fecha); r.visita = v.id; }
+    guardar(); d.cerrar(); refrescar();
+    hecho(t("Apartados el {a} para la visita.", { a: filas.map((f) => T.numTxt(f.n)).join(" " + t("y") + " ") }));
+  } }] });
+}
+
 export function devolver(numero) {
   const r = T.abierto(D(), numero);
   if (!r) return;
@@ -290,32 +387,33 @@ function ficha(numero) {
     <div class="terr-estado"></div>
     ${x.punto ? `<p class="peq" style="margin:6px 0 0"><a href="${T.enlaceMaps(x.punto)}" target="_blank" rel="noopener">${esc(t("Abrir la ubicación en Google Maps"))}</a></p>` : ""}
     <label class="campo" style="margin:12px 0"><span>${esc(t("Nombre o zona (opcional)"))}</span><input data-c="nombre" value="${esc(x.nombre || "")}"></label>
-    <h3 class="terr-h3">${esc(t("Etiquetas"))}</h3><div class="terr-etiq"></div>
+    <h3 class="terr-h3">${esc(t("Cómo es"))}</h3><div class="terr-como"></div>
     <h3 class="terr-h3">${esc(t("Historial"))}</h3><div class="terr-hist"></div></div>`);
   $("[data-c=nombre]", cuerpo).onchange = (e) => { Atras.antes(t("cambiar el nombre del {n}", { n: T.numTxt(numero) })); x.nombre = e.target.value.trim(); guardar(); };
   let cambiado = false;
-  const pintarEtiq = () => {
-    const c = $(".terr-etiq", cuerpo);
-    c.innerHTML = "";
-    const todas = [...new Set([...T.etiquetas(D()), ...T.ETIQUETAS_EJEMPLO])];
-    for (const e of todas) {
-      const si = (x.etiquetas || []).includes(e);
-      if (!si && !T.etiquetas(D()).includes(e) && T.etiquetas(D()).length >= 3) continue;   // los ejemplos, solo al principio
-      const b = el(`<button class="chip-etiq ${si ? "activa" : ""}">${si ? ico("check") : ""}${esc(e)}</button>`);
-      b.onclick = () => { Atras.antes(t("cambiar las etiquetas del {n}", { n: T.numTxt(numero) })); T.ponerEtiqueta(D(), numero, e, !si); guardar(); cambiado = true; pintarEtiq(); };
-      c.appendChild(b);
-    }
-    const nueva = el(`<form class="terr-etiq-nueva"><input placeholder="${esc(t("Otra etiqueta (por ejemplo: Cerca del mercado)"))}"><button class="btn peq">${ico("mas1")}<span>${esc(t("Añadir"))}</span></button></form>`);
-    nueva.onsubmit = (ev) => {
-      ev.preventDefault();
-      const v = $("input", nueva).value.trim();
-      if (!v) return;
-      Atras.antes(t("cambiar las etiquetas del {n}", { n: T.numTxt(numero) }));
-      T.ponerEtiqueta(D(), numero, v, true); guardar(); cambiado = true; pintarEtiq();
+  const pintarComo = () => {
+    const caja = $(".terr-como", cuerpo), c = carac().get(Number(numero)) || {};
+    caja.innerHTML = "";
+    const fila = (titulo, opciones, campo, auto) => {
+      const f = el(`<div class="como-fila"><span class="suave peq">${esc(titulo)}</span><div class="segmento mini"></div></div>`);
+      for (const [k, txt] of Object.entries(opciones)) {
+        const b = el(`<button type="button">${esc(t(txt))}</button>`);
+        b.classList.toggle("activa", (x[campo] || auto) === k);
+        b.onclick = () => {
+          Atras.antes(t("cambiar cómo es el {n}", { n: T.numTxt(numero) }));
+          if (x[campo] === k || (!x[campo] && auto === k)) delete x[campo]; else x[campo] = k;
+          if (x[campo] === auto) delete x[campo];
+          guardar(); cambiado = true; pintarComo();
+        };
+        $(".segmento", f).appendChild(b);
+      }
+      if (auto && !x[campo]) f.appendChild(el(`<span class="suave peq como-auto">${esc(t("calculado por su mapa"))}</span>`));
+      caja.appendChild(f);
     };
-    c.appendChild(nueva);
+    fila(t("Tamaño"), T.TAMANOS, "tam", c.tamAuto);
+    fila(t("Distancia"), T.DISTANCIAS, "dist", c.distAuto);
   };
-  pintarEtiq();
+  pintarComo();
   const pintar = () => {
     const e = T.estado(D(), numero, L.hoyIso(), mesesAviso());
     $(".terr-estado", cuerpo).innerHTML = e.libre
@@ -706,29 +804,17 @@ function opciones() {
   sel.appendChild(el(`<option value="0">${esc(t("No avisarme"))}</option>`));
   sel.value = String(mesesAviso());
   sel.onchange = () => { cfg().terr_meses = Number(sel.value); S.guardar("cfg"); };
-  const etq = el(`<div class="terr-etiq-gestion"><h3 class="terr-h3">${esc(t("Etiquetas"))}</h3><p class="suave peq" style="margin:0 0 8px">${esc(t("Se ponen en la ficha de cada territorio. Toca una para cambiarle el nombre."))}</p><div class="lista-etiq"></div></div>`);
-  const pintarGestion = () => {
-    const l = $(".lista-etiq", etq);
-    l.innerHTML = "";
-    const todas = T.etiquetas(D());
-    if (!todas.length) l.appendChild(el(`<p class="suave peq" style="margin:0">${esc(t("Aún no hay ninguna."))}</p>`));
-    for (const e of todas) {
-      const n = D().lista.filter((x) => (x.etiquetas || []).includes(e)).length;
-      const f = el(`<div class="etiq-fila"><button class="chip-etiq">${esc(e)}</button><span class="suave peq">${esc(t("{n} territorios", { n }))}</span>
-        <button class="btn peq enlace peligro" aria-label="${esc(t("Quitar"))}">${ico("papelera")}</button></div>`);
-      $(".chip-etiq", f).onclick = () => {
-        const c = el(`<div><label class="campo"><span>${esc(t("Nombre"))}</span><input value="${esc(e)}"></label></div>`);
-        dialogo({ titulo: t("Cambiar el nombre"), cuerpo: c, pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", accion: (d) => {
-          const v = $("input", c).value.trim(); if (!v || v === e) { d.cerrar(); return; }
-          Atras.antes(t("cambiar una etiqueta")); T.renombrarEtiqueta(D(), e, v); guardar(); d.cerrar(); pintarGestion();
-        } }] });
-      };
-      $("button.peligro", f).onclick = () => { Atras.antes(t("quitar una etiqueta")); T.borrarEtiqueta(D(), e); guardar(); pintarGestion(); hecho(t("Etiqueta quitada.")); };
-      l.appendChild(f);
-    }
+  const sal = el(`<div class="terr-salon"><h3 class="terr-h3">${esc(t("Salón del Reino"))}</h3>
+    <p class="suave peq" style="margin:0 0 8px">${esc(t("Para saber qué territorios están cerca o lejos. Pega el enlace de Google Maps del Salón o sus coordenadas. Si no lo pones, se mide desde el centro de todos."))}</p>
+    <input data-c="salon" placeholder="39.4699, -0.3763" value="${esc(cfg().terr_salon ? cfg().terr_salon.map((v) => v.toFixed(6)).join(", ") : "")}"></div>`);
+  $("[data-c=salon]", sal).onchange = (e) => {
+    const v = e.target.value.trim();
+    if (!v) { delete cfg().terr_salon; S.guardar("cfg"); return; }
+    const pnt = T.puntoDeTexto(v);
+    if (!pnt) { toast(t("No entiendo esa ubicación. Pega el enlace de Google Maps o las coordenadas.")); return; }
+    cfg().terr_salon = pnt; S.guardar("cfg"); e.target.value = pnt.map((x) => x.toFixed(6)).join(", "); toast(t("Ubicación guardada."));
   };
-  pintarGestion();
-  cuerpo.appendChild(etq);
+  cuerpo.appendChild(sal);
   const prest = D().lista.filter((x) => !x.oculto && T.estado(D(), x.numero, L.hoyIso()).prestado);
   if (prest.length) {
     const b = el(`<button class="btn peq" style="margin-top:14px;display:flex">${esc(t("Ocultar los {n} que tiene otra congregación", { n: prest.length }))}</button>`);

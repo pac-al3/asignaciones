@@ -202,6 +202,13 @@ export function refrescar() {
   pintar();
   window.scrollTo(0, y);
 }
+/** Las pestañas de abajo en el móvil (como mucho 6, con «Más» al final). */
+export function pestanasMovil() {
+  if (N.esperando()) return ["mas"];
+  const orden = ["inicio", ...misTareas(), "hermanos", "eventos"];
+  const l = [...new Set(orden)].filter((k) => PAGINAS[k] && PAGINAS[k].movil !== false && k !== "mas" && veo(k));
+  return [...l.slice(0, 5), "mas"];
+}
 function montarNavegacion() {
   const nav = document.getElementById("nav"), pest = document.getElementById("pestanas");
   nav.innerHTML = "";
@@ -211,8 +218,10 @@ function montarNavegacion() {
     const b1 = el(`<button data-pag="${k}" class="${k === "mas" ? "derecha" : ""}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
     b1.addEventListener("click", () => ir(k));
     nav.appendChild(b1);
-    if (p.movil === false) continue;                   // en el móvil, «Equilibrio» se abre desde Hermanos
-    if ((k === "eventos" || k === "territorios") && vis.filter(([, x]) => x.movil !== false).length > 6 && !(k === "territorios" && misTareas().length === 1)) continue;   // en el móvil, si no caben, Eventos y Territorios están en Inicio y en Más
+  }
+  // en el móvil caben 6: Inicio, tus tareas y, si queda sitio, Hermanos y Eventos; lo demás, en «Más»
+  for (const k of pestanasMovil()) {
+    const p = PAGINAS[k];
     const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
     b2.addEventListener("click", () => ir(k));
     pest.appendChild(b2);

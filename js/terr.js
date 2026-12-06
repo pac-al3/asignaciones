@@ -44,6 +44,73 @@ export function borrarEtiqueta(T, nombre) {
   for (const x of T.lista) if (x.etiquetas) { x.etiquetas = x.etiquetas.filter((e) => e !== nombre); if (!x.etiquetas.length) delete x.etiquetas; }
 }
 
+// ---------------------------------------------------------------- cómo es cada territorio: tamaño y distancia
+// Las pone la app (no hay etiquetas libres): el tamaño, por la zona dibujada; la distancia, desde el Salón del Reino
+// (o desde el centro de todos). Si no se puede calcular, se elige en su ficha entre las mismas opciones.
+//   x.tam: "p" | "m" | "g" (elegido a mano)   x.dist: "c" | "n" | "l" (elegido a mano)
+export const TAMANOS = { p: "Pequeño", m: "Mediano", g: "Grande" };
+export const DISTANCIAS = { c: "Cerca", n: "Normal", l: "Lejos" };
+/** Superficie de una zona dibujada, en m² (aproximada; vale para comparar). */
+export function areaZona(zona) {
+  if (!zona || zona.length < 3) return 0;
+  const [la0] = centroDe(zona);
+  const kx = 111320 * Math.cos((la0 * Math.PI) / 180), ky = 110540;
+  let s = 0;
+  for (let i = 0; i < zona.length; i++) {
+    const [a1, b1] = zona[i], [a2, b2] = zona[(i + 1) % zona.length];
+    s += b1 * kx * (a2 * ky) - b2 * kx * (a1 * ky);
+  }
+  return Math.abs(s) / 2;
+}
+/** Distancia en km entre dos puntos [lat, lng]. */
+export function km(a, b) {
+  const r = (g) => (g * Math.PI) / 180, R = 6371;
+  const dLa = r(b[0] - a[0]), dLn = r(b[1] - a[1]);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLn / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const puntoDe = (x) => x.punto || centroDe(x.zona);
+/** En tres grupos iguales (el tercio de abajo, el del medio y el de arriba). */
+function tercios(valores) {
+  const v = [...valores].sort((a, b) => a - b);
+  if (v.length < 3) return null;
+  return [v[Math.floor(v.length / 3)], v[Math.floor((2 * v.length) / 3)]];
+}
+/** Cómo es cada territorio: Map(numero → {tam, dist, tamAuto, distAuto, area, km}). «salon» = [lat, lng] o null. */
+export function caracteristicas(T, salon = null) {
+  const lista = T.lista;
+  const areas = lista.map((x) => areaZona(x.zona)).filter((a) => a > 0);
+  const ta = tercios(areas);
+  const pts = lista.map(puntoDe).filter(Boolean);
+  const origen = salon || (pts.length ? [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length] : null);
+  const dists = origen ? lista.map((x) => (puntoDe(x) ? km(origen, puntoDe(x)) : null)).filter((d) => d != null) : [];
+  const td = tercios(dists);
+  const r = new Map();
+  for (const x of lista) {
+    const area = areaZona(x.zona), p = puntoDe(x), d = origen && p ? km(origen, p) : null;
+    const tamAuto = ta && area > 0 ? (area <= ta[0] ? "p" : area >= ta[1] ? "g" : "m") : null;
+    const distAuto = td && d != null ? (d <= td[0] ? "c" : d >= td[1] ? "l" : "n") : null;
+    r.set(x.numero, { tam: x.tam || tamAuto, dist: x.dist || distAuto, tamAuto, distAuto, area, km: d });
+  }
+  return r;
+}
+const PESO = { p: 0, m: 0.5, g: 1, c: 0, n: 0.5, l: 1 };
+/** Los libres que mejor van para la visita del superintendente (para él y su esposa): los que menos se hacen,
+ *  lejos y grandes. Devuelve los números, del mejor al peor. */
+export function paraLaVisita(T, hoy, carac, cuantos = 2) {
+  const hace2 = new Date(Date.parse(hoy) - 730 * 86400000).toISOString().slice(0, 10);
+  return T.lista.filter((x) => !x.oculto).map((x) => ({ x, e: estado(T, x.numero, hoy) })).filter((o) => o.e.libre)
+    .map(({ x, e }) => {
+      const c = carac.get(x.numero) || {};
+      const veces = registrosDe(T, x.numero).filter((r) => r.asignado >= hace2).length;
+      const sin = e.sinTrabajar == null ? 1000 : Math.min(e.sinTrabajar, 1000);
+      return { n: x.numero, p: sin / 365 + (PESO[c.tam] ?? 0.5) + (PESO[c.dist] ?? 0.5) - 0.2 * veces };
+    })
+    .sort((a, b) => b.p - a.p || a.n - b.n).slice(0, cuantos).map((o) => o.n);
+}
+/** Los registros apartados para una visita del superintendente (por el id del evento). */
+export const reservasVisita = (T, id) => T.registros.filter((r) => r.visita === id);
+
 // ---------------------------------------------------------------- fechas
 const dos = (n) => String(n).padStart(2, "0");
 /** «03-08-26», «1/11/26», «03-08-2026» o «2026-08-03» → «2026-08-03» (o "" si no es una fecha). */
