@@ -30,6 +30,9 @@ let progresoMapas = null;   // {hechos, total} mientras se suben o bajan los map
 export const soyResponsable = () => (conf ? conf.admin : undefined);
 /** Estoy en un espacio y lo que hago lo decide otro. */
 export const mandaOtro = () => !!conf && conf.admin === false;
+/** El responsable ha cambiado el código: hay que escribir el nuevo (hasta entonces, no se sincroniza nada). */
+let codigoViejo = false;
+export const codigoCambiado = () => codigoViejo;
 /** Entré con el código y el responsable aún no me ha aceptado. */
 export const esperando = () => !!conf && conf.admin === false && conf.perfil === "pendiente";
 /** Las tareas que me deja hacer el responsable (null si no lo decide otro). */
@@ -227,6 +230,7 @@ const textoError = (e) => {
   if (/solo el responsable/.test(m)) return "Eso solo lo puede hacer el responsable.";
   if (/tiene que quedar un responsable/.test(m)) return "Tiene que quedar al menos un responsable.";
   if (/sin permiso/.test(m)) return "El responsable no te ha dado permiso para cambiar eso.";
+  if (/cambiado entre medias/.test(m)) return "Alguien estaba guardando a la vez. Prueba otra vez.";
   return m;
 };
 
@@ -262,6 +266,14 @@ async function traer(todo = false) {
   if (S.enEjemplo()) return;
   ponerEstado("sincronizando");
   const c = await sesion();
+  // ¿ha cambiado el código? (si ya no soy de la congregación, no sale nada: lo resuelve cargarMiembros)
+  const { data: cg, error: ecg } = await c.from("congregaciones").select("clave_ver").eq("id", conf.cong).maybeSingle();
+  if (!ecg && !cg) { await cargarMiembros(); return; }                    // (si falla la consulta, se sigue como siempre)
+  if (cg && cg.clave_ver != null && cg.clave_ver !== (conf.clave_ver || 1)) {
+    if (!codigoViejo) { codigoViejo = true; window.dispatchEvent(new CustomEvent("nube-codigo")); }
+    ponerEstado("codigo-cambiado");
+    return;
+  }
   let q = c.from("docs").select("clave,version,datos,por,actualizado").eq("cong", conf.cong);
   if (!todo && desde) q = q.gt("actualizado", desde);
   const { data, error: e } = await q;
@@ -281,7 +293,7 @@ async function traer(todo = false) {
 }
 /** Una versión nueva de un documento: se junta con lo de aquí. Devuelve {clave, por} si cambió algo aquí. */
 async function recibir(fila, avisarYa = true) {
-  if (S.enEjemplo()) return null;
+  if (S.enEjemplo() || codigoViejo) return null;
   const b = base[fila.clave];
   if (b && b.v >= fila.version) return null;
   const remoto = await descifrar(fila.datos);
@@ -316,6 +328,7 @@ export function pedirSubida(ms = 1500) {
   tSubir = setTimeout(() => subir().catch((e) => ponerEstado("sin-conexion", textoError(e))), ms);
 }
 async function subir() {
+  if (codigoViejo) return;
   if (!conf || !cifra || S.enEjemplo()) return;
   if (subiendo) { otraVez = true; return subiendo; }
   subiendo = (async () => {
@@ -425,7 +438,7 @@ export async function crear({ congregacion, yo }) {
   const { data: cong, error: e } = await c.rpc("crear_congregacion", { p_hash: await huella(codigo), p_nombre: await cifrar(congregacion, key),
     p_yo: await cifrar(yo, key), p_perfil: miPerfilTexto() });
   if (e) throw new Error(textoError(e));
-  conf = { cong, codigo, yo, nombre: congregacion, perfil: miPerfilTexto(), admin: true };
+  conf = { cong, codigo, yo, nombre: congregacion, perfil: miPerfilTexto(), admin: true, clave_ver: 1 };
   guardarConf();
   cifra = key;
   base = {}; guardarBase();
@@ -441,7 +454,7 @@ export async function unirse({ codigo, yo, modo = "suyos" }) {
   const c = await sesion();
   const { data: cong, error: e } = await c.rpc("unirse", { p_hash: await huella(codigo), p_yo: await cifrar(yo, key), p_perfil: miPerfilTexto() });
   if (e) throw new Error(textoError(e));
-  const { data: cg } = await c.from("congregaciones").select("nombre").eq("id", cong).single();
+  const { data: cg } = await c.from("congregaciones").select("nombre,clave_ver").eq("id", cong).single();
   const nombre = cg ? await descifrar(cg.nombre, key).catch(() => "") : "";
   if (modo === "suyos") {
     try { localStorage.setItem("asig.antes_de_unirse", JSON.stringify(S.copia())); } catch {}
@@ -449,7 +462,8 @@ export async function unirse({ codigo, yo, modo = "suyos" }) {
     S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
     S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = []; S.datos.territorios = { lista: [], registros: [], mapas: {}, etiquetas: [] };
   }
-  conf = { cong, codigo: limpiarCodigo(codigo).match(/.{4}/g).join("-"), yo, nombre, perfil: "pendiente", admin: false };
+  conf = { cong, codigo: limpiarCodigo(codigo).match(/.{4}/g).join("-"), yo, nombre, perfil: "pendiente", admin: false, clave_ver: (cg && cg.clave_ver) || 1 };
+  codigoViejo = false;
   guardarConf();
   cifra = key;
   base = {}; desde = null; guardarBase();
@@ -461,9 +475,55 @@ export async function unirse({ codigo, yo, modo = "suyos" }) {
   if (nombre && !S.datos.cfg.congregacion) { S.datos.cfg.congregacion = nombre; S.guardar("cfg"); }
   return nombre;
 }
+/** Solo el responsable: cambia el código de invitación. Todo se vuelve a cifrar con el nuevo y el antiguo deja de valer.
+ *  quitarATodos: además saca a todos los demás (tendrán que pedir entrar otra vez con el código nuevo). Devuelve el código nuevo. */
+export async function cambiarCodigo({ quitarATodos = false } = {}) {
+  if (!conf || !conf.admin) throw new Error("Eso solo lo puede hacer el responsable.");
+  const c = await sesion();
+  await sincronizarMapas().catch(() => {});        // que los mapas estén aquí: luego se vuelven a subir con el código nuevo
+  for (let intento = 0; intento < 3; intento++) {
+    await traer(true); await subir();
+    const nuevo = nuevoCodigo(), key = await claveDe(nuevo);
+    const { data: filas, error: e1 } = await c.from("docs").select("clave,version,datos").eq("cong", conf.cong);
+    if (e1) throw new Error(textoError(e1));
+    const docs = [];
+    for (const f of filas) docs.push({ clave: f.clave, version: f.version, datos: await cifrar(await descifrar(f.datos), key) });
+    const { data: ms, error: e2 } = await c.from("miembros").select("usuario,nombre").eq("cong", conf.cong);
+    if (e2) throw new Error(textoError(e2));
+    const mie = [];
+    for (const m of ms) mie.push({ usuario: m.usuario, nombre: await cifrar(await descifrar(m.nombre).catch(() => ""), key) });
+    const { data: v, error: e3 } = await c.rpc("cambiar_codigo", { p_cong: conf.cong, p_hash: await huella(nuevo), p_nombre: await cifrar(conf.nombre || "", key),
+      p_miembros: mie, p_docs: docs, p_quitar: !!quitarATodos });
+    if (e3 && /cambiado entre medias/.test(e3.message || "") && intento < 2) continue;   // alguien guardó justo ahora: otra vez
+    if (e3) throw new Error(textoError(e3));
+    conf.codigo = nuevo; conf.clave_ver = v; guardarConf();
+    cifra = key; codigoViejo = false;
+    localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend");
+    await cargarMiembros().catch(() => {});
+    avisar();
+    sincronizarMapas();
+    return nuevo;
+  }
+}
+/** El responsable cambió el código: con el nuevo, este dispositivo sigue como estaba (no se pierde nada). */
+export async function ponerCodigoNuevo(codigo) {
+  if (!codigoValido(codigo)) throw new Error("El código tiene 20 letras y números (con guiones o sin ellos).");
+  const c = await sesion();
+  const { data: cg, error: e } = await c.from("congregaciones").select("codigo_hash,clave_ver").eq("id", conf.cong).maybeSingle();
+  if (e) throw new Error(textoError(e));
+  if (!cg) { await cargarMiembros(); throw new Error("Ya no estás en este espacio."); }
+  if (cg.codigo_hash !== (await huella(codigo))) throw new Error("Ese no es el código nuevo de tu congregación.");
+  conf.codigo = limpiarCodigo(codigo).match(/.{4}/g).join("-"); conf.clave_ver = cg.clave_ver; guardarConf();
+  cifra = await claveDe(conf.codigo);
+  codigoViejo = false;
+  localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend");
+  desde = null;
+  await traer(true); await subir();
+  window.dispatchEvent(new CustomEvent("nube-codigo"));
+}
 function salirLocal() {
   if (canal && sb) sb.removeChannel(canal);
-  canal = null; conf = null; cifra = null; base = {}; desde = null; miembros = [];
+  canal = null; conf = null; cifra = null; base = {}; desde = null; miembros = []; codigoViejo = false;
   guardarConf(); localStorage.removeItem(K_BASE); localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend");
   clearInterval(tSondeo);
   ponerEstado("apagado");
@@ -555,7 +615,7 @@ async function subirMapa(nombre) {
 let mapasEnMarcha = null;
 /** Sube los mapas pendientes y baja los que faltan aquí o que otro cambió. */
 export function sincronizarMapas() {
-  if (!conf || !cifra || S.enEjemplo() || !llevoTerritorios() || esperando()) return Promise.resolve();
+  if (!conf || !cifra || S.enEjemplo() || !llevoTerritorios() || esperando() || codigoViejo) return Promise.resolve();
   if (mapasEnMarcha) return mapasEnMarcha;
   mapasEnMarcha = (async () => {
     try {

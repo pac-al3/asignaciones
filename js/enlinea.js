@@ -2,7 +2,7 @@
 import * as S from "./store.js";
 import * as N from "./nube.js";
 import { t } from "./i18n.js";
-import { el, esc, ico, $, dialogo, confirmar, toast } from "./ui.js";
+import { el, esc, ico, $, dialogo, confirmar, toast, cargando } from "./ui.js";
 import { ir, refrescar, textoTareas, misTareas, PERFILES } from "./app.js";
 
 const ENLACE = "https://pac-al3.github.io/asignaciones/";
@@ -11,7 +11,8 @@ export function textoEstado(e = N.info().estado) {
   const m = N.info().mapas;
   if (m && e === "al-dia") return t("Pasando los mapas ({a} de {b})…", { a: m.hechos, b: m.total });
   return { apagado: t("Solo en este dispositivo"), conectando: t("Conectando…"), sincronizando: t("Sincronizando…"), subiendo: t("Guardando en línea…"),
-    "al-dia": t("En línea · al día"), "sin-conexion": t("Sin conexión: se guardará al volver") }[e] || e;
+    "al-dia": t("En línea · al día"), "sin-conexion": t("Sin conexión: se guardará al volver"),
+    "codigo-cambiado": t("El responsable ha cambiado el código") }[e] || e;
 }
 const hace = (ms) => {
   if (!ms) return "";
@@ -77,6 +78,7 @@ function sinEspacio(cont) {
 
 function conEspacio(cont) {
   const i = N.info();
+  if (N.codigoCambiado()) cont.appendChild(cajaCodigoNuevo());
   const est = el(`<div class="carta pad enlinea-estado"><div class="fila-estado"><span class="punto ${i.estado}"></span>
     <div style="flex:1"><b>${esc(i.conf.nombre || t("Tu congregación"))}</b><div class="suave peq est-txt"></div></div>
     <button class="btn" data-a="ya">${ico("nube")}<span>${esc(t("Sincronizar"))}</span></button></div></div>`);
@@ -99,6 +101,11 @@ function conEspacio(cont) {
   $("[data-a=copiar]", inv).onclick = async () => { await navigator.clipboard.writeText(i.conf.codigo).catch(() => {}); toast(t("Código copiado.")); };
   $("[data-a=mandar]", inv).onclick = () => mandarInvitacion(i.conf.codigo);
   cont.appendChild(inv);
+  if (N.soyResponsable()) {
+    const bc = el(`<button class="btn peligro" data-a="cambiar">${ico("candado")}<span>${esc(t("Cambiar el código"))}</span></button>`);
+    bc.onclick = () => cambiarCodigo();
+    $(".botones", inv).appendChild(bc);
+  }
 
   const mie = el(`<div class="carta pad"><h2>${esc(t("Quién está"))}</h2><div class="miembros"></div></div>`);
   const pintaMie = () => {
@@ -213,6 +220,49 @@ async function ocupado(boton, fn) {
   finally { boton.disabled = false; boton.innerHTML = txt; }
 }
 
+/** Solo el responsable: código nuevo (el antiguo deja de valer y todo se vuelve a cifrar). */
+async function cambiarCodigo() {
+  const cuerpo = el(`<div><p style="margin-top:0">${esc(t("Se crea un código nuevo y todos los datos se vuelven a cifrar con él. El código antiguo deja de valer: quien lo tenga ya no podrá entrar ni ver nada."))}</p>
+    <p class="suave">${esc(t("A los que sigan, pásales el código nuevo: lo escriben una vez y siguen como estaban."))}</p>
+    <label class="check"><input type="checkbox" data-c="todos"> <span>${esc(t("Sacar también a todos los demás (tendrán que pedir entrar otra vez y darles permiso)"))}</span></label></div>`);
+  dialogo({ titulo: t("Cambiar el código"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Cambiar el código"), clase: "peligro", accion: async (d) => {
+    const todos = $("[data-c=todos]", cuerpo).checked;
+    d.cerrar();
+    const fin = cargando(t("Cifrando todo con el código nuevo…"));
+    try {
+      const codigo = await N.cambiarCodigo({ quitarATodos: todos });
+      fin(); refrescar();
+      verCodigoCambiado(codigo);
+    } catch (e) { fin(); toast(t(e.message || String(e)), { error: true }); }
+  } }] });
+}
+function verCodigoCambiado(codigo) {
+  const cuerpo = el(`<div><p>${esc(t("Listo. El código antiguo ya no vale. Este es el nuevo:"))}</p>
+    <div class="codigo-caja"><code>${esc(codigo)}</code></div>
+    <p class="suave peq">${esc(t("Pásalo solo a quien tenga que usar Atril. Lo tienes siempre en Más › En línea."))}</p></div>`);
+  dialogo({ titulo: t("Código cambiado"), cuerpo, pie: [
+    { texto: t("Copiar"), valor: "copiar" }, { texto: t("Mandar invitación"), clase: "acento", valor: "mandar" }],
+    alCerrar: async (v) => {
+      if (v === "copiar") { await navigator.clipboard.writeText(codigo).catch(() => {}); toast(t("Código copiado.")); }
+      if (v === "mandar") mandarInvitacion(codigo);
+    } });
+}
+/** Para quien tiene el código antiguo: escribir el nuevo y seguir como estaba. */
+export function cajaCodigoNuevo() {
+  const c = el(`<div class="carta pad acceso-nuevo"><h2>${esc(t("El responsable ha cambiado el código"))}</h2>
+    <p class="suave">${esc(t("Para seguir, escribe el código nuevo de tu congregación. Pídeselo al responsable. Lo que tienes en este dispositivo no se pierde."))}</p>
+    <form class="acceso-form"><input data-c="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX">
+    <button class="btn acento" type="submit">${esc(t("Seguir"))}</button></form><p class="error-acceso oculto"></p></div>`);
+  $("form", c).onsubmit = async (e) => {
+    e.preventDefault();
+    const b = $("button", c), err = $(".error-acceso", c);
+    b.disabled = true; err.classList.add("oculto");
+    try { await N.ponerCodigoNuevo($("[data-c=codigo]", c).value); toast(t("Listo, ya estás al día.")); refrescar(); }
+    catch (x) { err.textContent = t(x.message || String(x)); err.classList.remove("oculto"); }
+    finally { b.disabled = false; }
+  };
+  return c;
+}
 export function verCodigo(codigo, nuevo) {
   const cuerpo = el(`<div><p>${esc(nuevo ? t("Listo: los datos de este dispositivo ya están en línea. Este es el código para que entren los demás:") : t("Código de invitación:"))}</p>
     <div class="codigo-caja"><code>${esc(codigo)}</code></div>

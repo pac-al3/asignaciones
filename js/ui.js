@@ -17,6 +17,7 @@ const P = {
   // Hojitas: la S-89, con sus renglones y las dos casillas de la sala
   hojitas: '<rect x="4.5" y="3" width="15" height="18" rx="1.8"/><path d="M8 6.8h8"/><path d="M7.5 10h9M7.5 12.8h9M7.5 15.6h5" stroke-width="1.4"/><rect x="7.5" y="17.6" width="2" height="2" rx=".3" stroke-width="1.3"/><rect x="12.5" y="17.6" width="2" height="2" rx=".3" stroke-width="1.3"/>',
   hermanos: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.3 6-5.3s5.4 1.9 6 5.3"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.6.2 4.4 1.9 5 4.9"/>',
+  candado: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
   mas: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   descargar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   pdf: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/>',

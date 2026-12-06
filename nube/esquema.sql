@@ -47,6 +47,9 @@ create table if not exists public.mapas (
   constraint mapas_id check (id ~ '^[a-f0-9]{64}$')
 );
 
+-- versión de la clave: sube cada vez que el responsable cambia el código (los dispositivos con el antiguo lo notan)
+alter table public.congregaciones add column if not exists clave_ver int not null default 1;
+
 -- (si las tablas ya existían: quien entre a partir de ahora, esperando permiso)
 alter table public.miembros alter column perfil set default 'pendiente';
 
@@ -191,6 +194,29 @@ begin
   return cu;
 end $$;
 
+-- Solo el responsable: cambiar el código de invitación. Todo llega ya cifrado con el código nuevo (desde su dispositivo).
+-- Los documentos tienen que venir todos y en su última versión (si otro guardó entre medias, se reintenta).
+-- Los mapas se borran: cada dispositivo los vuelve a subir cifrados con el código nuevo.
+create or replace function public.cambiar_codigo(p_cong uuid, p_hash text, p_nombre text, p_miembros jsonb, p_docs jsonb, p_quitar boolean)
+returns int language plpgsql security definer set search_path = '' as $$
+declare v int;
+begin
+  if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
+  if length(p_hash) <> 64 then raise exception 'código no válido'; end if;
+  if exists (select 1 from public.docs d where d.cong = p_cong and not exists (
+      select 1 from jsonb_array_elements(p_docs) e where e->>'clave' = d.clave and (e->>'version')::bigint = d.version)) then
+    raise exception 'cambiado entre medias';
+  end if;
+  update public.docs d set datos = e->>'datos' from jsonb_array_elements(p_docs) e where d.cong = p_cong and d.clave = e->>'clave';
+  update public.miembros m set nombre = e->>'nombre' from jsonb_array_elements(p_miembros) e
+    where m.cong = p_cong and m.usuario = (e->>'usuario')::uuid;
+  if p_quitar then delete from public.miembros where cong = p_cong and usuario <> auth.uid(); end if;
+  delete from public.mapas where cong = p_cong;
+  update public.congregaciones set codigo_hash = p_hash, nombre = coalesce(p_nombre, nombre), clave_ver = clave_ver + 1
+    where id = p_cong returning clave_ver into v;
+  return v;
+end $$;
+
 -- Solo el responsable: qué puede hacer cada uno (y si también es responsable)
 create or replace function public.poner_permisos(p_cong uuid, p_usuario uuid, p_perfil text, p_admin boolean)
 returns void language plpgsql security definer set search_path = '' as $$
@@ -209,11 +235,13 @@ revoke all on function public.crear_congregacion(text, text, text, text), public
   public.guardar_doc(uuid, text, text, bigint), public.hacer_admin(uuid, uuid, boolean),
   public.poner_permisos(uuid, uuid, text, boolean), public.soy_activo(uuid), public.puedo_guardar(uuid, text),
   public.puedo_territorios(uuid), public.guardar_mapa(uuid, text, text, text),
+  public.cambiar_codigo(uuid, text, text, jsonb, jsonb, boolean),
   public.soy_miembro(uuid), public.soy_admin(uuid) from public, anon;
 grant execute on function public.crear_congregacion(text, text, text, text), public.unirse(text, text, text),
   public.guardar_doc(uuid, text, text, bigint), public.hacer_admin(uuid, uuid, boolean),
   public.poner_permisos(uuid, uuid, text, boolean), public.soy_activo(uuid), public.puedo_guardar(uuid, text),
   public.puedo_territorios(uuid), public.guardar_mapa(uuid, text, text, text),
+  public.cambiar_codigo(uuid, text, text, jsonb, jsonb, boolean),
   public.soy_miembro(uuid), public.soy_admin(uuid) to authenticated;
 
 -- Avisos en directo cuando otro guarda algo

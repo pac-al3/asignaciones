@@ -17,7 +17,7 @@ import { paginaMas } from "./mas.js";
 import { paginaInicio } from "./inicio.js";
 import * as Tutorial from "./tutorial.js";
 import * as N from "./nube.js";
-import { paginaEnLinea, textoEstado } from "./enlinea.js";
+import { paginaEnLinea, textoEstado, cajaCodigoNuevo } from "./enlinea.js";
 
 // ---------------------------------------------------------------- errores: se guardan para el informe
 window.addEventListener("error", (e) => {
@@ -145,6 +145,12 @@ export function ir(nombre, sub = "") {
 function pintar() {
   const [nombre, sub] = (location.hash.slice(1) || "inicio").split("/");
   if (N.esperando() && nombre !== "enlinea" && nombre !== "mas") { pantallaEsperando(); return; }
+  if (N.codigoCambiado() && nombre !== "enlinea" && nombre !== "mas") {
+    const cont = document.getElementById("pagina");
+    cont.innerHTML = "";
+    const c = cajaCodigoNuevo(); c.classList.add("esperando"); cont.appendChild(c);
+    return;
+  }
   const p = PAGINAS[nombre] || PAGINAS.inicio;
   for (const b of document.querySelectorAll("[data-pag]")) b.classList.toggle("activa", b.dataset.pag === (PAGINAS[nombre] ? nombre : "inicio"));
   document.body.dataset.pag = PAGINAS[nombre] ? nombre : "inicio";
@@ -188,6 +194,7 @@ function aplicarPermisos() {
     S.guardar("cfg");
   }
 }
+window.addEventListener("nube-codigo", () => pintar());
 window.addEventListener("nube-permisos", (e) => {
   const antes = (e.detail || {}).antes || {};
   aplicarPermisos();

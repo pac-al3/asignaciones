@@ -581,6 +581,16 @@
     "Visita del superintendent: et demana apartar dos territoris per a ell i la seua esposa i et proposa els que menys es fan, llunyans i grans.",
     "Mòbil: baix ixen les teues tasques (també Territoris); Germans i Esdeveniments, en «Més»."
    ]
+  },
+  "1.0.61": {
+   "es": [
+    "En línea: el responsable puede cambiar el código de invitación. Todo se vuelve a cifrar con el nuevo y el antiguo deja de valer: quien lo tenga ya no puede entrar ni ver nada.",
+    "A los que sigan, se les pide el código nuevo una vez y siguen como estaban, sin perder nada."
+   ],
+   "va": [
+    "En línia: el responsable pot canviar el codi d'invitació. Tot es torna a xifrar amb el nou i l'antic deixa de valer: qui el tinga ja no pot entrar ni vore res.",
+    "Als que continuen, se'ls demana el codi nou una vegada i continuen com estaven, sense perdre res."
+   ]
   }
  }
 }

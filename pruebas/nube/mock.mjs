@@ -37,7 +37,7 @@ http.createServer(async (req, res) => {
     let m = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(u.pathname);
     if (m) {
       const args = JSON.parse(body || "{}"); const ks = Object.keys(args);
-      const r = await comoUsuario(sub, (c) => c.query(`select public.${m[1]}(${ks.map((k, i) => `${k} => $${i + 1}`).join(",")}) as r`, ks.map((k) => args[k])));
+      const r = await comoUsuario(sub, (c) => c.query(`select public.${m[1]}(${ks.map((k, i) => `${k} => $${i + 1}`).join(",")}) as r`, ks.map((k) => (args[k] !== null && typeof args[k] === "object" ? JSON.stringify(args[k]) : args[k]))));
       return send(200, r.rows[0].r);
     }
     m = /^\/rest\/v1\/([a-z_]+)$/.exec(u.pathname);
