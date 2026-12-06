@@ -1208,3 +1208,17 @@ html[data-tema="oscuro"] .mm-op svg { color: var(--acento); }
   .banda .peq { font-size: 12.5px; }
 }
 .editor-mapa .em-botones select { width: 100%; padding: 7px 8px; border: 1px solid var(--linea-2); border-radius: 9px; background: var(--carta); color: var(--tinta); font: inherit; }
+
+/* Servicios: ver el programa de la reunión (1.0.63) */
+.serv-progs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 14px; }
+.serv-prog { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--linea-2); border-radius: 10px; background: var(--carta); color: var(--tinta); font: inherit; font-size: 14px; cursor: pointer; }
+.serv-prog:hover { background: var(--hover); }
+.serv-prog > svg { width: 16px; height: 16px; color: var(--acento); }
+.prog-est { display: inline-flex; align-items: center; gap: 3px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 19px; }
+.prog-est svg { width: 12px; height: 12px; }
+.prog-est.ok { background: #e3f4ea; color: #2c7a4b; }
+.prog-est.medias { background: #fbf1dc; color: #8a6210; }
+.prog-est.no { background: #ececea; color: #6b6a66; }
+.prog-lista li { display: flex; align-items: center; gap: 10px; }
+.prog-lista li > svg { width: 16px; height: 16px; color: var(--tenue); }
+.prog-lista li .esp { flex: 1; }

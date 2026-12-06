@@ -9,6 +9,7 @@ import { pantallaInicio } from "./ui.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, menuOpciones, esMovil, elegirArchivo, cargando, mensaje } from "./ui.js";
 import { refrescar } from "./app.js";
 import { verPdf } from "./hojitas.js";
+import { pdfPrograma, nombrePdf } from "./reunion.js";
 import * as Sem from "./semanas.js";
 import { chipsEventos } from "./eventos.js";
 
@@ -317,6 +318,7 @@ export function paginaServicios(cont) {
   };
   cont.appendChild(barra);
   cont.appendChild(estadoPrograma());
+  cont.appendChild(tiraProgramas());
   cont.appendChild(panelRevisa());
   const img = imagenGuardada();
   const tablas = el(`<div class="${img && estado.comparar ? "comparar" : ""}"></div>`);
@@ -354,6 +356,58 @@ function estadoPrograma() {
     if (meses && meses.length) { refrescar(); toast(t("Programa añadido. Ya se tiene en cuenta en Servicios.")); }
   };
   return c;
+}
+
+// ---------------------------------------------------------------- ver el programa de la reunión (solo verlo, sin editar)
+/** Cómo está el programa de un mes: {hay, faltan} (faltan = partes sin nadie, sin contar asambleas ni oraciones). */
+function comoEstaPrograma(a, m) {
+  const p = S.programa(a, m);
+  if (!p) return { hay: false, faltan: 0 };
+  let faltan = 0;
+  for (const s of p.semanas || []) {
+    if (Sem.asamblea(s.fecha)) continue;
+    for (const [dic, k, rol] of L.huecos(s, true)) if (rol !== "oracion" && !(dic[k] || "").trim()) faltan++;
+  }
+  return { hay: true, faltan };
+}
+const nombreMes = (a, m) => `${L.may(L.mesTxt(m, idiomaActual()))} ${a}`;
+function chipEstadoProg(e) {
+  if (!e.hay) return `<span class="prog-est no">${esc(t("Aún no está"))}</span>`;
+  return e.faltan ? `<span class="prog-est medias">${esc(t("Faltan {n}", { n: e.faltan }))}</span>` : `<span class="prog-est ok">${ico("check")}${esc(t("Hecho"))}</span>`;
+}
+async function abrirPrograma(a, m) {
+  const p = S.programa(a, m);
+  if (!p) { mensaje(t("Programa de la reunión"), t("El programa de {m} aún no está. Lo añade quien prepara la reunión.", { m: nombreMes(a, m) })); return; }
+  const fin = cargando(t("Preparando el PDF…"));
+  try { const bytes = await pdfPrograma(p); fin(); verPdf(bytes, nombrePdf(p), t("Programa de {m}", { m: nombreMes(a, m) })); }
+  catch (e) { fin(); S.registrarError(e, "ver programa"); toast(t("No he podido preparar el PDF."), { error: true }); }
+}
+/** Debajo de la barra: el programa de los meses que se ven, con su estado. */
+function tiraProgramas() {
+  const c = el(`<div class="serv-progs"><span class="suave peq">${esc(t("Programa de la reunión:"))}</span></div>`);
+  for (const [a, m] of mesesVisibles()) {
+    const b = el(`<button class="serv-prog">${ico("pdf")}<span>${esc(L.may(L.mesTxt(m, idiomaActual())))}</span>${chipEstadoProg(comoEstaPrograma(a, m))}</button>`);
+    b.onclick = () => abrirPrograma(a, m);
+    c.appendChild(b);
+  }
+  const todos = el(`<button class="btn peq enlace">${esc(t("Ver todos"))}</button>`);
+  todos.onclick = listaProgramas;
+  c.appendChild(todos);
+  return c;
+}
+/** Todos los programas: los que hay y el mes que viene (aunque aún no esté). Solo para verlos. */
+function listaProgramas() {
+  const hoy = L.partes(L.hoyIso());
+  const claves = new Set(S.meses().map(([a, m]) => `${a}-${m}`));
+  for (let i = 0; i < 2; i++) { const mm = ((hoy.m - 1 + i) % 12) + 1, aa = hoy.a + Math.floor((hoy.m - 1 + i) / 12); claves.add(`${aa}-${mm}`); }
+  const meses = [...claves].map((k) => k.split("-").map(Number)).sort((x, y) => (y[0] - x[0]) || (y[1] - x[1]));
+  const cuerpo = el(`<div><p class="suave" style="margin-top:0">${esc(t("Toca un mes para ver su programa. Desde aquí solo se ve: lo cambia quien prepara la reunión."))}</p><ul class="lista prog-lista"></ul></div>`);
+  for (const [a, m] of meses) {
+    const li = el(`<li class="toca"><span class="esp"><b>${esc(nombreMes(a, m))}</b></span>${chipEstadoProg(comoEstaPrograma(a, m))}${ico("der")}</li>`);
+    li.onclick = () => abrirPrograma(a, m);
+    $(".prog-lista", cuerpo).appendChild(li);
+  }
+  dialogo({ titulo: t("Programas de la reunión"), cuerpo, pie: [{ texto: t("Cerrar"), clase: "acento" }] });
 }
 
 // ---------------------------------------------------------------- «Revisa los servicios»: quién repite o choca, y por quién cambiarlo

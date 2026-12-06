@@ -1629,4 +1629,17 @@ export const VA = {
   "Si crees que el código de invitación lo tiene quien no debe, el responsable puede cambiarlo aquí. Todo se vuelve a cifrar con el nuevo y el antiguo deja de valer. A los que sigan, les pasas el nuevo: lo escriben una vez y siguen como estaban.": "Si creus que el codi d'invitació el té qui no deu, el responsable pot canviar-lo ací. Tot es torna a xifrar amb el nou i l'antic deixa de valer. Als que continuen, els passes el nou: l'escriuen una vegada i continuen com estaven.",
   "Ese no es el código nuevo de tu congregación.": "Eixe no és el codi nou de la teua congregació.",
   "Alguien estaba guardando a la vez. Prueba otra vez.": "Algú estava guardant alhora. Prova-ho una altra vegada.",
+  // 1.0.63: ver el programa en Servicios
+  "Aún no está": "Encara no està",
+  "Faltan {n}": "Falten {n}",
+  "Programa de la reunión": "Programa de la reunió",
+  "El programa de {m} aún no está. Lo añade quien prepara la reunión.": "El programa de {m} encara no està. L'afig qui prepara la reunió.",
+  "Preparando el PDF…": "Preparant el PDF…",
+  "Programa de {m}": "Programa de {m}",
+  "Programa de la reunión:": "Programa de la reunió:",
+  "Ver todos": "Vore'ls tots",
+  "Toca un mes para ver su programa. Desde aquí solo se ve: lo cambia quien prepara la reunión.": "Toca un mes per a vore el seu programa. Des d'ací només es veu: el canvia qui prepara la reunió.",
+  "Programas de la reunión": "Programes de la reunió",
+  "Ver el programa de la reunión": "Vore el programa de la reunió",
+  "Debajo de «Servicios» tienes el programa de la reunión de cada mes, con si ya está hecho o le faltan partes. Tócalo para verlo en PDF (solo verlo; lo cambia quien prepara la reunión). En «Ver todos» están todos los meses.": "Davall de «Serveis» tens el programa de la reunió de cada mes, amb si ja està fet o li falten parts. Toca'l per a vore'l en PDF (només vore'l; el canvia qui prepara la reunió). En «Vore'ls tots» estan tots els mesos.",
 };

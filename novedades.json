@@ -599,6 +599,14 @@
    "va": [
     "Nou codi d'accés d'Atril. Ara també el comprova el servidor: sense ell ningú pot crear un espai nou, encara que tinga l'enllaç de l'app."
    ]
+  },
+  "1.0.63": {
+   "es": [
+    "Servicios: debajo del título sale el programa de la reunión de cada mes, con si está hecho, le faltan partes o aún no está. Se abre en PDF, solo para verlo. En «Ver todos» están todos los meses."
+   ],
+   "va": [
+    "Serveis: davall del títol ix el programa de la reunió de cada mes, amb si està fet, li falten parts o encara no està. S'obri en PDF, només per a vore'l. En «Vore'ls tots» estan tots els mesos."
+   ]
   }
  }
 }

@@ -657,7 +657,9 @@ async function hacerPdf(p, porHoja) {
   const logo = S.datos.archivos.logo ? { bytes: b64.a(S.datos.archivos.logo.b64), tipo: S.datos.archivos.logo.tipo } : null;
   return await PDF.generarPrograma(p, { congregacion: S.datos.cfg.congregacion || "", porHoja, logo, diaNormal: dia() });
 }
-function nombrePdf(p) {
+/** El PDF del programa de un mes, tal cual (para verlo desde otras pantallas, sin editar). */
+export const pdfPrograma = (p) => hacerPdf(p, Number(S.datos.cfg.por_hoja || 2));
+export function nombrePdf(p) {
   const va = idiomaProg(p) === "va";
   return `${va ? "vida i ministeri" : "vida y ministerio"} ${L.may(L.mesTxt(p.mes, idiomaProg(p)))} ${p.anio}.pdf`;
 }
