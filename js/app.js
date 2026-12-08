@@ -222,7 +222,7 @@ function montarNavegacion() {
   pest.innerHTML = "";
   const vis = Object.entries(PAGINAS).filter(([k]) => (N.esperando() ? k === "mas" : veo(k)));
   for (const [k, p] of vis) {
-    const b1 = el(`<button data-pag="${k}" class="${k === "mas" ? "derecha" : ""}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
+    const b1 = el(`<button data-pag="${k}" title="${esc(t(p.titulo))}" class="${k === "mas" ? "derecha" : ""}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
     b1.addEventListener("click", () => ir(k));
     nav.appendChild(b1);
   }
@@ -549,6 +549,7 @@ registrarSW();
   window.addEventListener("hashchange", pintar);
   pintar();
   montarChipNube();
+  import("./perfil.js").then((P) => P.montarPerfil()).catch((e) => S.registrarError(e, "perfil"));
   N.arrancar();
   // la primera vez, el tutorial; después de una actualización, solo lo nuevo
   if (!S.datos.cfg.perfil && !S.enEjemplo() && !N.mandaOtro()) { await elegirPerfil({ primeraVez: true }); pintar(); }

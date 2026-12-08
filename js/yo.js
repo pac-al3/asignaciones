@@ -31,7 +31,9 @@ function parecidos(nombre) {
 }
 export async function ponerQuienSoy(nombre) {
   S.datos.cfg.soy = nombre; S.guardar("cfg");
+  window.dispatchEvent(new CustomEvent("atril-yo"));
   if (N.activo()) await N.cambiarMiNombre(nombre);
+  window.dispatchEvent(new CustomEvent("atril-yo"));
 }
 
 /** Lo que me toca desde hoy en las próximas semanas: [{fecha, que, detalle}] */

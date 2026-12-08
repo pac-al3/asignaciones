@@ -72,7 +72,7 @@ async function compartirWeb() {
   }
 }
 
-function elegirTema() {
+export function elegirTema() {
   const cuerpo = el(`<div class="temas">
     <button data-t="claro"><span class="muestra claro"></span>${esc(t("Clara"))}</button>
     <button data-t="oscuro"><span class="muestra oscuro"></span>${esc(t("Oscura"))}</button>

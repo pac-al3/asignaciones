@@ -631,6 +631,18 @@
     "Inici et diu el que et toca: les teues parts de la reunió i els teus serveis de les pròximes setmanes, amb el dia i amb qui.",
     "Per a això, tria una vegada quin dels germans eres. Amb el teu compte, ho sap en qualsevol mòbil o ordinador."
    ]
+  },
+  "1.0.66": {
+   "es": [
+    "Diseño con más fuerza: barra de arriba en azul, más contraste y colores más vivos.",
+    "Tu perfil arriba a la derecha: editar tu perfil, cambiar de cuenta o cerrar sesión.",
+    "Inicio en columnas: tus tareas a un lado (con lo que tienen por hacer), lo que te toca al otro y, en medio, la próxima reunión."
+   ],
+   "va": [
+    "Disseny amb més força: barra de dalt en blau, més contrast i colors més vius.",
+    "El teu perfil dalt a la dreta: editar el perfil, canviar de compte o tancar la sessió.",
+    "Inici en columnes: les teues tasques a un costat (amb el que tenen per fer), el que et toca a l'altre i, enmig, la pròxima reunió."
+   ]
   }
  }
 }

@@ -55,8 +55,8 @@ function porHacer(hoy) {
   const txtProg = perfil() === "servicios" ? t("El PDF que prepara el hermano de la reunión: así nadie tiene servicio la semana que tiene parte.")
     : perfil() === "hojitas" ? t("El PDF con los nombres: salen las hojitas y los recordatorios.") : t("Así lo tienes listo con tiempo.");
   const conReunion = ["reunion", "hojitas", "servicios"].some(veo);
-  if (conReunion && !S.programa(a, m)) items.push({ ico: "reunion", color: "#2c5aa0", tit: t("Añade el programa de {m}", { m: L.mesTxt(m, idiomaActual()) }), txt: txtProg, fn: () => ir(dondePrograma) });
-  else if (conReunion && d >= 12 && !S.programa(sa, sm)) items.push({ ico: "reunion", color: "#2c5aa0", tit: t("Añade el programa de {m}", { m: L.mesTxt(sm, idiomaActual()) }), txt: txtProg, fn: () => ir(dondePrograma) });
+  if (conReunion && !S.programa(a, m)) items.push({ ico: "reunion", color: "#2c5aa0", pag: dondePrograma, tit: t("Añade el programa de {m}", { m: L.mesTxt(m, idiomaActual()) }), txt: txtProg, fn: () => ir(dondePrograma) });
+  else if (conReunion && d >= 12 && !S.programa(sa, sm)) items.push({ ico: "reunion", color: "#2c5aa0", pag: dondePrograma, tit: t("Añade el programa de {m}", { m: L.mesTxt(sm, idiomaActual()) }), txt: txtProg, fn: () => ir(dondePrograma) });
   // partes sin nadie
   let partes = 0, serv = 0;
   for (let i = 0; i < 4; i++) {
@@ -71,8 +71,8 @@ function porHacer(hoy) {
       for (let j = 0; j < (L.cuantos(cfg())[pu] ?? 1); j++) if (!(ns[j] || "").trim()) serv++;
     }
   }
-  if (partes && veo("reunion") && perfil() !== "hojitas") items.push({ ico: "varita", color: "#a8770f", tit: t("Faltan {n} partes por asignar", { n: partes }), txt: t("En las próximas semanas. «Rellenar» lo hace por ti."), fn: () => ir("reunion") });
-  if (serv && veo("servicios")) items.push({ ico: "servicios", color: "#2e6b78", tit: t("Faltan {n} servicios", { n: serv }), txt: t("Acomodadores, micros, vídeo, sonido…"), fn: () => ir("servicios") });
+  if (partes && veo("reunion") && perfil() !== "hojitas") items.push({ pag: "reunion", ico: "varita", color: "#a8770f", tit: t("Faltan {n} partes por asignar", { n: partes }), txt: t("En las próximas semanas. «Rellenar» lo hace por ti."), fn: () => ir("reunion") });
+  if (serv && veo("servicios")) items.push({ pag: "servicios", ico: "servicios", color: "#2e6b78", tit: t("Faltan {n} servicios", { n: serv }), txt: t("Acomodadores, micros, vídeo, sonido…"), fn: () => ir("servicios") });
   if (veo("hojitas")) {
     // hojitas sin mandar de las reuniones de las próximas 3 semanas
     let nh = 0;
@@ -81,14 +81,14 @@ function porHacer(hoy) {
       const f = L.diaReunion(x.fecha, x.visita, diaE());
       if (f >= hoy && f <= lim && !hojitaHecha(x)) nh++;
     }
-    if (nh) items.push({ ico: "hojitas", color: "#2c7a4b", tit: t("{n} hojitas por mandar", { n: nh }), txt: t("De las próximas tres semanas."), fn: () => ir("hojitas") });
+    if (nh) items.push({ pag: "hojitas", ico: "hojitas", color: "#2c7a4b", tit: t("{n} hojitas por mandar", { n: nh }), txt: t("De las próximas tres semanas."), fn: () => ir("hojitas") });
   }
   const rec = veo("hojitas") && !document.querySelector("#pagina .banda-rec") ? pendientes(semanaQueViene(hoy)) : 0;   // si ya sale la banda verde, no repetirlo
-  if (rec) items.push({ ico: "whatsapp", color: "#2c7a4b", tit: t("{n} recordatorios por mandar", { n: rec }), txt: t("Para la semana que viene."), fn: () => abrirRecordatorios() });
+  if (rec) items.push({ pag: "hojitas", ico: "whatsapp", color: "#2c7a4b", tit: t("{n} recordatorios por mandar", { n: rec }), txt: t("Para la semana que viene."), fn: () => abrirRecordatorios() });
   if (veo("territorios")) {
     const n = tardeCuantos(hoy);
-    if (faltaReservarVisita(hoy)) items.push({ ico: "estrella", color: "#5b3a99", tit: t("Aparta dos territorios para la visita"), txt: t("Para el superintendente y su esposa."), fn: () => reservarVisita() });
-    if (n) items.push({ ico: "mapa", color: "#6b4f2a", tit: (n === 1 ? t("Un territorio lleva más de {m} meses", { m: mesesAviso() }) : t("{n} territorios llevan más de {m} meses", { n, m: mesesAviso() })), txt: t("Quizá toque preguntar cómo van."), fn: () => ir("territorios", "tarde") });
+    if (faltaReservarVisita(hoy)) items.push({ pag: "territorios", ico: "estrella", color: "#5b3a99", tit: t("Aparta dos territorios para la visita"), txt: t("Para el superintendente y su esposa."), fn: () => reservarVisita() });
+    if (n) items.push({ pag: "territorios", ico: "mapa", color: "#6b4f2a", tit: (n === 1 ? t("Un territorio lleva más de {m} meses", { m: mesesAviso() }) : t("{n} territorios llevan más de {m} meses", { n, m: mesesAviso() })), txt: t("Quizá toque preguntar cómo van."), fn: () => ir("territorios", "tarde") });
   }
   if (!S.datos.hermanos.lista.length) items.unshift({ ico: "hermanos", color: "#5b3a99", tit: t("Añade a los hermanos"), txt: t("Es lo primero: con ellos se reparte todo."), fn: () => ir("hermanos") });
   return items;
@@ -108,22 +108,24 @@ export function paginaInicio(cont) {
       <h1>${esc(t("Próxima reunión"))}: ${esc(diaTxt(proxima))}</h1>
       <div class="hero-sub">${esc(cuandoTxt(proxima, hoy))} · ${esc(cong)}${evs.length ? ` · <b>${esc(evs.join(", "))}</b>` : ""}</div></div>
     <div class="hero-cal"><span>${esc(L.mesTxt(L.partes(proxima).m, id).slice(0, 3).toUpperCase())}</span><b>${L.partes(proxima).d}</b></div></section>`);
-  cont.appendChild(hero);
+  const g = el(`<div class="ini-grid"></div>`);
+  cont.appendChild(g);
+  g.appendChild(hero);
 
   // ---- lo que me toca a mí (si sé quién eres entre los hermanos)
-  if (S.datos.hermanos.lista.length) cont.appendChild(cajaLoQueTeToca(hoy));
+  if (S.datos.hermanos.lista.length) g.appendChild(cajaLoQueTeToca(hoy));
 
   // ---- por hacer (arriba, a lo ancho)
   const items = porHacer(hoy);
   const ph = el(`<section class="ini-hacer"><h2 class="ini-h2">${esc(t("Por hacer"))}</h2><div class="ini-tareas"></div></section>`);
   if (!items.length) $(".ini-tareas", ph).appendChild(el(`<div class="ini-ok carta"><div class="ini-ok-ico">${ico("hecho")}</div><div><b>${esc(t("Todo al día"))}</b><div class="suave peq">${esc(t("No falta nada en las próximas semanas."))}</div></div></div>`));
   for (const it of items) {
-    const b = el(`<button class="ini-tarea"><span class="ini-ico" style="--c:${it.color}">${ico(it.ico)}</span>
+    const b = el(`<button class="ini-tarea" style="--c:${it.color}"><span class="ini-ico" style="--c:${it.color}">${ico(it.ico)}</span>
       <span class="esp"><b>${esc(it.tit)}</b>${it.txt ? `<span class="suave peq">${esc(it.txt)}</span>` : ""}</span>${ico("der")}</button>`);
     b.onclick = it.fn;
     $(".ini-tareas", ph).appendChild(b);
   }
-  cont.appendChild(ph);
+  g.appendChild(ph);
 
   // ---- tus tareas: un botón grande por cada cosa que haces (te lleva directo)
   const TAREA = {
@@ -133,21 +135,24 @@ export function paginaInicio(cont) {
     territorios: { ico: "mapa", color: "#6b4f2a", tit: t("Territorios"), txt: t("Entregar, recoger y el S-13") },
   };
   const tareas = misTareas().filter((k) => TAREA[k]);
-  const tt = el(`<section class="ini-mis"><h2 class="ini-h2">${esc(tareas.length === 1 ? t("Tu tarea") : t("Tus tareas"))}</h2><div class="atajos ini-atajos n${tareas.length}"></div></section>`);
+  const tt = el(`<aside class="ini-mis"><h2 class="ini-h2">${esc(tareas.length === 1 ? t("Tu tarea") : t("Tus tareas"))}</h2><div class="ini-mis-lista n${tareas.length}"></div></aside>`);
   for (const k of tareas) {
-    const x = TAREA[k];
-    const b = el(`<button class="atajo" data-t="${k}"><span class="atajo-ico" style="--c:${x.color}">${ico(x.ico)}</span><b>${esc(x.tit)}</b><span class="suave peq">${esc(x.txt)}</span></button>`);
+    const x = TAREA[k], n = items.filter((it) => it.pag === k).length;
+    const b = el(`<button class="tarea-grande" data-t="${k}" style="--c:${x.color}">
+      <span class="tg-ico">${ico(x.ico)}</span>
+      <span class="tg-txt"><b>${esc(x.tit)}</b><span>${esc(x.txt)}</span></span>
+      ${n ? `<span class="tg-n" title="${esc(t("Por hacer"))}">${n}</span>` : `<span class="tg-ok" title="${esc(t("Todo al día"))}">${ico("hecho")}</span>`}</button>`);
     b.onclick = () => ir(k);
-    $(".atajos", tt).appendChild(b);
+    $(".ini-mis-lista", tt).appendChild(b);
   }
-  cont.appendChild(tt);
+  g.appendChild(tt);
 
   // ---- el detalle de la semana, plegado (en el ordenador, abierto)
   const plegable = el(`<details class="ini-detalle" ${window.matchMedia("(min-width: 861px)").matches ? "open" : ""}><summary>${esc(t("Ver la semana: partes, servicios y eventos"))}</summary></details>`);
   const rejilla = el(`<div class="inicio-rejilla"><div class="col"></div><div class="col"></div></div>`);
   const [izq, der] = rejilla.children;
   plegable.appendChild(rejilla);
-  cont.appendChild(plegable);
+  g.appendChild(plegable);
 
   // ---- las partes de esa semana, por salas
   const tarjetaPartes = () => {
@@ -262,9 +267,9 @@ function cajaLoQueTeToca(hoy) {
   $("[data-a=soy]", c).onclick = () => elegirQuienSoy(repintar);
   const caja = $(".ini-yo-lista", c);
   if (!lista.length) caja.appendChild(el(`<p class="suave" style="margin:0">${esc(t("No tienes nada en las próximas semanas."))}</p>`));
-  for (const x of lista.slice(0, 8)) {
+  for (const [i, x] of lista.slice(0, 8).entries()) {
     const d = L.partes(x.fecha);
-    caja.appendChild(el(`<div class="ini-yo-fila"><div class="ini-yo-dia"><b>${d.d}</b><span>${esc(L.mesTxt(d.m, idiomaActual()).slice(0, 3))}</span></div>
+    caja.appendChild(el(`<div class="ini-yo-fila ${i === 0 ? "proxima" : ""}"><div class="ini-yo-dia"><b>${d.d}</b><span>${esc(L.mesTxt(d.m, idiomaActual()).slice(0, 3))}</span></div>
       <div class="ini-yo-que"><b>${esc(x.que)}</b>${x.con ? ` <span class="suave">· ${esc(t("con {n}", { n: x.con }))}</span>` : ""}
       <div class="suave peq">${esc(diaTxt(x.fecha))} · ${esc(cuandoTxt(x.fecha, hoy))}${x.detalle ? " · " + esc(x.detalle) : ""}</div></div></div>`));
   }

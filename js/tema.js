@@ -8,7 +8,7 @@ export function aplicarTema() {
   const oscuro = t === "oscuro" || (t === "auto" && medio && medio.matches);
   document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", oscuro ? "#15171a" : "#f5f3ef");
+  if (meta) meta.setAttribute("content", oscuro ? "#132038" : "#1d3a6e");
 }
 export function ponerTema(t) {
   S.datos.cfg.tema = t;

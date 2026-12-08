@@ -242,18 +242,23 @@ function cajaCuenta() {
     const c = el(`<div class="carta pad cuenta"><h2>${esc(t("Tu cuenta"))}</h2>
       <p class="suave peq" style="margin:0 0 10px">${esc(t("Has entrado con {c}.", { c: N.correoCuenta() }))}</p>
       <div class="botones"><button class="btn" data-a="cerrar">${esc(t("Cerrar sesión"))}</button></div></div>`);
-    $("[data-a=cerrar]", c).onclick = async () => {
-      const cuerpo = el(`<div><p style="margin-top:0">${esc(t("Sigues en tu congregación: para volver a entrar, usa tu correo y tu contraseña."))}</p>
-        <label class="check"><input type="checkbox" data-c="borrar"> <span>${esc(t("Quitar también los datos de la congregación de este dispositivo (si no es tuyo)"))}</span></label></div>`);
-      dialogo({ titulo: t("¿Cerrar sesión?"), cuerpo, pie: [{ texto: t("Cancelar"), valor: null }, { texto: t("Cerrar sesión"), clase: "acento", valor: "ok" }],
-        alCerrar: async (v) => {
-          if (v !== "ok") return;
-          await N.cerrarSesion({ borrarDatos: $("[data-c=borrar]", cuerpo).checked });
-          location.reload();
-        } });
-    };
+    $("[data-a=cerrar]", c).onclick = () => pedirCerrarSesion();
     return c;
   }
+  return cajaCrearCuenta();
+}
+/** Cerrar sesión en este dispositivo (preguntando si quitar también los datos). cambiar: para entrar con otra cuenta. */
+export function pedirCerrarSesion({ cambiar = false } = {}) {
+  const cuerpo = el(`<div><p style="margin-top:0">${esc(t("Sigues en tu congregación: para volver a entrar, usa tu correo y tu contraseña."))}</p>
+    <label class="check"><input type="checkbox" data-c="borrar"> <span>${esc(t("Quitar también los datos de la congregación de este dispositivo (si no es tuyo)"))}</span></label></div>`);
+  dialogo({ titulo: cambiar ? t("¿Entrar con otra cuenta?") : t("¿Cerrar sesión?"), cuerpo, pie: [{ texto: t("Cancelar"), valor: null }, { texto: cambiar ? t("Cambiar de cuenta") : t("Cerrar sesión"), clase: "acento", valor: "ok" }],
+    alCerrar: async (v) => {
+      if (v !== "ok") return;
+      await N.cerrarSesion({ borrarDatos: $("[data-c=borrar]", cuerpo).checked });
+      location.reload();
+    } });
+}
+function cajaCrearCuenta() {
   const c = el(`<div class="carta pad enlinea-op cuenta"><h2>${esc(t("Crea tu cuenta"))}</h2>
     <p class="suave peq">${esc(t("Con tu cuenta entras desde cualquier móvil u ordenador con tu correo y tu contraseña, ya dentro de tu congregación, sin escribir el código. Aquí no se pierde nada."))}</p>
     <label>${esc(t("Correo electrónico"))}<input data-c="correo" type="email" autocomplete="email" autocapitalize="off" spellcheck="false"></label>

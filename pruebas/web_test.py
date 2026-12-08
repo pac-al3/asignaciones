@@ -396,9 +396,9 @@ async def visita_e_inicio(b):
       const D=T.vacio(); for(let n=1;n<=9;n++){const x=T.territorio(D,n); x.ultima='2026-0'+n+'-01'; const s=0.001*n; x.zona=[[39.47+n/100,-0.37],[39.47+n/100+s,-0.37],[39.47+n/100+s,-0.37+s],[39.47+n/100,-0.37+s]];}
       S.datos.territorios=D; Sem.anadirEvento('visita', L.masDias(L.hoyIso(), 10)); S.guardar(); S.guardarYa();})()""")
     await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(900)
-    comprobar(await pg.locator(".ini-mis .atajo").count() == 4, "Inicio: un botón por cada tarea")
+    comprobar(await pg.locator(".ini-mis .tarea-grande").count() == 4, "Inicio: un botón por cada tarea")
     comprobar("visita" in (await pg.inner_text(".ini-hacer")).lower(), "Inicio: pide apartar territorios para la visita")
-    await pg.click(".ini-mis .atajo[data-t=territorios]"); await pg.wait_for_timeout(800)
+    await pg.click(".ini-mis .tarea-grande[data-t=territorios]"); await pg.wait_for_timeout(800)
     comprobar("territorios" in pg.url, "el botón lleva directo a la tarea")
     await pg.click(".banda-visita .btn"); await pg.wait_for_timeout(400)
     await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(600)
@@ -483,6 +483,11 @@ async def cuentas(b):
     comprobar(not await C.is_visible(".acceso"), "con correo y contraseña entra en otro dispositivo")
     await C.evaluate(nube % "await N.ahora()"); await C.goto(C.url.split("#")[0] + "#inicio"); await C.wait_for_timeout(1500)
     comprobar(await C.locator(".ini-yo-fila").count() >= 2 and soy in await C.inner_text(".ini-yo"), "y allí ya sabe quién es y lo que le toca")
+    # su perfil arriba a la derecha: su nombre, su correo, cambiar de cuenta y cerrar sesión
+    await C.click("#perfil-btn"); await C.wait_for_timeout(400)
+    menu = await C.inner_text(".perfil-menu")
+    comprobar(soy in menu and correo_b in menu and "Cerrar sesión" in menu and "Cambiar de cuenta" in menu, "el perfil de arriba dice quién es y deja cerrar sesión")
+    await C.keyboard.press("Escape"); await C.wait_for_timeout(200)
     # cerrar sesión: vuelve a la pantalla de entrar
     await C.goto(C.url.split("#")[0] + "#enlinea"); await C.wait_for_timeout(1500)
     await C.click(".cuenta [data-a=cerrar]"); await C.check(".velo [data-c=borrar]"); await C.click(".velo .pie .acento"); await C.wait_for_timeout(3000)
