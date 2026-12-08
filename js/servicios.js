@@ -6,6 +6,7 @@ import * as S from "./store.js";
 import * as PDF from "./pdfs.js";
 import { t, idiomaActual } from "./i18n.js";
 import { pantallaInicio } from "./ui.js";
+import { avisoPlantilla } from "./editor-plantilla.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, menuOpciones, esMovil, elegirArchivo, cargando, mensaje } from "./ui.js";
 import { refrescar } from "./app.js";
 import { verPdf } from "./hojitas.js";
@@ -179,6 +180,8 @@ const nombreDos = (lista) => lista.map(([, m]) => L.may(L.mesTxt(m, idiomaActual
 /** Pantalla de inicio de Servicios (cuando no hay nada): un botón para empezar con los dos meses que tocan. */
 function inicioServicios(cont) {
   const dos = mesesQueTocan();
+  const av = avisoPlantilla("servicios");
+  if (av) cont.appendChild(av);
   cont.appendChild(pantallaInicio({ icono: "servicios", color: "#b5651d", titulo: t("Prepara los servicios"),
     texto: t("Se preparan el mes que toca y el siguiente. Pulsa «Rellenar» y la app reparte a todos sin chocar con la reunión; lo que quieras cambiar, lo tocas."),
     boton: t("Preparar"), fn: () => anadirMeses(dos),
@@ -317,6 +320,7 @@ export function paginaServicios(cont) {
     deshacer = null; guardar(); refrescar(); toast(t("Deshecho."));
   };
   cont.appendChild(barra);
+  if (!Object.keys(S.datos.servicios).length) { const av = avisoPlantilla("servicios"); if (av) cont.appendChild(av); }
   cont.appendChild(estadoPrograma());
   cont.appendChild(tiraProgramas());
   cont.appendChild(panelRevisa());
@@ -741,8 +745,10 @@ async function opcionesServicios() {
     { valor: "reparto", icono: "tabla", color: "#2c7a4b", titulo: t("Cómo va el reparto"), texto: t("Cuántas veces ha hecho cada uno cada puesto.") },
     { valor: "foto", icono: "subir", color: "#2c5aa0", titulo: t("Añadir tabla hecha"), texto: t("Una foto o captura de una tabla de servicios ya hecha.") },
     { valor: "cero", icono: "papelera", color: "#b3261e", titulo: t("Borrar todo"), texto: t("Empezar de cero. Los hermanos y los programas no se tocan.") },
+    { valor: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("La de ejemplo o la vuestra.") },
   ]);
   if (v === "quien") quienPuede();
+  else if (v === "plantilla") import("./editor-plantilla.js").then((E) => E.elegirPlantilla("servicios", { datos: datosServicios }));
   else if (v === "reparto") verReparto();
   else if (v === "foto") anadirTablaHecha();
   else if (v === "cero") empezarDeCero();
@@ -1044,7 +1050,36 @@ async function verServicios() {
 }
 const hex = (lib, h) => lib.rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 /** El PDF: cada mes en una hoja apaisada, como la tabla de la pantalla, con los nombres completos. */
+/** Los datos de los servicios para una plantilla propia (1.0.69): una reunión por bloque. */
+export function datosServicios() {
+  const bloques = [];
+  for (const [aa, mm] of mesesVisibles()) {
+    for (const mier of L.miercolesServicios(aa, mm)) {
+      const asam = Sem.asamblea(mier);
+      for (const cual of ["entre", "finde"]) {
+        const d = { fecha: textoFecha(mier, cual, mm) };
+        const evs = cual === "entre" ? Sem.eventosSemana(mier).map(Sem.nombreEvento) : [];
+        const sin = asam || Sem.sinReunion(mier, cual);
+        d.nota = sin || evs.join(" · ");
+        if (!sin) {
+          const sem = (pu) => nombres(mier, "semana", pu);
+          const [a1, a2, a3] = sem("acomodador"), [m1, m2] = sem("micros"), au = sem("audio");
+          Object.assign(d, { acom1: a1 || "", acom2: a2 || "", acom3: a3 || "", micro1: m1 || "", micro2: m2 || "",
+            sonido: au[0] || "", video: au[1] || "", plataforma: sem("plataforma")[0] || "" });
+          const or = nombres(mier, cual, "oracion");
+          d.oracion1 = or[0] || ""; d.oracion2 = or[1] || "";
+          if (cual === "finde" && !(S.datos.servicios[mier] || {}).sin_atalaya) d.atalaya = sem("atalaya")[0] || "";
+          if (cual === "entre") { const g = Sem.limpiezaDe(mier); if (g) d.limpieza = `${g[0]} ${t("y")} ${g[1]}`; }
+        }
+        bloques.push(d);
+      }
+    }
+  }
+  return { hoja: { meses: nombreMeses(), cong: cfg().congregacion ? t("Congregación {c}", { c: cfg().congregacion }) : "" }, bloques };
+}
 export async function pdfServicios() {
+  const P = await import("./plantillas.js");
+  if (P.propia("servicios")) return await P.generar("servicios", datosServicios(), P.propia("servicios"), `${t("Servicios")} ${nombreMeses()}`);
   const meses = mesesVisibles();
   const { lib, doc, F } = await PDF.prepararDoc(`${t("Servicios")} ${nombreMeses()}`);
   const W = 595, H = 842, M = 22;                     // en vertical, como la hoja del tablón

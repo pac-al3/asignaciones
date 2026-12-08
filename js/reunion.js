@@ -13,6 +13,7 @@ import { PROXY_JW } from "./config.js";
 import * as Sem from "./semanas.js";
 import { dialogoLimpieza, anadirTablaHecha } from "./servicios.js";
 import { chipsEventos } from "./eventos.js";
+import { avisoPlantilla } from "./editor-plantilla.js";
 
 const estado = { a: null, m: null, i: 0, deshacer: null };
 
@@ -46,6 +47,8 @@ export function paginaReunion(cont) {
   const p = progActual();
   if (!p) {
     cont.appendChild(barraVacia());
+    const av = avisoPlantilla("reunion");
+    if (av) cont.appendChild(av);
     cont.appendChild(pantallaInicio({ icono: "reunion", color: "#2c5aa0", titulo: t("Prepara la reunión"),
       texto: t("Añade la Guía de actividades (o el programa ya hecho). La app pone todas las partes y tú eliges quién las hace, o pulsas «Rellenar»."),
       boton: t("Preparar"), fn: menuImportar,
@@ -79,11 +82,13 @@ export function paginaReunion(cont) {
       { valor: "wa", icono: "whatsapp", color: "#2c7a4b", titulo: t("Compartir la semana"), texto: t("El programa de esta semana por WhatsApp.") },
       { valor: "limpiar", icono: "escoba", color: "#a8770f", titulo: t("Limpiar mes"), texto: t("Quita los nombres del mes y deja el programa.") },
       { valor: "borrar", icono: "papelera", color: "#8b2824", titulo: t("Borrar meses…"), texto: t("Borra meses enteros que ya no necesites.") },
+      { valor: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("La de ejemplo o la vuestra.") },
     ]);
     if (v === "wa") compartirSemana(p, p.semanas[estado.i]);
     else if (v === "serv") anadirTablaHecha();
     else if (v === "limpiar") limpiarMes(p);
     else if (v === "borrar") borrarMeses();
+    else if (v === "plantilla") import("./editor-plantilla.js").then((E) => E.elegirPlantilla("reunion", { datos: () => datosPrograma(p) }));
   };
   cont.appendChild(barra);
 
@@ -649,7 +654,34 @@ function rellenar(p) {
 }
 
 // ---------------------------------------------------------------- PDF del programa
+/** Los datos del programa para una plantilla propia (1.0.69): una «semana» por bloque. */
+export function datosPrograma(p) {
+  const id = idiomaProg(p);
+  const bloques = p.semanas.map((s) => {
+    const d = { fecha: L.rangoSemana(s.fecha, id), lectura: s.lectura_semanal || "", presidente: s.presidente || "", consejero: s.consejero || "",
+      cancion1: s.canciones?.[0] || "", cancion2: s.canciones?.[1] || "", cancion3: s.canciones?.[2] || "",
+      oracion1: s.oracion_inicial || "", oracion2: s.oracion_final || "", limpieza: s.limpieza || "",
+      nota: s.asamblea || (s.visita ? t("Visita del superintendente") : "") };
+    if (s.asamblea) return d;
+    let n = 0;
+    const pon = (pre, lista, aux) => lista.forEach((x, i) => {
+      n += 1;
+      d[`${pre}${i + 1}_tit`] = `${n}. ${x.titulo || ""}`;
+      d[`${pre}${i + 1}_nom`] = [x.p, x.p2].filter(Boolean).join(" / ");
+      if (aux) d[`${pre}${i + 1}_aux`] = [x.a, x.a2].filter(Boolean).join(" / ");
+    });
+    pon("t", s.tesoros || [], true);
+    pon("m", s.maestros || [], true);
+    pon("v", s.vida || [], false);
+    if (s.visita) d.est_tit = `${n + 1}. ${t("Discurso del superintendente")}`;
+    else if (s.estudio) { d.est_tit = `${n + 1}. ${s.estudio.titulo || ""}`; d.est_cond = s.estudio.conductor || ""; d.est_lector = s.estudio.lector || ""; }
+    return d;
+  });
+  return { hoja: { mes: `${L.may(L.mesTxt(p.mes, id))} ${p.anio}`, cong: S.datos.cfg.congregacion || "" }, bloques };
+}
 async function hacerPdf(p, porHoja) {
+  const P = await import("./plantillas.js");
+  if (P.propia("reunion")) return await P.generar("reunion", datosPrograma(p), P.propia("reunion"), nombrePdf(p).replace(/\.pdf$/, ""));
   const logo = S.datos.archivos.logo ? { bytes: b64.a(S.datos.archivos.logo.b64), tipo: S.datos.archivos.logo.tipo } : null;
   return await PDF.generarPrograma(p, { congregacion: S.datos.cfg.congregacion || "", porHoja, logo, diaNormal: dia() });
 }

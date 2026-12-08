@@ -42,9 +42,9 @@ const PAGINAS = {
   reunion: { titulo: "Reunión", icono: "reunion", fn: paginaReunion },
   hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
   servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
-  eventos: { titulo: "Eventos", icono: "estrella", fn: paginaEventos },
   territorios: { titulo: "Territorios", icono: "mapa", fn: paginaTerritorios },
   hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
+  eventos: { titulo: "Eventos", icono: "estrella", fn: paginaEventos },
   equilibrio: { titulo: "Equilibrio", icono: "balanza", fn: paginaEquilibrio, movil: false },
   mas: { titulo: "Más", icono: "mas", fn: paginaMas },
   enlinea: { titulo: "En línea", icono: "nube", fn: paginaEnLinea, movil: false },
@@ -53,7 +53,7 @@ const PAGINAS = {
 // (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
 export const PERFILES = {
   todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios, territorios y eventos.", icono: "estrella", color: "#2f5bd3",
-    pags: ["inicio", "reunion", "hojitas", "servicios", "eventos", "territorios", "hermanos", "equilibrio", "mas"] },
+    pags: ["inicio", "reunion", "hojitas", "servicios", "territorios", "hermanos", "eventos", "equilibrio", "mas"] },
   reunion: { titulo: "Preparo el programa de la reunión", texto: "Pongo quién hace cada parte y saco el PDF del programa.", icono: "reunion", color: "#2c5aa0",
     pags: ["inicio", "reunion", "eventos", "hermanos", "equilibrio", "mas"] },
   hojitas: { titulo: "Hago las hojitas y los recordatorios", texto: "Añado el PDF del programa ya hecho, mando las hojitas y recuerdo las asignaciones.", icono: "hojitas", color: "#2c7a4b",

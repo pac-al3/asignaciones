@@ -4,6 +4,7 @@ import * as S from "./store.js";
 import * as PDF from "./pdfs.js";
 import { t, idiomaActual } from "./i18n.js";
 import { pantallaInicio } from "./ui.js";
+import { avisoPlantilla } from "./editor-plantilla.js";
 import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esMovil, menuOpciones } from "./ui.js";
 import { elegirPersona } from "./reunion.js";
 import { conComprobacion } from "./comprobar.js";
@@ -127,6 +128,8 @@ export function paginaHojitas(cont, sub = "") {
   if (!p) {
     cont.appendChild(barraDeshacer(t("Hojitas")));
     segmento(cont, "");
+    const av = avisoPlantilla("hojitas");
+    if (av) cont.appendChild(av);
     cont.appendChild(pantallaInicio({ icono: "hojitas", color: "#2c7a4b", titulo: t("Prepara las hojitas"),
       texto: t("Añade el PDF del programa con los nombres puestos y salen las hojitas de cada uno, listas para mandar."),
       boton: t("Preparar"), fn: anadirHecho,
@@ -204,7 +207,15 @@ export function paginaHojitas(cont, sub = "") {
   if (nPasadas) { $("summary", pasadas).textContent = t("Semanas que ya pasaron ({n})", { n: nPasadas }); cont.appendChild(pasadas); }
 }
 
+/** Los datos de una hojita para una plantilla propia (1.0.69). */
+function datosHojita(a, idioma) {
+  return { nombre: a.estudiante || "", ayudante: L.TIPOS[a.tipo][2] ? a.ayudante || "" : "",
+    fecha: L.fechaLarga(L.diaReunion(a.fecha, a.visita, dia()), idioma), parte: a.intervencion || "",
+    sala_p: a.sala === "P" ? "X" : "", sala_a: a.sala === "A" ? "X" : "", sala: a.sala === "A" ? t("Sala auxiliar") : t("Sala principal") };
+}
 async function pdfDeHoja(hoja, idioma) {
+  const P = await import("./plantillas.js");
+  if (P.propia("hojitas")) return await P.generar("hojitas", { hoja: {}, bloques: hoja.grupo.map((a) => datosHojita(a, idioma)) }, P.propia("hojitas"), t("Hojitas"));
   const pl = await plantilla(idioma);
   return await PDF.rellenarHojita(pl, hoja.grupo, idioma, dia());
 }
@@ -356,7 +367,8 @@ async function mandarHojita(a, delaSemana, idioma, p) {
   try {
     const hoja = PDF.agruparEnHojas(delaSemana).find((h) => h.grupo.includes(a));
     const bytes = await pdfDeHoja({ ...hoja, grupo: [a] }, idioma);
-    const [img] = await PDF.recortes(bytes);
+    const P = await import("./plantillas.js");
+    const img = P.propia("hojitas") ? await P.recorteBloque(bytes, P.propia("hojitas")) : (await PDF.recortes(bytes))[0];
     const blob = await PDF.aBlob(img);
     const nombre = `${a.estudiante} - ${a.intervencion}.png`.replace(/[\\/:*?"<>|]/g, "");
     const vista = el(`<div class="hojita-ver"><img alt="" style="display:block;max-width:100%;max-height:40vh;margin:0 auto;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15)">

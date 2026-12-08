@@ -671,6 +671,22 @@
     "La visita del superintendent s'apunta només en Esdeveniments (ja no hi ha casella en Reunió).",
     "En «Més» ja no es repetix el que està en la barra de dalt."
    ]
+  },
+  "1.0.69": {
+   "es": [
+    "Plantillas: el programa, las hojitas, los servicios y el S-13 pueden salir con la de ejemplo o con la vuestra (Más › Plantillas).",
+    "«Subir la vuestra»: la que ya usabais, en PDF o en foto; tocas dónde va cada dato y la app la rellena.",
+    "«Hacer una nueva»: empiezas con una sencilla y la cambias a tu gusto (mover, tamaños, textos, líneas y recuadros).",
+    "Si la congregación es nueva, cada apartado pregunta qué plantilla usáis.",
+    "Eventos va ahora después de Hermanos, al lado de Equilibrio."
+   ],
+   "va": [
+    "Plantilles: el programa, els fulls, els servicis i el S-13 poden eixir amb la d'exemple o amb la vostra (Més › Plantilles).",
+    "«Pujar la vostra»: la que ja usàveu, en PDF o en foto; toques on va cada dada i l'app l'ompli.",
+    "«Fer-ne una de nova»: comences amb una de senzilla i la canvies al teu gust (moure, mides, textos, línies i requadres).",
+    "Si la congregació és nova, cada apartat pregunta quina plantilla useu.",
+    "Esdeveniments va ara després de Germans, al costat d'Equilibri."
+   ]
   }
  }
 }

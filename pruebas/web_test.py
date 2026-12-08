@@ -556,12 +556,78 @@ async def cuentas(b):
     await ctxa.close()
 
 
+async def plantillas(b):
+    print("Plantillas propias (1.0.69)")
+    ctx, P, _ = await pagina(b, ancho=1400)
+    await P.set_viewport_size({"width": 1400, "height": 900})
+    errores = []
+    P.on("pageerror", lambda e: errores.append(str(e)))
+    await P.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.cfg.tutorial_visto='9.9.9';S.datos.servicios={};S.guardar('cfg');S.guardar('servicios');S.guardarYa()})()")
+    await P.goto(WEB + "#servicios"); await P.reload(); await P.wait_for_timeout(800)
+    comprobar(await P.locator(".aviso-plantilla").count() == 1, "congregación nueva: pregunta qué plantilla usa")
+    await P.click(".aviso-plantilla [data-a=otra]"); await P.wait_for_timeout(300)
+    await P.click(".velo .opcion[data-v=nueva]"); await P.wait_for_timeout(700)
+    comprobar(await P.locator(".pl-hoja .pl-el.dato").count() > 10, "«Hacer una nueva» empieza con una sencilla")
+    comprobar(await P.locator(".pl-hoja .pl-el.copia").count() > 50, "y se ven las demás filas en gris")
+    # quitar un dato y volver a ponerlo tocando la hoja
+    await P.locator(".pl-dato", has_text="Plataforma").click(); await P.wait_for_timeout(200)
+    await P.click(".pl-sel [data-s=quitar]"); await P.wait_for_timeout(200)
+    comprobar(not await P.locator(".pl-dato.puesto", has_text="Plataforma").count(), "se puede quitar un dato")
+    await P.locator(".pl-dato", has_text="Plataforma").click()
+    caja = await P.locator(".pl-hoja").bounding_box()
+    await P.mouse.click(caja["x"] + caja["width"] * 0.8, caja["y"] + caja["height"] * 0.15); await P.wait_for_timeout(200)
+    comprobar(await P.locator(".pl-dato.puesto", has_text="Plataforma").count() == 1, "y ponerlo otra vez tocando en la hoja")
+    await P.click(".velo .pie .btn.acento"); await P.wait_for_timeout(400)
+    if await P.locator(".velo .pie .btn.acento").count():
+        await P.locator(".velo .pie .btn.acento").last.click(); await P.wait_for_timeout(400)
+    comprobar(not await P.locator(".aviso-plantilla").count(), "ya no pregunta")
+    pags = await P.evaluate("""async()=>{const P=await import('./js/plantillas.js');const SV=await import('./js/servicios.js');const PDF=await import('./js/pdfs.js');
+      if(!P.propia('servicios'))return -1;const bytes=await SV.pdfServicios();const lib=await PDF.pdflib();return (await lib.PDFDocument.load(bytes)).getPageCount()}""")
+    comprobar(pags >= 1, f"el PDF de los servicios sale con la plantilla nueva ({pags} hojas)")
+    # subir la suya (una foto) para las hojitas: 4 por hoja, y la hojita sola para WhatsApp
+    import base64, struct, zlib
+    def png(w, h):
+        fila = b"\x00" + b"\xff" * (w * 3)
+        datos = zlib.compress(fila * h)
+        c = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+        return b"\x89PNG\r\n\x1a\n" + c(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + c(b"IDAT", datos) + c(b"IEND", b"")
+    ruta = "/tmp/atril-hoja-prueba.png"
+    open(ruta, "wb").write(png(620, 877))
+    await P.goto(WEB + "#hojitas"); await P.wait_for_timeout(700)
+    await P.evaluate("()=>import('./js/editor-plantilla.js').then(E=>{E.elegirPlantilla('hojitas')})"); await P.wait_for_timeout(300)
+    async with P.expect_file_chooser() as fc:
+        await P.click(".velo .opcion[data-v=subir]")
+    await (await fc.value).set_files(ruta)
+    await P.wait_for_selector(".pl-hoja img", timeout=8000)
+    caja = await P.locator(".pl-hoja").bounding_box()
+    for i, nom in enumerate(["Nombre", "Fecha", "Intervención"]):
+        await P.locator(".pl-dato", has_text=nom).first.click()
+        await P.mouse.click(caja["x"] + caja["width"] * 0.1, caja["y"] + caja["height"] * (0.08 + i * 0.06))
+    await P.fill("[data-r=filas]", "2"); await P.dispatch_event("[data-r=filas]", "input")
+    await P.fill("[data-r=cols]", "2"); await P.dispatch_event("[data-r=cols]", "input")
+    await P.wait_for_timeout(200)
+    comprobar(await P.locator(".pl-hoja .pl-el.copia").count() == 9, "2 filas y 2 columnas: las otras 3 hojitas salen solas")
+    await P.click(".velo .pie .btn.acento"); await P.wait_for_timeout(400)
+    if await P.locator(".velo .pie .btn.acento").count():
+        await P.locator(".velo .pie .btn.acento").last.click(); await P.wait_for_timeout(400)
+    r = await P.evaluate("""async()=>{const P=await import('./js/plantillas.js');const p=P.propia('hojitas');if(!p)return null;
+      const bytes=await P.generar('hojitas',P.datosEjemplo('hojitas',p),p);const c=await P.recorteBloque(bytes,p);return {fondo:!!p.fondo,n:P.porHoja(p),w:c.width,h:c.height}}""")
+    comprobar(r and r["fondo"] and r["n"] == 4, f"se guarda su hoja con 4 hojitas ({r})")
+    comprobar(r and 0 < r["w"] < 1000, "y la hojita sola se recorta para mandarla")
+    await P.goto(WEB + "#mas"); await P.wait_for_timeout(500)
+    await P.click(".opcion[data-op=pdf]"); await P.wait_for_timeout(300)
+    txt = await P.inner_text(".velo .pl-lista")
+    comprobar("La vuestra" in txt, "«Más › Plantillas» dice cuál usa cada uno")
+    comprobar(not errores, "sin errores" + (f": {errores[:2]}" if errores else ""))
+    await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

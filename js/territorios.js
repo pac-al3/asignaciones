@@ -8,6 +8,7 @@ import * as N from "./nube.js";
 import * as Atras from "./terr-deshacer.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, toast, elegirArchivo, leerBytes, compartir, descargar, cargando, pantallaInicio, esMovil, menuOpciones } from "./ui.js";
+import { avisoPlantilla } from "./editor-plantilla.js";
 import { refrescar, ir } from "./app.js";
 import { verPdf, normalizarTelefono } from "./hojitas.js";
 import * as Sem from "./semanas.js";
@@ -71,6 +72,8 @@ export function paginaTerritorios(cont, sub = "") {
     const bd0 = $("[data-a=deshacer]", b0);
     if (bd0) bd0.onclick = deshacerYa;
     cont.appendChild(b0);
+    const av = avisoPlantilla("territorios");
+    if (av) cont.appendChild(av);
     const extra = `<div class="fila-botones" style="margin-top:14px"><button class="btn peq" data-a="csv">${ico("subir")}<span>${esc(t("Importar una lista (CSV)"))}</span></button><button class="btn peq" data-a="crear">${esc(t("Empezar sin el S-13"))}</button></div>`;
     const c = pantallaInicio({ icono: "mapa", color: "#6b4f2a", titulo: t("Territorios"),
       texto: t("Entrega y recoge los territorios, manda el mapa a quien no tiene la app y saca el S-13 sin escribir nada en el Drive."),
@@ -107,10 +110,12 @@ export function paginaTerritorios(cont, sub = "") {
       { valor: "nuevo", icono: "mas1", color: "#8a5a2b", titulo: t("Añadir territorio"), texto: t("Uno nuevo, con su número y su mapa.") },
       { valor: "importar", icono: "subir", color: "#2c5aa0", titulo: t("Importar"), texto: t("El S-13 en Word (.docx) o una lista de territorios (.csv)") },
       { valor: "opciones", icono: "ajustes", color: "#5c6b73", titulo: t("Opciones"), texto: t("Cuándo avisarte y dónde está el Salón del Reino.") },
+      { valor: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("El S-13: el de ejemplo o el vuestro.") },
     ]);
     if (v === "nuevo") anadirTerritorio();
     else if (v === "importar") importarS13();
     else if (v === "opciones") opciones();
+    else if (v === "plantilla") import("./editor-plantilla.js").then((E) => E.elegirPlantilla("territorios"));
   };
   cont.appendChild(barra);
   if (tarde && filtro !== "tarde") {
@@ -721,8 +726,15 @@ function abrirS13() {
       d.cerrar();
       const fin = cargando(t("Preparando el S-13…"));
       try {
-        const PDF = await import("./pdfs.js");
-        const bytes = await PDF.generarS13(T.filasS13(D(), anio), anio, { fechaTxt: T.fechaS13, congregacion: cfg().congregacion || "" });
+        const PDF = await import("./pdfs.js"), P = await import("./plantillas.js");
+        const filas = T.filasS13(D(), anio);
+        const bytes = P.propia("territorios")
+          ? await P.generar("territorios", {
+            hoja: { anio: T.textoAnio(anio), cong: cfg().congregacion || "" },
+            bloques: filas.map((f) => Object.assign({ numero: T.numTxt(f.numero), ultima: T.fechaS13(f.ultima) },
+              ...f.asigs.map((r, i) => ({ [`h${i + 1}`]: r.hermano || "", [`e${i + 1}`]: T.fechaS13(r.asignado), [`c${i + 1}`]: T.fechaS13(r.completado) })))),
+          }, P.propia("territorios"), nombre("pdf").replace(/\.pdf$/, ""))
+          : await PDF.generarS13(filas, anio, { fechaTxt: T.fechaS13, congregacion: cfg().congregacion || "" });
         verPdf(bytes, nombre("pdf"), t("S-13 · {a}", { a: T.textoAnio(anio) }));
       } finally { fin(); }
     } },
