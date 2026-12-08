@@ -98,11 +98,9 @@ export function paginaReunion(cont) {
   $("[data-a=sig]", nav).onclick = () => { estado.i++; refrescar(); };
   cont.appendChild(nav);
   const sinR = Sem.sinReunion(s.fecha, "entre");
-  const opciones = el(`<div class="opciones-semana">
-    <label class="check"><input type="checkbox" data-o="visita" ${s.visita ? "checked" : ""}> ${esc(t("Visita del superintendente (la reunión pasa al martes)"))}</label>
-    <span>${chipsEventos(s.fecha)}</span></div>`);
-  $("[data-o=visita]", opciones).onchange = (e) => { Sem.ponerVisita(s.fecha, e.target.checked); refrescar(); };
-  cont.appendChild(opciones);
+  // 1.0.68: la visita se apunta en Eventos (antes había también aquí una casilla); aquí solo se ve lo que hay esa semana
+  const chips = chipsEventos(s.fecha);
+  if (chips) cont.appendChild(el(`<div class="opciones-semana">${chips}</div>`));
   if (sinR) {
     const c = Sem.conmemoracion(s.fecha);
     cont.appendChild(el(`<div class="carta pad semana-asamblea">${ico("reunion")}<div><b>${esc(sinR)}</b>

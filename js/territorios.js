@@ -95,17 +95,23 @@ export function paginaTerritorios(cont, sub = "") {
     <button class="btn acento" data-a="entregar">${ico("mas1")}<span>${esc(t("Entregar"))}</span></button>
     <button class="btn" data-a="s13">${ico("pdf")}<span>${esc(t("S-13"))}</span></button>
     <button class="btn" data-a="mapas">${ico("mapa")}<span>${esc(t("Mapas"))}</span></button>
-    <button class="btn" data-a="nuevo">${ico("mas1")}<span>${esc(t("Añadir territorio"))}</span></button>
-    <button class="btn" data-a="importar" title="${esc(t("El S-13 en Word (.docx) o una lista de territorios (.csv)"))}">${ico("subir")}<span>${esc(t("Importar"))}</span></button>
-    <button class="btn" data-a="opciones">${ico("ajustes")}<span>${esc(t("Opciones"))}</span></button></div>`);
+    <button class="btn icono-solo" data-a="mas-op" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
   $("[data-a=entregar]", barra).onclick = () => entregar();
   const bd = $("[data-a=deshacer]", barra);
   if (bd) bd.onclick = deshacerYa;
   $("[data-a=s13]", barra).onclick = abrirS13;
   $("[data-a=mapas]", barra).onclick = abrirMapas;
-  $("[data-a=nuevo]", barra).onclick = anadirTerritorio;
-  $("[data-a=importar]", barra).onclick = importarS13;
-  $("[data-a=opciones]", barra).onclick = opciones;
+  // 1.0.68: lo que se usa menos, en «⋯» (antes eran tres botones más)
+  $("[data-a=mas-op]", barra).onclick = async () => {
+    const v = await menuOpciones(t("Más opciones"), [
+      { valor: "nuevo", icono: "mas1", color: "#8a5a2b", titulo: t("Añadir territorio"), texto: t("Uno nuevo, con su número y su mapa.") },
+      { valor: "importar", icono: "subir", color: "#2c5aa0", titulo: t("Importar"), texto: t("El S-13 en Word (.docx) o una lista de territorios (.csv)") },
+      { valor: "opciones", icono: "ajustes", color: "#5c6b73", titulo: t("Opciones"), texto: t("Cuándo avisarte y dónde está el Salón del Reino.") },
+    ]);
+    if (v === "nuevo") anadirTerritorio();
+    else if (v === "importar") importarS13();
+    else if (v === "opciones") opciones();
+  };
   cont.appendChild(barra);
   if (tarde && filtro !== "tarde") {
     const b = el(`<div class="banda">${ico("campana")}<div class="esp"><b>${esc((tarde === 1 ? t("Un territorio lleva más de {m} meses", { m: mesesAviso() }) : t("{n} territorios llevan más de {m} meses", { n: tarde, m: mesesAviso() })))}</b>

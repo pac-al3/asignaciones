@@ -50,14 +50,20 @@ export function paginaHermanos(cont) {
   const barra = el(`<div class="barra">
     <div class="titulo-pag"><h1>${esc(t("Hermanos"))}</h1><span class="suave peq">${esc(t("{n} en la congregación · {h} hermanos · {m} hermanas", { n: dentro.length, h: nH, m: dentro.length - nH }))}</span></div>
     <div class="esp"></div>
-    <button class="btn" data-a="equi">${ico("balanza")}<span>${esc(t("Equilibrio"))}</span></button>
-    <button class="btn" data-a="pasar">${ico("compartir")}<span>${esc(t("Pasar o imprimir"))}</span></button>
-    <button class="btn" data-a="varios">${ico("lista")}<span>${esc(t("Añadir varios"))}</span></button>
-    <button class="btn acento" data-a="nuevo">${ico("mas1")}<span>${esc(t("Añadir"))}</span></button></div>`);
+    <button class="btn acento" data-a="nuevo">${ico("mas1")}<span>${esc(t("Añadir"))}</span></button>
+    <button class="btn icono-solo" data-a="mas-op" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
   $("[data-a=nuevo]", barra).onclick = () => ficha(null);
-  $("[data-a=varios]", barra).onclick = anadirVarios;
-  $("[data-a=pasar]", barra).onclick = pasarHermanos;
-  $("[data-a=equi]", barra).onclick = () => { location.hash = "#equilibrio"; };
+  // 1.0.68: lo que se usa menos, en «⋯»; Equilibrio ya está arriba (en el móvil, aquí)
+  $("[data-a=mas-op]", barra).onclick = async () => {
+    const v = await menuOpciones(t("Más opciones"), [
+      { valor: "varios", icono: "lista", color: "#2c7a4b", titulo: t("Añadir varios"), texto: t("Pega una lista de nombres, uno por línea.") },
+      { valor: "pasar", icono: "compartir", color: "#2e6b78", titulo: t("Pasar o imprimir"), texto: t("La lista en un archivo para otro dispositivo, o en PDF.") },
+      ...(esMovil() ? [{ valor: "equi", icono: "balanza", color: "#c0532f", titulo: t("Equilibrio"), texto: t("Cuánto sale cada uno al rellenar") }] : []),
+    ]);
+    if (v === "varios") anadirVarios();
+    else if (v === "pasar") pasarHermanos();
+    else if (v === "equi") location.hash = "#equilibrio";
+  };
   cont.appendChild(barra);
 
   const herr = el(`<div class="barra herr-hermanos">

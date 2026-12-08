@@ -41,6 +41,7 @@ const P = {
   buscar: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   persona: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-4 3.6-6 7-6s6.2 2 7 6"/>',
   tabla: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/>',
+  conmemoracion: '<path d="M3 3h8.2l-.5 4.1a3.6 3.6 0 0 1-7.2 0z"/><path d="M3.4 6h7.4"/><path d="M7.1 10.9v9.6M4.3 20.5h5.6"/><ellipse cx="17.3" cy="13.6" rx="4.7" ry="2.5"/><path d="M12.6 13.6v1.5c0 1.4 2.1 2.5 4.7 2.5s4.7-1.1 4.7-2.5v-1.5"/><path d="M12.3 20.5h10"/>',
   inicio: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-6h4v6"/>',
   calendario: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   abajo: '<path d="M7 10l5 5 5-5"/>',

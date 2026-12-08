@@ -86,7 +86,7 @@ export function dialogoEventos(mierInicial = null) {
 }
 
 // ---------------------------------------------------------------- el apartado «Eventos»
-const ICONO_EVENTO = { circuito: "reunion", regional: "reunion", visita: "persona", conmemoracion: "estrella", otro: "info" };
+const ICONO_EVENTO = { circuito: "reunion", regional: "reunion", visita: "persona", conmemoracion: "conmemoracion", otro: "info" };
 const QUE_HACE_CORTO = {
   circuito: "Sin reuniones esa semana",
   regional: "Sin reuniones esa semana",

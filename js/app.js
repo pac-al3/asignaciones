@@ -162,6 +162,7 @@ function pintar() {
   if (nombre !== "mas" && veo("hojitas") && (!esMovil() || !PAGINAS[nombre] || nombre === "inicio")) { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
   try {
     p.fn(cont, sub || "");
+    iconoTitulo(cont, PAGINAS[nombre] ? nombre : "inicio", sub);
     compactarBarra([...cont.querySelectorAll(":scope > .barra")].find((b) => b.querySelector(".titulo-pag")), cont);
   } catch (e) {
     S.registrarError(e, "pintar " + nombre);
@@ -170,6 +171,15 @@ function pintar() {
     avisarError();
   }
   window.scrollTo(0, 0);
+}
+/** 1.0.68: el icono del apartado, pequeño y con su color, al lado del título. */
+function iconoTitulo(cont, nombre, sub) {
+  if (nombre === "inicio") return;
+  const h = cont.querySelector(".barra h1");
+  if (!h || h.previousElementSibling?.classList.contains("tit-ico")) return;
+  const icono = nombre === "mas" && sub === "ajustes" ? "ajustes" : PAGINAS[nombre].icono;
+  h.before(el(`<span class="tit-ico" aria-hidden="true">${ico(icono)}</span>`));
+  h.parentElement.classList.add("con-ico");
 }
 /** Entró con el código y el responsable aún no le ha dado permiso. */
 function pantallaEsperando() {

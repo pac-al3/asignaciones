@@ -655,6 +655,22 @@
     "Si el teu compte no tenia nom, te'l pregunta una vegada en entrar.",
     "Menys botons repetits: «Què faig en l'app», «Aparença», «Canviar el meu nom» i «Tancar la sessió» estan ara en el teu perfil, dalt a la dreta."
    ]
+  },
+  "1.0.68": {
+   "es": [
+    "Cada apartado tiene su color arriba, y su icono pequeño al lado del título.",
+    "Conmemoración: ahora con el icono de la copa de vino y el pan.",
+    "Menos botones: en Territorios y Hermanos, lo que se usa menos está en «⋯».",
+    "La visita del superintendente se apunta solo en Eventos (ya no hay casilla en Reunión).",
+    "En «Más» ya no se repite lo que está en la barra de arriba."
+   ],
+   "va": [
+    "Cada apartat té el seu color dalt, i la seua icona menuda al costat del títol.",
+    "Commemoració: ara amb la icona de la copa de vi i el pa.",
+    "Menys botons: en Territoris i Germans, el que s'usa menys està en «⋯».",
+    "La visita del superintendent s'apunta només en Esdeveniments (ja no hi ha casella en Reunió).",
+    "En «Més» ja no es repetix el que està en la barra de dalt."
+   ]
   }
  }
 }
