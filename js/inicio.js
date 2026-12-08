@@ -262,9 +262,7 @@ function cajaLoQueTeToca(hoy) {
     return c;
   }
   const lista = loQueMeToca(yo);
-  const c = el(`<section class="ini-yo carta pad"><div class="ini-yo-cab"><h2 class="ini-h2">${esc(t("Lo que te toca"))}</h2>
-    <button class="btn peq enlace" data-a="soy">${esc(t("No soy {n}", { n: yo }))}</button></div><div class="ini-yo-lista"></div></section>`);
-  $("[data-a=soy]", c).onclick = () => elegirQuienSoy(repintar);
+  const c = el(`<section class="ini-yo carta pad"><div class="ini-yo-cab"><h2 class="ini-h2">${esc(t("Lo que te toca"))}</h2></div><div class="ini-yo-lista"></div></section>`);
   const caja = $(".ini-yo-lista", c);
   if (!lista.length) caja.appendChild(el(`<p class="suave" style="margin:0">${esc(t("No tienes nada en las próximas semanas."))}</p>`));
   for (const [i, x] of lista.slice(0, 8).entries()) {

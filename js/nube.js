@@ -611,6 +611,21 @@ export async function iniciarSesion({ correo, contrasena }) {
   if (nombre !== null) return { nombre };
   return { falta: "aceptar", yo: llaveCuenta.d.yo || "" };
 }
+/** El nombre de quien ha entrado (el de la congregación, o el de su cuenta si aún espera). */
+export const nombreCuenta = () => (conf && conf.yo) || (llaveCuenta && llaveCuenta.d && llaveCuenta.d.yo) || "";
+/** ¿Hace falta preguntarle el nombre? (no lo tiene, o solo tiene el principio de su correo) */
+export function faltaNombre() {
+  const n = nombreCuenta().trim(), pref = (correoCuenta() || "").split("@")[0];
+  return !n || (!!pref && n.toLowerCase() === pref.toLowerCase());
+}
+/** Poner su nombre y apellidos: en la congregación si ya está dentro, y en su llavero. */
+export async function ponerNombreCuenta(yo) {
+  yo = String(yo || "").trim();
+  if (!yo) return;
+  if (llaveCuenta) llaveCuenta.d = { ...(llaveCuenta.d || {}), yo };
+  if (conf) await cambiarMiNombre(yo);
+  else await guardarLlavero();
+}
 /** Mientras espera: ¿ya le ha aceptado el responsable? Devuelve el nombre de la congregación o null. */
 export async function comprobarAceptado() {
   if (!llaveCuenta) throw new Error("Tu sesión se ha cerrado. Vuelve a entrar con tu correo y contraseña.");

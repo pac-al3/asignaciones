@@ -73,7 +73,6 @@ function abrirMenu(b) {
     ops.appendChild(x);
   };
   op("persona", t("Editar perfil"), editarPerfil);
-  if (N.activo()) op("nube", t("En línea"), () => ir("enlinea"));
   if (N.conCuenta()) {
     op("hermanos", t("Cambiar de cuenta"), async () => { const E = await import("./enlinea.js"); E.pedirCerrarSesion({ cambiar: true }); });
     op("salir", t("Cerrar sesión"), async () => { const E = await import("./enlinea.js"); E.pedirCerrarSesion(); }, "peligro");

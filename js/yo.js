@@ -11,12 +11,24 @@ import { el, esc, $, dialogo, toast } from "./ui.js";
 const igual = (a, b) => !!a && !!b && (L.clave(a) === L.clave(b) || L.mismoNombre(a, b));
 const lista = () => S.datos.hermanos.lista || [];
 
+const PEQ = new Set(["de", "del", "la", "las", "los", "y", "i"]);
+const trozos = (n) => L.sinAcentos(String(n || "")).toLowerCase().split(/[\s.,]+/).filter((x) => x.length > 1 && !PEQ.has(x));
+/** El hermano con ese nombre: igual, o el único cuyo nombre lleva todas las palabras escritas
+ *  («Felix Carretero» → «Félix A. Carretero García»). */
+export function hermanoDe(nombre) {
+  if (!nombre) return null;
+  const h = lista().find((x) => igual(x.nombre, nombre));
+  if (h) return h;
+  const ts = trozos(nombre);
+  if (ts.length < 2) return null;
+  const c = lista().filter((x) => { const hs = trozos(x.nombre); return L.deCasada(x.nombre) === L.deCasada(nombre) && ts.every((t) => hs.includes(t)); });
+  return c.length === 1 ? c[0] : null;
+}
 /** El hermano que soy yo (su nombre tal cual está en la lista), o "". */
 export function quienSoy() {
   const yo = N.activo() ? (N.info().conf || {}).yo : "";
   for (const n of [yo, S.datos.cfg.soy]) {
-    if (!n) continue;
-    const h = lista().find((x) => igual(x.nombre, n));
+    const h = hermanoDe(n);
     if (h) return h.nombre;
   }
   return "";

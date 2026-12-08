@@ -163,7 +163,6 @@ function conEspacio(cont) {
   cont.appendChild(cajaCuenta());
 
   const yo = el(`<div class="carta pad"><div class="botones">
-    <button class="btn" data-a="nombre">${esc(t("Cambiar mi nombre"))}</button>
     <button class="btn peligro" data-a="salir">${esc(t("Salir de este espacio"))}</button></div>
     <p class="suave peq" style="margin:10px 0 0">${esc(N.conCuenta() ? t("En otro móvil u ordenador, entra con tu correo y tu contraseña.") : t("Si alguien cambia de móvil, solo tiene que volver a unirse con el código."))}</p></div>`);
   if (N.info().miembros.some((m) => m.usuario === N.info().yoId && m.admin)) {
@@ -174,12 +173,6 @@ function conEspacio(cont) {
     };
     $(".botones", yo).appendChild(b);
   }
-  $("[data-a=nombre]", yo).onclick = async () => {
-    // si hay hermanos, tu nombre es el de uno de ellos (así Inicio te dice lo que te toca)
-    if (S.datos.hermanos.lista.length) { const { elegirQuienSoy } = await import("./yo.js"); elegirQuienSoy(() => refrescar()); return; }
-    const n = prompt(t("Tu nombre"), i.conf.yo || "");
-    if (n && n.trim()) N.cambiarMiNombre(n.trim()).catch((e) => toast(t(e.message), { error: true }));
-  };
   $("[data-a=salir]", yo).onclick = async () => {
     if (!(await confirmar(t("¿Salir de este espacio?"), t("Dejarán de llegarte los cambios de los demás. Para volver a usar Atril tendrás que escribir otra vez el código de la congregación."), { si: t("Salir"), peligro: true }))) return;
     await N.salir();
@@ -238,13 +231,8 @@ function cajaAceptar() {
 
 /** Tu cuenta: con ella entras desde cualquier dispositivo con tu correo y tu contraseña, ya dentro de tu congregación. */
 function cajaCuenta() {
-  if (N.conCuenta()) {
-    const c = el(`<div class="carta pad cuenta"><h2>${esc(t("Tu cuenta"))}</h2>
-      <p class="suave peq" style="margin:0 0 10px">${esc(t("Has entrado con {c}.", { c: N.correoCuenta() }))}</p>
-      <div class="botones"><button class="btn" data-a="cerrar">${esc(t("Cerrar sesión"))}</button></div></div>`);
-    $("[data-a=cerrar]", c).onclick = () => pedirCerrarSesion();
-    return c;
-  }
+  // con cuenta, «Cerrar sesión» y «Cambiar de cuenta» están en tu perfil (arriba a la derecha)
+  if (N.conCuenta()) return document.createDocumentFragment();
   return cajaCrearCuenta();
 }
 /** Cerrar sesión en este dispositivo (preguntando si quitar también los datos). cambiar: para entrar con otra cuenta. */
@@ -261,15 +249,19 @@ export function pedirCerrarSesion({ cambiar = false } = {}) {
 function cajaCrearCuenta() {
   const c = el(`<div class="carta pad enlinea-op cuenta"><h2>${esc(t("Crea tu cuenta"))}</h2>
     <p class="suave peq">${esc(t("Con tu cuenta entras desde cualquier móvil u ordenador con tu correo y tu contraseña, ya dentro de tu congregación, sin escribir el código. Aquí no se pierde nada."))}</p>
+    <label>${esc(t("Nombre y apellidos"))}<input data-c="yo" type="text" autocomplete="name" autocapitalize="words"></label>
     <label>${esc(t("Correo electrónico"))}<input data-c="correo" type="email" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
     <label>${esc(t("Contraseña (mínimo 8)"))}<input data-c="clave" type="password" autocomplete="new-password"></label>
     <button class="btn acento" data-a="crear">${esc(t("Crear mi cuenta"))}</button></div>`);
+  $("[data-c=yo]", c).value = (N.info().conf || {}).yo || "";
   $("[data-a=crear]", c).onclick = async (ev) => {
-    const correo = $("[data-c=correo]", c).value.trim(), clave = $("[data-c=clave]", c).value;
+    const correo = $("[data-c=correo]", c).value.trim(), clave = $("[data-c=clave]", c).value, yo = $("[data-c=yo]", c).value.trim();
+    if (yo.split(/\s+/).filter(Boolean).length < 2) { toast(t("Escribe tu nombre y tus apellidos.")); return; }
     if (!correo) { toast(t("Escribe tu correo.")); return; }
     if (clave.length < 8) { toast(t("La contraseña tiene que tener al menos 8 letras o números.")); return; }
     await ocupado(ev.currentTarget, async () => {
       await N.pasarACuenta({ correo, contrasena: clave });
+      if (yo !== (N.info().conf || {}).yo) await N.cambiarMiNombre(yo).catch(() => {});
       toast(t("Cuenta creada. En otro dispositivo, entra con tu correo y tu contraseña."));
       refrescar();
     });

@@ -643,6 +643,18 @@
     "El teu perfil dalt a la dreta: editar el perfil, canviar de compte o tancar la sessió.",
     "Inici en columnes: les teues tasques a un costat (amb el que tenen per fer), el que et toca a l'altre i, enmig, la pròxima reunió."
    ]
+  },
+  "1.0.67": {
+   "es": [
+    "Al crear la cuenta se escribe el nombre y los apellidos: Atril reconoce solo qué hermano eres y te dice lo que te toca. Después, para entrar, solo el correo y la contraseña.",
+    "Si tu cuenta no tenía nombre, te lo pregunta una vez al entrar.",
+    "Menos botones repetidos: «Qué hago en la app», «Apariencia», «Cambiar mi nombre» y «Cerrar sesión» están ahora en tu perfil, arriba a la derecha."
+   ],
+   "va": [
+    "En crear el compte s'escriu el nom i els cognoms: Atril reconeix sol quin germà eres i et diu el que et toca. Després, per a entrar, només el correu i la contrasenya.",
+    "Si el teu compte no tenia nom, te'l pregunta una vegada en entrar.",
+    "Menys botons repetits: «Què faig en l'app», «Aparença», «Canviar el meu nom» i «Tancar la sessió» estan ara en el teu perfil, dalt a la dreta."
+   ]
   }
  }
 }

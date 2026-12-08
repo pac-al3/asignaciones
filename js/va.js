@@ -1716,4 +1716,13 @@ export const VA = {
   "Toca tu círculo para editar tu perfil (quién eres, qué haces y la apariencia), cambiar de cuenta o cerrar sesión.": "Toca el teu cercle per a editar el teu perfil (qui eres, què fas i l'aparença), canviar de compte o tancar la sessió.",
   "Tus tareas, a mano": "Les teues tasques, a mà",
   "A un lado tienes tus tareas, cada una con su color y con lo que tiene por hacer; al otro, lo que te toca. En medio, la próxima reunión y lo que falta.": "A un costat tens les teues tasques, cadascuna amb el seu color i amb el que té per fer; a l'altre, el que et toca. Enmig, la pròxima reunió i el que falta.",
+  "Nombre y apellidos": "Nom i cognoms",
+  "Escribe tu nombre y tus apellidos.": "Escriu el teu nom i els teus cognoms.",
+  "¿Cómo te llamas?": "Com et dius?",
+  "Escribe tu nombre y tus apellidos, como en la congregación. Solo te lo pido esta vez.": "Escriu el teu nom i els teus cognoms, com en la congregació. Només te'l demane esta vegada.",
+  "Escribe la congregación.": "Escriu la congregació.",
+  "En tu perfil (arriba a la derecha) › Editar perfil › Apariencia: clara, oscura o como tenga el móvil.": "En el teu perfil (dalt a la dreta) › Editar el perfil › Aparença: clara, fosca o com tinga el mòbil.",
+  "En tu perfil (arriba a la derecha) › Editar perfil › Qué hago en la app. Puedes elegir una o varias cosas: por ejemplo, preparar la reunión y también los servicios. Verás solo lo tuyo.": "En el teu perfil (dalt a la dreta) › Editar el perfil › Què faig en l'app. Pots triar una o diverses coses: per exemple, preparar la reunió i també els serveis. Voràs només el teu.",
+  "Al crear la cuenta: nombre y apellidos": "En crear el compte: nom i cognoms",
+  "Al crear tu cuenta escribes tu nombre y tus apellidos: así Atril sabe qué hermano eres y te dice lo que te toca. Después, para entrar, solo tu correo y tu contraseña.": "En crear el teu compte escrius el teu nom i els teus cognoms: així Atril sap quin germà eres i et diu el que et toca. Després, per a entrar, només el teu correu i la teua contrasenya.",
 };

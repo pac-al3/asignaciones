@@ -404,7 +404,8 @@ function pantallaAcceso() {
     const campoClave = (nueva) => `<input data-c="clave" type="password" autocomplete="${nueva ? "new-password" : "current-password"}" placeholder="${esc(nueva ? t("Contraseña (mínimo 8)") : t("Contraseña"))}" class="normal" aria-label="${esc(t("Contraseña"))}">
       <label class="check peq"><input type="checkbox" data-c="ver"> ${esc(t("Mostrar la contraseña"))}</label>`;
     const campoCodigo = `<input data-c="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t("Código de tu congregación"))}" aria-label="${esc(t("Código de tu congregación"))}">`;
-    const campoYo = `<input data-c="yo" type="text" autocomplete="name" placeholder="${esc(t("Tu nombre"))}" class="normal" aria-label="${esc(t("Tu nombre"))}">`;
+    const campoYo = `<input data-c="yo" type="text" autocomplete="name" autocapitalize="words" placeholder="${esc(t("Nombre y apellidos"))}" class="normal" aria-label="${esc(t("Nombre y apellidos"))}">`;
+    const completo = (n) => String(n || "").trim().split(/\s+/).length >= 2;
     const campoJuntar = hayDatos ? `<label class="check peq"><input type="checkbox" data-c="juntar"> ${esc(t("Juntar con lo que ya tengo en este dispositivo"))}</label>` : "";
     const montar = (html, foco) => {
       cont.innerHTML = "";
@@ -428,8 +429,7 @@ function pantallaAcceso() {
         if (!correo || !clave) return error(c, t("Escribe tu correo y tu contraseña."));
         ocupado(c, async () => {
           const r = await N.iniciarSesion({ correo, contrasena: clave });
-          if (r.falta) return esperar(correo, r.yo);
-          dentro(r.nombre);
+          conNombre(() => (r.falta ? esperar(correo, N.nombreCuenta()) : dentro(r.nombre)));
         });
       };
     }
@@ -446,7 +446,7 @@ function pantallaAcceso() {
       $("form", c).onsubmit = (e) => {
         e.preventDefault();
         const yo = valor(c, "yo"), correo = valor(c, "correo"), clave = $("[data-c=clave]", c).value, codigo = valor(c, "codigo");
-        if (!yo) return error(c, t("Escribe tu nombre."));
+        if (!completo(yo)) return error(c, t("Escribe tu nombre y tus apellidos."));
         if (!correo) return error(c, t("Escribe tu correo."));
         if (!N.correoValido(correo)) return error(c, t("Ese correo no está bien escrito."));
         if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
@@ -457,6 +457,18 @@ function pantallaAcceso() {
           toast(t("Cuenta creada. Ya estás en el espacio de {c}.", { c: r.nombre || t("tu congregación") }));
           hecho();
         });
+      };
+    }
+    /** Si su cuenta no tiene nombre (cuentas de antes), se lo pide una vez: así se sabe quién es. */
+    function conNombre(seguir) {
+      if (!N.faltaNombre()) return seguir();
+      const c = montar(`${cabeza(t("¿Cómo te llamas?"), t("Escribe tu nombre y tus apellidos, como en la congregación. Solo te lo pido esta vez."))}
+        <form class="acceso-form" novalidate>${campoYo}<button class="btn acento" type="submit">${esc(t("Seguir"))}</button></form>`, "yo");
+      $("form", c).onsubmit = (e) => {
+        e.preventDefault();
+        const yo = valor(c, "yo");
+        if (!completo(yo)) return error(c, t("Escribe tu nombre y tus apellidos."));
+        ocupado(c, async () => { await N.ponerNombreCuenta(yo); seguir(); });
       };
     }
     /** Cuenta hecha, esperando a que el responsable la acepte: se mira sola cada poco. */
@@ -498,7 +510,7 @@ function pantallaAcceso() {
         e.preventDefault();
         const codigo = valor(c, "codigo"), yo = valor(c, "yo");
         if (!N.codigoValido(codigo)) return error(c, t("El código tiene 20 letras y números (con guiones o sin ellos)."));
-        if (!yo) return error(c, t("Escribe tu nombre."));
+        if (!completo(yo)) return error(c, t("Escribe tu nombre y tus apellidos."));
         ocupado(c, async () => {
           const nombre = await N.entrarConCodigo({ correo, codigo, yo, modo: valor(c, "juntar") ? "juntar" : "suyos" });
           dentro(nombre);
@@ -519,7 +531,8 @@ function pantallaAcceso() {
         e.preventDefault();
         const acc = valor(c, "acceso"), cong = valor(c, "cong"), yo = valor(c, "yo"), correo = valor(c, "correo"), clave = $("[data-c=clave]", c).value;
         if (ACCESO && (await huella(acc)) !== ACCESO) return error(c, t("Ese código de acceso no es correcto."));
-        if (!cong || !yo) return error(c, t("Escribe la congregación y tu nombre."));
+        if (!cong) return error(c, t("Escribe la congregación."));
+        if (!completo(yo)) return error(c, t("Escribe tu nombre y tus apellidos."));
         if (!correo) return error(c, t("Escribe tu correo."));
         if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
         ocupado(c, async () => {

@@ -458,16 +458,34 @@ async def cuentas(b):
     nombres = await A.evaluate(nube % "await N.ahora();return N.info().miembros.map(m=>m.nombre)")
     comprobar(soy in nombres, "y en la congregación sale con el nombre del hermano")
     await ctxb.close()
-    # al revés: primero le acepta y luego crea la cuenta
+    # una cuenta sin nombre (de antes): al entrar se le pregunta una vez
+    correo_n = correo_nuevo("n")
+    ctxn, Nn, en_ = await pagina(b, datos=False, espacio=False, mock=True); errores += en_
+    await Nn.evaluate(nube % f"await N.crearCuenta({{correo:'{correo_n}',contrasena:'clave-de-n-1',yo:''}})")
+    await ctxn.close()
+    ctxn, Nn, en_ = await pagina(b, datos=False, espacio=False, mock=True); errores += en_
+    await Nn.evaluate(sin_tuto)
+    await Nn.fill("[data-c=correo]", correo_n); await Nn.fill("[data-c=clave]", "clave-de-n-1"); await Nn.click("button[type=submit]"); await Nn.wait_for_timeout(2500)
+    comprobar("llamas" in await Nn.inner_text(".acceso"), "si su cuenta no tiene nombre, se lo pregunta al entrar")
+    await Nn.fill("[data-c=yo]", "Nombre"); await Nn.click("button[type=submit]"); await Nn.wait_for_timeout(500)
+    comprobar("apellidos" in await Nn.inner_text(".error-acceso"), "y pide nombre y apellidos")
+    await Nn.fill("[data-c=yo]", "Nombre Apellido"); await Nn.click("button[type=submit]"); await Nn.wait_for_timeout(2500)
+    comprobar(await Nn.is_visible(".acceso-espera"), "y luego sigue (espera a que le acepten)")
+    await ctxn.close()
+    # al revés: primero le acepta y luego crea la cuenta (con su nombre como en la lista: ya sabe quién es)
     correo_h = correo_nuevo("h")
     await A.fill(".aceptar [data-c=correo]", correo_h); await A.click(".aceptar [data-a=aceptar]"); await A.wait_for_timeout(2000)
     comprobar(correo_h in await A.inner_text(".invitados"), "aceptado antes de tener cuenta: sale en la lista")
     ctxh, H, eh = await pagina(b, datos=False, espacio=False, mock=True); errores += eh
     await H.evaluate(sin_tuto)
-    await crear_cuenta(H, "", "Persona H", correo=correo_h); await H.wait_for_timeout(2500)
+    nombre_h = await A.evaluate("(async()=>{const S=await import('./js/store.js');const h=S.datos.hermanos.lista.find(h=>h.nombre.split(' ').length==2);return h.nombre})()")
+    escrito_h = nombre_h.lower().replace("á","a").replace("é","e").replace("í","i").replace("ó","o").replace("ú","u")
+    await crear_cuenta(H, "", escrito_h, correo=correo_h); await H.wait_for_timeout(2500)
     await A.evaluate(nube % "await N.entregarPendientes()"); await A.wait_for_timeout(1000)
     await H.click(".acceso-espera button[type=submit]"); await H.wait_for_timeout(4000)
     comprobar(not await H.is_visible(".acceso"), "y al crear la cuenta entra")
+    await H.evaluate(nube % "await N.ahora()"); await H.goto(H.url.split("#")[0] + "#inicio"); await H.wait_for_timeout(1500)
+    comprobar(not await H.is_visible(".ini-yo [data-a=soy]") and await H.is_visible(".ini-yo"), f"con su nombre y apellidos ya sabe qué hermano es ({escrito_h})")
     comprobar(correo_h not in await A.inner_text(".invitados"), "y ya no sale como pendiente")
     await ctxh.close()
     correo_x = correo_nuevo("x")
@@ -482,7 +500,7 @@ async def cuentas(b):
     await C.fill("[data-c=clave]", "clave-de-b-1"); await C.click("button[type=submit]"); await C.wait_for_timeout(4000)
     comprobar(not await C.is_visible(".acceso"), "con correo y contraseña entra en otro dispositivo")
     await C.evaluate(nube % "await N.ahora()"); await C.goto(C.url.split("#")[0] + "#inicio"); await C.wait_for_timeout(1500)
-    comprobar(await C.locator(".ini-yo-fila").count() >= 2 and soy in await C.inner_text(".ini-yo"), "y allí ya sabe quién es y lo que le toca")
+    comprobar(await C.locator(".ini-yo-fila").count() >= 2 and soy == await C.get_attribute("#perfil-btn", "title"), "y allí ya sabe quién es y lo que le toca")
     # su perfil arriba a la derecha: su nombre, su correo, cambiar de cuenta y cerrar sesión
     await C.click("#perfil-btn"); await C.wait_for_timeout(400)
     menu = await C.inner_text(".perfil-menu")
@@ -490,7 +508,8 @@ async def cuentas(b):
     await C.keyboard.press("Escape"); await C.wait_for_timeout(200)
     # cerrar sesión: vuelve a la pantalla de entrar
     await C.goto(C.url.split("#")[0] + "#enlinea"); await C.wait_for_timeout(1500)
-    await C.click(".cuenta [data-a=cerrar]"); await C.check(".velo [data-c=borrar]"); await C.click(".velo .pie .acento"); await C.wait_for_timeout(3000)
+    await C.click("#perfil-btn"); await C.click(".perfil-menu .pm-op.peligro"); await C.wait_for_timeout(300)
+    await C.check(".velo [data-c=borrar]"); await C.click(".velo .pie .acento"); await C.wait_for_timeout(3000)
     comprobar(await C.is_visible(".acceso [data-c=correo]"), "al cerrar sesión vuelve a pedir correo y contraseña")
     n = await C.evaluate(hermanos)
     comprobar(n == 0, f"y si se pide, quita los datos del dispositivo ({n})")
@@ -512,12 +531,12 @@ async def cuentas(b):
     # quien ya estaba dentro sin cuenta: crea su cuenta desde En línea y conserva todo
     ctxf, F, ef = await pagina(b, datos=False, espacio=False, mock=True); errores += ef
     await F.evaluate(sin_tuto)
-    await F.evaluate(nube % f"await N.unirse({{codigo:'{nuevo}',yo:'Persona F'}})")
+    await F.evaluate(nube % f"await N.unirse({{codigo:'{nuevo}',yo:'Persona Efe'}})")
     await A.evaluate(nube % "await N.ahora();const m=N.info().miembros.find(x=>x.perfil==='pendiente');await N.ponerPermisos(m.usuario,'reunion',false)")
     await F.reload(); await F.wait_for_timeout(2000); await F.goto(F.url.split("#")[0] + "#enlinea"); await F.wait_for_timeout(1500)
     correo_f = correo_nuevo("f")
     await F.fill(".cuenta [data-c=correo]", correo_f); await F.fill(".cuenta [data-c=clave]", "clave-de-f-1"); await F.click(".cuenta [data-a=crear]"); await F.wait_for_timeout(3000)
-    comprobar(await F.is_visible(".cuenta [data-a=cerrar]"), "desde En línea se crea la cuenta sin salir")
+    comprobar(await F.evaluate(nube % "return N.conCuenta()") and not await F.is_visible(".cuenta [data-a=crear]"), "desde En línea se crea la cuenta sin salir")
     id_f = await F.evaluate(nube % "return N.info().yoId")
     await ctxf.close()
     ctxg, G, eg = await pagina(b, datos=False, espacio=False, mock=True); errores += eg
