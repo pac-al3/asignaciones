@@ -67,7 +67,7 @@ test("territorios: leer el S-13 de Word y sacar sus filas", () => {
   assert.equal(T.abierto(D, 3).asignado, "2026-12-01");
   const f = T.filasS13(D, 2026);
   assert.equal(f.find((x) => x.numero === 3).asigs.length, 2);
-  assert.equal(f.find((x) => x.numero === 3).ultima, "2026-05-12");
+  assert.equal(f.find((x) => x.numero === 3).ultima, "2026-12-01", "la última vez que se completó, aunque sea en la misma hoja");
   for (let i = 0; i < 5; i++) { T.entregar(D, 4, "P" + i, `2026-10-${10 + 2 * i}`); T.devolver(D, 4, `2026-10-${11 + 2 * i}`); }
   assert.equal(f.length, 2);
   assert.equal(T.filasS13(D, 2026).filter((x) => x.numero === 4).length, 2, "más de 4: sigue en otra fila");
@@ -108,6 +108,17 @@ test("territorios: ubicación desde un enlace o unas coordenadas", () => {
   assert.ok(T.enlaceMaps([39.1, -0.2]).includes("query=39.100000,-0.200000"));
 });
 
+test("territorios: S-13, «última vez» aunque se completara y renovara en la hoja (1.0.70)", () => {
+  const D = T.vacio();
+  T.territorio(D, 19);
+  T.entregar(D, 19, "Persona Uno", "2026-06-01"); T.devolver(D, 19, "2026-09-14");
+  T.entregar(D, 19, "Persona Uno", "2026-09-14");
+  const f = T.filasS13(D, 2026).find((x) => x.numero === 19);
+  assert.equal(f.ultima, "2026-09-14");
+  assert.equal(f.asigs.length, 2);
+  assert.equal(T.filasS13(D, 2025).find((x) => x.numero === 19).ultima, "", "en el año anterior aún no se había completado");
+});
+
 test("territorios: el S-13 en Word se vuelve a leer igual", async () => {
   const W = await import("../js/s13word.js");
   const D = T.vacio();
@@ -117,7 +128,7 @@ test("territorios: el S-13 en Word se vuelve a leer igual", async () => {
   const u = W.generarS13Word(T.filasS13(D, 2026), 2026, { fechaTxt: T.fechaS13 });
   const r = await T.leerS13Docx(u);
   assert.equal(r.anio, 2026);
-  assert.deepEqual(r.lista.map((x) => [x.numero, x.ultima]), [[1, "2026-05-01"], [2, "2026-05-02"], [3, "2026-05-03"]]);
+  assert.deepEqual(r.lista.map((x) => [x.numero, x.ultima]), [[1, "2026-05-01"], [2, "2026-10-01"], [3, "2026-05-03"]]);
   assert.deepEqual(r.registros.map((x) => [x.numero, x.hermano, x.asignado, x.completado]),
     [[2, "Persona & Uno", "2026-09-10", "2026-10-01"], [2, "Persona Dos", "2026-10-02", ""]]);
 });
@@ -170,4 +181,28 @@ test("territorios: CSV con comas, en inglés, con historial y sin títulos", () 
   const d = T.leerCsvTerritorios("Territorio;Nº\nCentro;10\nHuerta;11\n");
   assert.deepEqual(d.lista.map((x) => [x.numero, x.nombre]), [[10, "Centro"], [11, "Huerta"]]);
   assert.equal(T.textoDeBytes(new Uint8Array([0x4e, 0xba, 0x3b, 0x5a, 0x6f, 0x6e, 0x61])), "Nº;Zona");
+});
+
+test("territorios: plano de la congregación desde un KML de Google Earth (1.0.70)", () => {
+  const ele = (x0, y0) => [[x0, y0], [x0 + 0.003, y0], [x0 + 0.003, y0 + 0.001], [x0 + 0.001, y0 + 0.001], [x0 + 0.001, y0 + 0.004], [x0, y0 + 0.004], [x0, y0]];
+  const pm = (nombre, pts) => `<Placemark><name>${nombre}</name><MultiGeometry><Polygon><outerBoundaryIs><LinearRing><coordinates>${pts.map(([a, b]) => `${a},${b},0`).join(" ")}</coordinates></LinearRing></outerBoundaryIs><innerBoundaryIs><LinearRing><coordinates>0,0 1,0 1,1</coordinates></LinearRing></innerBoundaryIs></Polygon></MultiGeometry></Placemark>`;
+  const kml = `<kml><Document><Folder>${pm("<![CDATA[T-19 Calle Mayor]]>", ele(-0.4, 39.47))}${pm("Territorio 7", ele(-0.39, 39.47))}${pm("Límite", [[-0.5, 39.4], [-0.3, 39.4], [-0.3, 39.6], [-0.5, 39.6]])}${pm("Parque", ele(-0.38, 39.47))}</Folder></Document></kml>`;
+  const m = T.leerKml(kml);
+  assert.deepEqual(m.map((x) => x.numero), [19, 7, null, null]);
+  assert.equal(m[0].nombre, "T-19 Calle Mayor");
+  assert.deepEqual(m[0].zona[0], [39.47, -0.4], "lat y lng al derecho, sin repetir el primer punto");
+  assert.equal(m[0].zona.length, 6);
+  const D = T.vacio(); T.territorio(D, 19); T.territorio(D, 8).zona = [[39.5, -0.4], [39.5, -0.39], [39.51, -0.39]];
+  const r = T.aplicarKml(D, m);
+  assert.deepEqual(r.puestos, [19]);
+  assert.deepEqual(r.noEstan, [7]);
+  assert.equal(r.limite, true);
+  assert.deepEqual(r.sinNumero, ["Parque"]);
+  // el número va dentro de la L (el centro de los puntos cae fuera)
+  const z = T.territorio(D, 19).zona, p = T.puntoEtiqueta(z);
+  assert.ok(T.dentroDe(p, z));
+  assert.ok(!T.dentroDe(T.centroDe(z), z), "(el centro de los puntos queda fuera de la L)");
+  // muchos puntos: se queda en 400 como mucho
+  const circulo = [...Array(3000)].map((_, i) => [39.4 + 0.01 * Math.sin(i / 477.5), -0.4 + 0.01 * Math.cos(i / 477.5)]);
+  assert.ok(T.simplificarZona(circulo).length <= 400);
 });

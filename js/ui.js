@@ -62,6 +62,7 @@ const P = {
   campana: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   // Territorios: un plano doblado en tres
+  plano: '<path d="M4 4h16v16H4z"/><path d="M4 11l6-2 3 5 7-3M10 9V4M13 14l-2 6"/>',
   mapa: '<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>',
   recortar: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/>',
   devolver: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
@@ -244,7 +245,7 @@ export function pantallaInicio({ icono, color = "var(--acento)", titulo, texto, 
 /** En el móvil deja a la vista solo lo principal de la barra de arriba (el botón azul, el mes y Deshacer)
  *  y pasa el resto a un solo botón «⋯». Los botones de la página con data-menu-movil también van ahí. */
 export function compactarBarra(barra, raiz = document) {
-  if (!barra || !esMovil() || barra.querySelector(".mas-movil")) return;
+  if (!barra || !esMovil() || barra.querySelector(".mas-movil") || barra.dataset.sinCompactar) return;
   const extra = $$("[data-menu-movil]", raiz);
   const mover = $$(":scope > .btn", barra).filter((b) => !b.classList.contains("acento") && !b.classList.contains("elegir-meses")
     && b.dataset.a !== "deshacer" && b.dataset.a !== "rellenar");

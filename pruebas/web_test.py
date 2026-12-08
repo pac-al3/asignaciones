@@ -556,6 +556,62 @@ async def cuentas(b):
     await ctxa.close()
 
 
+async def plano(b):
+    print("Plano de la congregación (KML) y descargar los mapas")
+    ctx, pg, err = await pagina(b)
+    await pg.evaluate("""async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');const M=await import('./js/mapas.js');
+      const D=T.vacio(); for(let n=1;n<=6;n++) T.territorio(D,n).ultima='2026-0'+n+'-01';
+      T.territorio(D,2).nombre='Calle Mayor';
+      T.entregar(D,1,S.datos.hermanos.lista[0].nombre,'2026-11-20'); T.entregar(D,2,S.datos.hermanos.lista[1].nombre,'2026-01-10');
+      const c=document.createElement('canvas'); c.width=900; c.height=500; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,900,500);
+      const blob=await new Promise(ok=>c.toBlob(ok,'image/png')); await M.guardar('1,2,3-1.png',blob); D.mapas['1,2,3-1.png']=[1,2,3];
+      S.datos.territorios=D; S.guardar('territorios'); S.guardarYa();}""")
+    await pg.goto(WEB + "index.html#territorios/plano"); await pg.wait_for_timeout(900)
+    comprobar(await pg.locator(".pantalla-inicio").count() == 1, "sin zonas, el plano explica cómo añadir el archivo de Google Earth")
+    # un KMZ (zip con doc.kml) con 5 territorios en forma de L, uno que no está y el límite
+    kml = "<?xml version='1.0'?><kml xmlns='http://www.opengis.net/kml/2.2'><Document>"
+    for n in range(1, 6):
+        x0, y0 = -0.40 + n * 0.004, 39.47
+        pts = [(x0, y0), (x0 + 0.003, y0), (x0 + 0.003, y0 + 0.001), (x0 + 0.001, y0 + 0.001), (x0 + 0.001, y0 + 0.004), (x0, y0 + 0.004), (x0, y0)]
+        kml += f"<Placemark><name>Territorio {n}</name><Polygon><outerBoundaryIs><LinearRing><coordinates>{' '.join(f'{a},{c},0' for a, c in pts)}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>"
+    kml += "<Placemark><name>99</name><Polygon><outerBoundaryIs><LinearRing><coordinates>-0.5,39.4 -0.49,39.4 -0.49,39.41</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>"
+    kml += "<Placemark><name>Límite La Torre</name><Polygon><outerBoundaryIs><LinearRing><coordinates>-0.41,39.46 -0.37,39.46 -0.37,39.48 -0.41,39.48 -0.41,39.46</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></Document></kml>"
+    import io, zipfile
+    buf = io.BytesIO(); zf = zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED); zf.writestr("doc.kml", kml); zf.close()
+    async with pg.expect_file_chooser() as fc:
+        await pg.click(".pantalla-inicio [data-a=preparar]")
+    await (await fc.value).set_files(files=[{"name": "territorios.kmz", "mimeType": "application/vnd.google-earth.kmz", "buffer": buf.getvalue()}])
+    await pg.wait_for_timeout(700)
+    texto = await pg.inner_text(".velo")
+    comprobar("5 territorios puestos" in texto and "límite" in texto and "99" in texto, "lee el KMZ: 5 territorios, el límite y avisa del 99 que no está")
+    await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(1200)
+    comprobar(await pg.locator(".plano-num").count() == 5, "salen los 5 números en el plano")
+    comprobar(await pg.locator(".plano-num-fuera").count() == 1 and await pg.locator(".plano-num-tarde").count() == 1, "colores: uno entregado y otro que lleva mucho")
+    comprobar("06" in await pg.inner_text("#pagina"), "dice cuál no tiene zona (el 06)")
+    # el número cae dentro de la L (no en el hueco de la esquina)
+    dentro = await pg.evaluate("""async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');
+      return S.datos.territorios.lista.filter(x=>x.zona).every(x=>T.dentroDe(T.puntoEtiqueta(x.zona),x.zona))}""")
+    comprobar(dentro, "el número de cada territorio queda dentro de su zona")
+    await pg.locator(".plano-num span").first.click(); await pg.wait_for_timeout(600)
+    comprobar(await pg.locator(".velo .terr-ficha").count() == 1, "tocar un número abre su ficha")
+    await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+    await pg.click("[data-a=imprimir]"); await pg.wait_for_selector(".velo img", timeout=20000)
+    comprobar(await pg.locator(".velo img").count() == 1, "«Imprimir» prepara la imagen del plano")
+    await pg.locator(".velo img").screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/plano-imprimir.png")
+    await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+    await pg.screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/plano.png")
+    # descargar todas las imágenes: una carpeta con cada territorio en orden
+    await pg.goto(WEB + "index.html#territorios"); await pg.wait_for_timeout(700)
+    await pg.click("[data-a=mapas]"); await pg.wait_for_timeout(400)
+    async with pg.expect_download() as dl:
+        await pg.click(".velo [data-a=bajar]")
+    ruta = await (await dl.value).path()
+    nombres = zipfile.ZipFile(ruta).namelist()
+    comprobar([x.split("/", 1)[1] for x in nombres] == ["Territorio 01.png", "Territorio 02 - Calle Mayor.png", "Territorio 03.png"] and len({x.split("/")[0] for x in nombres}) == 1, f"descargar todas: carpeta con las imágenes en orden ({nombres})")
+    comprobar(not err, f"sin errores ({err})")
+    await ctx.close()
+
+
 async def plantillas(b):
     print("Plantillas propias (1.0.69)")
     ctx, P, _ = await pagina(b, ancho=1400)
@@ -627,7 +683,7 @@ async def main(que):
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

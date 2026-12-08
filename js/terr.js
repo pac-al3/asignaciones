@@ -209,11 +209,11 @@ export function filasS13(T, anio) {
   const filas = [];
   for (const x of [...T.lista].sort((a, b) => a.numero - b.numero)) {
     const regs = registrosDe(T, x.numero).filter((r) => (r.asignado >= ini && r.asignado <= fin) || (r.asignado < ini && (!r.completado || r.completado >= ini)));
-    // «Última fecha en que se completó»: la de antes de lo que sale en la hoja
-    const primero = regs.length ? regs[0].asignado : `${anio + 1}-09-01`;
-    const antes = registrosDe(T, x.numero).filter((r) => r.completado && r.completado <= primero && !regs.includes(r)).map((r) => r.completado);
-    if (x.ultima && x.ultima <= primero) antes.push(x.ultima);
-    const ultima = antes.sort().pop() || "";
+    // «Última fecha en que se completó»: la última vez que se terminó (hasta el final de ese año de servicio),
+    // también si fue una de las entregas de la hoja (1.0.70: antes solo contaba lo de antes y salía en blanco)
+    const fechas = registrosDe(T, x.numero).filter((r) => r.completado && r.completado <= fin).map((r) => r.completado);
+    if (x.ultima && x.ultima <= fin) fechas.push(x.ultima);
+    const ultima = fechas.sort().pop() || "";
     if (!regs.length) { filas.push({ numero: x.numero, ultima, asigs: [] }); continue; }
     for (let i = 0; i < regs.length; i += 4) filas.push({ numero: x.numero, ultima: i ? "" : ultima, asigs: regs.slice(i, i + 4) });
   }
@@ -544,4 +544,136 @@ export function juntarLista(T, leido) {
   }
   const entregas = juntarS13(T, { lista: [], registros: leido.registros });
   return { nuevos, cambiados, entregas };
+}
+
+// ---------------------------------------------------------------- el plano de la congregación (KML/KMZ de Google Earth)
+// 1.0.70. Cada territorio dibujado en Google Earth pasa a ser la «zona» de ese territorio (la misma que se dibuja en el
+// editor del mapa). El número se saca del nombre («19», «Territorio 19», «T-19 Calle Mayor»…). Lo que no tiene número
+// y abarca a los demás es el límite de la congregación (T.limite).
+const textoXml = (s) => String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ")
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+/** Las figuras de un KML: [{ nombre, numero (o null), zona: [[lat,lng]…] }] (de cada sitio, su polígono más grande). */
+export function leerKml(texto) {
+  const out = [];
+  const marcas = String(texto || "").match(/<(?:\w+:)?Placemark\b[\s\S]*?<\/(?:\w+:)?Placemark>/g) || [];
+  for (const m of marcas) {
+    const nombre = textoXml((m.match(/<(?:\w+:)?name>([\s\S]*?)<\/(?:\w+:)?name>/) || [])[1]);
+    // de cada polígono, su borde de fuera (o una línea cerrada, que también se usa para marcar zonas)
+    const bordes = [];
+    for (const p of m.match(/<(?:\w+:)?Polygon\b[\s\S]*?<\/(?:\w+:)?Polygon>/g) || []) {
+      const fuera = (p.match(/<(?:\w+:)?outerBoundaryIs>([\s\S]*?)<\/(?:\w+:)?outerBoundaryIs>/) || [, p])[1];
+      const c = (fuera.match(/<(?:\w+:)?coordinates>([\s\S]*?)<\/(?:\w+:)?coordinates>/) || [])[1];
+      if (c) bordes.push(c);
+    }
+    if (!bordes.length) for (const l of m.match(/<(?:\w+:)?(?:LineString|LinearRing)\b[\s\S]*?<\/(?:\w+:)?(?:LineString|LinearRing)>/g) || []) {
+      const c = (l.match(/<(?:\w+:)?coordinates>([\s\S]*?)<\/(?:\w+:)?coordinates>/) || [])[1];
+      if (c) bordes.push(c);
+    }
+    let mejor = null, area = 0;
+    for (const c of bordes) {
+      const z = c.trim().split(/\s+/).map((p) => p.split(",").map(Number)).filter((p) => p.length >= 2 && isFinite(p[0]) && isFinite(p[1]) && Math.abs(p[1]) <= 90)
+        .map(([lng, lat]) => [lat, lng]);
+      if (z.length > 1 && z[0][0] === z[z.length - 1][0] && z[0][1] === z[z.length - 1][1]) z.pop();
+      if (z.length < 3) continue;
+      const a = areaZona(z);
+      if (!mejor || a > area) { mejor = z; area = a; }
+    }
+    if (!mejor) continue;
+    const num = (nombre.match(/\d+/) || [])[0];
+    out.push({ nombre, numero: num && Number(num) > 0 && Number(num) < 10000 ? Number(num) : null, zona: simplificarZona(mejor) });
+  }
+  return out;
+}
+/** Menos puntos (Douglas-Peucker) para que no pese: como mucho unos 400, sin que se note. */
+export function simplificarZona(zona, max = 400) {
+  const r = (p) => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6];
+  if (zona.length <= max) return zona.map(r);
+  const dp = (pts, tol) => {
+    const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+    const pila = [[0, pts.length - 1]];
+    while (pila.length) {
+      const [a, b] = pila.pop();
+      let dmax = 0, k = -1;
+      const [ay, ax] = pts[a], [by, bx] = pts[b], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      for (let i = a + 1; i < b; i++) {
+        const [py, px] = pts[i];
+        let u = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; u = Math.max(0, Math.min(1, u));
+        const d = Math.hypot(px - (ax + u * dx), py - (ay + u * dy));
+        if (d > dmax) { dmax = d; k = i; }
+      }
+      if (k > 0 && dmax > tol) { keep[k] = 1; pila.push([a, k], [k, b]); }
+    }
+    return pts.filter((_, i) => keep[i]);
+  };
+  let tol = 0.000005, z = zona;
+  while (z.length > max && tol < 0.01) { z = dp(zona, tol); tol *= 2; }
+  return z.map(r);
+}
+/** ¿Está el punto [lat,lng] dentro de la zona? */
+export function dentroDe(p, zona) {
+  let dentro = false;
+  for (let i = 0, j = zona.length - 1; i < zona.length; j = i++) {
+    const [yi, xi] = zona[i], [yj, xj] = zona[j];
+    if ((yi > p[0]) !== (yj > p[0]) && p[1] < ((xj - xi) * (p[0] - yi)) / (yj - yi) + xi) dentro = !dentro;
+  }
+  return dentro;
+}
+/** Dónde poner el número: el punto de dentro más alejado de los bordes (en zonas con forma de L o de U, el centro
+ *  cae fuera; por eso el número salía torcido o fuera). */
+export function puntoEtiqueta(zona) {
+  if (!zona || zona.length < 3) return null;
+  const lats = zona.map((p) => p[0]), lngs = zona.map((p) => p[1]);
+  const la0 = Math.min(...lats), la1 = Math.max(...lats), lo0 = Math.min(...lngs), lo1 = Math.max(...lngs);
+  const k = Math.cos(((la0 + la1) / 2) * Math.PI / 180);           // un grado de longitud es más corto
+  const distBorde = (p) => {
+    let m = Infinity;
+    for (let i = 0, j = zona.length - 1; i < zona.length; j = i++) {
+      const ay = zona[j][0], ax = zona[j][1] * k, by = zona[i][0], bx = zona[i][1] * k, py = p[0], px = p[1] * k;
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      let u = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; u = Math.max(0, Math.min(1, u));
+      m = Math.min(m, Math.hypot(px - (ax + u * dx), py - (ay + u * dy)));
+    }
+    return m;
+  };
+  let mejor = centroDe(zona), md = dentroDe(mejor, zona) ? distBorde(mejor) : -1;
+  // rejilla y luego afinar alrededor del mejor
+  let paso = [(la1 - la0) / 24, (lo1 - lo0) / 24], c0 = [la0, lo0], n = 25;
+  for (let vuelta = 0; vuelta < 3; vuelta++) {
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const p = [c0[0] + i * paso[0], c0[1] + j * paso[1]];
+      if (!dentroDe(p, zona)) continue;
+      const d = distBorde(p);
+      if (d > md) { md = d; mejor = p; }
+    }
+    c0 = [mejor[0] - paso[0], mejor[1] - paso[1]]; paso = [paso[0] / 12, paso[1] / 12];
+  }
+  return mejor;
+}
+/** Pone las zonas leídas del KML en los territorios. Devuelve qué ha hecho:
+ *  { puestos: [n], cambiados: [n] (ya tenían zona), noEstan: [n], sinNumero: [nombre], limite: true/false } */
+export function aplicarKml(T, marcas, { cambiar = true } = {}) {
+  const r = { puestos: [], cambiados: [], noEstan: [], sinNumero: [], limite: false };
+  const nums = new Set(T.lista.map((x) => x.numero));
+  const vistos = new Set();
+  for (const m of marcas) {
+    if (m.numero == null || !nums.has(m.numero)) continue;
+    if (vistos.has(m.numero)) continue;            // si sale dos veces, vale el primero
+    vistos.add(m.numero);
+    const x = territorio(T, m.numero);
+    const tenia = x.zona && x.zona.length >= 3;
+    if (tenia && !cambiar) continue;
+    if (tenia) r.cambiados.push(m.numero);
+    x.zona = m.zona;
+    r.puestos.push(m.numero);
+  }
+  r.noEstan = [...new Set(marcas.filter((m) => m.numero != null && !nums.has(m.numero)).map((m) => m.numero))].sort((a, b) => a - b);
+  // el límite: lo más grande sin número (si abarca el centro de casi todos los territorios)
+  const sin = marcas.filter((m) => m.numero == null).sort((a, b) => areaZona(b.zona) - areaZona(a.zona));
+  const zonas = T.lista.filter((x) => x.zona && x.zona.length >= 3);
+  if (sin.length && zonas.length) {
+    const dentro = zonas.filter((x) => dentroDe(centroDe(x.zona), sin[0].zona)).length;
+    if (dentro >= zonas.length * 0.6) { T.limite = sin[0].zona; r.limite = true; sin.shift(); }
+  }
+  r.sinNumero = sin.map((m) => m.nombre || "?");
+  return r;
 }

@@ -9,6 +9,7 @@ import * as Atras from "./terr-deshacer.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, toast, elegirArchivo, leerBytes, compartir, descargar, cargando, pantallaInicio, esMovil, menuOpciones } from "./ui.js";
 import { avisoPlantilla } from "./editor-plantilla.js";
+import { paginaPlano, importarKml } from "./terr-plano.js";
 import { refrescar, ir } from "./app.js";
 import { verPdf, normalizarTelefono } from "./hojitas.js";
 import * as Sem from "./semanas.js";
@@ -65,6 +66,8 @@ export function tardeCuantos(hoy = L.hoyIso()) {
 export function paginaTerritorios(cont, sub = "") {
   if (sub === "tarde") filtro = "tarde";
   const datos = D();
+  // 1.0.70: el plano de la congregación (todos los territorios sobre el mapa)
+  if (sub === "plano" && datos.lista.length) { paginaPlano(cont); return; }
   const hoy = L.hoyIso();
   if (!datos.lista.length) {
     const b0 = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Territorios"))}</h1></div><div class="esp"></div>
@@ -98,23 +101,29 @@ export function paginaTerritorios(cont, sub = "") {
     <button class="btn acento" data-a="entregar">${ico("mas1")}<span>${esc(t("Entregar"))}</span></button>
     <button class="btn" data-a="s13">${ico("pdf")}<span>${esc(t("S-13"))}</span></button>
     <button class="btn" data-a="mapas">${ico("mapa")}<span>${esc(t("Mapas"))}</span></button>
+    <button class="btn" data-a="plano">${ico("plano")}<span>${esc(t("Plano"))}</span></button>
     <button class="btn icono-solo" data-a="mas-op" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
   $("[data-a=entregar]", barra).onclick = () => entregar();
   const bd = $("[data-a=deshacer]", barra);
   if (bd) bd.onclick = deshacerYa;
   $("[data-a=s13]", barra).onclick = abrirS13;
   $("[data-a=mapas]", barra).onclick = abrirMapas;
+  $("[data-a=plano]", barra).onclick = () => ir("territorios", "plano");
   // 1.0.68: lo que se usa menos, en «⋯» (antes eran tres botones más)
   $("[data-a=mas-op]", barra).onclick = async () => {
     const v = await menuOpciones(t("Más opciones"), [
       { valor: "nuevo", icono: "mas1", color: "#8a5a2b", titulo: t("Añadir territorio"), texto: t("Uno nuevo, con su número y su mapa.") },
       { valor: "importar", icono: "subir", color: "#2c5aa0", titulo: t("Importar"), texto: t("El S-13 en Word (.docx) o una lista de territorios (.csv)") },
       { valor: "opciones", icono: "ajustes", color: "#5c6b73", titulo: t("Opciones"), texto: t("Cuándo avisarte y dónde está el Salón del Reino.") },
+      { valor: "kml", icono: "plano", color: "#1f9d55", titulo: t("Archivo de Google Earth"), texto: t("KML o KMZ con los territorios dibujados: salen en el plano.") },
+      { valor: "bajar", icono: "descargar", color: "#2c5aa0", titulo: t("Descargar los mapas"), texto: t("Todas las imágenes en una carpeta, en orden.") },
       { valor: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("El S-13: el de ejemplo o el vuestro.") },
     ]);
     if (v === "nuevo") anadirTerritorio();
     else if (v === "importar") importarS13();
     else if (v === "opciones") opciones();
+    else if (v === "kml") importarKml();
+    else if (v === "bajar") descargarMapas();
     else if (v === "plantilla") import("./editor-plantilla.js").then((E) => E.elegirPlantilla("territorios"));
   };
   cont.appendChild(barra);
@@ -391,7 +400,7 @@ async function compartirTexto(texto) {
 }
 
 // ---------------------------------------------------------------- la ficha de un territorio
-function ficha(numero) {
+export function ficha(numero) {
   const x = T.territorio(D(), numero);
   const cuerpo = el(`<div class="terr-ficha">
     <div class="terr-mapa"><p class="suave peq">${esc(t("Buscando el mapa…"))}</p></div>
@@ -585,7 +594,8 @@ async function recortarMapa(numero, luegoMandar = false) {
 async function abrirMapas() {
   const cuerpo = el(`<div class="terr-mapas"><p class="suave" style="margin-top:0">${esc(t("Añade las imágenes de los mapas (PNG o JPG) o la carpeta entera descargada del Drive en .zip. Por el nombre de cada imagen sé qué territorios trae: «28,29,30-1.png» es del 28, 29 y 30."))}</p>
     <div class="fila-botones" style="justify-content:flex-start"><button class="btn acento" data-a="anadir">${ico("subir")}<span>${esc(t("Añadir imágenes o .zip"))}</span></button>
-      <button class="btn" data-a="recortar">${ico("recortar")}<span>${esc(t("Recortar todos otra vez"))}</span></button></div>
+      <button class="btn" data-a="recortar">${ico("recortar")}<span>${esc(t("Recortar todos otra vez"))}</span></button>
+      <button class="btn" data-a="bajar">${ico("descargar")}<span>${esc(t("Descargar todas"))}</span></button></div>
     <p class="suave peq">${esc(N.activo() ? t("Con En línea, las imágenes se comparten (cifradas) con el responsable y con quien lleva los territorios: basta con que uno las añada.")
       : t("Las imágenes se guardan solo en este dispositivo (en cada móvil u ordenador hay que añadirlas una vez). Qué territorios hay en cada una sí se comparte con En línea."))}</p>
     <div class="terr-mapas-lista"></div></div>`);
@@ -648,8 +658,35 @@ async function abrirMapas() {
     try { n = await recortarSolos(true, true); } finally { fin(); }
     toast(t("{n} territorios recortados.", { n }));
   };
+  $("[data-a=bajar]", cuerpo).onclick = () => descargarMapas();
   pintar();
   dialogo({ titulo: t("Mapas"), cuerpo, ancho: true, pie: [{ texto: t("Listo"), clase: "acento" }], alCerrar: () => refrescar() });
+}
+
+/** 1.0.70: todas las imágenes de los territorios, cada una con su número y ya recortada, en una carpeta (.zip):
+ *  «Territorios/Territorio 01 - Nombre.png», en orden. */
+async function descargarMapas() {
+  const nums = D().lista.filter((x) => !x.oculto).map((x) => x.numero).sort((a, b) => a - b);
+  if (!nums.some((n) => T.mapaDe(D(), n))) { toast(t("Todavía no hay mapas. Añade las imágenes en «Mapas».")); return; }
+  const fin = cargando(t("Preparando las imágenes…"));
+  try {
+    const { zip } = await import("./s13word.js");
+    const limpio = (x) => String(x || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 50);
+    const carpeta = limpio(t("Territorios") + (cfg().congregacion ? " " + cfg().congregacion : ""));
+    const archivos = [], faltan = [];
+    for (const n of nums) {
+      const b = await blobMapa(n).catch(() => null);
+      if (!b) { if (T.mapaDe(D(), n)) faltan.push(n); continue; }
+      const nombre = limpio(T.territorio(D(), n).nombre);
+      archivos.push([`${carpeta}/${t("Territorio")} ${T.numTxt(n)}${nombre ? " - " + nombre : ""}.png`, new Uint8Array(await b.arrayBuffer())]);
+    }
+    if (!archivos.length) { toast(t("Los mapas no están en este dispositivo."), { error: true }); return; }
+    const bytes = zip(archivos);
+    descargar(bytes, carpeta + ".zip", "application/zip");
+    toast(faltan.length ? t("{n} imágenes descargadas. No están en este dispositivo: {l}.", { n: archivos.length, l: faltan.map(T.numTxt).join(", ") })
+      : t("{n} imágenes descargadas en la carpeta «{c}».", { n: archivos.length, c: carpeta }), { ms: 6000 });
+  } catch (e) { S.registrarError(e, "descargar mapas"); toast(t("No he podido preparar las imágenes."), { error: true }); }
+  finally { fin(); }
 }
 
 // ---------------------------------------------------------------- importar el S-13 de Word (o una lista en CSV)

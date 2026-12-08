@@ -64,7 +64,7 @@ function cargarScript(src) {
     document.head.appendChild(s);
   });
 }
-async function leaflet() {
+export async function leaflet() {
   if (!document.querySelector("link[data-leaflet]")) {
     const l = document.createElement("link");
     l.rel = "stylesheet"; l.href = base + "vendor/leaflet/leaflet.css"; l.dataset.leaflet = "1";
