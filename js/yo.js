@@ -1,0 +1,109 @@
+// Quién soy yo entre los hermanos: así Inicio te dice lo que te toca (partes de la reunión y servicios).
+// En línea, tu nombre en la congregación ES el del hermano (te sigue a cualquier dispositivo con tu cuenta);
+// sin estar en línea, se guarda solo en este dispositivo (cfg.soy).
+import * as L from "./logica.js";
+import * as S from "./store.js";
+import * as Sem from "./semanas.js";
+import * as N from "./nube.js";
+import { t, idiomaActual } from "./i18n.js";
+import { el, esc, $, dialogo, toast } from "./ui.js";
+
+const igual = (a, b) => !!a && !!b && (L.clave(a) === L.clave(b) || L.mismoNombre(a, b));
+const lista = () => S.datos.hermanos.lista || [];
+
+/** El hermano que soy yo (su nombre tal cual está en la lista), o "". */
+export function quienSoy() {
+  const yo = N.activo() ? (N.info().conf || {}).yo : "";
+  for (const n of [yo, S.datos.cfg.soy]) {
+    if (!n) continue;
+    const h = lista().find((x) => igual(x.nombre, n));
+    if (h) return h.nombre;
+  }
+  return "";
+}
+/** Los hermanos que más se parecen a un nombre (para proponer). */
+function parecidos(nombre) {
+  const k = L.clave(nombre || "");
+  const xs = lista().map((h) => ({ h, r: k ? L.ratio(k, L.clave(h.nombre)) : 0 }));
+  const alfa = (a, b) => a.h.nombre.localeCompare(b.h.nombre, "es");
+  const buenos = xs.filter((x) => x.r >= 0.6).sort((a, b) => b.r - a.r).slice(0, 3);   // los que más se parecen, arriba
+  return [...buenos, ...xs.filter((x) => !buenos.includes(x)).sort(alfa)];
+}
+export async function ponerQuienSoy(nombre) {
+  S.datos.cfg.soy = nombre; S.guardar("cfg");
+  if (N.activo()) await N.cambiarMiNombre(nombre);
+}
+
+/** Lo que me toca desde hoy en las próximas semanas: [{fecha, que, detalle}] */
+export function loQueMeToca(nombre = quienSoy(), semanas = 8) {
+  if (!nombre) return [];
+  const hoy = L.hoyIso(), va = idiomaActual() === "va", res = [];
+  const cfg = S.datos.cfg, diaE = Number(cfg.dia_reunion ?? 2), diaF = Number(cfg.dia_finde ?? 5);
+  for (let i = 0; i < semanas; i++) {
+    const mier = L.masDias(Sem.miercolesDe(hoy), 7 * i);
+    if (Sem.asamblea(mier)) continue;
+    const fE = Sem.visita(mier) ? L.masDias(mier, -1) : L.masDias(mier, diaE - 2), fF = L.diaFinde(mier, diaF);
+    const s = Sem.semanaDe(mier);
+    if (s && fE >= hoy) {
+      for (const [dic, k, rol, sala] of L.huecos(s, true)) {
+        if (!igual(dic[k], nombre)) continue;
+        let que = L.rolTxt(rol, va ? "va" : "es");
+        if (k === "oracion_inicial") que = t("Oración de inicio");
+        if (k === "oracion_final") que = t("Oración de conclusión");
+        const tit = ["tesoros", "perlas", "vida", "necesidades", "demostracion", "discurso", "diria", "ayudante"].includes(rol) && dic.titulo && L.clave(dic.titulo) !== L.clave(que) ? dic.titulo : "";
+        const pareja = { p: "a", p2: "a2", a: "p", a2: "p2" }[k];
+        const con = (rol === "demostracion" || rol === "ayudante") && pareja ? dic[pareja] || "" : "";
+        res.push({ fecha: fE, que, con, detalle: [tit, sala === "A" ? t("Sala auxiliar") : ""].filter(Boolean).join(" · ") });
+      }
+    }
+    const sv = S.datos.servicios[mier];
+    if (!sv || fF < hoy) continue;
+    const ora = [[sv.oracion || [], fE], [(sv.finde || {}).oracion || [], fF]];
+    for (const [os, f] of ora) {
+      if (f < hoy) continue;
+      if (igual(os[0], nombre)) res.push({ fecha: f, que: t("Oración de inicio"), detalle: "" });
+      if (igual(os[1], nombre)) res.push({ fecha: f, que: t("Oración de conclusión"), detalle: "" });
+    }
+    const PUESTO = { acomodador: t("Acomodador"), micros: t("Micros"), plataforma: t("Plataforma"), atalaya: t("Lector de La Atalaya") };
+    for (const pu of L.PUESTOS_SEMANA) {
+      if (pu === "atalaya" && sv.sin_atalaya) continue;
+      (sv[pu] || []).forEach((n, j) => {
+        if (!igual(n, nombre)) return;
+        const que = pu === "audio" ? (j === 1 ? t("Vídeo") : t("Sonido")) : PUESTO[pu];
+        res.push({ fecha: pu === "atalaya" ? fF : (fE >= hoy ? fE : fF), que, detalle: pu === "atalaya" ? "" : (fE >= hoy ? t("Las dos reuniones de esa semana") : "") });
+      });
+    }
+  }
+  const vistos = new Set();
+  return res.filter((x) => { const k = x.fecha + "|" + x.que; if (vistos.has(k)) return false; vistos.add(k); return true; })
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+/** Elegir quién soy entre los hermanos. */
+export function elegirQuienSoy(alHacer = () => {}) {
+  const pista = quienSoy() || (N.activo() ? (N.info().conf || {}).yo : "") || "";
+  const ps = parecidos(pista);
+  const cuerpo = el(`<div><p style="margin-top:0">${esc(t("Elige tu nombre en la lista de hermanos. Así Atril sabe quién eres y te dice lo que te toca."))}</p>
+    <input data-c="buscar" type="search" placeholder="${esc(t("Buscar"))}" class="normal" style="width:100%" autocomplete="off">
+    <div class="soy-lista"></div></div>`);
+  const pintar = () => {
+    const q = L.clave($("[data-c=buscar]", cuerpo).value || "");
+    const caja = $(".soy-lista", cuerpo); caja.innerHTML = "";
+    const xs = (q ? ps.filter((x) => L.clave(x.h.nombre).includes(q)) : ps).slice(0, 60);
+    for (const { h } of xs) {
+      const b = el(`<button type="button" class="soy-op">${esc(h.nombre)}</button>`);
+      b.onclick = async () => {
+        d.cerrar();
+        try { await ponerQuienSoy(h.nombre); toast(t("Listo: eres {n}.", { n: h.nombre })); }
+        catch (e) { toast(t(e.message || String(e)), { error: true }); }
+        alHacer();
+      };
+      caja.appendChild(b);
+    }
+    if (!xs.length) caja.appendChild(el(`<p class="suave peq">${esc(t("No hay nadie con ese nombre."))}</p>`));
+  };
+  const d = dialogo({ titulo: t("¿Quién eres?"), cuerpo, pie: [{ texto: t("Cancelar"), valor: null }] });
+  $("[data-c=buscar]", cuerpo).oninput = pintar;
+  pintar();
+  return d;
+}

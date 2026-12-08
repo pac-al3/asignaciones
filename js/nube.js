@@ -12,7 +12,7 @@ const K_CONF = "asig.nube";          // {cong, codigo, yo, nombre, perfil, admin
 const K_BASE = "asig.nube.base";     // {clave: {v, j}}  (j = JSON de la última versión común)
 // lo que es de cada dispositivo y no se comparte
 const CFG_PROPIA = new Set(["perfil", "perfiles", "idioma", "tema", "tutorial_visto", "ultima_copia", "serv_ver", "sin_aviso", "dia_aviso",
-  "rec_oculto", "por_hoja", "nube"]);
+  "rec_oculto", "por_hoja", "nube", "soy"]);
 
 let sb = null, canal = null, conf = leerConf(), base = leerBase();
 let cifra = null;                    // CryptoKey
@@ -429,6 +429,9 @@ async function cargarMiembros() {
     throw new Error("Ya no estás en este espacio.");
   }
   miembros = await Promise.all(data.map(async (m) => ({ ...m, nombre: await descifrar(m.nombre).catch(() => "?") })));
+  // mi nombre en la congregación es el que está en línea (así es el mismo en todos mis dispositivos)
+  const mio = miembros.find((m) => m.usuario === sesionId);
+  if (mio && mio.nombre && mio.nombre !== "?" && mio.nombre !== conf.yo) { conf.yo = mio.nombre; guardarConf(); avisar({ yo: true }); }
   const yo = data.find((m) => m.usuario === sesionId);
   // lo que el responsable me deja hacer: si ha cambiado, la app se pone al día
   if (conf.perfil !== yo.perfil || conf.admin !== yo.admin) {
@@ -550,8 +553,11 @@ async function entrarConLoQueTengo(correo, yo) {
   if (d.codigo && codigoValido(d.codigo)) codigos.push(d.codigo);
   for (const codigo of codigos) {
     try {
-      const nombre = await unirse({ codigo, yo: yo || d.yo || "", modo: "suyos" });
+      const quiero = yo || d.yo || "";
+      const nombre = await unirse({ codigo, yo: quiero, modo: "suyos" });
       conf.cuenta = limpiarCorreo(correo); conf.priv = d.priv; guardarConf();
+      // recién aceptado por correo: en línea aún pone el principio de su correo; poner su nombre
+      if (quiero && (!conf.yo || conf.yo === limpiarCorreo(correo).split("@")[0]) && quiero !== conf.yo) await cambiarMiNombre(quiero).catch(() => {});
       await guardarLlavero();
       return nombre;
     } catch (err) {
@@ -848,6 +854,7 @@ export async function cambiarMiNombre(yo) {
   const c = await sesion();
   await c.from("miembros").update({ nombre: await cifrar(yo) }).eq("cong", conf.cong).eq("usuario", sesionId);
   conf.yo = yo; guardarConf();
+  guardarLlavero().catch(() => {});
   await cargarMiembros(); avisar();
 }
 /** El responsable cambia lo suyo (los demás no pueden: lo decide el responsable). */

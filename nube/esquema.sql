@@ -160,7 +160,7 @@ begin
   if c is null then raise exception 'código no encontrado'; end if;
   -- entra esperando permiso: el responsable decide qué puede hacer (p_perfil ya no se usa)
   insert into public.miembros (cong, usuario, nombre, perfil) values (c, auth.uid(), coalesce(p_yo, ''), 'pendiente')
-    on conflict (cong, usuario) do update set nombre = excluded.nombre, visto = now();
+    on conflict (cong, usuario) do update set visto = now();   -- si ya estaba (entra con su cuenta), su nombre no se toca
   return c;
 end $$;
 

@@ -447,6 +447,16 @@ async def cuentas(b):
     comprobar("servicios" in nav and "reunion" not in nav, f"con lo que el responsable marcó ({nav})")
     nombres = await A.evaluate(nube % "await N.ahora();return N.info().miembros.map(m=>m.nombre)")
     comprobar("Persona B" in nombres, f"y el responsable le ve con su nombre ({nombres})")
+    # quién es entre los hermanos: Inicio se lo pregunta y luego le dice lo que le toca
+    await B.goto(B.url.split("#")[0] + "#inicio"); await B.wait_for_timeout(1200)
+    comprobar(await B.is_visible(".ini-yo [data-a=soy]"), "Inicio le pregunta quién es")
+    soy = await B.evaluate("(async()=>{const Y=await import('./js/yo.js');const S=await import('./js/store.js');const h=S.datos.hermanos.lista.find(h=>Y.loQueMeToca(h.nombre).length>=2);return h&&h.nombre})()")
+    await B.click(".ini-yo [data-a=soy]"); await B.fill(".velo [data-c=buscar]", soy); await B.wait_for_timeout(300)
+    await B.locator(".velo .soy-op", has_text=soy).first.click(); await B.wait_for_timeout(2500)
+    filas = await B.locator(".ini-yo-fila").count()
+    comprobar(filas >= 2, f"y luego le dice lo que le toca ({soy}: {filas})")
+    nombres = await A.evaluate(nube % "await N.ahora();return N.info().miembros.map(m=>m.nombre)")
+    comprobar(soy in nombres, "y en la congregación sale con el nombre del hermano")
     await ctxb.close()
     # al revés: primero le acepta y luego crea la cuenta
     correo_h = correo_nuevo("h")
@@ -471,6 +481,8 @@ async def cuentas(b):
     comprobar("no son correctos" in await C.inner_text(".error-acceso"), "contraseña mal: avisa")
     await C.fill("[data-c=clave]", "clave-de-b-1"); await C.click("button[type=submit]"); await C.wait_for_timeout(4000)
     comprobar(not await C.is_visible(".acceso"), "con correo y contraseña entra en otro dispositivo")
+    await C.evaluate(nube % "await N.ahora()"); await C.goto(C.url.split("#")[0] + "#inicio"); await C.wait_for_timeout(1500)
+    comprobar(await C.locator(".ini-yo-fila").count() >= 2 and soy in await C.inner_text(".ini-yo"), "y allí ya sabe quién es y lo que le toca")
     # cerrar sesión: vuelve a la pantalla de entrar
     await C.goto(C.url.split("#")[0] + "#enlinea"); await C.wait_for_timeout(1500)
     await C.click(".cuenta [data-a=cerrar]"); await C.check(".velo [data-c=borrar]"); await C.click(".velo .pie .acento"); await C.wait_for_timeout(3000)

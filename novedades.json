@@ -621,6 +621,16 @@
     "Si ja estaves en línia, crea el teu compte en Més › En línia › «Crea el teu compte». No es perd res.",
     "Nou botó «Tancar la sessió»."
    ]
+  },
+  "1.0.65": {
+   "es": [
+    "Inicio te dice lo que te toca: tus partes de la reunión y tus servicios de las próximas semanas, con el día y con quién.",
+    "Para eso, elige una vez cuál de los hermanos eres. Con tu cuenta, lo sabe en cualquier móvil u ordenador."
+   ],
+   "va": [
+    "Inici et diu el que et toca: les teues parts de la reunió i els teus serveis de les pròximes setmanes, amb el dia i amb qui.",
+    "Per a això, tria una vegada quin dels germans eres. Amb el teu compte, ho sap en qualsevol mòbil o ordinador."
+   ]
   }
  }
 }

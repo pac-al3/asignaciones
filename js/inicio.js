@@ -9,6 +9,7 @@ import { abrirRecordatorios, pendientes, semanaQueViene } from "./recordatorios.
 import { hojitaHecha } from "./hojitas.js";
 import { tardeCuantos, mesesAviso, faltaReservarVisita, reservarVisita } from "./territorios.js";
 import * as T from "./terr.js";
+import { quienSoy, loQueMeToca, elegirQuienSoy } from "./yo.js";
 
 const cfg = () => S.datos.cfg;
 const diaE = () => Number(cfg().dia_reunion ?? 2);
@@ -108,6 +109,9 @@ export function paginaInicio(cont) {
       <div class="hero-sub">${esc(cuandoTxt(proxima, hoy))} · ${esc(cong)}${evs.length ? ` · <b>${esc(evs.join(", "))}</b>` : ""}</div></div>
     <div class="hero-cal"><span>${esc(L.mesTxt(L.partes(proxima).m, id).slice(0, 3).toUpperCase())}</span><b>${L.partes(proxima).d}</b></div></section>`);
   cont.appendChild(hero);
+
+  // ---- lo que me toca a mí (si sé quién eres entre los hermanos)
+  if (S.datos.hermanos.lista.length) cont.appendChild(cajaLoQueTeToca(hoy));
 
   // ---- por hacer (arriba, a lo ancho)
   const items = porHacer(hoy);
@@ -239,4 +243,30 @@ export function paginaInicio(cont) {
   else { izq.appendChild(tarjetaPartes()); der.appendChild(tarjetaEventos()); }
   if (veo("territorios")) der.appendChild(tarjetaTerritorios());
 
+}
+
+/** «Lo que te toca»: tus partes y servicios de las próximas semanas. Si aún no sé quién eres, te lo pregunta. */
+function cajaLoQueTeToca(hoy) {
+  const yo = quienSoy();
+  const repintar = () => { const c = document.querySelector(".ini-yo"); if (c) c.replaceWith(cajaLoQueTeToca(hoy)); };
+  if (!yo) {
+    const c = el(`<section class="ini-yo carta pad"><div class="ini-yo-cab"><h2 class="ini-h2">${esc(t("¿Quién eres?"))}</h2></div>
+      <p class="suave peq" style="margin:0 0 10px">${esc(t("Dime cuál de los hermanos eres y aquí te saldrá lo que te toca: tus partes de la reunión y tus servicios."))}</p>
+      <button class="btn acento" data-a="soy">${esc(t("Elegir mi nombre"))}</button></section>`);
+    $("[data-a=soy]", c).onclick = () => elegirQuienSoy(repintar);
+    return c;
+  }
+  const lista = loQueMeToca(yo);
+  const c = el(`<section class="ini-yo carta pad"><div class="ini-yo-cab"><h2 class="ini-h2">${esc(t("Lo que te toca"))}</h2>
+    <button class="btn peq enlace" data-a="soy">${esc(t("No soy {n}", { n: yo }))}</button></div><div class="ini-yo-lista"></div></section>`);
+  $("[data-a=soy]", c).onclick = () => elegirQuienSoy(repintar);
+  const caja = $(".ini-yo-lista", c);
+  if (!lista.length) caja.appendChild(el(`<p class="suave" style="margin:0">${esc(t("No tienes nada en las próximas semanas."))}</p>`));
+  for (const x of lista.slice(0, 8)) {
+    const d = L.partes(x.fecha);
+    caja.appendChild(el(`<div class="ini-yo-fila"><div class="ini-yo-dia"><b>${d.d}</b><span>${esc(L.mesTxt(d.m, idiomaActual()).slice(0, 3))}</span></div>
+      <div class="ini-yo-que"><b>${esc(x.que)}</b>${x.con ? ` <span class="suave">· ${esc(t("con {n}", { n: x.con }))}</span>` : ""}
+      <div class="suave peq">${esc(diaTxt(x.fecha))} · ${esc(cuandoTxt(x.fecha, hoy))}${x.detalle ? " · " + esc(x.detalle) : ""}</div></div></div>`));
+  }
+  return c;
 }

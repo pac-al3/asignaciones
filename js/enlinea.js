@@ -175,6 +175,8 @@ function conEspacio(cont) {
     $(".botones", yo).appendChild(b);
   }
   $("[data-a=nombre]", yo).onclick = async () => {
+    // si hay hermanos, tu nombre es el de uno de ellos (así Inicio te dice lo que te toca)
+    if (S.datos.hermanos.lista.length) { const { elegirQuienSoy } = await import("./yo.js"); elegirQuienSoy(() => refrescar()); return; }
     const n = prompt(t("Tu nombre"), i.conf.yo || "");
     if (n && n.trim()) N.cambiarMiNombre(n.trim()).catch((e) => toast(t(e.message), { error: true }));
   };
