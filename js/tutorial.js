@@ -198,6 +198,8 @@ export const GUIA = [
     titulo: "Invitar y ver quién está", texto: "«Mandar invitación» envía el enlace y el código por WhatsApp. Abajo ves quién está y qué hace cada uno. Arriba, junto al nombre, el punto verde dice que está todo al día." },
   { desde: "1.0.63", pagina: "servicios", sel: [".serv-progs", ".barra"],
     titulo: "Ver el programa de la reunión", texto: "Debajo de «Servicios» tienes el programa de la reunión de cada mes, con si ya está hecho o le faltan partes. Tócalo para verlo en PDF (solo verlo; lo cambia quien prepara la reunión). En «Ver todos» están todos los meses." },
+  { desde: "1.0.64", pagina: "enlinea", sel: [".aceptar", ".cuenta", ".enlinea-estado"],
+    titulo: "Tu cuenta: entra con tu correo", texto: "Ahora se entra con correo y contraseña. El responsable acepta a cada uno en «Aceptar por correo» y entra sin escribir ningún código. Si ya estabas dentro, crea tu cuenta en «Crea tu cuenta». «Cerrar sesión» te saca de este dispositivo." },
   { desde: "1.0.61", pagina: "enlinea", sel: ["[data-a=cambiar]", ".enlinea-estado"],
     titulo: "Cambiar el código", texto: "Si crees que el código de invitación lo tiene quien no debe, el responsable puede cambiarlo aquí. Todo se vuelve a cifrar con el nuevo y el antiguo deja de valer. A los que sigan, les pasas el nuevo: lo escriben una vez y siguen como estaban." },
   { desde: "1.0.60", pagina: "inicio", sel: [".ini-mis", ".ini-hacer"],

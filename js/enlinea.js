@@ -91,6 +91,13 @@ function conEspacio(cont) {
   $("[data-a=ya]", est).onclick = async (ev) => ocupado(ev.currentTarget, async () => { await N.ahora(); refrescar(); });
   cont.appendChild(est);
 
+  let pintaAcep = () => {};
+  if (N.soyResponsable()) {
+    const acep = cajaAceptar();
+    pintaAcep = acep.pintar;
+    cont.appendChild(acep.c);
+  }
+
   const inv = el(`<div class="carta pad"><h2>${esc(t("Invitar"))}</h2>
     <p class="suave peq">${esc(t("Pasa este código a quien vaya a preparar la reunión, las hojitas o los servicios. Al entrar, quedará esperando hasta que el responsable le dé permiso y elija qué puede hacer."))}</p>
     <div class="codigo-caja"><code class="cod">••••-••••-••••-••••-••••</code></div>
@@ -153,10 +160,12 @@ function conEspacio(cont) {
   pintaMie();
   cont.appendChild(mie);
 
+  cont.appendChild(cajaCuenta());
+
   const yo = el(`<div class="carta pad"><div class="botones">
     <button class="btn" data-a="nombre">${esc(t("Cambiar mi nombre"))}</button>
     <button class="btn peligro" data-a="salir">${esc(t("Salir de este espacio"))}</button></div>
-    <p class="suave peq" style="margin:10px 0 0">${esc(t("Si alguien cambia de móvil, solo tiene que volver a unirse con el código."))}</p></div>`);
+    <p class="suave peq" style="margin:10px 0 0">${esc(N.conCuenta() ? t("En otro móvil u ordenador, entra con tu correo y tu contraseña.") : t("Si alguien cambia de móvil, solo tiene que volver a unirse con el código."))}</p></div>`);
   if (N.info().miembros.some((m) => m.usuario === N.info().yoId && m.admin)) {
     const b = el(`<button class="btn peligro" data-a="borrar">${esc(t("Borrar el espacio en línea"))}</button>`);
     b.onclick = async () => {
@@ -178,8 +187,87 @@ function conEspacio(cont) {
 
   const quitar = N.alCambiar(() => {
     if (!document.body.contains(est)) { quitar(); return; }
-    pintaEst(); pintaMie();
+    pintaEst(); pintaMie(); pintaAcep();
   });
+}
+
+const TAREAS = ["reunion", "hojitas", "servicios", "territorios"];
+/** Solo el responsable: aceptar a alguien por su correo. Entra solo, sin escribir ningún código. */
+function cajaAceptar() {
+  const c = el(`<div class="carta pad aceptar"><h2>${ico("hermanos")} ${esc(t("Aceptar por correo"))}</h2>
+    <p class="suave peq">${esc(t("Escribe el correo con el que esa persona ha creado (o va a crear) su cuenta y marca lo que puede hacer. Entrará sola, sin escribir ningún código."))}</p>
+    <label>${esc(t("Correo electrónico"))}<input data-c="correo" type="email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <div class="permisos"></div>
+    <div class="botones"><button class="btn acento" data-a="aceptar">${esc(t("Aceptar"))}</button></div>
+    <div class="invitados"></div></div>`);
+  for (const k of TAREAS) {
+    const p = PERFILES[k];
+    $(".permisos", c).appendChild(el(`<label class="check"><input type="checkbox" data-t="${k}" checked> <span><b>${esc(t(p.titulo))}</b></span></label>`));
+  }
+  $("[data-a=aceptar]", c).onclick = async (ev) => {
+    const correo = $("[data-c=correo]", c).value.trim();
+    if (!N.correoValido(correo)) { toast(t("Ese correo no está bien escrito.")); return; }
+    const l = TAREAS.filter((k) => $(`[data-t=${k}]`, c).checked);
+    if (!l.length) { toast(t("Marca al menos una cosa.")); return; }
+    await ocupado(ev.currentTarget, async () => {
+      const ya = await N.aceptarPorCorreo(correo, l.length === TAREAS.length ? "todo" : l.join("+"));
+      $("[data-c=correo]", c).value = "";
+      toast(ya ? t("Aceptado: ya está dentro.") : t("Aceptado. Entrará en cuanto cree su cuenta con ese correo."));
+      pintar();
+    });
+  };
+  const pintar = () => {
+    const caja = $(".invitados", c), l = N.listaInvitados();
+    caja.innerHTML = "";
+    if (!l.length) return;
+    caja.appendChild(el(`<h3>${esc(t("Aceptados que aún no han creado su cuenta"))}</h3>`));
+    for (const x of l) {
+      const f = el(`<div class="miembro"><div style="flex:1;min-width:0"><b>${esc(x.correo)}</b>
+        <div class="suave peq">${esc(textoTareas(x.perfil))}</div></div>
+        <div class="botones"><button class="btn peq peligro" data-a="quitar">${esc(t("Quitar"))}</button></div></div>`);
+      $("[data-a=quitar]", f).onclick = () => N.quitarInvitado(x.correo).catch((e) => toast(t(e.message), { error: true }));
+      caja.appendChild(f);
+    }
+  };
+  pintar();
+  N.entregarPendientes().catch(() => {});
+  return { c, pintar };
+}
+
+/** Tu cuenta: con ella entras desde cualquier dispositivo con tu correo y tu contraseña, ya dentro de tu congregación. */
+function cajaCuenta() {
+  if (N.conCuenta()) {
+    const c = el(`<div class="carta pad cuenta"><h2>${esc(t("Tu cuenta"))}</h2>
+      <p class="suave peq" style="margin:0 0 10px">${esc(t("Has entrado con {c}.", { c: N.correoCuenta() }))}</p>
+      <div class="botones"><button class="btn" data-a="cerrar">${esc(t("Cerrar sesión"))}</button></div></div>`);
+    $("[data-a=cerrar]", c).onclick = async () => {
+      const cuerpo = el(`<div><p style="margin-top:0">${esc(t("Sigues en tu congregación: para volver a entrar, usa tu correo y tu contraseña."))}</p>
+        <label class="check"><input type="checkbox" data-c="borrar"> <span>${esc(t("Quitar también los datos de la congregación de este dispositivo (si no es tuyo)"))}</span></label></div>`);
+      dialogo({ titulo: t("¿Cerrar sesión?"), cuerpo, pie: [{ texto: t("Cancelar"), valor: null }, { texto: t("Cerrar sesión"), clase: "acento", valor: "ok" }],
+        alCerrar: async (v) => {
+          if (v !== "ok") return;
+          await N.cerrarSesion({ borrarDatos: $("[data-c=borrar]", cuerpo).checked });
+          location.reload();
+        } });
+    };
+    return c;
+  }
+  const c = el(`<div class="carta pad enlinea-op cuenta"><h2>${esc(t("Crea tu cuenta"))}</h2>
+    <p class="suave peq">${esc(t("Con tu cuenta entras desde cualquier móvil u ordenador con tu correo y tu contraseña, ya dentro de tu congregación, sin escribir el código. Aquí no se pierde nada."))}</p>
+    <label>${esc(t("Correo electrónico"))}<input data-c="correo" type="email" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
+    <label>${esc(t("Contraseña (mínimo 8)"))}<input data-c="clave" type="password" autocomplete="new-password"></label>
+    <button class="btn acento" data-a="crear">${esc(t("Crear mi cuenta"))}</button></div>`);
+  $("[data-a=crear]", c).onclick = async (ev) => {
+    const correo = $("[data-c=correo]", c).value.trim(), clave = $("[data-c=clave]", c).value;
+    if (!correo) { toast(t("Escribe tu correo.")); return; }
+    if (clave.length < 8) { toast(t("La contraseña tiene que tener al menos 8 letras o números.")); return; }
+    await ocupado(ev.currentTarget, async () => {
+      await N.pasarACuenta({ correo, contrasena: clave });
+      toast(t("Cuenta creada. En otro dispositivo, entra con tu correo y tu contraseña."));
+      refrescar();
+    });
+  };
+  return c;
 }
 
 async function quitar(m, rechazar) {
@@ -191,7 +279,6 @@ async function quitar(m, rechazar) {
 }
 /** Solo el responsable: qué puede hacer alguien en la app. */
 function editarPermisos(m) {
-  const TAREAS = ["reunion", "hojitas", "servicios", "territorios"];
   const actuales = new Set(m.perfil === "todo" ? TAREAS : String(m.perfil || "").split("+").filter((k) => TAREAS.includes(k)));
   const cuerpo = el(`<div class="permisos"><p class="suave" style="margin-top:0">${esc(t("Marca lo que puede hacer {n}. Solo verá y podrá cambiar eso (los hermanos los ven todos).", { n: m.nombre || "?" }))}</p></div>`);
   for (const k of TAREAS) {

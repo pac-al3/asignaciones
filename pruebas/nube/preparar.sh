@@ -17,6 +17,7 @@ P="psql -h $D -p 5499 -U postgres -q -v ON_ERROR_STOP=1"
 $P -c "do \$\$ begin create role anon nologin; exception when duplicate_object then null; end \$\$;
 do \$\$ begin create role authenticated nologin; exception when duplicate_object then null; end \$\$;
 create schema if not exists auth;
+create table if not exists auth.users (id uuid primary key, email text);
 create or replace function auth.uid() returns uuid language sql stable as \$f\$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid \$f\$;
 grant usage on schema auth to anon, authenticated; grant usage on schema public to anon, authenticated;
 do \$\$ begin create publication supabase_realtime; exception when duplicate_object then null; end \$\$;" 2>&1 | grep -v NOTICE || true
@@ -24,7 +25,7 @@ $P -f "$RAIZ/nube/esquema.sql" 2>&1 | grep -v NOTICE || true
 # código de acceso de pruebas (o el de verdad, si se pasa ATRIL_ACCESO): solo su huella, como en Supabase
 ACC="${ATRIL_ACCESO:-PRUEBA-ACCESO}"
 $P -c "insert into public.ajustes values ('acceso', encode(sha256(convert_to(upper(regexp_replace('$ACC', '\s', '', 'g')), 'UTF8')), 'hex')) on conflict (clave) do update set valor = excluded.valor" >/dev/null
-$P -c "truncate public.congregaciones cascade" 2>&1 | grep -v NOTICE || true
+$P -c "truncate public.congregaciones, public.buzones, public.llaveros, auth.users cascade" 2>&1 | grep -v NOTICE || true
 cd "$AQUI" && [ -d node_modules/pg ] || npm install --silent >/dev/null 2>&1
 pkill -f "pruebas/nube/mock.mjs" 2>/dev/null || true
 (node "$AQUI/mock.mjs" > $D/mock.log 2>&1 &)

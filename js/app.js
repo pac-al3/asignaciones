@@ -373,8 +373,9 @@ async function tieneAcceso() {
   }
   return localStorage.getItem("asig.acceso") === ACCESO;
 }
-/** La entrada: para usar la app hay que estar en el espacio de una congregación (con su código de invitación).
- *  Crear el espacio de una congregación nueva pide además el código de acceso general de la app. */
+/** La entrada: con tu cuenta (correo y contraseña). La primera vez, al crear la cuenta, se escribe el código de la
+ *  congregación; después, al iniciar sesión, ya entras en ella. Crear el espacio de una congregación nueva pide además
+ *  el código de acceso general de la app. */
 function pantallaAcceso() {
   return new Promise((ok) => {
     document.querySelector(".cabecera").classList.add("oculto");
@@ -382,6 +383,7 @@ function pantallaAcceso() {
     const cont = document.getElementById("pagina");
     const hayDatos = S.datos.hermanos.lista.length || Object.keys(S.datos.programas).length || Object.keys(S.datos.servicios).length;
     const hecho = () => {
+      localStorage.setItem("asig.acceso", ACCESO || "si");
       document.querySelector(".cabecera").classList.remove("oculto");
       document.getElementById("pestanas").classList.remove("oculto");
       ok();
@@ -393,63 +395,135 @@ function pantallaAcceso() {
       $(".error-acceso", c).classList.add("oculto");
       try { await fn(); } catch (e) { error(c, t(e.message || String(e))); } finally { b.disabled = false; b.innerHTML = txt; }
     };
-    function unirse() {
+    const cabeza = (titulo, texto) => `<img src="iconos/icono-192.png" alt="" width="64" height="64"><h1>${esc(titulo)}</h1>
+      ${texto ? `<p class="suave">${esc(texto)}</p>` : ""}`;
+    const pestanas = (activa) => `<div class="segmento acceso-seg" role="tablist">
+      <button type="button" role="tab" data-v="entrar" class="${activa === "entrar" ? "activa" : ""}" aria-selected="${activa === "entrar"}">${esc(t("Iniciar sesión"))}</button>
+      <button type="button" role="tab" data-v="cuenta" class="${activa === "cuenta" ? "activa" : ""}" aria-selected="${activa === "cuenta"}">${esc(t("Crear cuenta"))}</button></div>`;
+    const campoCorreo = `<input data-c="correo" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="${esc(t("Correo electrónico"))}" class="normal" aria-label="${esc(t("Correo electrónico"))}">`;
+    const campoClave = (nueva) => `<input data-c="clave" type="password" autocomplete="${nueva ? "new-password" : "current-password"}" placeholder="${esc(nueva ? t("Contraseña (mínimo 8)") : t("Contraseña"))}" class="normal" aria-label="${esc(t("Contraseña"))}">
+      <label class="check peq"><input type="checkbox" data-c="ver"> ${esc(t("Mostrar la contraseña"))}</label>`;
+    const campoCodigo = `<input data-c="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t("Código de tu congregación"))}" aria-label="${esc(t("Código de tu congregación"))}">`;
+    const campoYo = `<input data-c="yo" type="text" autocomplete="name" placeholder="${esc(t("Tu nombre"))}" class="normal" aria-label="${esc(t("Tu nombre"))}">`;
+    const campoJuntar = hayDatos ? `<label class="check peq"><input type="checkbox" data-c="juntar"> ${esc(t("Juntar con lo que ya tengo en este dispositivo"))}</label>` : "";
+    const montar = (html, foco) => {
       cont.innerHTML = "";
-      const c = el(`<div class="carta acceso">
-        <img src="iconos/icono-192.png" alt="" width="64" height="64">
-        <h1>Atril</h1>
-        <p class="suave">${esc(t("Escribe el código de tu congregación. Te lo da quien lleva Atril en tu congregación."))}</p>
-        <form class="acceso-form">
-          <input data-c="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX">
-          <input data-c="yo" type="text" autocomplete="name" placeholder="${esc(t("Tu nombre"))}" class="normal">
-          ${hayDatos ? `<label class="check peq"><input type="checkbox" data-c="juntar"> ${esc(t("Juntar con lo que ya tengo en este dispositivo"))}</label>` : ""}
-          <button class="btn acento" type="submit">${esc(t("Entrar"))}</button>
-        </form>
-        <p class="error-acceso oculto"></p>
-        <button class="enlace peq" data-a="nueva">${esc(t("Mi congregación aún no está en Atril"))}</button></div>`);
+      const c = el(`<div class="carta acceso">${html}<p class="error-acceso oculto" role="alert"></p></div>`);
       cont.appendChild(c);
-      setTimeout(() => $("[data-c=codigo]", c).focus(), 50);
-      $("[data-a=nueva]", c).onclick = crear;
+      for (const b of c.querySelectorAll(".acceso-seg [data-v]")) b.onclick = () => (b.dataset.v === "entrar" ? entrar() : cuenta());
+      const ver = $("[data-c=ver]", c);
+      if (ver) ver.onchange = () => { $("[data-c=clave]", c).type = ver.checked ? "text" : "password"; };
+      setTimeout(() => { const f = $(`[data-c=${foco}]`, c); if (f) f.focus(); }, 50);
+      return c;
+    };
+    const valor = (c, k) => { const x = $(`[data-c=${k}]`, c); return x ? (x.type === "checkbox" ? x.checked : x.value.trim()) : ""; };
+
+    function entrar() {
+      const c = montar(`${cabeza("Atril", t("Entra con tu correo y tu contraseña."))}${pestanas("entrar")}
+        <form class="acceso-form" novalidate>${campoCorreo}${campoClave(false)}
+          <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>`, "correo");
       $("form", c).onsubmit = (e) => {
         e.preventDefault();
-        const codigo = $("[data-c=codigo]", c).value, yo = $("[data-c=yo]", c).value.trim();
-        if (!N.codigoValido(codigo)) return error(c, t("El código tiene 20 letras y números (con guiones o sin ellos)."));
-        if (!yo) return error(c, t("Escribe tu nombre."));
-        const juntar = $("[data-c=juntar]", c)?.checked;
+        const correo = valor(c, "correo"), clave = $("[data-c=clave]", c).value;
+        if (!correo || !clave) return error(c, t("Escribe tu correo y tu contraseña."));
         ocupado(c, async () => {
-          const nombre = await N.unirse({ codigo, yo, modo: juntar ? "juntar" : "suyos" });
-          localStorage.setItem("asig.acceso", ACCESO || "si");
-          toast(t("Ya estás en el espacio de {c}.", { c: nombre || t("tu congregación") }));
+          const r = await N.iniciarSesion({ correo, contrasena: clave });
+          if (r.falta) return esperar(correo, r.yo);
+          dentro(r.nombre);
+        });
+      };
+    }
+    const dentro = (nombre) => { toast(t("Ya estás en el espacio de {c}.", { c: nombre || t("tu congregación") })); hecho(); };
+    function cuenta() {
+      const c = montar(`${cabeza("Atril", t("Crea tu cuenta con tu correo. Después, el responsable de tu congregación te acepta y entras sin escribir ningún código."))}${pestanas("cuenta")}
+        <form class="acceso-form" novalidate>${campoYo}${campoCorreo}${campoClave(true)}
+          <div class="con-codigo oculto">${campoCodigo}${campoJuntar}</div>
+          <button class="btn acento" type="submit">${esc(t("Crear cuenta"))}</button></form>
+        <button class="enlace peq" data-a="codigo">${esc(t("Tengo el código de mi congregación"))}</button>
+        <button class="enlace peq" data-a="nueva">${esc(t("Mi congregación aún no está en Atril"))}</button>`, "yo");
+      $("[data-a=nueva]", c).onclick = crear;
+      $("[data-a=codigo]", c).onclick = (e) => { $(".con-codigo", c).classList.remove("oculto"); e.currentTarget.remove(); $("[data-c=codigo]", c).focus(); };
+      $("form", c).onsubmit = (e) => {
+        e.preventDefault();
+        const yo = valor(c, "yo"), correo = valor(c, "correo"), clave = $("[data-c=clave]", c).value, codigo = valor(c, "codigo");
+        if (!yo) return error(c, t("Escribe tu nombre."));
+        if (!correo) return error(c, t("Escribe tu correo."));
+        if (!N.correoValido(correo)) return error(c, t("Ese correo no está bien escrito."));
+        if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
+        if (codigo && !N.codigoValido(codigo)) return error(c, t("El código tiene 20 letras y números (con guiones o sin ellos)."));
+        ocupado(c, async () => {
+          const r = await N.crearCuenta({ correo, contrasena: clave, yo, codigo, modo: valor(c, "juntar") ? "juntar" : "suyos" });
+          if (r.falta) return esperar(correo, yo);
+          toast(t("Cuenta creada. Ya estás en el espacio de {c}.", { c: r.nombre || t("tu congregación") }));
           hecho();
         });
       };
     }
+    /** Cuenta hecha, esperando a que el responsable la acepte: se mira sola cada poco. */
+    function esperar(correo, yo) {
+      const c = montar(`${cabeza(t("Ya tienes cuenta"), t("Ahora dile al responsable de tu congregación que te acepte en Atril con este correo:"))}
+        <div class="codigo-caja"><code>${esc(String(correo).trim().toLowerCase())}</code></div>
+        <p class="suave peq">${esc(t("En cuanto lo haga, entrarás solo. Si cierras la app, la próxima vez entra con tu correo y tu contraseña."))}</p>
+        <form class="acceso-form" novalidate><button class="btn acento" type="submit">${esc(t("Comprobar ahora"))}</button></form>
+        <button class="enlace peq" data-a="codigo">${esc(t("Tengo el código de mi congregación"))}</button>
+        <button class="enlace peq" data-a="salir">${esc(t("Cerrar sesión"))}</button>`);
+      c.classList.add("acceso-espera");
+      let parar = false;
+      const mirar = async () => {
+        const nombre = await N.comprobarAceptado();
+        if (nombre !== null) { parar = true; dentro(nombre); }
+        return nombre;
+      };
+      const vuelta = async () => {
+        if (parar || !document.body.contains(c)) return;
+        if (document.visibilityState === "visible") await mirar().catch(() => {});
+        if (!parar) setTimeout(vuelta, 10000);
+      };
+      setTimeout(vuelta, 10000);
+      $("form", c).onsubmit = (e) => {
+        e.preventDefault();
+        ocupado(c, async () => { if ((await mirar()) === null) error(c, t("Todavía no te ha aceptado. Avísale con tu correo.")); });
+      };
+      $("[data-a=codigo]", c).onclick = () => { parar = true; pedirCodigo(correo, yo); };
+      $("[data-a=salir]", c).onclick = async () => { parar = true; await N.cerrarSesion(); entrar(); };
+    }
+    function pedirCodigo(correo, yoAntes) {
+      const c = montar(`${cabeza(t("Tu congregación"), t("Escribe el código de tu congregación. Te lo da el responsable."))}
+        <form class="acceso-form" novalidate>${campoCodigo}${campoYo}${campoJuntar}
+          <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>
+        <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "codigo");
+      $("[data-c=yo]", c).value = yoAntes || "";
+      $("[data-a=volver]", c).onclick = () => esperar(correo, valor(c, "yo") || yoAntes);
+      $("form", c).onsubmit = (e) => {
+        e.preventDefault();
+        const codigo = valor(c, "codigo"), yo = valor(c, "yo");
+        if (!N.codigoValido(codigo)) return error(c, t("El código tiene 20 letras y números (con guiones o sin ellos)."));
+        if (!yo) return error(c, t("Escribe tu nombre."));
+        ocupado(c, async () => {
+          const nombre = await N.entrarConCodigo({ correo, codigo, yo, modo: valor(c, "juntar") ? "juntar" : "suyos" });
+          dentro(nombre);
+        });
+      };
+    }
     function crear() {
-      cont.innerHTML = "";
-      const c = el(`<div class="carta acceso">
-        <img src="iconos/icono-192.png" alt="" width="64" height="64">
-        <h1>${esc(t("Crear el espacio de mi congregación"))}</h1>
-        <p class="suave">${esc(t("Para el primero de cada congregación. Necesitas el código de acceso de Atril; después te daré el código para invitar a los demás."))}</p>
-        <form class="acceso-form">
-          <input data-c="acceso" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t("Código de acceso"))}">
-          <input data-c="cong" type="text" autocomplete="off" placeholder="${esc(t("Congregación"))}" class="normal">
-          <input data-c="yo" type="text" autocomplete="name" placeholder="${esc(t("Tu nombre"))}" class="normal">
-          <button class="btn acento" type="submit">${esc(t("Crear"))}</button>
-        </form>
-        <p class="error-acceso oculto"></p>
-        <button class="enlace peq" data-a="volver">${esc(t("Ya tengo el código de mi congregación"))}</button></div>`);
-      cont.appendChild(c);
+      const c = montar(`${cabeza(t("Crear el espacio de mi congregación"), t("Para el primero de cada congregación. Necesitas el código de acceso de Atril; después te daré el código para invitar a los demás."))}
+        <form class="acceso-form" novalidate>
+          <input data-c="acceso" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t("Código de acceso"))}" aria-label="${esc(t("Código de acceso"))}">
+          <input data-c="cong" type="text" autocomplete="off" placeholder="${esc(t("Congregación"))}" class="normal" aria-label="${esc(t("Congregación"))}">
+          ${campoYo}${campoCorreo}${campoClave(true)}
+          <button class="btn acento" type="submit">${esc(t("Crear"))}</button></form>
+        <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "acceso");
       $("[data-c=cong]", c).value = S.datos.cfg.congregacion || "";
-      setTimeout(() => $("[data-c=acceso]", c).focus(), 50);
-      $("[data-a=volver]", c).onclick = unirse;
+      $("[data-a=volver]", c).onclick = cuenta;
       $("form", c).onsubmit = async (e) => {
         e.preventDefault();
-        const acc = $("[data-c=acceso]", c).value, cong = $("[data-c=cong]", c).value.trim(), yo = $("[data-c=yo]", c).value.trim();
+        const acc = valor(c, "acceso"), cong = valor(c, "cong"), yo = valor(c, "yo"), correo = valor(c, "correo"), clave = $("[data-c=clave]", c).value;
         if (ACCESO && (await huella(acc)) !== ACCESO) return error(c, t("Ese código de acceso no es correcto."));
         if (!cong || !yo) return error(c, t("Escribe la congregación y tu nombre."));
+        if (!correo) return error(c, t("Escribe tu correo."));
+        if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
         ocupado(c, async () => {
-          const codigo = await N.crear({ congregacion: cong, yo, acceso: acc });
-          localStorage.setItem("asig.acceso", ACCESO || "si");
+          const codigo = await N.crearCuentaYCongregacion({ correo, contrasena: clave, congregacion: cong, yo, acceso: acc });
           if (!S.datos.cfg.congregacion) { S.datos.cfg.congregacion = cong; S.guardar("cfg"); }
           hecho();
           const { verCodigo } = await import("./enlinea.js");
@@ -457,7 +531,7 @@ function pantallaAcceso() {
         });
       };
     }
-    unirse();
+    entrar();
   });
 }
 

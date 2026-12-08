@@ -607,6 +607,20 @@
    "va": [
     "Serveis: davall del títol ix el programa de la reunió de cada mes, amb si està fet, li falten parts o encara no està. S'obri en PDF, només per a vore'l. En «Vore'ls tots» estan tots els mesos."
    ]
+  },
+  "1.0.64": {
+   "es": [
+    "Entrar con correo y contraseña: cada uno crea su cuenta y el responsable le acepta por su correo (Más › En línea › «Aceptar por correo»). Entra sin escribir ningún código, desde cualquier móvil u ordenador.",
+    "Si el responsable cambia el código, a quien tiene cuenta le llega solo.",
+    "Si ya estabas en línea, crea tu cuenta en Más › En línea › «Crea tu cuenta». No se pierde nada.",
+    "Nuevo botón «Cerrar sesión»."
+   ],
+   "va": [
+    "Entrar amb correu i contrasenya: cadascú crea el seu compte i el responsable l'accepta pel seu correu (Més › En línia › «Acceptar per correu»). Entra sense escriure cap codi, des de qualsevol mòbil o ordinador.",
+    "Si el responsable canvia el codi, a qui té compte li arriba sol.",
+    "Si ja estaves en línia, crea el teu compte en Més › En línia › «Crea el teu compte». No es perd res.",
+    "Nou botó «Tancar la sessió»."
+   ]
   }
  }
 }

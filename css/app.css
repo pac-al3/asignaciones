@@ -1222,3 +1222,21 @@ html[data-tema="oscuro"] .mm-op svg { color: var(--acento); }
 .prog-lista li { display: flex; align-items: center; gap: 10px; }
 .prog-lista li > svg { width: 16px; height: 16px; color: var(--tenue); }
 .prog-lista li .esp { flex: 1; }
+/* ---- cuentas: pestañas de la pantalla de entrada */
+.acceso-seg { display: flex; width: 100%; margin-top: 16px; }
+.acceso-seg button { flex: 1; padding: 8px 10px; }
+.acceso-form input[type=password] { text-transform: none; letter-spacing: normal; }
+input[type=password] { width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid var(--linea-2); border-radius: 11px; background: var(--carta); }
+input[type=password]:focus { outline: 2px solid rgba(44, 90, 160, .35); outline-offset: 1px; border-color: var(--acento); }
+/* Aceptar por correo (responsable) */
+.aceptar { margin-top: 14px; display: grid; gap: 10px; }
+.aceptar h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.05rem; }
+.aceptar h2 svg { width: 20px; height: 20px; }
+.aceptar p { margin: 0; }
+.aceptar > label { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; max-width: 420px; }
+.aceptar .permisos { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.aceptar .permisos .check { padding: 2px 0; }
+.aceptar .btn.acento { justify-self: start; }
+.invitados h3 { margin: 6px 0 4px; font-size: .95rem; }
+.acceso-espera .codigo-caja { margin: 12px 0 6px; }
+.acceso-espera .codigo-caja code { font-size: 1rem; letter-spacing: normal; word-break: break-all; }

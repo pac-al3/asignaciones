@@ -264,3 +264,142 @@ exception when duplicate_object then null; end $$;
 do $$ begin
   alter publication supabase_realtime add table public.miembros;
 exception when duplicate_object then null; end $$;
+
+-- Cuentas (correo y contraseña): cada uno guarda aquí su «llavero», el código de su congregación CIFRADO en su
+-- dispositivo con una clave que sale de su contraseña. Supabase no puede leerlo; solo quien sabe la contraseña.
+-- Así, al iniciar sesión en otro dispositivo, entra directamente en su congregación.
+create table if not exists public.llaveros (
+  usuario     uuid primary key default auth.uid(),
+  datos       text not null,                 -- cifrado con la contraseña
+  actualizado timestamptz not null default now(),
+  constraint llaveros_tamano check (length(datos) < 20000)
+);
+alter table public.llaveros enable row level security;
+drop policy if exists llavero_mio on public.llaveros;
+create policy llavero_mio on public.llaveros for select to authenticated using (usuario = auth.uid());
+revoke all on public.llaveros from anon, authenticated;
+grant select on public.llaveros to authenticated;
+
+create or replace function public.guardar_llavero(p_datos text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'sin sesión'; end if;
+  insert into public.llaveros (usuario, datos) values (auth.uid(), p_datos)
+    on conflict (usuario) do update set datos = excluded.datos, actualizado = now();
+end $$;
+create or replace function public.leer_llavero()
+returns text language sql stable security definer set search_path = '' as $$
+  select datos from public.llaveros where usuario = auth.uid();
+$$;
+revoke all on function public.guardar_llavero(text), public.leer_llavero() from public, anon;
+grant execute on function public.guardar_llavero(text), public.leer_llavero() to authenticated;
+
+-- Entrar con el correo, sin código: el responsable añade el correo de la persona («la acepta») y el dispositivo del
+-- responsable le manda el código de la congregación CERRADO con la llave pública de esa persona (solo ella puede abrirlo
+-- con su llave privada, que va en su llavero, cifrada con su contraseña). Supabase nunca ve el código.
+create table if not exists public.buzones (
+  usuario       uuid primary key default auth.uid(),
+  correo        text not null,
+  clave_publica text not null,               -- llave pública (RSA), no es secreta
+  actualizado   timestamptz not null default now(),
+  constraint buzones_tamano check (length(clave_publica) < 2000)
+);
+create index if not exists buzones_correo on public.buzones (correo);
+create table if not exists public.invitaciones (
+  cong   uuid not null references public.congregaciones(id) on delete cascade,
+  correo text not null,
+  perfil text not null default 'todo',
+  creada timestamptz not null default now(),
+  primary key (cong, correo)
+);
+create table if not exists public.entregas (
+  cong    uuid not null,
+  usuario uuid not null,
+  datos   text not null,                     -- el código, cerrado con la llave pública de esa persona
+  ver     int not null default 1,            -- clave_ver de la congregación cuando se le mandó
+  primary key (cong, usuario),
+  foreign key (cong, usuario) references public.miembros(cong, usuario) on delete cascade,
+  constraint entregas_tamano check (length(datos) < 2000)
+);
+alter table public.buzones enable row level security;
+alter table public.invitaciones enable row level security;
+alter table public.entregas enable row level security;
+revoke all on public.buzones, public.invitaciones, public.entregas from anon, authenticated;
+
+create or replace function public.mi_correo() returns text language sql stable security definer set search_path = '' as $$
+  select lower(coalesce((select u.email from auth.users u where u.id = auth.uid()), ''));
+$$;
+-- Cada cuenta deja su llave pública (para que el responsable le pueda mandar el código)
+create or replace function public.poner_buzon(p_clave text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare cor text := public.mi_correo();
+begin
+  if auth.uid() is null or cor = '' then raise exception 'sin cuenta'; end if;
+  insert into public.buzones (usuario, correo, clave_publica) values (auth.uid(), cor, p_clave)
+    on conflict (usuario) do update set correo = excluded.correo, clave_publica = excluded.clave_publica, actualizado = now();
+end $$;
+-- Solo el responsable: aceptar a alguien por su correo (y lo que podrá hacer)
+create or replace function public.invitar(p_cong uuid, p_correo text, p_perfil text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
+  if p_correo !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'correo no válido'; end if;
+  if p_perfil !~ '^(todo|(reunion|hojitas|servicios|territorios)(\+(reunion|hojitas|servicios|territorios))*)$' then
+    raise exception 'permisos no válidos';
+  end if;
+  if (select count(*) from public.invitaciones where cong = p_cong) >= 100 then raise exception 'demasiadas invitaciones'; end if;
+  insert into public.invitaciones (cong, correo, perfil) values (p_cong, lower(trim(p_correo)), p_perfil)
+    on conflict (cong, correo) do update set perfil = excluded.perfil, creada = now();
+end $$;
+create or replace function public.quitar_invitacion(p_cong uuid, p_correo text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
+  delete from public.invitaciones where cong = p_cong and correo = lower(trim(p_correo));
+end $$;
+-- Solo el responsable: a quién hay que mandarle el código (aceptados que ya tienen cuenta, y los que lo tienen antiguo)
+create or replace function public.por_entregar(p_cong uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v int;
+begin
+  if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
+  select clave_ver into v from public.congregaciones where id = p_cong;
+  return jsonb_build_object(
+    'invitados', coalesce((select jsonb_agg(jsonb_build_object('correo', i.correo, 'perfil', i.perfil, 'creada', i.creada,
+        'usuario', b.usuario, 'clave', b.clave_publica) order by i.creada)
+      from public.invitaciones i left join public.buzones b on b.correo = i.correo where i.cong = p_cong), '[]'::jsonb),
+    'miembros', coalesce((select jsonb_agg(jsonb_build_object('usuario', b.usuario, 'clave', b.clave_publica))
+      from public.miembros m join public.buzones b on b.usuario = m.usuario
+      left join public.entregas e on e.cong = m.cong and e.usuario = m.usuario
+      where m.cong = p_cong and (e.usuario is null or e.ver <> v)), '[]'::jsonb));
+end $$;
+-- Solo el responsable: mandar el código (ya cerrado) a alguien. Si estaba aceptado por correo, entra en la congregación.
+create or replace function public.entregar(p_cong uuid, p_usuario uuid, p_datos text, p_nombre text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare cor text; per text; v int;
+begin
+  if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
+  select correo into cor from public.buzones where usuario = p_usuario;
+  if cor is null then raise exception 'sin cuenta'; end if;
+  if not exists (select 1 from public.miembros where cong = p_cong and usuario = p_usuario) then
+    select perfil into per from public.invitaciones where cong = p_cong and correo = cor;
+    if per is null then raise exception 'sin invitación'; end if;
+    insert into public.miembros (cong, usuario, nombre, perfil) values (p_cong, p_usuario, coalesce(p_nombre, ''), per);
+  end if;
+  delete from public.invitaciones where cong = p_cong and correo = cor;
+  select clave_ver into v from public.congregaciones where id = p_cong;
+  insert into public.entregas (cong, usuario, datos, ver) values (p_cong, p_usuario, p_datos, v)
+    on conflict (cong, usuario) do update set datos = excluded.datos, ver = excluded.ver;
+end $$;
+-- Lo que me han mandado (el código cerrado, por congregación)
+create or replace function public.mis_entregas()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('cong', e.cong, 'datos', e.datos, 'ver', e.ver)), '[]'::jsonb)
+  from public.entregas e where e.usuario = auth.uid();
+$$;
+revoke all on function public.mi_correo(), public.poner_buzon(text), public.invitar(uuid, text, text),
+  public.quitar_invitacion(uuid, text), public.por_entregar(uuid), public.entregar(uuid, uuid, text, text),
+  public.mis_entregas() from public, anon;
+grant execute on function public.poner_buzon(text), public.invitar(uuid, text, text),
+  public.quitar_invitacion(uuid, text), public.por_entregar(uuid), public.entregar(uuid, uuid, text, text),
+  public.mis_entregas() to authenticated;

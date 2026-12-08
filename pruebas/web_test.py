@@ -58,6 +58,24 @@ async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=Fa
     return ctx, pg, errores
 
 
+def correo_nuevo(quien):
+    return f"{quien}-{os.urandom(4).hex()}@prueba.es"
+
+
+async def crear_cuenta(P, codigo, yo, correo=None, clave="clave-de-prueba"):
+    """En la pantalla de entrada: «Crear cuenta» con el código de la congregación. Devuelve el correo."""
+    correo = correo or correo_nuevo(yo.split()[-1].lower())
+    if await P.is_visible(".acceso-seg [data-v=cuenta]"):
+        await P.click(".acceso-seg [data-v=cuenta]")
+    await P.fill("[data-c=yo]", yo); await P.fill("[data-c=correo]", correo); await P.fill("[data-c=clave]", clave)
+    if codigo:
+        if await P.is_visible(".acceso [data-a=codigo]"):
+            await P.click(".acceso [data-a=codigo]")
+        await P.fill("[data-c=codigo]", codigo)
+    await P.click("button[type=submit]")
+    return correo
+
+
 async def tutorial(b):
     for ancho in (1300, 390):
         print(f"Tutorial completo ({ancho}px)")
@@ -108,8 +126,10 @@ async def entrada_y_enlinea(b):
         return
     print("Entrada con código y En línea (dos personas)")
     ctxa, A, ea = await pagina(b, datos=True, espacio=False, perfil="hojitas", mock=True)
-    comprobar(await A.is_visible(".acceso [data-c=codigo]"), "sin espacio sale la pantalla de entrada")
-    await A.click("[data-a=nueva]"); await A.fill("[data-c=acceso]", "MAL"); await A.fill("[data-c=cong]", "Ejemplo"); await A.fill("[data-c=yo]", "Persona A")
+    comprobar(await A.is_visible(".acceso [data-c=correo]"), "sin espacio sale la pantalla de entrada (correo y contraseña)")
+    await A.click(".acceso-seg [data-v=cuenta]"); await A.click("[data-a=nueva]")
+    await A.fill("[data-c=acceso]", "MAL"); await A.fill("[data-c=cong]", "Ejemplo"); await A.fill("[data-c=yo]", "Persona A")
+    await A.fill("[data-c=correo]", correo_nuevo("a")); await A.fill("[data-c=clave]", "clave-de-prueba")
     await A.click("button[type=submit]"); await A.wait_for_timeout(500)
     comprobar("no es correcto" in await A.inner_text(".error-acceso"), "código de acceso malo: avisa")
     acceso = os.environ.get("ATRIL_ACCESO")
@@ -121,7 +141,7 @@ async def entrada_y_enlinea(b):
     comprobar(len(codigo.replace("-", "")) == 20, "se crea el espacio y da el código")
     await A.keyboard.press("Escape")
     ctxb, B, eb = await pagina(b, datos=False, espacio=False, mock=True)
-    await B.fill("[data-c=codigo]", "AAAA-BBBB-CCCC-DDDD-EEEE"); await B.fill("[data-c=yo]", "Persona B"); await B.click("button[type=submit]"); await B.wait_for_timeout(1500)
+    correo_b = await crear_cuenta(B, "AAAA-BBBB-CCCC-DDDD-EEEE", "Persona B"); await B.wait_for_timeout(1500)
     comprobar("no existe" in await B.inner_text(".error-acceso"), "código inventado: avisa")
     await B.fill("[data-c=codigo]", codigo.lower()); await B.click("button[type=submit]"); await B.wait_for_timeout(4000)
     # desde 1.0.58 entra esperando: el responsable le da permiso
@@ -147,7 +167,9 @@ async def permisos(b):
     codigo = await A.evaluate("(async()=>{const N=await import('./js/nube.js');return await N.crear({congregacion:'Ejemplo',yo:'Persona A',acceso:'prueba-acceso'})})()")
     await A.reload(); await A.wait_for_timeout(2500)
     ctxb, B, eb = await pagina(b, datos=False, espacio=False, mock=True)
-    await B.fill("[data-c=codigo]", codigo); await B.fill("[data-c=yo]", "Persona B"); await B.click("button[type=submit]"); await B.wait_for_timeout(3000)
+    # B entra como antes (con el código, sin cuenta): así se prueba también escribir el código nuevo a mano
+    await B.evaluate(f"(async()=>{{const N=await import('./js/nube.js');await N.unirse({{codigo:'{codigo}',yo:'Persona B'}})}})()")
+    await B.reload(); await B.wait_for_timeout(3000)
     comprobar(await B.is_visible(".esperando"), "quien entra con el código se queda esperando")
     n = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.length})()")
     comprobar(n == 0, f"esperando no recibe nada ({n})")
@@ -156,7 +178,7 @@ async def permisos(b):
     await A.goto(A.url.split("#")[0] + "#enlinea"); await A.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await A.wait_for_timeout(800)
     comprobar(await A.is_visible(".miembros-espera [data-a=dar]"), "el responsable ve a quien espera")
     await A.click(".miembros-espera [data-a=dar]"); await A.wait_for_timeout(300)
-    await A.check(".permisos [data-t=servicios]"); await A.click(".velo .pie .acento"); await A.wait_for_timeout(1200)
+    await A.check(".velo .permisos [data-t=servicios]"); await A.click(".velo .pie .acento"); await A.wait_for_timeout(1200)
     await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await B.wait_for_timeout(3000)
     n = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.length})()")
     comprobar(n == 50, f"al darle permiso recibe los datos ({n})")
@@ -202,7 +224,7 @@ async def permisos(b):
     nota = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista[0].notas})()")
     comprobar(nota == "tras el cambio", f"y los cambios le siguen llegando ({nota})")
     ctxc, Cp, ec = await pagina(b, datos=False, espacio=False, mock=True)
-    await Cp.fill("[data-c=codigo]", codigo); await Cp.fill("[data-c=yo]", "Persona C"); await Cp.click("button[type=submit]"); await Cp.wait_for_timeout(2500)
+    await crear_cuenta(Cp, codigo, "Persona C"); await Cp.wait_for_timeout(2500)
     comprobar(await Cp.is_visible(".error-acceso"), "con el código antiguo ya no se puede entrar")
     await ctxc.close()
     await A.evaluate("(async()=>{const N=await import('./js/nube.js');const m=N.info().miembros.find(x=>!x.admin);await N.quitarMiembro(m.usuario)})()")
@@ -387,12 +409,123 @@ async def visita_e_inicio(b):
     await ctx.close()
 
 
+async def cuentas(b):
+    if not mock_listo():
+        print("Cuentas: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
+        return
+    print("Cuentas (correo y contraseña; el responsable acepta por correo)")
+    errores = []
+    nube = "(async()=>{const N=await import('./js/nube.js');%s})()"
+    sin_tuto = "(async()=>{const S=await import('./js/store.js');S.datos.cfg.tutorial_visto='9.9.9';S.guardar('cfg');S.guardarYa()})()"
+    hermanos = "(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.length})()"
+    # A crea la congregación con su cuenta
+    ctxa, A, ea = await pagina(b, datos=True, espacio=False, perfil="todo", mock=True); errores += ea
+    correo_a = correo_nuevo("a")
+    codigo = await A.evaluate(nube % f"return await N.crearCuentaYCongregacion({{correo:'{correo_a}',contrasena:'clave-de-a-1',congregacion:'Ejemplo',yo:'Persona A',acceso:'prueba-acceso'}})")
+    comprobar(len(codigo.replace("-", "")) == 20, "crear cuenta y congregación da el código")
+    await A.evaluate(sin_tuto); await A.reload(); await A.wait_for_timeout(2000)
+    # B crea su cuenta SIN código: queda esperando a que le acepten
+    ctxb, B, eb = await pagina(b, datos=False, espacio=False, mock=True); errores += eb
+    await B.evaluate(sin_tuto)
+    correo_b = await crear_cuenta(B, "", "Persona B", clave="clave-de-b-1"); await B.wait_for_timeout(2500)
+    comprobar(await B.is_visible(".acceso-espera") and correo_b in await B.inner_text(".acceso-espera"), "sin código: espera a que le acepten (y ve su correo)")
+    await B.click(".acceso-espera button[type=submit]"); await B.wait_for_timeout(1500)
+    comprobar("Todavía no" in await B.inner_text(".error-acceso"), "si aún no le han aceptado, lo dice")
+    # A le acepta por su correo, solo para los servicios
+    await A.goto(A.url.split("#")[0] + "#enlinea"); await A.wait_for_timeout(1500)
+    await A.fill(".aceptar [data-c=correo]", correo_b)
+    for k in ["reunion", "hojitas", "territorios"]:
+        await A.uncheck(f".aceptar [data-t={k}]")
+    await A.click(".aceptar [data-a=aceptar]"); await A.wait_for_timeout(2500)
+    comprobar("ya está dentro" in await A.inner_text("#toasts, .toasts, body"), "el responsable le acepta por su correo")
+    await B.click(".acceso-espera button[type=submit]"); await B.wait_for_timeout(4000)
+    comprobar(not await B.is_visible(".acceso"), "y entra sin escribir ningún código")
+    await B.evaluate(nube % "await N.ahora()"); await B.wait_for_timeout(2000)
+    n = await B.evaluate(hermanos)
+    comprobar(n == 50, f"y le llegan los datos de la congregación ({n})")
+    nav = await B.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
+    comprobar("servicios" in nav and "reunion" not in nav, f"con lo que el responsable marcó ({nav})")
+    nombres = await A.evaluate(nube % "await N.ahora();return N.info().miembros.map(m=>m.nombre)")
+    comprobar("Persona B" in nombres, f"y el responsable le ve con su nombre ({nombres})")
+    await ctxb.close()
+    # al revés: primero le acepta y luego crea la cuenta
+    correo_h = correo_nuevo("h")
+    await A.fill(".aceptar [data-c=correo]", correo_h); await A.click(".aceptar [data-a=aceptar]"); await A.wait_for_timeout(2000)
+    comprobar(correo_h in await A.inner_text(".invitados"), "aceptado antes de tener cuenta: sale en la lista")
+    ctxh, H, eh = await pagina(b, datos=False, espacio=False, mock=True); errores += eh
+    await H.evaluate(sin_tuto)
+    await crear_cuenta(H, "", "Persona H", correo=correo_h); await H.wait_for_timeout(2500)
+    await A.evaluate(nube % "await N.entregarPendientes()"); await A.wait_for_timeout(1000)
+    await H.click(".acceso-espera button[type=submit]"); await H.wait_for_timeout(4000)
+    comprobar(not await H.is_visible(".acceso"), "y al crear la cuenta entra")
+    comprobar(correo_h not in await A.inner_text(".invitados"), "y ya no sale como pendiente")
+    await ctxh.close()
+    correo_x = correo_nuevo("x")
+    await A.fill(".aceptar [data-c=correo]", correo_x); await A.click(".aceptar [data-a=aceptar]"); await A.wait_for_timeout(1500)
+    await A.click(".invitados [data-a=quitar]"); await A.wait_for_timeout(1500)
+    comprobar(correo_x not in await A.inner_text(".aceptar"), "se puede quitar a un aceptado que aún no entró")
+    # B en otro dispositivo: solo correo y contraseña
+    ctxc, C, ec = await pagina(b, datos=False, espacio=False, mock=True); errores += ec
+    await C.evaluate(sin_tuto)
+    await C.fill("[data-c=correo]", correo_b); await C.fill("[data-c=clave]", "mala-clave"); await C.click("button[type=submit]"); await C.wait_for_timeout(1500)
+    comprobar("no son correctos" in await C.inner_text(".error-acceso"), "contraseña mal: avisa")
+    await C.fill("[data-c=clave]", "clave-de-b-1"); await C.click("button[type=submit]"); await C.wait_for_timeout(4000)
+    comprobar(not await C.is_visible(".acceso"), "con correo y contraseña entra en otro dispositivo")
+    # cerrar sesión: vuelve a la pantalla de entrar
+    await C.goto(C.url.split("#")[0] + "#enlinea"); await C.wait_for_timeout(1500)
+    await C.click(".cuenta [data-a=cerrar]"); await C.check(".velo [data-c=borrar]"); await C.click(".velo .pie .acento"); await C.wait_for_timeout(3000)
+    comprobar(await C.is_visible(".acceso [data-c=correo]"), "al cerrar sesión vuelve a pedir correo y contraseña")
+    n = await C.evaluate(hermanos)
+    comprobar(n == 0, f"y si se pide, quita los datos del dispositivo ({n})")
+    await ctxc.close()
+    # B con la app abierta; el responsable cambia el código: a B le llega solo
+    ctxd, D, ed = await pagina(b, datos=False, espacio=False, mock=True); errores += ed
+    await D.evaluate(sin_tuto)
+    await D.fill("[data-c=correo]", correo_b); await D.fill("[data-c=clave]", "clave-de-b-1"); await D.click("button[type=submit]"); await D.wait_for_timeout(3500)
+    nuevo = await A.evaluate(nube % "await N.ahora();return await N.cambiarCodigo({})"); await A.wait_for_timeout(1500)
+    await D.evaluate(nube % "await N.ahora()"); await D.wait_for_timeout(2500)
+    est = await D.evaluate(nube % "return [N.codigoCambiado(), N.info().estado, N.info().conf.codigo]")
+    comprobar(not est[0] and est[2] == nuevo, f"si cambia el código, a quien tiene cuenta le llega solo ({est[:2]})")
+    await ctxd.close()
+    ctxe, E, ee = await pagina(b, datos=False, espacio=False, mock=True); errores += ee
+    await E.evaluate(sin_tuto)
+    await E.fill("[data-c=correo]", correo_b); await E.fill("[data-c=clave]", "clave-de-b-1"); await E.click("button[type=submit]"); await E.wait_for_timeout(3500)
+    comprobar(not await E.is_visible(".acceso"), "y en otro dispositivo entra sin pedir el código nuevo")
+    await ctxe.close()
+    # quien ya estaba dentro sin cuenta: crea su cuenta desde En línea y conserva todo
+    ctxf, F, ef = await pagina(b, datos=False, espacio=False, mock=True); errores += ef
+    await F.evaluate(sin_tuto)
+    await F.evaluate(nube % f"await N.unirse({{codigo:'{nuevo}',yo:'Persona F'}})")
+    await A.evaluate(nube % "await N.ahora();const m=N.info().miembros.find(x=>x.perfil==='pendiente');await N.ponerPermisos(m.usuario,'reunion',false)")
+    await F.reload(); await F.wait_for_timeout(2000); await F.goto(F.url.split("#")[0] + "#enlinea"); await F.wait_for_timeout(1500)
+    correo_f = correo_nuevo("f")
+    await F.fill(".cuenta [data-c=correo]", correo_f); await F.fill(".cuenta [data-c=clave]", "clave-de-f-1"); await F.click(".cuenta [data-a=crear]"); await F.wait_for_timeout(3000)
+    comprobar(await F.is_visible(".cuenta [data-a=cerrar]"), "desde En línea se crea la cuenta sin salir")
+    id_f = await F.evaluate(nube % "return N.info().yoId")
+    await ctxf.close()
+    ctxg, G, eg = await pagina(b, datos=False, espacio=False, mock=True); errores += eg
+    await G.evaluate(sin_tuto)
+    await G.fill("[data-c=correo]", correo_f); await G.fill("[data-c=clave]", "clave-de-f-1"); await G.click("button[type=submit]"); await G.wait_for_timeout(3500)
+    comprobar(not await G.is_visible(".acceso"), "y con esa cuenta entra en otro dispositivo")
+    mismo = await G.evaluate(nube % "await N.ahora();return N.info().yoId")
+    comprobar(mismo == id_f, "siendo la misma persona (mismos permisos)")
+    await ctxg.close()
+    # A (responsable) entra en otro dispositivo tras cambiar el código: también sin escribirlo
+    ctxi, I, ei = await pagina(b, datos=False, espacio=False, mock=True); errores += ei
+    await I.evaluate(sin_tuto)
+    await I.fill("[data-c=correo]", correo_a); await I.fill("[data-c=clave]", "clave-de-a-1"); await I.click("button[type=submit]"); await I.wait_for_timeout(3500)
+    comprobar(not await I.is_visible(".acceso"), "el responsable también entra en otro dispositivo")
+    await ctxi.close()
+    comprobar(not errores, "sin errores" + (f": {errores[:2]}" if errores else ""))
+    await ctxa.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("enlinea", entrada_y_enlinea), ("permisos", permisos)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

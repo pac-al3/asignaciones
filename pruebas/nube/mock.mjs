@@ -3,9 +3,16 @@
 import http from "http"; import pg from "pg"; import crypto from "crypto";
 const pool = new pg.Pool({ host: "/tmp/atril-pg", port: 5499, user: "postgres", database: "postgres" });
 const b64u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const jwt = (sub) => `${b64u({ alg: "HS256", typ: "JWT" })}.${b64u({ sub, role: "authenticated", is_anonymous: true, exp: Math.floor(Date.now() / 1000) + 3600, aud: "authenticated" })}.firma`;
+const jwt = (sub, anonimo = true) => `${b64u({ alg: "HS256", typ: "JWT" })}.${b64u({ sub, role: "authenticated", is_anonymous: anonimo, exp: Math.floor(Date.now() / 1000) + 3600, aud: "authenticated" })}.firma`;
+// cuentas con correo y contraseña (como Supabase con «Confirm email» desactivado)
+const cuentas = new Map();   // correo -> {id, clave}
+const porId = new Map();     // id -> correo
+const usuario = (id) => ({ id, aud: "authenticated", role: "authenticated", email: porId.get(id) || "", is_anonymous: !porId.has(id) });
+const sesionDe = (id) => ({ access_token: jwt(id, !porId.has(id)), refresh_token: "r" + id, expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: "bearer", user: usuario(id) });
 const subDe = (req) => { try { return JSON.parse(Buffer.from((req.headers.authorization || "").split(" ")[1].split(".")[1], "base64url")).sub; } catch { return null; } };
 const COLS = /^[a-z_,]+$/;
+// como auth.users de Supabase (para que el servidor sepa el correo de cada cuenta)
+const ponerCorreo = (id, correo) => pool.query("insert into auth.users (id, email) values ($1, $2) on conflict (id) do update set email = excluded.email", [id, correo]);
 async function comoUsuario(sub, fn) {
   const c = await pool.connect();
   try { await c.query("begin"); await c.query("set local role authenticated"); await c.query("select set_config('request.jwt.claim.sub', $1, true)", [sub || ""]);
@@ -28,11 +35,38 @@ http.createServer(async (req, res) => {
   let body = ""; for await (const ch of req) body += ch;
   const u = new URL(req.url, "http://x"); const send = (st, o) => { res.writeHead(st, { ...cors, "content-type": "application/json" }); res.end(o === undefined ? "" : JSON.stringify(o)); };
   try {
+    const datosAuth = (() => { try { return JSON.parse(body || "{}"); } catch { return {}; } })();
     if (u.pathname === "/auth/v1/signup") {
       const id = crypto.randomUUID();
-      return send(200, { access_token: jwt(id), refresh_token: "r" + id, expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: "bearer", user: { id, aud: "authenticated", role: "authenticated", is_anonymous: true } });
+      if (datosAuth.email) {
+        const correo = String(datosAuth.email).toLowerCase();
+        if (cuentas.has(correo)) return send(422, { code: 422, error_code: "user_already_exists", msg: "User already registered" });
+        if (String(datosAuth.password || "").length < 6) return send(422, { code: 422, error_code: "weak_password", msg: "Password should be at least 6 characters." });
+        cuentas.set(correo, { id, clave: datosAuth.password }); porId.set(id, correo); await ponerCorreo(id, correo);
+      }
+      return send(200, sesionDe(id));
     }
-    if (u.pathname.startsWith("/auth/v1/user")) { const s = subDe(req); return send(200, { id: s, aud: "authenticated", role: "authenticated", is_anonymous: true }); }
+    if (u.pathname === "/auth/v1/token" && u.searchParams.get("grant_type") === "password") {
+      const c = cuentas.get(String(datosAuth.email || "").toLowerCase());
+      if (!c || c.clave !== datosAuth.password) return send(400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
+      return send(200, sesionDe(c.id));
+    }
+    if (u.pathname === "/auth/v1/logout") return send(204);
+    if (u.pathname.startsWith("/auth/v1/user")) {
+      const s = subDe(req);
+      if (req.method === "PUT") {
+        // pasar un usuario anónimo a cuenta: conserva el mismo usuario
+        if (datosAuth.email) {
+          const correo = String(datosAuth.email).toLowerCase();
+          if (cuentas.has(correo) && cuentas.get(correo).id !== s) return send(422, { code: 422, error_code: "email_exists", msg: "A user with this email address has already been registered" });
+          const antes = cuentas.get(porId.get(s)) || {};
+          if (porId.has(s)) cuentas.delete(porId.get(s));
+          cuentas.set(correo, { id: s, clave: antes.clave }); porId.set(s, correo); await ponerCorreo(s, correo);
+        }
+        if (datosAuth.password) { const c = cuentas.get(porId.get(s)); if (c) c.clave = datosAuth.password; }
+      }
+      return send(200, usuario(s));
+    }
     const sub = subDe(req);
     let m = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(u.pathname);
     if (m) {

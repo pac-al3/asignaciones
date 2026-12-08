@@ -16,7 +16,9 @@ archivos salvo que haga falta. En su congregación la usan varios: uno prepara l
 2. **El código de acceso** de la app no va en ningún archivo (en `js/config.js` solo está su huella SHA-256). El servidor también lo comprueba: la misma huella está en la tabla privada `ajustes` de Supabase (clave `acceso`); si se cambia el código, hay que cambiarla en los dos sitios. Si una
    prueba lo necesita, se pasa con `ATRIL_ACCESO=…` y se lo pides al dueño.
 3. **En línea**: los datos van cifrados en el dispositivo (AES-GCM, clave del código de invitación con PBKDF2). Nunca
-   subas nada sin cifrar a Supabase ni guardes el código de invitación fuera del dispositivo. La clave `sb_publishable_…`
+   subas nada sin cifrar a Supabase. El código de invitación solo sale del dispositivo cerrado (aprobado por Félix, 1.0.64):
+   en el «llavero» de cada cuenta (AES-GCM con clave PBKDF2 de su contraseña) y en «entregas» (RSA-OAEP con la llave
+   pública de esa cuenta, lo manda el dispositivo del responsable al aceptarla por correo). Nunca en claro. La clave `sb_publishable_…`
    de `js/config.js` es pública y está bien ahí; la `secret`/`service_role` **jamás**.
 4. **Cada cambio visible lleva**: su traducción al valenciano (`js/va.js`), su nota en `novedades.json` (es y va) y su
    paso en el tutorial (`js/tutorial.js`, con `desde: "<versión>"`). lo pidió el dueño: «tutorial de todo».
