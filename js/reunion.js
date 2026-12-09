@@ -640,7 +640,7 @@ function rellenar(p) {
     const indices = que === "mes" ? p.semanas.map((_, i) => i) : [estado.i];
     const hechos = L.rellenar(p, indices, S.datos.hermanos, L.usoPorPersona(progs, hist), { conAux,
       servicios: S.datos.servicios, roles: L.rolesPorPersona(progs, hist), detalle: L.detallePorPersona(progs, hist),
-      frec: (h) => L.frecuencia(h, "reunion", S.datos.cfg) });
+      frec: (h, rol) => L.frecuencia(h, rol === "presidente" ? "presidente_entre" : "reunion", S.datos.cfg) });
     S.guardarPrograma(p);
     const vacios = indices.reduce((n, i) => n + L.huecos(p.semanas[i], conAux).filter(([dic, k, rol]) => rol !== "oracion" && !(dic[k] || "").trim()).length, 0);
     refrescar();

@@ -213,11 +213,14 @@ function textoFecha(mier, cual, mesTabla) {
 }
 function guardar() { S.guardar("servicios"); }
 /** Vacía los servicios de una semana, también la oración del miércoles (que está en el programa de la reunión). */
-function vaciarSemana(mier) {
+function vaciarSemana(mier, { presidente = false } = {}) {
   const sv = S.datos.servicios[mier];
   if (sv) {
     for (const pu of L.ORDEN_PUESTOS) delete sv[pu];
+    // al repartir de nuevo, el presidente del sábado (oración de inicio) se queda: se elige aparte
+    const pres = presidente ? (((sv.finde || {}).oracion || [])[0] || "") : "";
     delete sv.finde;
+    if (pres) sv.finde = { oracion: [pres, ""] };
   }
   const p = programaDe(mier), s = semanaDe(mier);
   if (p && s && (s.oracion_inicial || s.oracion_final)) { s.oracion_inicial = ""; s.oracion_final = ""; S.guardarPrograma(p); }
@@ -455,7 +458,7 @@ function revisar() {
         else if (!h && !/circuit/i.test(n)) res.push({ ...base, tipo: "ficha", texto: t("no está en Hermanos") });
         // sirve tres semanas seguidas (se avisa una vez por persona)
         if (pu !== "oracion" && !vistos.has(L.clave(n))) {
-          const semanasDe = new Set(uso.filter((u) => u[2] === L.clave(n) && u[1] !== "oracion").map((u) => u[3]));
+          const semanasDe = new Set(uso.filter((u) => u[2] === L.clave(n) && !L.esOracionCap(u[1])).map((u) => u[3]));
           const antes = semanasDe.has(L.masDias(mier, -7)), despues = semanasDe.has(L.masDias(mier, 7));
           const tres = (antes && despues) || (antes && semanasDe.has(L.masDias(mier, -14))) || (despues && semanasDe.has(L.masDias(mier, 14)));
           if (tres) { vistos.add(L.clave(n)); res.push({ ...base, tipo: "repite", texto: t("sirve tres semanas seguidas") }); }
@@ -639,7 +642,7 @@ function semanasMovil(a, m) {
       c.appendChild(f);
     };
     const dE = textoFecha(mier, "entre", m).split(" ")[0], dF = textoFecha(mier, "finde", m).split(" ")[0];
-    fila(PT("oracion"), "oracion", [["entre", 0, `${dE} · ${t("inicio")}`], ["entre", 1, `${dE} · ${t("conclusión")}`], ["finde", 0, `${dF} · ${t("inicio")}`], ["finde", 1, `${dF} · ${t("conclusión")}`]]);
+    fila(PT("oracion"), "oracion", [["entre", 0, `${dE} · ${t("inicio")}`], ["entre", 1, `${dE} · ${t("conclusión")}`], ["finde", 0, `${dF} · ${t("presidente")}`], ["finde", 1, `${dF} · ${t("conclusión")}`]]);
     fila(PT("acomodador"), "acomodador", [...Array(n.acomodador ?? 2).keys()].map((i) => ["semana", i, ""]));
     fila(PT("micros"), "micros", [...Array(n.micros ?? 2).keys()].map((i) => ["semana", i, ""]));
     fila(PT("audio"), "audio", [["semana", 1, PT("video")], ["semana", 0, PT("sonido")]]);
@@ -675,8 +678,10 @@ function tablaMes(a, m) {
       if (noAcomoda && !(choque && choque.duro)) choque = { duro: true, rol: null };
       const etq = pu === "audio" ? `<small>${esc(PT(L.capacidad(pu, i)))}</small>` : "";
       // la oración: la primera es la de inicio y la segunda la de conclusión
-      const tras = pu === "oracion" ? `<span class="tras">${esc(i === 0 ? t("inicio") : t("conclusión"))}</span>` : "";
-      const b = el(`<button type="button" class="n ${nombre ? "" : "vacia"} ${choque && choque.duro ? "choque" : ""}">${etq}${nombre ? esc(nombre) : "+"}${tras}</button>`);
+      // el sábado, la de inicio la hace el presidente
+      const presi = L.esPresidente(cual, pu, i);
+      const tras = pu === "oracion" && !(presi && !nombre) ? `<span class="tras ${presi ? "presi" : ""}">${esc(presi ? t("presidente") : i === 0 ? t("inicio") : t("conclusión"))}</span>` : "";
+      const b = el(`<button type="button" class="n ${nombre ? "" : "vacia"} ${presi ? "presi" : ""} ${choque && choque.duro ? "choque" : ""}">${etq}${nombre ? esc(nombre) : presi ? "+ " + esc(t("Presidente")) : "+"}${tras}</button>`);
       b.title = noAcomoda && !choque.rol ? t("Acomodador: solo varones bautizados, siervos ministeriales y ancianos")
         : choque ? t("{n} tiene «{r}» esta semana", { n: nombre, r: L.rolTxt(choque.rol, idiomaActual()) })
         : `${nombre ? nombre + " · " : ""}${PT(L.capacidad(pu, i), true)} · ${textoFecha(mier, cual === "semana" ? "entre" : cual, m)}`;
@@ -813,23 +818,26 @@ export function dialogoLimpieza(mier) {
 function candidatos(mier, cual, pu, i) {
   const s = semanaDe(mier);
   const fecha = cual === "semana" ? mier : fechaReunion(mier, cual);
-  const uso = L.usoServicios(S.datos.servicios, diaF(), diaE()).filter((u) => !(u[3] === mier && u[1] === L.capacidad(pu, i) && u[4] === cual));
+  const presi = L.esPresidente(cual, pu, i);
+  const cap = presi ? "presidente_finde" : L.capacidad(pu, i);
+  const uso = L.usoServicios(S.datos.servicios, diaF(), diaE()).filter((u) => !(u[3] === mier && u[1] === cap && u[4] === cual));
   const enEsta = new Set();
   if (pu === "oracion") nombres(mier, cual, "oracion").forEach((x, j) => { if (x && j !== i) enEsta.add(L.clave(x)); });
   else {
     for (const x of L.PUESTOS_SEMANA) nombres(mier, "semana", x).forEach((y, j) => { if (y && !(x === pu && j === i)) enEsta.add(L.clave(y)); });
   }
-  const cap = L.capacidad(pu, i);
   const mes = fecha.slice(0, 7);
-  const lista = S.datos.hermanos.lista.filter((h) => L.puedePuesto(h, cap)).map((h) => {
+  // el presidente del sábado: solo ancianos y siervos ministeriales
+  const lista = S.datos.hermanos.lista.filter((h) => (presi ? L.puedePresidir(h, "finde") : L.puedePuesto(h, cap))).map((h) => {
     const kk = L.clave(h.nombre);
     const suyos = uso.filter((u) => u[2] === kk);
     const choque = cual !== "finde" || pu === "atalaya" ? L.choqueConReunion(h.nombre, s, pu) : null;
-    const estaSemana = suyos.filter((u) => u[3] === mier && u[1] !== "oracion");
-    const cerca = suyos.some((u) => u[1] !== "oracion" && Math.abs(L.diasEntre(fecha, u[0])) < 14);
-    const enMes = suyos.filter((u) => (pu === "oracion" ? u[1] === "oracion" : u[1] !== "oracion") && u[0].slice(0, 7) === mes).length;
+    const estaSemana = suyos.filter((u) => u[3] === mier && !L.esOracionCap(u[1]));
+    const cerca = suyos.some((u) => !L.esOracionCap(u[1]) && Math.abs(L.diasEntre(fecha, u[0])) < 14);
+    const enMes = suyos.filter((u) => (pu === "oracion" ? u[1] === cap : !L.esOracionCap(u[1])) && u[0].slice(0, 7) === mes).length;
     let est = "libre";
     const info = [];
+    if (presi) info.push(h.privilegio === "anciano" ? t("Anciano") : t("Siervo ministerial"));
     if (enEsta.has(kk)) { est = "ocupado"; info.push(t("Ya tiene otro puesto esta semana")); }
     if (choque) { if (choque.duro) est = "ocupado"; else if (est === "libre") est = "cerca"; info.push(t("Esta semana tiene: {r}", { r: L.rolTxt(choque.rol, idiomaActual()) })); }
     if (estaSemana.length && pu !== "oracion") { if (est === "libre") est = "cerca"; info.push(t("Esta semana ya hace: {p}", { p: [...new Set(estaSemana.map((u) => PT(u[1], true)))].join(", ") })); }
@@ -840,15 +848,18 @@ function candidatos(mier, cual, pu, i) {
       const sem = Math.round(L.diasEntre(ult[0], fecha) / 7);
       info.push(sem <= 1 ? t("Lo hizo la semana pasada") : t("No lo hace desde hace {n} semanas", { n: sem }));
     } else info.push(t("Aún no lo ha hecho"));
-    return { h, est, info, enMes, dias: ult ? L.diasEntre(ult[0], fecha) : 9999 };
+    // «Equilibrio»: quien debe salir más pasa delante (como si llevara más tiempo sin hacerlo)
+    const w = L.frecuencia(h, cap, cfg());
+    return { h, est, info, enMes, w, dias: ult ? L.diasEntre(ult[0], fecha) : 9999 };
   });
   const orden = { libre: 0, cerca: 1, ocupado: 2 };
-  lista.sort((x, y) => orden[x.est] - orden[y.est] || x.enMes - y.enMes || y.dias - x.dias || x.h.nombre.localeCompare(y.h.nombre));
+  lista.sort((x, y) => orden[x.est] - orden[y.est] || x.enMes / x.w - y.enMes / y.w || Math.min(y.dias, 400) * y.w - Math.min(x.dias, 400) * x.w || x.h.nombre.localeCompare(y.h.nombre));
   return lista;
 }
 
 function elegir(mier, cual, pu, i) {
   const actual = (nombres(mier, cual, pu)[i] || "").trim();
+  const presi = L.esPresidente(cual, pu, i);
   const cap = L.capacidad(pu, i);
   const lista = candidatos(mier, cual, pu, i).filter((x) => L.clave(x.h.nombre) !== L.clave(actual));
   const recom = lista.filter((x) => x.est === "libre").slice(0, 3);
@@ -887,11 +898,11 @@ function elegir(mier, cual, pu, i) {
       otro.onclick = () => d.cerrar(nombre);
       res.appendChild(otro);
     }
-    if (!res.children.length) res.appendChild(el(`<p class="suave">${esc(t("Nadie puede hacer este puesto. Márcalo en «Quién puede»."))}</p>`));
+    if (!res.children.length) res.appendChild(el(`<p class="suave">${esc(presi ? t("No hay ancianos ni siervos ministeriales en «Hermanos».") : t("Nadie puede hacer este puesto. Márcalo en «Quién puede»."))}</p>`));
   };
   q.oninput = pintar;
   pintar();
-  const nomPuesto = pu === "oracion" ? (i === 0 ? t("Oración de inicio") : t("Oración de conclusión")) : PT(cap, true);
+  const nomPuesto = presi ? t("Presidente (hace la oración de inicio)") : pu === "oracion" ? (i === 0 ? t("Oración de inicio") : t("Oración de conclusión")) : PT(cap, true);
   const titulo = `${nomPuesto} · ${cual === "semana" ? L.rangoSemana(mier, idiomaActual()) : textoFecha(mier, cual, L.partes(mier).m)}`;
   d = dialogo({ titulo, cuerpo, alCerrar: (v) => {
     if (v === null || v === undefined) return;
@@ -921,7 +932,7 @@ async function rellenarMes() {
     deNuevo = v === "todo";
   }
   deshacer = copiaParaDeshacer(mierc);
-  if (deNuevo) for (const mier of mierc) vaciarSemana(mier);
+  if (deNuevo) for (const mier of mierc) vaciarSemana(mier, { presidente: true });
   Sem.sincronizar();
   // solo hermanos guardados en la app; quien ya hace un puesto en la tabla queda como que puede hacerlo
   if (L.aprenderPuestos(S.datos.hermanos, S.datos.servicios)) S.guardar("hermanos");
@@ -990,7 +1001,7 @@ function textoMes() {
     lineas.push(`\n*${L.rangoSemana(mier, idiomaActual())}*`);
     for (const cual of ["entre", "finde"]) {
       const ors = nombres(mier, cual, "oracion");
-      const partes = [[ors[0], t("inicio")], [ors[1], t("conclusión")]].filter(([n]) => n).map(([n, e]) => `${n} (${e})`);
+      const partes = [[ors[0], cual === "finde" ? t("presidente") : t("inicio")], [ors[1], t("conclusión")]].filter(([n]) => n).map(([n, e]) => `${n} (${e})`);
       if (partes.length) lineas.push(`${PT("oracion", true)} ${textoFecha(mier, cual, m)}: ${partes.join(", ")}`);
     }
     for (const pu of L.PUESTOS_SEMANA) {
@@ -1025,7 +1036,7 @@ function comprobarServicios() {
     for (const cual of ["entre", "finde"]) {
       if (Sem.sinReunion(mier, cual)) continue;
       const ns = nombres(mier, cual, "oracion");
-      [0, 1].forEach((i) => { if (!(ns[i] || "").trim()) falta.push(`${PT("oracion", true)} ${i === 0 ? t("inicio") : t("conclusión")} (${textoFecha(mier, cual, m)})`); });
+      [0, 1].forEach((i) => { if (!(ns[i] || "").trim()) falta.push(`${L.esPresidente(cual, "oracion", i) ? t("Presidente") : `${PT("oracion", true)} ${i === 0 ? t("inicio") : t("conclusión")}`} (${textoFecha(mier, cual, m)})`); });
     }
     if (falta.length) res.push({ f: mier, nivel: "error", semana: semanaTxt(mier), quien: t("Sin nadie"), texto: falta.join(", ") });
   }
@@ -1180,7 +1191,7 @@ export async function pdfServicios() {
         if (asam) return;
         const sin = Sem.sinReunion(mier, cual);
         if (sin) texto(pg, sin, F.B, 10.5, xDe.oracion, yy + filaH / 2 - 3.5, ancho.oracion);
-        else nombresEn(pg, nombres(mier, cual, "oracion"), xDe.oracion, yy, ancho.oracion, filaH, { separar: false, detras: [t("inicio"), t("conclusión")] });
+        else nombresEn(pg, nombres(mier, cual, "oracion"), xDe.oracion, yy, ancho.oracion, filaH, { separar: false, detras: [cual === "finde" ? t("presidente") : t("inicio"), t("conclusión")] });
       });
       if (asam) {
         const wt = W - M - xDe.oracion;

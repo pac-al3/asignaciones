@@ -104,6 +104,31 @@ async def equilibrio(b):
     await pg.select_option(".equi-fila select.nivel >> nth=0", "2"); await pg.wait_for_timeout(200)
     frec = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.filter(h=>h.frec).length})()")
     comprobar(frec == 1, "se guarda el ajuste de una persona")
+    # 1.0.73: los presidentes (miércoles: solo ancianos; sábado: ancianos y siervos)
+    filas = await pg.locator(".equi-grupos tbody th").all_inner_texts()
+    comprobar("Presidente (miércoles)" in filas and "Presidente (sábado)" in filas, "en «Equilibrio» salen los presidentes")
+    fila_mi = pg.locator(".equi-grupos tbody tr", has_text="Presidente (miércoles)")
+    comprobar(await fila_mi.locator("select").count() == 1, "presidente del miércoles: solo los ancianos")
+    fila_sa = pg.locator(".equi-grupos tbody tr", has_text="Presidente (sábado)")
+    comprobar(await fila_sa.locator("select").count() == 2, "presidente del sábado: ancianos y siervos")
+    # Servicios: «Rellenar» no pone al presidente del sábado; se elige aparte, solo ancianos o siervos
+    await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(900)
+    await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.serv_ver=['2027-1'];S.datos.cfg.serv_lista=['2027-1'];S.guardar('cfg')}""")
+    await pg.reload(); await pg.wait_for_timeout(900)
+    await pg.click("[data-a=rellenar]"); await pg.wait_for_timeout(300)
+    if await pg.locator(".opcion[data-v=todo]").count(): await pg.click(".opcion[data-v=todo]")
+    await pg.wait_for_timeout(2500)
+    vacios = await pg.locator(".tabla-serv .n.presi.vacia").count()
+    comprobar(vacios >= 4, f"tras «Rellenar», el presidente del sábado queda sin poner ({vacios})")
+    comprobar("PRESIDENTE" in (await pg.inner_text(".tabla-serv .n.presi >> nth=0")).upper(), "y dice «Presidente»")
+    await pg.locator(".tabla-serv .n.presi").first.click(); await pg.wait_for_timeout(400)
+    titulo = await pg.inner_text(".velo .cab h2")
+    privs = await pg.evaluate("""async()=>{const S=await import('./js/store.js');const ns=[...document.querySelectorAll('.velo .res .persona .t')].map(x=>x.textContent);
+      return ns.map(n=>(S.datos.hermanos.lista.find(h=>h.nombre===n)||{}).privilegio)}""")
+    comprobar("Presidente" in titulo and privs and all(p in ("anciano", "siervo") for p in privs) and "siervo" in privs, f"al tocarlo, solo ancianos y siervos ({len(privs)})")
+    await pg.locator(".velo .es-boton, .velo .persona").first.click(); await pg.wait_for_timeout(500)
+    comprobar(await pg.locator(".tabla-serv .n.presi:not(.vacia)").count() == 1, "se pone el presidente elegido")
+    await pg.screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/serv-presi.png")
     comprobar(not err, "sin errores")
     await ctx.close()
 
@@ -275,7 +300,7 @@ async def territorios(b):
       S.datos.territorios=D; S.guardar('territorios'); S.guardarYa();}""")
     await pg.goto(WEB + "index.html#territorios"); await pg.wait_for_timeout(900)
     comprobar(await pg.locator(".terr-fila").count() == 10, "salen los 10 territorios")
-    comprobar("Un territorio lleva más de 4 meses" in await pg.inner_text("#pagina .banda:not(.banda-rec)"), "avisa del que lleva mucho tiempo (no del de otra congregación)")
+    comprobar("Un territorio lleva más de 4 meses" in await pg.inner_text("#pagina .tb-aviso"), "avisa del que lleva mucho tiempo (no del de otra congregación)")
     await pg.click("[data-a=entregar]"); await pg.wait_for_timeout(400)
     nombre = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista[1].nombre})()")
     await pg.fill(".velo [data-c=quien]", nombre); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(500)
@@ -404,7 +429,7 @@ async def visita_e_inicio(b):
     await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(600)
     r = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.territorios.registros.filter(r=>r.visita).map(r=>r.numero)})()")
     comprobar(len(r) == 2 and 1 in r, f"aparta dos, empezando por el que menos se hace ({r})")
-    comprobar(await pg.locator(".terr-visita-ok").count() == 1, "luego dice cuáles se apartaron")
+    comprobar(await pg.locator(".tb-visita.tb-hecho").count() == 1 and "Apartados" in await pg.inner_text(".tb-visita"), "luego dice cuáles se apartaron")
     comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
     await ctx.close()
 
@@ -629,7 +654,7 @@ async def plano(b):
         await pg.click(".velo [data-a=bajar]")
     ruta = await (await dl.value).path()
     nombres = zipfile.ZipFile(ruta).namelist()
-    comprobar(await pg.locator(".banda-campana").count() == 1, "en la lista se ve cómo va la campaña")
+    comprobar(await pg.locator(".tb-campana").count() == 1, "en la lista se ve cómo va la campaña")
     comprobar([x.split("/", 1)[1] for x in nombres] == ["Territorio 01.png", "Territorio 02 - Calle Mayor.png", "Territorio 03.png"] and len({x.split("/")[0] for x in nombres}) == 1, f"descargar todas: carpeta con las imágenes en orden ({nombres})")
     await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
     await pg.goto(WEB + "index.html#territorios/plano"); await pg.wait_for_timeout(1200)
@@ -649,6 +674,8 @@ async def plano(b):
         const q=qrcode(0,'M'); q.addData(T.enlaceMaps([39.47+n*0.002,-0.39])); q.make(); const m=q.getModuleCount(), k=4;
         g.fillStyle='#fff'; g.fillRect(62,996-m*k-8,m*k+16,m*k+16); g.fillStyle='#000';
         for(let r=0;r<m;r++)for(let cc=0;cc<m;cc++) if(q.isDark(r,cc)) g.fillRect(70+cc*k,996-m*k+r*k,k,k);
+        if(n===1){ g.beginPath(); [[200,200],[520,200],[520,420],[360,420],[360,700],[200,700]].forEach(([a,c],i)=>i?g.lineTo(a,c):g.moveTo(a,c)); g.closePath();
+          g.fillStyle='rgba(229,94,86,0.52)'; g.fill(); g.lineWidth=2.5; g.strokeStyle='rgba(200,60,55,0.9)'; g.stroke(); }
         const b=await new Promise(ok=>c.toBlob(ok,'image/png')); await M.guardar('t'+n+'.png',b); D.mapas['t'+n+'.png']=[n];
       }
       S.guardar('territorios');}""")
@@ -657,7 +684,24 @@ async def plano(b):
     comprobar(len(puntos) == 2 and abs(puntos[0][1][0] - 39.472) < 1e-5, f"lee el QR de cada mapa y guarda dónde está ({puntos})")
     comprobar(await pg.locator(".plano-pin").count() == 2, "los territorios sin zona salen como un círculo con su número")
     comprobar(await pg.locator(".plano-pin-fuera, .plano-pin-tarde").count() == 2, "con el color de si están asignados")
-    comprobar(await pg.locator("[data-c=sat], [data-c=calles]").count() == 0, "sin satélite ni botón de calles")
+    # 1.0.73: se puede elegir el fondo (Calles o Satélite) y se recuerda
+    comprobar(await pg.locator(".plano-fondo [data-fondo]").count() == 2 and await pg.locator(".plano-fondo [data-fondo=calles].activa").count() == 1, "el plano empieza en Calles y deja elegir Satélite")
+    await pg.click(".plano-fondo [data-fondo=sat]"); await pg.wait_for_timeout(300)
+    fondo = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.cfg.plano_fondo})()")
+    comprobar(fondo == "sat" and await pg.locator(".plano-mapa.con-satelite").count() == 1, "«Satélite» cambia el fondo y se recuerda")
+    await pg.click(".plano-fondo [data-fondo=calles]"); await pg.wait_for_timeout(300)
+    # 1.0.73: la zona sale del dibujo de su mapa: se encaja en el plano y se guarda con su forma
+    comprobar(await pg.locator("[data-a=zonas]").count() == 1, "propone sacar las zonas de los que salen como un círculo")
+    await pg.click("[data-a=zonas]"); await pg.wait_for_selector(".zi-capa polygon.si", timeout=10000); await pg.wait_for_timeout(500)
+    comprobar(await pg.locator(".zi-capa polygon").count() == 1, "encuentra el contorno rojo en el mapa del 01")
+    await pg.screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/zona-encajar.png")
+    await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(2500)
+    zona = await pg.evaluate("""async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');const x=T.territorio(S.datos.territorios,1);
+      return x.zona ? {n:x.zona.length, c:T.centroDe(x.zona), p:x.punto, dentro:T.dentroDe(T.puntoEtiqueta(x.zona),x.zona)} : null}""")
+    comprobar(zona and 5 <= zona["n"] <= 12 and zona["dentro"], f"guarda la zona con su forma de L ({zona})")
+    comprobar(zona and abs(zona["c"][0] - zona["p"][0]) < 0.002 and abs(zona["c"][1] - zona["p"][1]) < 0.002, "y la pone en el sitio de su QR")
+    await pg.wait_for_timeout(800)
+    comprobar(await pg.locator(".plano-num").count() == 2 and await pg.locator(".plano-pin").count() == 1, "en el plano, el 01 ya se ve entero (con su forma) y el 02 sigue como círculo")
     comprobar("No sé dónde están" in await pg.inner_text("#pagina"), "dice cuáles no sabe dónde están")
     comprobar(not err, f"sin errores ({err})")
     await ctx.close()

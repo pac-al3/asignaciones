@@ -9,7 +9,7 @@ import * as Atras from "./terr-deshacer.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, toast, elegirArchivo, leerBytes, compartir, descargar, cargando, pantallaInicio, esMovil, menuOpciones } from "./ui.js";
 import { avisoPlantilla } from "./editor-plantilla.js";
-import { paginaPlano, importarKml } from "./terr-plano.js";
+import { paginaPlano, importarKml, empezarCampanaDialogo } from "./terr-plano.js";
 import { refrescar, ir } from "./app.js";
 import { verPdf, normalizarTelefono } from "./hojitas.js";
 import * as Sem from "./semanas.js";
@@ -127,25 +127,34 @@ export function paginaTerritorios(cont, sub = "") {
     else if (v === "plantilla") import("./editor-plantilla.js").then((E) => E.elegirPlantilla("territorios"));
   };
   cont.appendChild(barra);
-  if (tarde && filtro !== "tarde") {
-    const b = el(`<div class="banda">${ico("campana")}<div class="esp"><b>${esc((tarde === 1 ? t("Un territorio lleva más de {m} meses", { m: mesesAviso() }) : t("{n} territorios llevan más de {m} meses", { n: tarde, m: mesesAviso() })))}</b>
-      <div class="peq">${esc(t("Quizá toque preguntar cómo van."))}</div></div><button class="btn peq">${esc(t("Ver"))}</button></div>`);
-    $("button", b).onclick = () => { filtro = "tarde"; refrescar(); };
-    cont.appendChild(b);
-  }
-  bandaVisita(cont, hoy);
-  bandaCampana(cont);
-  bandaParaEntregar(cont, hoy, estados);
+  // 1.0.73: la pantalla, en bloques: cómo están, la campaña (o los que toca entregar), la visita y la lista
+  const panel = el(`<div class="terr-panel"></div>`);
+  cont.appendChild(panel);
+  const elegirFiltro = (f) => {
+    filtro = f;
+    $$("[data-f]", filtros).forEach((x) => x.classList.toggle("activa", x.dataset.f === f));
+    $$("[data-tf]", panel).forEach((x) => x.classList.toggle("activa", x.dataset.tf === f));
+    pintarLista();
+    bloqueLista.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  bloqueResumen(panel, hoy, estados, elegirFiltro);
+  if (!bloqueCampana(panel, hoy)) bloqueParaEntregar(panel, hoy, estados);
+  bloqueVisita(panel, hoy);
+  const bloqueLista = el(`<section class="terr-bloque terr-bloque-lista"><div class="tb-cab"><span class="tb-ico" style="--c:#6b4f2a">${ico("lista")}</span>
+    <div class="esp"><h2>${esc(t("Todos los territorios"))}</h2><span class="suave peq">${esc(t("Toca uno para ver su ficha y su mapa."))}</span></div></div></section>`);
+  cont.appendChild(bloqueLista);
   const filtros = el(`<div class="terr-filtros"><div class="segmento">
       <button data-f="todos">${esc(t("Todos"))}</button><button data-f="fuera">${esc(t("Entregados"))}</button>
-      <button data-f="libres">${esc(t("Libres"))}</button><button data-f="tarde">${esc(t("+{m} meses", { m: mesesAviso() }))}</button></div>
+      <button data-f="libres">${esc(t("Libres"))}</button><button data-f="tarde">${esc(t("+{m} meses", { m: mesesAviso() }))}</button>
+      <button data-f="olvidados">${esc(t("+1 año"))}</button></div>
     <div class="terr-busca-fila"><input type="search" class="terr-busca" placeholder="${esc(t("Buscar"))}" value="${esc(busca)}">
     <select class="terr-orden" aria-label="${esc(t("Ordenar"))}">
       <option value="">${esc(t("Orden: normal"))}</option><option value="sin">${esc(t("Más tiempo sin hacerse"))}</option>
       <option value="grandes">${esc(t("Grandes primero"))}</option><option value="pequenos">${esc(t("Pequeños primero"))}</option>
       <option value="lejos">${esc(t("Lejanos primero"))}</option><option value="cerca">${esc(t("Cercanos primero"))}</option></select></div>
     ${ocultos ? `<label class="check peq"><input type="checkbox" data-c="ocultos" ${verOcultos ? "checked" : ""}> ${esc(t("Ver los ocultos ({n})", { n: ocultos }))}</label>` : ""}</div>`);
-  $$("[data-f]", filtros).forEach((b) => { b.classList.toggle("activa", b.dataset.f === filtro); b.onclick = () => { filtro = b.dataset.f; pintarLista(); $$("[data-f]", filtros).forEach((x) => x.classList.toggle("activa", x === b)); }; });
+  $$("[data-f]", filtros).forEach((b) => { b.classList.toggle("activa", b.dataset.f === filtro); b.onclick = () => { filtro = b.dataset.f; pintarLista(); $$("[data-f]", filtros).forEach((x) => x.classList.toggle("activa", x === b)); $$("[data-tf]", panel).forEach((x) => x.classList.toggle("activa", x.dataset.tf === filtro)); }; });
+  $$("[data-tf]", panel).forEach((x) => x.classList.toggle("activa", x.dataset.tf === filtro));
   $(".terr-busca", filtros).oninput = (e) => { busca = e.target.value; pintarLista(); };
   const selOrden = $(".terr-orden", filtros);
   selOrden.value = orden;
@@ -153,9 +162,9 @@ export function paginaTerritorios(cont, sub = "") {
   const cs = carac();
   const co = $("[data-c=ocultos]", filtros);
   if (co) co.onchange = (e) => { verOcultos = e.target.checked; pintarLista(); };
-  cont.appendChild(filtros);
-  const caja = el(`<div class="carta"><ul class="lista terr-lista"></ul></div>`);
-  cont.appendChild(caja);
+  bloqueLista.appendChild(filtros);
+  const caja = el(`<div class="terr-lista-caja"><ul class="lista terr-lista"></ul></div>`);
+  bloqueLista.appendChild(caja);
   const ul = $("ul", caja);
   function pintarLista() {
     ul.innerHTML = "";
@@ -163,6 +172,7 @@ export function paginaTerritorios(cont, sub = "") {
     if (filtro === "libres") nums = T.sugeridos(datos, hoy).filter((n) => nums.includes(n));
     else if (filtro === "fuera") nums = nums.filter((n) => !estados.get(n).libre).sort((a, b) => (estados.get(a).desde < estados.get(b).desde ? -1 : 1));
     else if (filtro === "tarde") nums = nums.filter((n) => estados.get(n).tarde).sort((a, b) => (estados.get(a).desde < estados.get(b).desde ? -1 : 1));
+    else if (filtro === "olvidados") nums = T.sugeridos(datos, hoy).filter((n) => nums.includes(n) && olvidado(estados.get(n)));
     const q = L.clave(busca);
     if (busca.trim()) nums = nums.filter((n) => String(n) === busca.trim().replace(/^0+/, "") || (q && (L.clave(estados.get(n).hermano || "").includes(q) || L.clave(T.territorio(datos, n).nombre || "").includes(q))));
     if (orden) {
@@ -176,7 +186,7 @@ export function paginaTerritorios(cont, sub = "") {
       }[orden];
       nums = [...nums].sort((a, b) => clave(a) - clave(b) || a - b);
     }
-    if (!nums.length) { ul.appendChild(el(`<li class="suave">${esc(filtro === "tarde" ? t("Ninguno lleva tanto tiempo.") : t("No hay ninguno."))}</li>`)); return; }
+    if (!nums.length) { ul.appendChild(el(`<li class="suave">${esc(filtro === "tarde" || filtro === "olvidados" ? t("Ninguno lleva tanto tiempo.") : t("No hay ninguno."))}</li>`)); return; }
     for (const n of nums) ul.appendChild(filaTerritorio(n, estados.get(n), cs.get(n)));
   }
   pintarLista();
@@ -270,48 +280,113 @@ export function entregar(numero = null) {
     if (avisar) avisarGrupo(n, "entregado", r.hermano, fecha, luego); else luego();
   } }] });
 }
-// ---------------------------------------------------------------- los que llevan más tiempo sin hacerse
-function bandaParaEntregar(cont, hoy, estados) {
-  if (filtro !== "todos" && filtro !== "libres") return;
-  const nums = T.sugeridos(D(), hoy).filter((n) => { const e = estados.get(n); return e.sinTrabajar == null || e.sinTrabajar >= 365; }).slice(0, 4);
-  if (!nums.length) return;
-  const b = el(`<div class="terr-toca carta pad"><div class="terr-toca-tit"><b>${esc(t("Toca entregar"))}</b>
-    <span class="suave peq">${esc(t("Libres que llevan más tiempo sin hacerse"))}</span></div><div class="terr-toca-l"></div></div>`);
+// ---------------------------------------------------------------- los bloques de arriba (1.0.73)
+const olvidado = (e) => e.libre && (e.sinTrabajar == null || e.sinTrabajar > 365);
+/** Un bloque con su icono de color, título y subtítulo. */
+function bloque(clase, icono, color, titulo, sub = "") {
+  return el(`<section class="terr-bloque ${clase}"><div class="tb-cab"><span class="tb-ico" style="--c:${color}">${ico(icono)}</span>
+    <div class="esp"><h2>${esc(titulo)}</h2>${sub ? `<span class="suave peq">${esc(sub)}</span>` : ""}</div></div></section>`);
+}
+/** Cómo están: cuatro casillas (tocar una filtra la lista) y cuánto se ha hecho en el último año. */
+function bloqueResumen(panel, hoy, estados, elegirFiltro) {
+  const es = D().lista.filter((x) => !x.oculto).map((x) => estados.get(x.numero));
+  const n = es.length;
+  const fuera = es.filter((e) => !e.libre).length, tarde = es.filter((e) => e.tarde).length, olv = es.filter(olvidado).length;
+  const hechosAnio = es.filter((e) => e.ultima && L.diasEntre(e.ultima, hoy) <= 365).length;
+  const pc = n ? Math.round((hechosAnio * 100) / n) : 0;
+  const b = bloque("tb-resumen", "mapa", "#6b4f2a", t("Cómo están"), t("{n} territorios", { n }));
+  const casilla = (f, num, txt, color) => `<button class="tb-casilla" data-tf="${f}" style="--c:${color}"><b>${num}</b><span>${esc(txt)}</span></button>`;
+  b.appendChild(el(`<div class="tb-casillas">
+    ${casilla("fuera", fuera, t("Entregados"), "#1f9d55")}${casilla("libres", n - fuera, t("Libres"), "#2f80ed")}
+    ${casilla("tarde", tarde, t("Más de {m} meses", { m: mesesAviso() }), "#d99a00")}${casilla("olvidados", olv, t("Un año sin hacerse"), "#e0453a")}</div>`));
+  b.appendChild(el(`<div class="tb-progreso"><div class="pc-barra"><i style="width:${pc}%"></i></div>
+    <span class="peq">${esc(t("En el último año se han hecho {h} de {n} ({p} %).", { h: hechosAnio, n, p: pc }))}</span></div>`));
+  $$("[data-tf]", b).forEach((x) => x.onclick = () => elegirFiltro(x.dataset.tf));
+  // en el móvil, los botones de arriba van en «⋯»: aquí, a mano, lo que más se usa
+  const at = el(`<div class="tb-atajos"><button class="btn peq" data-b="plano">${ico("plano")}<span>${esc(t("Plano"))}</span></button>
+    <button class="btn peq" data-b="mapas">${ico("mapa")}<span>${esc(t("Mapas"))}</span></button><button class="btn peq" data-b="s13">${ico("pdf")}<span>${esc(t("S-13"))}</span></button></div>`);
+  $("[data-b=plano]", at).onclick = () => ir("territorios", "plano");
+  $("[data-b=mapas]", at).onclick = abrirMapas;
+  $("[data-b=s13]", at).onclick = abrirS13;
+  b.appendChild(at);
+  if (tarde) {
+    const av = el(`<button class="tb-aviso">${ico("campana")}<span>${esc(tarde === 1 ? t("Un territorio lleva más de {m} meses", { m: mesesAviso() }) : t("{n} territorios llevan más de {m} meses", { n: tarde, m: mesesAviso() }))} · ${esc(t("Quizá toque preguntar cómo van."))}</span></button>`);
+    av.onclick = () => elegirFiltro("tarde");
+    b.appendChild(av);
+  }
+  panel.appendChild(b);
+}
+/** Los libres que llevan más tiempo sin hacerse (cuando no hay campaña). */
+function bloqueParaEntregar(panel, hoy, estados) {
+  const nums = T.sugeridos(D(), hoy).slice(0, 6);
+  const b = bloque("tb-toca", "mas1", "#2c7a4b", t("Toca entregar"), t("Libres que llevan más tiempo sin hacerse"));
+  const l = el(`<div class="terr-toca-l"></div>`);
   for (const n of nums) {
     const e = estados.get(n);
-    const btn = el(`<button class="terr-toca-n"><b>${T.numTxt(n)}</b><span class="peq">${esc(e.ultima ? haceTxt(e.sinTrabajar) : t("sin fecha"))}</span></button>`);
+    const btn = el(`<button class="terr-toca-n ${olvidado(e) ? "olvidado" : ""}"><b>${T.numTxt(n)}</b><span class="peq">${esc(e.ultima ? haceTxt(e.sinTrabajar) : t("nunca"))}</span></button>`);
     btn.onclick = () => entregar(n);
-    $(".terr-toca-l", b).appendChild(btn);
+    l.appendChild(btn);
   }
-  cont.appendChild(b);
+  if (!nums.length) l.appendChild(el(`<p class="suave peq" style="margin:0">${esc(t("Ahora mismo no hay ningún territorio libre."))}</p>`));
+  b.appendChild(l);
+  const pie = el(`<div class="tb-pie"><button class="btn peq" data-a="empezar-campana">${ico("estrella")}<span>${esc(t("Empezar una campaña"))}</span></button>
+    <span class="suave peq">${esc(t("Conmemoración, asamblea…: te digo cuáles hacer primero."))}</span></div>`);
+  $("button", pie).onclick = () => empezarCampanaDialogo();
+  b.appendChild(pie);
+  panel.appendChild(b);
+}
+/** 1.0.73: la campaña en marcha: cómo va y cuáles son los mejores para hacer ahora. */
+function bloqueCampana(panel, hoy) {
+  const c = T.campanaActiva(D());
+  if (!c) return false;
+  const pr = T.progresoCampana(D(), c);
+  const sug = T.paraLaCampana(D(), c, hoy, carac());
+  const b = bloque("tb-campana", "estrella", "#2f6fdb", c.nombre, t("{h} de {n} territorios hechos ({p} %)", { h: pr.hechos.length, n: pr.total, p: pr.porcentaje }));
+  b.appendChild(el(`<div class="pc-barra"><i style="width:${pr.porcentaje}%"></i></div>`));
+  if (sug.libres.length) {
+    b.appendChild(el(`<div class="tb-sub"><b>${esc(t("Los mejores para la campaña"))}</b><span class="suave peq">${esc(t("Libres y sin hacer desde hace más tiempo. Toca uno para entregarlo."))}</span></div>`));
+    const l = el(`<div class="terr-toca-l"></div>`);
+    for (const o of sug.libres.slice(0, 8)) {
+      const btn = el(`<button class="terr-toca-n camp"><b>${T.numTxt(o.numero)}</b><span class="peq">${esc(o.ultima ? haceTxt(o.dias) : t("nunca"))}</span></button>`);
+      btn.onclick = () => entregar(o.numero);
+      l.appendChild(btn);
+    }
+    b.appendChild(l);
+  }
+  if (sug.preguntar.length) {
+    const q = sug.preguntar.slice(0, 4);
+    b.appendChild(el(`<div class="tb-sub"><b>${esc(t("Pregunta si los pueden terminar"))}</b><span class="suave peq">${esc(t("Los tienen desde antes de la campaña."))}</span></div>`));
+    const ul = el(`<ul class="tb-preguntar"></ul>`);
+    for (const o of q) {
+      const li = el(`<li><button><span class="terr-num">${T.numTxt(o.numero)}</span><span class="esp"><b>${esc(o.hermano || t("Sin nombre"))}</b> <span class="suave peq">· ${esc(haceTxt(o.dias))}</span></span></button></li>`);
+      $("button", li).onclick = () => ficha(o.numero);
+      ul.appendChild(li);
+    }
+    b.appendChild(ul);
+  }
+  if (!sug.libres.length && !sug.preguntar.length) b.appendChild(el(`<p class="peq" style="margin:8px 0 0">${esc(t("¡Ya están todos hechos!"))}</p>`));
+  const pie = el(`<div class="tb-pie"><button class="btn peq acento" data-a="ver-plano">${ico("plano")}<span>${esc(t("Ver en el plano"))}</span></button></div>`);
+  $("button", pie).onclick = () => ir("territorios", "plano");
+  b.appendChild(pie);
+  panel.appendChild(b);
+  return true;
 }
 
 // ---------------------------------------------------------------- visita del superintendente: dos territorios para él y su esposa
-/** 1.0.70: si hay una campaña en marcha, cómo va (y al plano para marcar). */
-function bandaCampana(cont) {
-  const c = T.campanaActiva(D());
-  if (!c) return;
-  const pr = T.progresoCampana(D(), c);
-  const b = el(`<div class="banda banda-campana">${ico("estrella")}<div class="esp"><b>${esc(c.nombre)}</b>
-    <div class="peq">${esc(t("{h} de {n} territorios hechos ({p} %)", { h: pr.hechos.length, n: pr.total, p: pr.porcentaje }))}</div></div>
-    <button class="btn peq">${esc(t("Ver en el plano"))}</button></div>`);
-  $("button", b).onclick = () => ir("territorios", "plano");
-  cont.appendChild(b);
-}
-function bandaVisita(cont, hoy) {
+function bloqueVisita(panel, hoy) {
   const v = proximaVisita(hoy);
   if (!v || L.diasEntre(hoy, v.fecha) > 60) return;
   const res = T.reservasVisita(D(), v.id);
   const cuando = fechaBonita(v.fecha);
-  if (res.length >= 2) {
-    cont.appendChild(el(`<p class="suave peq terr-visita-ok">${ico("hecho")} ${esc(t("Visita del superintendente ({f}): apartados el {a}", { f: cuando, a: res.map((r) => T.numTxt(r.numero)).join(" " + t("y") + " ") }))}</p>`));
-    return;
-  }
-  const b = el(`<div class="banda banda-visita">${ico("estrella")}<div class="esp"><b>${esc(t("Visita del superintendente: {f}", { f: cuando }))}</b>
-    <div class="peq">${esc(t("Aparta dos territorios para él y su esposa: de los que menos se hacen, lejanos y grandes."))}</div></div>
-    <button class="btn peq">${esc(t("Apartar"))}</button></div>`);
-  $("button", b).onclick = () => reservarVisita(v);
-  cont.appendChild(b);
+  const b = bloque("tb-visita banda-visita", "persona", "#5b3a99", t("Visita del superintendente: {f}", { f: cuando }),
+    res.length >= 2 ? t("Apartados: {a}", { a: res.map((r) => T.numTxt(r.numero)).join(" " + t("y") + " ") })
+      : t("Aparta dos territorios para él y su esposa: de los que menos se hacen, lejanos y grandes."));
+  if (res.length < 2) {
+    const pie = el(`<div class="tb-pie"><button class="btn peq acento">${ico("estrella")}<span>${esc(t("Apartar"))}</span></button></div>`);
+    $("button", pie).onclick = () => reservarVisita(v);
+    b.appendChild(pie);
+  } else b.classList.add("tb-hecho");
+  panel.appendChild(b);
 }
 export function reservarVisita(v = proximaVisita()) {
   if (!v) { mensaje(t("Visita del superintendente"), t("Apunta antes la visita en Eventos especiales.")); return; }
@@ -962,6 +1037,7 @@ async function editarTerritorio(numero) {
     { valor: "crear", icono: "mapa", color: "#6b4f2a", titulo: x.zona ? t("Rehacer su mapa") : t("Hacer su mapa aquí"), texto: t("Dibujas la zona, pones el punto y sale la tarjeta con su QR. Sin My Maps ni la plantilla.") },
     { valor: "imagen", icono: "subir", color: "#2c5aa0", titulo: t("Cambiar la imagen del mapa"), texto: t("Una imagen (PNG o JPG) o un PDF solo para este territorio.") },
     { valor: "recortar", icono: "recortar", color: "#2e6b78", titulo: t("Recortar el mapa"), texto: t("Si la imagen trae más territorios, deja solo el suyo.") },
+    ...(T.mapaDe(D(), numero) ? [{ valor: "zona", icono: "plano", color: "#c2412f", titulo: t("Su zona en el plano"), texto: t("Saca el dibujo de su mapa y lo encajas en el plano: se ve entero, con su forma.") }] : []),
     { valor: "ubicacion", icono: "plano", color: "#1f9d55", titulo: t("Su ubicación"), texto: x.punto ? t("Para el plano. Ahora: {p}", { p: x.punto.map((v) => v.toFixed(5)).join(", ") }) : t("Para que salga en el plano: pega el enlace de Google Maps o las coordenadas.") },
     { valor: "numero", icono: "texto", color: "#5c6b73", titulo: t("Cambiar el número"), texto: t("Se lleva su historial y su mapa, y el número también cambia en la imagen.") },
     { valor: "numimg", icono: "mapa", color: "#2e6b78", titulo: t("Poner su número en el mapa"), texto: t("Si la imagen trae otro número, se cambia por el {n}.", { n: T.numTxt(numero) }) },
@@ -983,6 +1059,7 @@ async function editarTerritorio(numero) {
       guardar(); d.cerrar(); refrescar(); hecho(t("Ubicación guardada."));
     } }] });
   }
+  else if (v === "zona") { const { sacarZonas } = await import("./terr-zona.js"); sacarZonas([numero]); }
   else if (v === "numimg") {
     Atras.antes(t("poner el número en el mapa del {n}", { n: T.numTxt(numero) }));
     const n = await numerosEnMapas([numero]);

@@ -82,3 +82,23 @@ test("En línea: juntar cambios de dos personas", () => {
   const hi = [{ fecha: "a", sala: "A", parte: 3 }, { fecha: "a", sala: "A", parte: 4 }];
   assert.equal(fusion(hi, [...hi, { fecha: "b", sala: "A", parte: 3 }], [...hi, { fecha: "b", sala: "A", parte: 4 }]).length, 4);
 });
+
+test("presidente del sábado: «Rellenar» no lo pone; solo ancianos y siervos pueden presidir", () => {
+  const d = datosPrueba();
+  const { serv, todas } = rellenarAnio(d);
+  for (const m of todas) {
+    const f = (serv[m] || {}).finde || {};
+    assert.ok(!((f.oracion || [])[0] || "").trim(), `el ${m} se ha puesto presidente solo`);
+  }
+  // la oración de conclusión del sábado sí se rellena
+  assert.ok(todas.some((m) => (((serv[m] || {}).finde || {}).oracion || [])[1]));
+  for (const h of d.hermanos.lista) {
+    const activo = h.activo !== false && !h.situacion && h.sexo === "H";
+    assert.equal(L.puedePresidir(h, "entre"), activo && h.privilegio === "anciano", h.nombre);
+    assert.equal(L.puedePresidir(h, "finde"), activo && ["anciano", "siervo"].includes(h.privilegio), h.nombre);
+  }
+  // el presidente puesto a mano cuenta como «presidente_finde», no como oración
+  const m = todas[0];
+  serv[m].finde.oracion[0] = "Presidente Inventado";
+  assert.ok(L.usoServicios(serv).some((u) => u[1] === "presidente_finde" && u[3] === m));
+});

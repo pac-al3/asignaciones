@@ -16,13 +16,17 @@ function pasaFiltro(h, f) {
   return (h.privilegio || "") === f;
 }
 const NOMBRE_AREA = { atalaya: "Lectura de La Atalaya", acomodador: "Acomodador", micros: "Micros", plataforma: "Plataforma",
-  video: "Vídeo", sonido: "Sonido", oracion: "Oración", reunion: "Partes de la reunión" };
+  video: "Vídeo", sonido: "Sonido", oracion: "Oración", reunion: "Partes de la reunión",
+  presidente_entre: "Presidente (miércoles)", presidente_finde: "Presidente (sábado)" };
 const GRUPOS = [["anciano", "Ancianos"], ["siervo", "Siervos"], ["otros", "Los demás"]];
 const SERV = ["atalaya", "acomodador", "micros", "plataforma", "video", "sonido", "oracion"];
 
 function areasVisibles() {
   const a = [];
   if (veo("servicios")) a.push(...SERV);
+  // presidentes: el de entre semana (solo ancianos) y el del sábado (ancianos y siervos ministeriales)
+  if (veo("reunion") || veo("hojitas")) a.push("presidente_entre");
+  if (veo("servicios")) a.push("presidente_finde");
   if (veo("reunion") || veo("hojitas")) a.push("reunion");
   return a;
 }
@@ -38,6 +42,8 @@ function selectNivel(valor, alCambiar) {
 /** ¿Puede esa persona hacer algo de esa área? */
 function puedeArea(h, area) {
   if (area === "reunion") return h.activo !== false;
+  if (area === "presidente_entre") return L.puedePresidir(h, "entre") && L.marcado(h, "presidente");
+  if (area === "presidente_finde") return L.puedePresidir(h, "finde");
   return L.puedePuesto(h, area === "video" || area === "sonido" ? area : area);
 }
 const grupos = () => (S.datos.cfg.frec_grupos ||= JSON.parse(JSON.stringify(L.FREC_DEFECTO)));
@@ -195,6 +201,11 @@ function vecesPorPersona() {
   for (const [k, us] of Object.entries(uso)) {
     const x = (r[k] ||= {});
     x.reunion = us.filter(([f]) => f >= desde).length;
+  }
+  for (const p of S.todosLosProgramas()) for (const s of p.semanas || []) {
+    if (!s.presidente || s.fecha < desde) continue;
+    const x = (r[L.clave(s.presidente)] ||= {});
+    x.presidente_entre = (x.presidente_entre || 0) + 1;
   }
   return r;
 }

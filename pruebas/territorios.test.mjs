@@ -255,3 +255,47 @@ test("territorios: CSV con la zona de cada uno (Boundary de Hourglass) (1.0.71)"
   T.juntarLista(D, { lista: [{ numero: 5, zona: [[-0.4, 39.47], [-0.397, 39.47], [-0.397, 39.473]] }], registros: [] });
   assert.deepEqual(T.territorio(D, 5).zona[0], [39.47, -0.4], "si venía al revés, se le da la vuelta");
 });
+
+test("campaña: primero los libres que nunca se han hecho o llevan más sin hacerse; luego a quién preguntar", async () => {
+  const T = await import("../js/terr.js");
+  const d = { lista: [], registros: [], campanas: [] };
+  for (let n = 1; n <= 6; n++) T.territorio(d, n);
+  T.territorio(d, 1).ultima = "2026-10-01";
+  T.territorio(d, 2).ultima = "2024-01-01";
+  T.territorio(d, 3).ultima = "2025-06-01";
+  T.entregar(d, 4, "Hermano Inventado", "2026-01-10");                // lo tiene desde antes de la campaña
+  T.entregar(d, 5, "Hermana Inventada", "2026-12-02");                // entregado ya en la campaña
+  T.territorio(d, 6).oculto = true;
+  const c = T.empezarCampana(d, "Campaña", "2026-12-01");
+  const r = T.paraLaCampana(d, c, "2026-12-09");
+  assert.deepEqual(r.libres.map((o) => o.numero), [2, 3, 1]);
+  assert.deepEqual(r.preguntar.map((o) => o.numero), [4]);
+  T.marcarCampana(d, c, 2, "2026-12-05");
+  assert.deepEqual(T.paraLaCampana(d, c, "2026-12-09").libres.map((o) => o.numero), [3, 1]);
+});
+
+test("zona desde la imagen del mapa: encuentra el contorno rojo y su forma (con un tejado rojo fuera)", async () => {
+  const Z = await import("../js/zona-imagen.js");
+  const W = 200, H = 160, data = new Uint8ClampedArray(W * H * 4);
+  const pon = (x, y, [r, g, b]) => { const i = 4 * (y * W + x); data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) pon(x, y, (x * 7 + y * 3) % 50 < 25 ? [70, 90, 60] : [150, 150, 150]);
+  // una L: (40,30)-(140,30)-(140,80)-(90,80)-(90,130)-(40,130)
+  const dentro = (x, y) => x >= 40 && x <= 140 && y >= 30 && y <= 130 && !(x > 90 && y > 80);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!dentro(x, y)) continue;
+    const borde = !dentro(x - 2, y) || !dentro(x + 2, y) || !dentro(x, y - 2) || !dentro(x, y + 2);
+    const i = 4 * (y * W + x), f = [data[i], data[i + 1], data[i + 2]];
+    pon(x, y, borde ? [200, 60, 55] : f.map((v, k) => Math.round(0.52 * [229, 94, 86][k] + 0.48 * v)));
+  }
+  for (let y = 140; y < 155; y++) for (let x = 160; x < 190; x++) pon(x, y, [180, 95, 75]);   // un tejado (no es zona)
+  const zs = Z.zonasDeImagen({ data, width: W, height: H });
+  assert.equal(zs.length, 1);
+  const p = zs[0].puntos;
+  const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+  assert.ok(Math.abs(Math.min(...xs) - 40) <= 3 && Math.abs(Math.max(...xs) - 141) <= 3, `x ${Math.min(...xs)}–${Math.max(...xs)}`);
+  assert.ok(Math.abs(Math.min(...ys) - 30) <= 3 && Math.abs(Math.max(...ys) - 131) <= 3, `y ${Math.min(...ys)}–${Math.max(...ys)}`);
+  assert.ok(p.length >= 6 && p.length <= 20, `${p.length} puntos`);
+  // la esquina de la L (vacía) no está dentro
+  const [cx, cy] = Z.centroPx(p);
+  assert.ok(cx < 90 && cy < 80, `centro ${cx},${cy}`);
+});

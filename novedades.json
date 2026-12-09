@@ -725,6 +725,24 @@
     "Plànol: només el carrerer (sense satèl·lit).",
     "Plànol: cada territori ix en el seu lloc amb el seu número i el seu color (verd assignat, groc el que porta molt, roig el que fa més d'un any). L'app ho trau sola del QR de la imatge del seu mapa i ho compartix amb En línia. Si algun no té QR, en la seua fitxa › Editar › La seua ubicació."
    ]
+  },
+  "1.0.73": {
+   "es": [
+    "Servicios: la oración de inicio del sábado la hace el presidente. «Rellenar» ya no la pone: pone «Presidente» y, al tocarlo, solo salen ancianos y siervos ministeriales.",
+    "Equilibrio: nuevo «Presidente (miércoles)» (solo ancianos) y «Presidente (sábado)» (ancianos y siervos ministeriales).",
+    "Territorios: la pantalla, ordenada en bloques: cómo están (toca una casilla para ver solo esos), lo que toca entregar, la visita y la lista.",
+    "Campañas: te digo los mejores territorios para hacer (los libres que llevan más sin hacerse) y a quién preguntar si los puede terminar.",
+    "Plano: eliges el fondo, Calles o Satélite, con los colores en los dos.",
+    "Plano: la zona de cada territorio sale del dibujo de su mapa. La app encuentra el contorno rojo, lo pone en el sitio de su QR y tú lo encajas moviendo el plano hasta que coincidan las calles: se ve entero, con su forma y su número."
+   ],
+   "va": [
+    "Servicis: l'oració d'inici del dissabte la fa el president. «Omplir» ja no la posa: posa «President» i, en tocar-lo, només ixen ancians i servents ministerials.",
+    "Equilibri: nou «President (dimecres)» (només ancians) i «President (dissabte)» (ancians i servents ministerials).",
+    "Territoris: la pantalla, ordenada en blocs: com estan (toca una casella per a veure només eixos), el que toca lliurar, la visita i la llista.",
+    "Campanyes: et dic els millors territoris per a fer (els lliures que porten més sense fer-se) i a qui preguntar si els pot acabar.",
+    "Plànol: tries el fons, Carrers o Satèl·lit, amb els colors en els dos.",
+    "Plànol: la zona de cada territori ix del dibuix del seu mapa. L'app troba el contorn roig, el posa en el lloc del seu QR i tu l'encaixes movent el plànol fins que coincidisquen els carrers: es veu sencer, amb la seua forma i el seu número."
+   ]
   }
  }
 }

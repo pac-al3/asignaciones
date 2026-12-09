@@ -34,8 +34,10 @@ export function tipoDe(e) {
   if (!e.libre) return e.tarde ? "tarde" : "fuera";
   return e.sinTrabajar == null || e.sinTrabajar > 365 ? "olvidado" : "libre";
 }
-// 1.0.72: solo el callejero (sin satélite ni botón para cambiarlo)
-const CAPA = "osm";
+// 1.0.73: se elige el fondo: el callejero (de serie) o el satélite con calles; los colores, en los dos
+const FONDOS = { calles: "osm", sat: "esri_hibrido" };
+const fondoElegido = () => (cfg().plano_fondo === "sat" ? "sat" : "calles");
+const capaElegida = () => FONDOS[fondoElegido()];
 
 // ---------------------------------------------------------------- importar el KML / KMZ
 export async function importarKml() {
@@ -170,10 +172,23 @@ export async function paginaPlano(cont) {
   }
   const leyenda = el(`<div class="plano-leyenda">${CLAVES[modo].map((k) => { const c = COLORES[k];
     return `<span class="plano-ley" data-k="${k}"><i style="background:${c.color}"></i>${esc(t(c.titulo, { m: mesesAviso() }))} <b>${cuenta[k] || 0}</b></span>`; }).join("")}</div>`);
+  // el fondo del plano: Calles o Satélite (se recuerda)
+  const selFondo = el(`<div class="segmento peq plano-fondo" role="group" aria-label="${esc(t("Fondo del plano"))}">
+    <button data-fondo="calles">${ico("plano")}<span>${esc(t("Calles"))}</span></button><button data-fondo="sat">${ico("mapa")}<span>${esc(t("Satélite"))}</span></button></div>`);
+  leyenda.appendChild(selFondo);
   cont.appendChild(leyenda);
   cont.appendChild(aviso);
   const caja = el(`<div class="plano-mapa"><p class="suave" style="padding:20px">${esc(t("Cargando el mapa…"))}</p></div>`);
   cont.appendChild(caja);
+  // 1.0.73: los que salen como un círculo pero tienen mapa: sacar su zona del dibujo del mapa
+  const sinForma = conPunto.filter((x) => T.mapaDe(D(), x.numero)).map((x) => x.numero);
+  if (sinForma.length) {
+    const z = el(`<div class="carta pad plano-zonas"><span class="tb-ico" style="--c:#c2412f">${ico("plano")}</span><div class="esp"><b>${esc(sinForma.length === 1 ? t("Un territorio sale como un círculo") : t("{n} territorios salen como un círculo", { n: sinForma.length }))}</b>
+      <div class="suave peq">${esc(t("Saco el dibujo de su mapa y tú lo encajas en el plano (moviéndolo hasta que coincidan las calles). Después se ven enteros, con su forma."))}</div></div>
+      <button class="btn acento peq" data-a="zonas">${ico("varita")}<span>${esc(t("Sacar sus zonas"))}</span></button></div>`);
+    $("[data-a=zonas]", z).onclick = async () => { const { sacarZonas } = await import("./terr-zona.js"); sacarZonas(sinForma); };
+    cont.insertBefore(z, caja);
+  }
   const sin = lista.filter((x) => !(x.zona && x.zona.length >= 3) && !x.punto).map((x) => x.numero);
   if (sin.length) cont.appendChild(el(`<div class="carta pad peq plano-nota">${ico("info")}<div>${esc(t("No sé dónde están: {l}.", { l: sin.length > 40 ? sin.slice(0, 40).map(T.numTxt).join(", ") + "…" : sin.map(T.numTxt).join(", ") }))}
     ${esc(t("Los busco solo en el QR de la imagen de su mapa (en el aparato que tenga los mapas). Si no lo tienen, pon su ubicación en su ficha (Editar › Su ubicación)."))}</div></div>`));
@@ -184,7 +199,17 @@ export async function paginaPlano(cont) {
   const mapa = Lf.map(caja, { zoomControl: true, attributionControl: true });
   const puntosVista = conZona.flatMap((x) => x.zona).concat(conPunto.map((x) => x.punto), limite || []);
   mapa.fitBounds(Lf.latLngBounds(puntosVista), { padding: [30, 30], maxZoom: 17 });     // antes de poner nada encima
-  for (const u of urlsDe(CAPA) || CAPAS.osm.urls) Lf.tileLayer(u, { maxZoom: CAPAS[CAPA].max, maxNativeZoom: 19, attribution: CAPAS[CAPA].atrib }).addTo(mapa);
+  let fondo = [];
+  const ponerFondo = () => {
+    for (const x of fondo) mapa.removeLayer(x);
+    const capa = capaElegida();
+    fondo = (urlsDe(capa) || CAPAS.osm.urls).map((u) => Lf.tileLayer(u, { maxZoom: CAPAS[capa].max, maxNativeZoom: 19, attribution: CAPAS[capa].atrib }).addTo(mapa));
+    for (const x of fondo) x.bringToBack();
+    $$("[data-fondo]", selFondo).forEach((b) => b.classList.toggle("activa", b.dataset.fondo === fondoElegido()));
+    caja.classList.toggle("con-satelite", fondoElegido() === "sat");
+  };
+  ponerFondo();
+  $$("[data-fondo]", selFondo).forEach((b) => b.onclick = () => { cfg().plano_fondo = b.dataset.fondo; S.guardar("cfg"); ponerFondo(); });
   const grupo = Lf.featureGroup().addTo(mapa);
   // el territorio de la congregación (el contorno del KMZ), en azul como en Hourglass; los territorios, encima
   if (limite) Lf.polygon(limite, { color: "#2f80ed", weight: 3, fillColor: "#2f80ed", fillOpacity: todos.length ? 0.1 : 0.2, interactive: false }).addTo(mapa);
@@ -211,10 +236,12 @@ export async function paginaPlano(cont) {
   }
   const bi = $("[data-a=imprimir]", barra);
   if (bi) bi.onclick = () => imprimirPlano(conZona, conPunto, tipoN, modo, camp);
+  return mapa;
 }
 
 // ---------------------------------------------------------------- la campaña
 const NOMBRES_CAMPANA = ["Campaña de la Conmemoración", "Campaña de la asamblea"];
+export function empezarCampanaDialogo() { empezarCampana(); }
 function empezarCampana() {
   const cuerpo = el(`<div><p class="suave" style="margin-top:0">${esc(t("Durante la campaña, el plano pinta de azul cada territorio que se termina y te dice cuánto falta. Se cuentan solos los que se devuelven completados; los que se hacen sin entregarlos, los marcas tú tocándolos en el plano."))}</p>
     <label class="campo"><span>${esc(t("Qué campaña"))}</span><select data-c="tipo">${NOMBRES_CAMPANA.map((n) => `<option>${esc(t(n))}</option>`).join("")}<option value="">${esc(t("Otra…"))}</option></select></label>
@@ -229,7 +256,7 @@ function empezarCampana() {
     const desde = $("[data-c=desde]", cuerpo).value || L.hoyIso();
     Atras.antes(t("empezar la campaña"));
     T.empezarCampana(D(), nombre, desde); guardar(); modoPlano = "campana"; d.cerrar();
-    if (location.hash !== "#territorios/plano") ir("territorios", "plano"); else refrescar();
+    refrescar();
     toast(t("Campaña empezada. Toca los territorios que se vayan haciendo."));
   } }] });
   if (ant) ant.onclick = (e) => { e.preventDefault(); campanasAnteriores(); };
@@ -373,7 +400,7 @@ async function imprimirPlano(conZona, conPunto, tipoN, modo, camp) {
   let blob;
   try {
     const Lf = await leaflet();
-    const c = await dibujarPlano(Lf, conZona, conPunto, CAPA, tipoN, modo, camp);
+    const c = await dibujarPlano(Lf, conZona, conPunto, capaElegida(), tipoN, modo, camp);
     blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
   } catch (e) { S.registrarError(e, "plano"); toast(t("No he podido preparar el plano."), { error: true }); return; }
   finally { fin(); }

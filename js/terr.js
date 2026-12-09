@@ -771,3 +771,22 @@ export function progresoCampana(T, c) {
   const hechos = nums.filter((n) => hechoEnCampana(T, c, n)), pendientes = nums.filter((n) => !hechoEnCampana(T, c, n));
   return { hechos, pendientes, total: nums.length, porcentaje: nums.length ? Math.round((hechos.length * 100) / nums.length) : 0 };
 }
+/** 1.0.73: los mejores para hacer en la campaña. `libres`: los que faltan y están libres, primero los que nunca se han
+ *  hecho y luego los que llevan más tiempo sin hacerse (a igualdad, los pequeños y cercanos: se terminan antes).
+ *  `preguntar`: los que faltan y alguien tiene desde antes de la campaña (para preguntarle si lo puede terminar). */
+export function paraLaCampana(T, c, hoy, carac = null) {
+  const V = { p: 0, m: 1, g: 2, c: 0, n: 1, l: 2 };
+  const libres = [], preguntar = [];
+  for (const x of T.lista) {
+    if (x.oculto || (c && hechoEnCampana(T, c, x.numero))) continue;
+    const e = estado(T, x.numero, hoy);
+    if (e.libre) {
+      const k = (carac && carac.get(x.numero)) || {};
+      libres.push({ numero: x.numero, dias: e.sinTrabajar, ultima: e.ultima, desempate: (V[k.tam] ?? 1) + (V[k.dist] ?? 1) });
+    } else if (!e.prestado && (!c || e.desde < c.desde)) preguntar.push({ numero: x.numero, hermano: e.hermano, desde: e.desde, dias: e.dias });
+  }
+  const sin = (o) => (o.dias == null ? 1e9 : o.dias);
+  libres.sort((a, b) => sin(b) - sin(a) || a.desempate - b.desempate || a.numero - b.numero);
+  preguntar.sort((a, b) => b.dias - a.dias || a.numero - b.numero);
+  return { libres, preguntar };
+}

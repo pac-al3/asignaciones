@@ -1567,3 +1567,82 @@ html[data-tema="oscuro"] .nav button.activa[data-pag] svg { color: #fff !importa
 .plano-num .plano-pin-hecho { background: #2f6fdb; }
 .plano-num .plano-pin-libre, .plano-num .plano-pin-pendiente { background: #fff; color: #111; border-color: #7d8ba0; }
 .plano-buscando { margin: 0 0 8px; }
+/* el presidente del sábado (hace la oración de inicio): se elige aparte */
+.tabla-serv td.nombre-c .n .tras.presi { opacity: .9; color: #8a5a00; }
+.tabla-serv td.nombre-c .n.presi.vacia { color: #8a5a00; font-weight: 600; font-size: 12px; }
+
+/* ---- Territorios en bloques (1.0.73) */
+.terr-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-bottom: 14px; align-items: start; }
+.terr-bloque { background: var(--carta); border: 1px solid var(--linea); border-radius: 16px; box-shadow: var(--sombra); padding: 16px 18px; min-width: 0; }
+.terr-bloque-lista { padding-bottom: 6px; }
+.tb-cab { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.tb-cab h2 { font-size: 1.05rem; margin: 0; line-height: 1.25; }
+.tb-cab .esp { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.tb-ico { width: 38px; height: 38px; border-radius: 12px; flex: none; display: grid; place-items: center; color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent); }
+.tb-ico svg { width: 21px; height: 21px; }
+.tb-casillas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tb-casilla { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 10px 9px; border-radius: 12px; cursor: pointer; font: inherit; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--c) 25%, transparent); background: color-mix(in srgb, var(--c) 8%, var(--carta)); color: var(--tinta); transition: transform .12s, box-shadow .12s; }
+.tb-casilla b { font-size: 1.55rem; line-height: 1.1; color: var(--c); font-variant-numeric: tabular-nums; }
+.tb-casilla span { font-size: .78rem; color: var(--suave); line-height: 1.2; }
+.tb-casilla:hover { transform: translateY(-1px); box-shadow: 0 4px 12px color-mix(in srgb, var(--c) 18%, transparent); }
+.tb-casilla.activa { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+.tb-progreso { margin-top: 10px; }
+.tb-progreso .pc-barra { margin: 4px 0 4px; height: 8px; }
+.tb-progreso .pc-barra i { background: linear-gradient(90deg, #1f9d55, #2f80ed); }
+.tb-aviso { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 8px 10px; border-radius: 10px; border: 0; cursor: pointer; font: inherit; font-size: .85rem; text-align: left;
+  background: #fff4d6; color: #6b4b00; }
+.tb-aviso svg { width: 18px; height: 18px; flex: none; }
+.tb-sub { display: flex; flex-direction: column; gap: 1px; margin: 12px 0 8px; }
+.tb-pie { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--linea); }
+.tb-pie .suave { flex: 1; min-width: 160px; }
+.terr-bloque .terr-toca-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+.terr-bloque .terr-toca-n { min-width: 0; }
+.terr-toca-n.olvidado b { color: #c23a2f; }
+.terr-toca-n.camp { border-color: color-mix(in srgb, #2f6fdb 35%, transparent); background: color-mix(in srgb, #2f6fdb 6%, var(--carta)); }
+.terr-toca-n.camp b { color: #2f6fdb; }
+.tb-campana .pc-barra { margin-top: 0; }
+.tb-preguntar { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tb-preguntar button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--linea); background: var(--carta); color: var(--tinta); font: inherit; text-align: left; cursor: pointer; }
+.tb-preguntar button:hover { background: var(--hover); }
+.tb-preguntar .terr-num { min-width: 40px; }
+.tb-visita.tb-hecho .tb-ico { --c: #1f9d55 !important; }
+.terr-bloque-lista .terr-filtros { margin-bottom: 8px; }
+.terr-lista-caja { margin: 0 -18px; border-top: 1px solid var(--linea); }
+.terr-lista-caja .lista { margin: 0; }
+html[data-tema="oscuro"] .tb-aviso { background: #3a3013; color: #f3d48a; }
+@media (max-width: 700px) {
+  .terr-panel { grid-template-columns: 1fr; gap: 10px; }
+  .terr-bloque { padding: 14px; border-radius: 14px; }
+  .tb-casillas { grid-template-columns: repeat(2, 1fr); }
+  .terr-lista-caja { margin: 0 -14px; }
+  .terr-bloque .terr-toca-l { grid-template-columns: repeat(3, 1fr); }
+}
+/* el fondo del plano: Calles / Satélite */
+.plano-fondo { margin-left: auto; }
+.plano-fondo button { display: inline-flex; align-items: center; gap: 5px; }
+.plano-fondo svg { width: 15px; height: 15px; }
+.tb-atajos { display: none; }
+.terr-filtros .segmento button { white-space: nowrap; }
+@media (max-width: 700px) {
+  .tb-atajos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .tb-atajos .btn { justify-content: center; }
+}
+/* sacar la zona del dibujo del mapa (1.0.73) */
+.plano-zonas { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.plano-zonas .esp { flex: 1; min-width: 220px; }
+.plano-zonas .tb-ico, .zi .tb-ico { width: 36px; height: 36px; }
+.dialogo.zi-dialogo { width: min(1100px, 96vw); max-width: none; }
+.zi-ayuda { margin: 0 0 8px; }
+.zi-mapa { position: relative; height: min(58vh, 640px); border-radius: 12px; overflow: hidden; isolation: isolate; background: #e7e4de; }
+.zi-plano { position: absolute; inset: 0; z-index: 0; }
+.zi-capa { position: absolute; z-index: 500; pointer-events: none; }
+.zi-capa img { width: 100%; height: 100%; display: block; }
+.zi-capa svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.zi-capa polygon.si { fill: rgba(229, 94, 86, .12); stroke: #e0201a; stroke-width: 3; }
+.zi-capa polygon.no { fill: none; stroke: #7d8ba0; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.zi-controles { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.zi-op { display: inline-flex; align-items: center; gap: 8px; }
+.zi-zonas { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 700px) { .zi-mapa { height: 52vh; } }

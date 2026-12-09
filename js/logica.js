@@ -699,13 +699,13 @@ export function permiteServicio(serv, nombre, rol, dic = null) {
 //   finde: {oracion:[2], acomodador:[], micros:[], audio:[], atalaya:[]},
 //   asamblea: "" | "ASAMBLEA DE CIRCUITO" }               ← semana sin reuniones
 export const PUESTOS = { oracion: "Oración", acomodador: "Acomodador", micros: "Micros", audio: "Vídeo / sonido",
-  plataforma: "Plataforma", atalaya: "Lec. Atalaya", sonido: "Sonido", video: "Vídeo" };
+  plataforma: "Plataforma", atalaya: "Lec. Atalaya", sonido: "Sonido", video: "Vídeo", presidente: "Presidente" };
 export const PUESTOS_VA = { oracion: "Oració", acomodador: "Acomodador", micros: "Micros", audio: "Vídeo / so",
-  plataforma: "Plataforma", atalaya: "Lec. Talaia", sonido: "So", video: "Vídeo" };
+  plataforma: "Plataforma", atalaya: "Lec. Talaia", sonido: "So", video: "Vídeo", presidente: "President" };
 export const PUESTOS_LARGO = { oracion: "Oración", acomodador: "Acomodador", micros: "Micrófonos", audio: "Vídeo y sonido",
-  plataforma: "Plataforma", atalaya: "Lector de La Atalaya", sonido: "Sonido", video: "Vídeo" };
+  plataforma: "Plataforma", atalaya: "Lector de La Atalaya", sonido: "Sonido", video: "Vídeo", presidente: "Presidente de la reunión" };
 export const PUESTOS_LARGO_VA = { oracion: "Oració", acomodador: "Acomodador", micros: "Micròfons", audio: "Vídeo i so",
-  plataforma: "Plataforma", atalaya: "Lector de La Talaia", sonido: "So", video: "Vídeo" };
+  plataforma: "Plataforma", atalaya: "Lector de La Talaia", sonido: "So", video: "Vídeo", presidente: "President de la reunió" };
 // Lo que cada hermano puede hacer (la columna Vídeo/audio son dos: uno al sonido y otro al vídeo)
 export const CAPACIDADES = ["oracion", "acomodador", "micros", "sonido", "video", "plataforma", "atalaya"];
 /** Qué capacidad hace falta para el hueco i de un puesto. */
@@ -760,6 +760,7 @@ export function puedeSerPuesto(h, puesto) {
 }
 export function puedePuesto(h, puesto) {
   if (h.activo === false || h.situacion) return false;
+  if (puesto === "presidente_finde" || puesto === "presidente_entre") return puedePresidir(h, puesto.slice(11));
   if (puesto === "audio") return puedePuesto(h, "sonido") || puedePuesto(h, "video");
   if (!puedeSerPuesto(h, puesto)) return false;
   const sv = h.servicios || {};
@@ -854,6 +855,15 @@ export function choqueConReunion(nombre, s, puesto) {
   }
   return blando;
 }
+/** La oración de inicio del sábado la hace el presidente de la reunión: se elige aparte (no la pone «Rellenar»). */
+/** La oración y la presidencia no cuentan como «servicio» (no cansan ni impiden otro puesto). */
+export const esOracionCap = (c) => c === "oracion" || c === "presidente_finde";
+export const esPresidente = (cual, pu, i) => cual === "finde" && pu === "oracion" && i === 0;
+/** Quién puede presidir: el miércoles, solo ancianos; el sábado, ancianos y siervos ministeriales. */
+export function puedePresidir(h, dia = "finde") {
+  if (!h || h.sexo !== "H" || h.activo === false || h.situacion) return false;
+  return dia === "entre" ? h.privilegio === "anciano" : ["anciano", "siervo"].includes(h.privilegio || "");
+}
 // Lista de [fecha real, puesto, clave, miércoles, reunión] con todos los servicios guardados.
 export function usoServicios(servicios, diaF = 5, diaE = 2) {
   const res = [];
@@ -862,7 +872,7 @@ export function usoServicios(servicios, diaF = 5, diaE = 2) {
     for (const cual of ["entre", "finde"]) {
       const r = reunionServicio(sv, cual);
       const f = cual === "entre" ? masDias(mier, diaE - 2) : diaFinde(mier, diaF);
-      for (const pu of PUESTOS_REUNION[cual]) (r[pu] || []).forEach((n, i) => { if (n) res.push([f, capacidad(pu, i), clave(n), mier, cual]); });
+      for (const pu of PUESTOS_REUNION[cual]) (r[pu] || []).forEach((n, i) => { if (n) res.push([f, esPresidente(cual, pu, i) ? "presidente_finde" : capacidad(pu, i), clave(n), mier, cual]); });
     }
     for (const pu of PUESTOS_SEMANA) (sv[pu] || []).forEach((n, i) => { if (n) res.push([mier, capacidad(pu, i), clave(n), mier, "semana"]); });
   }
@@ -910,6 +920,7 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
       while (lista.length < n[pu]) lista.push("");
       for (let i = 0; i < n[pu]; i++) {
         if ((lista[i] || "").trim()) continue;
+        if (esPresidente(cual, pu, i)) continue;                 // el presidente del sábado se elige aparte
         const enReunion = (c) => (c === "semana" ? [] : PUESTOS_REUNION[c].filter((x) => x !== "oracion")
           .flatMap((x) => (reunionServicio(sv, c)[x] || []).filter(Boolean).map(clave)));
         // nadie con dos puestos la misma semana (la oración aparte)
@@ -934,7 +945,7 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
           if (pu !== "atalaya" && suyos.some((u) => u[3] === mier && u[1] === "atalaya")) continue;
           // la rueda: primero quien hace más tiempo que no hace ESTE puesto (y quien menos lo ha hecho),
           // sin pasarse de servicios y sin servir semanas seguidas (salvo la lectura de La Atalaya)
-          const otros = suyos.filter((u) => u[1] !== "oracion");
+          const otros = suyos.filter((u) => !esOracionCap(u[1]));
           const mismoAntes = suyos.filter((u) => u[1] === cap && u[0] <= fecha);
           const ultMismo = mismoAntes.length ? Math.min(...mismoAntes.map((u) => diasEntre(u[0], fecha))) : 9999;
           const cercaMismo = suyos.filter((u) => u[1] === cap).some((u) => Math.abs(diasEntre(fecha, u[0])) < 21);
@@ -987,7 +998,7 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
 /** Niveles: la mitad, lo normal, el doble, el triple. */
 export const NIVELES_FREC = [[0.5, "Menos"], [1, "Normal"], [2, "Más"], [3, "Mucho más"]];
 /** Dónde se puede ajustar. */
-export const AREAS_FREC = ["atalaya", "acomodador", "micros", "plataforma", "video", "sonido", "oracion", "reunion"];
+export const AREAS_FREC = ["atalaya", "acomodador", "micros", "plataforma", "video", "sonido", "oracion", "presidente_entre", "presidente_finde", "reunion"];
 /** Lo que viene ajustado de serie: en La Atalaya leen más los siervos que los ancianos. */
 export const FREC_DEFECTO = { atalaya: { siervo: 2 } };
 export const grupoFrec = (h) => (["anciano", "siervo"].includes(h.privilegio) ? h.privilegio : "otros");
@@ -1019,7 +1030,7 @@ function azarSemilla(a) {
 export function notaReparto(miercoles, servicios, cfg = {}, hs = null) {
   const diaF = Number(cfg.dia_finde ?? 5), diaE = Number(cfg.dia_reunion ?? 2);
   const desde = masDias(miercoles[0], -120), hasta = masDias(miercoles.at(-1), 7);
-  const uso = usoServicios(servicios, diaF, diaE).filter((u) => u[1] !== "oracion" && u[0] >= desde && u[0] <= hasta);
+  const uso = usoServicios(servicios, diaF, diaE).filter((u) => !esOracionCap(u[1]) && u[0] >= desde && u[0] <= hasta);
   const porP = {};
   for (const u of uso) (porP[u[2]] ||= []).push(u);
   let nota = 0;
@@ -1122,7 +1133,7 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
         // un anciano en una demostración se mide solo con sus partes de estudiante (las de anciano las tiene casi cada semana);
         // así entran en el reparto y quedan equilibrados entre ellos
         if (estudiante && anciano) dCual = dMismo;
-        const w = frec ? frec(h) : 1;                         // «Equilibrio»: cuánto debe salir
+        const w = frec ? frec(h, rol) : 1;                         // «Equilibrio»: cuánto debe salir
         let p = Math.floor(Math.min(dCual * w, 400) / 7) * 1000 + Math.min(dRol * w, 400) + azar();
         if (estudiante && !anciano) {
           if (nMes >= Math.max(1, Math.round(w))) p -= 1e6;
