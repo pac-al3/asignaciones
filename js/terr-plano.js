@@ -64,8 +64,11 @@ export async function importarKml() {
     const sinNum = marcas.filter((m) => m.numero == null);
     if (marcas.length === 1 && sinNum.length === 1) {
       D().limite = marcas[0].zona;
-      lineas.push(t("Este archivo solo trae una zona, «{n}», y sin número: parece el límite de la congregación, no los territorios uno a uno. La he guardado como límite.", { n: marcas[0].nombre || "?" }));
-      lineas.push("", t("En Google Earth, para guardar todos los territorios, haz clic con el botón derecho en la carpeta que los contiene (no en una sola zona) y «Guardar lugar como…» KMZ."));
+      // el contorno de la congregación (lo que se sube en Hourglass): ya sale el plano
+      guardar();
+      await mensaje(t("Plano de la congregación"), t("Listo: ya se ve el territorio de la congregación («{n}») en el plano.", { n: marcas[0].nombre || "?" }));
+      refrescar();
+      return;
     } else if (sinNum.length === marcas.length) {
       lineas.push(t("El archivo trae {z} zonas, pero ninguna tiene número (todas se llaman «{n}»).", { z: marcas.length, n: [...new Set(sinNum.map((m) => m.nombre || "?"))].slice(0, 3).join("», «") }));
     } else lineas.push(t("{n} territorios puestos en el plano.", { n: 0 }));
@@ -91,15 +94,17 @@ export async function paginaPlano(cont) {
   const hoy = L.hoyIso();
   const lista = D().lista.filter((x) => !x.oculto);
   const conZona = lista.filter((x) => x.zona && x.zona.length >= 3);
+  const limite = D().limite && D().limite.length >= 3 ? D().limite : null;
+  const hay = conZona.length || limite;
   const barra = el(`<div class="barra" data-sin-compactar="1"><div class="titulo-pag"><h1>${esc(t("Territorios"))}</h1>
       <span class="suave peq">${esc(t("Plano de la congregación"))}</span></div><div class="esp"></div>
     <button class="btn" data-a="lista">${ico("lista")}<span>${esc(t("Lista"))}</span></button>
-    ${conZona.length ? `<button class="btn" data-a="imprimir">${ico("imprimir")}<span>${esc(t("Imprimir"))}</span></button>` : ""}
-    <button class="btn ${conZona.length ? "" : "acento"}" data-a="kml">${ico("subir")}<span>${esc(t("Archivo de Google Earth"))}</span></button></div>`);
+    ${hay ? `<button class="btn" data-a="imprimir">${ico("imprimir")}<span>${esc(t("Imprimir"))}</span></button>` : ""}
+    <button class="btn ${hay ? "" : "acento"}" data-a="kml">${ico("subir")}<span>${esc(t("Archivo de Google Earth"))}</span></button></div>`);
   $("[data-a=lista]", barra).onclick = () => ir("territorios");
   $("[data-a=kml]", barra).onclick = importarKml;
   cont.appendChild(barra);
-  if (!conZona.length) {
+  if (!hay) {
     cont.appendChild(pantallaInicio({ icono: "mapa", color: "#1f9d55", titulo: t("Plano de la congregación"),
       texto: t("Todos los territorios en un mapa, con su número y de un color según cómo están: entregados, los que llevan mucho y los libres."),
       boton: t("Añadir el archivo de Google Earth"), fn: importarKml,
@@ -136,13 +141,14 @@ export async function paginaPlano(cont) {
   const caja = el(`<div class="plano-mapa"><p class="suave" style="padding:20px">${esc(t("Cargando el mapa…"))}</p></div>`);
   cont.appendChild(caja);
   const sin = lista.filter((x) => !(x.zona && x.zona.length >= 3)).map((x) => x.numero);
-  if (sin.length) cont.appendChild(el(`<p class="suave peq">${esc(t("Sin zona en el plano: {l}.", { l: sin.length > 30 ? sin.slice(0, 30).map(T.numTxt).join(", ") + "…" : sin.map(T.numTxt).join(", ") }))}</p>`));
+  if (!conZona.length) cont.appendChild(el(`<div class="carta pad peq plano-nota">${ico("info")}<div>${esc(t("Ya se ve el territorio de la congregación. Para que cada territorio salga dentro con su número y su color, cada uno necesita su zona: importa los territorios de Hourglass en CSV (en «⋯ › Importar»; trae la zona de cada uno), añade un archivo de Google Earth con los territorios dibujados uno a uno, o dibuja la zona en el mapa de cada territorio."))}</div></div>`));
+  else if (sin.length) cont.appendChild(el(`<p class="suave peq">${esc(t("Sin zona en el plano: {l}.", { l: sin.length > 30 ? sin.slice(0, 30).map(T.numTxt).join(", ") + "…" : sin.map(T.numTxt).join(", ") }))}</p>`));
   let Lf;
   try { Lf = await leaflet(); } catch (e) { caja.innerHTML = `<p class="suave" style="padding:20px">${esc(t("Sin conexión: el plano necesita internet."))}</p>`; return; }
   if (!caja.isConnected) return;
   caja.innerHTML = "";
   const mapa = Lf.map(caja, { zoomControl: true, attributionControl: true });
-  mapa.fitBounds(Lf.latLngBounds(conZona.flatMap((x) => x.zona)), { padding: [20, 20] });     // antes de poner nada encima
+  mapa.fitBounds(Lf.latLngBounds(conZona.flatMap((x) => x.zona).concat(limite || [])), { padding: [20, 20] });     // antes de poner nada encima
   let fondo = [];
   const ponerCapa = () => {
     fondo.forEach((c) => mapa.removeLayer(c));
@@ -154,7 +160,8 @@ export async function paginaPlano(cont) {
   $$("[data-c]", leyenda).forEach((b) => b.onclick = () => { capaPlano = b.dataset.c; cfg().terr_plano_capa = capaPlano; S.guardar("cfg"); ponerCapa(); });
   ponerCapa();
   const grupo = Lf.featureGroup().addTo(mapa);
-  if (D().limite && D().limite.length >= 3) Lf.polygon(D().limite, { color: "#ffffff", weight: 3, dashArray: "8 6", fill: false, interactive: false }).addTo(mapa);
+  // el territorio de la congregación (el contorno del KMZ), en azul como en Hourglass; los territorios, encima
+  if (limite) Lf.polygon(limite, { color: "#2f80ed", weight: 3, fillColor: "#2f80ed", fillOpacity: conZona.length ? 0.12 : 0.25, interactive: false }).addTo(mapa);
   const tocar = (n) => (modo === "campana" ? tocarEnCampana(n) : ficha(n));
   for (const x of conZona) {
     const e = estados.get(x.numero), k = tipoN(x.numero), c = COLORES[k];
@@ -284,7 +291,7 @@ export async function dibujarPlano(Lf, conZona, capa, tipoN, modo = "estado", ca
   for (const { img, tx, ty } of (await Promise.all(teselas)).sort((a, b) => a.o - b.o)) if (img) g.drawImage(img, (tx * 256 - ox) * k, cab + (ty * 256 - oy) * k, 256 * k + 0.5, 256 * k + 0.5);
   const aPx = (p) => { const q = P(p, z); return [(q.x - ox) * k, cab + (q.y - oy) * k]; };
   const trazo = (zona) => { g.beginPath(); zona.forEach((p, i) => { const [x, y] = aPx(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); };
-  if (D().limite && D().limite.length >= 3) { trazo(D().limite); g.setLineDash([16, 12]); g.lineWidth = 5; g.strokeStyle = "#fff"; g.stroke(); g.setLineDash([]); }
+  if (D().limite && D().limite.length >= 3) { trazo(D().limite); g.globalAlpha = conZona.length ? 0.12 : 0.25; g.fillStyle = "#2f80ed"; g.fill(); g.globalAlpha = 1; g.lineWidth = 6; g.strokeStyle = "#2f80ed"; g.stroke(); }
   for (const x of conZona) {
     const tipo = tipoN(x.numero), col = COLORES[tipo];
     trazo(x.zona);

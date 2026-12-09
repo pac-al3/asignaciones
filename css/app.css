@@ -1556,3 +1556,5 @@ html[data-tema="oscuro"] .nav button.activa[data-pag] svg { color: #fff !importa
 .plano-num .plano-num-pendiente { border-color: #9aa7b8; }
 .banda.banda-campana { background: #2f6fdb; }
 .lista li.fila-click { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.plano-nota { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; }
+.plano-nota svg { width: 20px; height: 20px; flex: none; color: #2f80ed; }

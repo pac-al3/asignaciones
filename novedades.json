@@ -706,10 +706,14 @@
   },
   "1.0.71": {
    "es": [
-    "Plano: entiende más archivos de Google Earth (todos los territorios dentro de una sola zona, el número puesto como marca o en sus datos) y, si no puede, explica qué trae el archivo y cómo guardarlo bien."
+    "Plano: basta con añadir el KMZ de la congregación (el mismo de Hourglass) y ya se ve todo el territorio en azul. Los territorios se pintan dentro con su número y su color en cuanto tienen su zona.",
+    "Importar el CSV de Hourglass ahora trae también la zona de cada territorio, para que salgan en el plano.",
+    "El plano entiende más archivos de Google Earth (todos los territorios en una sola zona, el número como marca o en sus datos)."
    ],
    "va": [
-    "Plànol: entén més arxius de Google Earth (tots els territoris dins d'una sola zona, el número posat com a marca o en les seues dades) i, si no pot, explica què porta l'arxiu i com guardar-lo bé."
+    "Plànol: n'hi ha prou amb afegir el KMZ de la congregació (el mateix de Hourglass) i ja es veu tot el territori en blau. Els territoris es pinten dins amb el seu número i el seu color tan prompte com tenen la seua zona.",
+    "Importar el CSV de Hourglass ara porta també la zona de cada territori, perquè isquen en el plànol.",
+    "El plànol entén més arxius de Google Earth (tots els territoris en una sola zona, el número com a marca o en les seues dades)."
    ]
   }
  }

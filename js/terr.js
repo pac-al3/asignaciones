@@ -464,6 +464,8 @@ const COLUMNAS = {
 function tipoColumna(titulo) {
   const n = norma(titulo);
   if (!n) return null;
+  // la zona dibujada (Hourglass la exporta como «Boundary»)
+  if (/boundar|limite|contorno|poligono|polygon|perimetr|zona dibujada|area dibujada|kml|geometr/.test(n)) return "zona";
   for (const [k, l] of Object.entries(COLUMNAS)) if (l.includes(n)) return k;
   if (/\b(ultima|last)\b/.test(n)) return "ultima";
   if (/\b(lat|latitud|latitude)\b/.test(n)) return "lat";
@@ -516,6 +518,8 @@ export function leerCsvTerritorios(texto) {
     if (siNo(celda(f, "oculto"))) x.oculto = true;
     const p = puntoDeTexto(celda(f, "punto")) || (celda(f, "lat") && puntoDeTexto(celda(f, "lat") + "," + celda(f, "lng")));
     if (p && !x.punto) x.punto = p;
+    const z = zonaDeTexto(celda(f, "zona"));
+    if (z && !x.zona) x.zona = z;
     const u = fechaCelda(celda(f, "ultima"));
     if (u && u > (x.ultima || "")) x.ultima = u;
     const hermano = celda(f, "hermano"), asignado = fechaCelda(celda(f, "asignado")), completado = fechaCelda(celda(f, "completado"));
@@ -524,6 +528,32 @@ export function leerCsvTerritorios(texto) {
   }
   lista.sort((a, b) => a.numero - b.numero);
   return { lista, registros, sinNumero, conTitulos };
+}
+/** Una zona escrita en una celda: [[lng,lat],…] (GeoJSON, Hourglass), «lng,lat,0 lng,lat,0» (KML),
+ *  «POLYGON((lng lat, …))» o con nombres {"lat":…,"lng":…}. Devuelve [[lat,lng]…] o null. */
+export function zonaDeTexto(txt) {
+  const s = String(txt || "");
+  if (!s.trim()) return null;
+  let z = [];
+  const conNombre = [...s.matchAll(/lat(?:itude)?["']?\s*[:=]\s*(-?\d+(?:\.\d+)?)[\s\S]*?(?:lng|lon|longitude)["']?\s*[:=]\s*(-?\d+(?:\.\d+)?)/gi)];
+  if (conNombre.length >= 3) z = conNombre.map((m) => [Number(m[1]), Number(m[2])]);
+  else {
+    const nums = (s.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+    const tres = /-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s+-?\d/.test(s);   // «lng,lat,alt lng,lat,alt» (KML)
+    const paso = tres ? 3 : 2;
+    for (let i = 0; i + 1 < nums.length; i += paso) z.push([nums[i + 1], nums[i]]);           // lng primero
+  }
+  z = z.filter(([a, b]) => Math.abs(a) <= 90 && Math.abs(b) <= 180);
+  if (z.length > 1 && z[0][0] === z[z.length - 1][0] && z[0][1] === z[z.length - 1][1]) z.pop();
+  return z.length >= 3 ? simplificarZona(z) : null;
+}
+/** Si la zona cae fuera del territorio de la congregación pero al revés (lat y lng cambiados) cae dentro, la da la vuelta. */
+function ordenarZona(T, z) {
+  const lim = T.limite;
+  if (!lim || lim.length < 3) return z;
+  if (dentroDe(centroDe(z), lim)) return z;
+  const v = z.map(([a, b]) => [b, a]);
+  return dentroDe(centroDe(v), lim) ? v : z;
 }
 /** Junta una lista de territorios leída (CSV) con lo que ya hay: añade los que faltan, completa nombre, notas,
  *  etiquetas, ocultos y coordenadas (lo que trae el archivo manda) y añade el historial sin repetir. */
@@ -539,6 +569,7 @@ export function juntarLista(T, leido) {
     for (const e of y.etiquetas || []) ponerEtiqueta(T, y.numero, e);
     if (y.oculto) x.oculto = true;
     if (y.punto) x.punto = y.punto;
+    if (y.zona) x.zona = ordenarZona(T, y.zona);
     if (y.ultima && y.ultima > (x.ultima || "")) x.ultima = y.ultima;
     if (!esNuevo && JSON.stringify(x) !== antes) cambiados++;
   }

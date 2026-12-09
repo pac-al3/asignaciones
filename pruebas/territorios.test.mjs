@@ -245,3 +245,13 @@ test("territorios: KML con todos juntos en un sitio, números como marcas o en s
   assert.deepEqual(a.puestos, [1, 2, 7, 8]);
   assert.deepEqual(a.sinNumero, ["LA TORRE"]);
 });
+
+test("territorios: CSV con la zona de cada uno (Boundary de Hourglass) (1.0.71)", () => {
+  const csv = 'Number,Description,Boundary\n19,Calle Mayor,"[[-0.40,39.47],[-0.397,39.47],[-0.397,39.473],[-0.40,39.473]]"\n20,Plaza,"[{""lat"":39.48,""lng"":-0.39},{""lat"":39.48,""lng"":-0.387},{""lat"":39.483,""lng"":-0.387}]"\n21,KML,"-0.38,39.47,0 -0.377,39.47,0 -0.377,39.473,0 -0.38,39.47,0"\n';
+  const l = T.leerCsvTerritorios(csv);
+  assert.deepEqual(l.lista.map((x) => x.zona[0]), [[39.47, -0.4], [39.48, -0.39], [39.47, -0.38]]);
+  assert.equal(l.lista[0].nombre, "Calle Mayor");
+  const D = T.vacio(); D.limite = [[39.4, -0.5], [39.4, -0.3], [39.6, -0.3], [39.6, -0.5]];
+  T.juntarLista(D, { lista: [{ numero: 5, zona: [[-0.4, 39.47], [-0.397, 39.47], [-0.397, 39.473]] }], registros: [] });
+  assert.deepEqual(T.territorio(D, 5).zona[0], [39.47, -0.4], "si venía al revés, se le da la vuelta");
+});
