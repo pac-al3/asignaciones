@@ -72,3 +72,65 @@ Para revisar o pulir pantallas, la skill **impeccable** (comandos como /audit o 
 - **Impeccable** (de terceros): revisar y pulir pantallas. Respeta el estilo sobrio de arriba; nada de rediseños
   llamativos sin preguntar.
 - Versiones y licencias de las de terceros: `.claude/skills/VERSIONES-TERCEROS.txt`.
+
+## Forma de trabajar (lo pidió el dueño)
+
+- Respuestas breves y claras (el dueño está aprendiendo).
+- Cambios concretos y pequeños; no reescribas archivos enteros si no hace falta.
+- Antes de terminar, comprueba que la web carga sin errores en el servidor local.
+- Con cada cambio: sube el número de versión, actualiza las novedades y los tutoriales (y tutorial de todo lo nuevo).
+- Haz commit cuando algo funcione, con un mensaje en español que diga qué cambió.
+- La Guía de actividades se descarga siempre desde jw.org; no guardar copias propias. No conectar con Google Drive.
+
+## Reglas de la congregación (valores por defecto, configurables)
+
+La app la pueden usar varias congregaciones. Se entra con código de acceso / invitación; el responsable (admin) es el
+único que da permisos y elimina usuarios, y puede cambiar el código de invitación.
+
+### Idiomas
+- Castellano y valenciano, con cambio de idioma en la app. Plantillas S-89 en los dos idiomas.
+- En valenciano, el programa usa el diseño de la Guía.
+
+### Partes de la reunión: quién puede hacer qué
+- Presidente y consejero de sala auxiliar: solo ancianos.
+- Necesidades de la congregación: solo ancianos.
+- Oración: ancianos, siervos o hermanos bautizados.
+- Estudio bíblico: lo dirigen ancianos (siervos solo si hace falta). Lector: solo bautizados.
+- Estudiantes: ancianos solo «¿Qué dirías?»; siervos discurso y «¿Qué dirías?»;
+  el resto de hermanos, discurso (no «¿Qué dirías?»).
+- Lectura de La Atalaya: siervos y ancianos (que salgan más siervos que ancianos).
+  El lector no debe tener otra parte ni servicio esa semana.
+
+### Reparto equilibrado
+- Prioridad: 1.º quien lleva más tiempo sin ninguna parte (incluido de ayudante),
+  2.º quien lleva más tiempo sin esa misma asignación.
+- Espaciar asignaciones de estudiantes (si tuvo en enero, mejor a finales de febrero o marzo).
+- Quien hizo de más un mes no repite el siguiente; los ancianos pueden repetir más.
+- Avisos de repetición solo si es dentro del mismo mes.
+- Evitar a quien participó la semana anterior (salvo que no haya nadie más).
+- La siguiente asignación de cada uno no debe ser la misma ni con la misma pareja.
+- Apartado junto a Hermanos para ajustar cuánto sale cada uno.
+
+### Servicios
+- Cubren las reuniones de entre semana y fin de semana, con los mismos servicios en las dos.
+- Acomodadores: 2 por reunión (ancianos, siervos o varones bautizados).
+- Micros: 2 por reunión. Vídeo/audio: 2 (uno al sonido y otro al vídeo).
+- Rueda entre puestos: vídeo/sonido → plataforma → micros → vídeo/sonido.
+- Quien está en sonido/vídeo no tiene asignación ese día. Los de micros sí pueden hacer
+  Tesoros, Perlas y Lectura (los micros solo se usan en Perlas, «¿Qué dirías?»,
+  algún apartado de Vida cristiana y el Estudio).
+- Limpieza: 2 grupos por semana, por turnos.
+- Usar los nombres de los hermanos tal como están guardados.
+
+### Semanas especiales
+- Visita del superintendente de circuito: la reunión de entre semana cambia al martes;
+  reservar 2 territorios para él y su esposa (de los que menos se hacen, lejanos y grandes).
+- Semanas de asamblea (circuito o regional): no hay asignaciones.
+
+### Territorios
+- Estados: Entregado, Devuelto, Renovado. Registro S-13 editable en Atril y descargable.
+- Aviso para WhatsApp: nombre del hermano, número de territorio, fecha (dd-mm-aa) y estado.
+- Entregar primero los que llevan más tiempo sin hacerse; poder ordenar por tamaño.
+- Editar, renumerar y añadir territorios; ocultar los de otra congregación (salen en el S-13).
+- Mapas visibles solo para el responsable y quien lleve territorios.
+- Las etiquetas las define la app, no los usuarios. Poder deshacer cambios.
