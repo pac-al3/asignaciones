@@ -164,3 +164,45 @@ export async function cambiarNumero(blob, recorte, numero) {
   g.fillText(txt, k.x + k.w / 2, k.y + k.h / 2 + (arriba - abajo) / 2);
   return new Promise((ok) => c.toBlob(ok, "image/png"));
 }
+
+// ---------------------------------------------------------------- el QR de la tarjeta (1.0.72)
+// Las tarjetas llevan un QR que abre Google Maps en el territorio: de ahí se saca dónde está, para el plano.
+const base = new URL("../", import.meta.url).href;
+let libJsQr = null;
+function jsQr() {
+  if (window.jsQR) return Promise.resolve(window.jsQR);
+  libJsQr ||= new Promise((ok, mal) => {
+    const s = document.createElement("script");
+    s.src = base + "vendor/jsQR.js"; s.onload = () => ok(window.jsQR); s.onerror = () => { libJsQr = null; mal(new Error("jsQR")); };
+    document.head.appendChild(s);
+  });
+  return libJsQr;
+}
+/** El texto del QR de una imagen (o ""). Mira la imagen entera y, si no, cada esquina ampliada. */
+export async function leerQr(blob) {
+  const img = await imagen(blob);
+  const W = img.naturalWidth, H = img.naturalHeight;
+  // 1. lo que trae el navegador (Android, Mac), que es rápido
+  if ("BarcodeDetector" in window) {
+    try {
+      const r = await new window.BarcodeDetector({ formats: ["qr_code"] }).detect(img);
+      if (r && r[0] && r[0].rawValue) return r[0].rawValue;
+    } catch (e) { /* sigue con jsQR */ }
+  }
+  const leer = await jsQr();
+  const probar = (sx, sy, sw, sh, max) => {
+    const k = Math.min(1, max / Math.max(sw, sh)) || 1;
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height);
+    const r = leer(d.data, c.width, c.height, { inversionAttempts: "dontInvert" });
+    return r && r.data ? r.data : "";
+  };
+  // la imagen entera; luego abajo a la izquierda (donde va en las tarjetas) y las demás esquinas
+  const trozos = [[0, 0, W, H, 1400], [0, H * 0.5, W * 0.55, H * 0.5, 900], [W * 0.45, H * 0.5, W * 0.55, H * 0.5, 900], [0, 0, W * 0.55, H * 0.55, 900], [W * 0.45, 0, W * 0.55, H * 0.55, 900]];
+  for (const [x, y, w, h, m] of trozos) { const s = probar(x, y, w, h, m); if (s) return s; }
+  return "";
+}

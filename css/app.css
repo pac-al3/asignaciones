@@ -1558,3 +1558,12 @@ html[data-tema="oscuro"] .nav button.activa[data-pag] svg { color: #fff !importa
 .lista li.fila-click { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .plano-nota { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; }
 .plano-nota svg { width: 20px; height: 20px; flex: none; color: #2f80ed; }
+/* 1.0.72 · territorios que solo tienen ubicación: un círculo con su número */
+.plano-num .plano-pin { border-radius: 50%; min-width: 30px; height: 30px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box; color: #fff; border: 2px solid #fff; font-size: 12px; }
+.plano-num .plano-pin-fuera { background: #1f9d55; }
+.plano-num .plano-pin-tarde { background: #f2b705; color: #111; }
+.plano-num .plano-pin-olvidado { background: #e0453a; }
+.plano-num .plano-pin-hecho { background: #2f6fdb; }
+.plano-num .plano-pin-libre, .plano-num .plano-pin-pendiente { background: #fff; color: #111; border-color: #7d8ba0; }
+.plano-buscando { margin: 0 0 8px; }

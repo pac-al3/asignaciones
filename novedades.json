@@ -715,6 +715,16 @@
     "Importar el CSV de Hourglass ara porta també la zona de cada territori, perquè isquen en el plànol.",
     "El plànol entén més arxius de Google Earth (tots els territoris en una sola zona, el número com a marca o en les seues dades)."
    ]
+  },
+  "1.0.72": {
+   "es": [
+    "Plano: solo el callejero (sin satélite).",
+    "Plano: cada territorio sale en su sitio con su número y su color (verde asignado, amarillo el que lleva mucho, rojo el que hace más de un año). La app lo saca sola del QR de la imagen de su mapa y lo comparte con En línea. Si alguno no tiene QR, en su ficha › Editar › Su ubicación."
+   ],
+   "va": [
+    "Plànol: només el carrerer (sense satèl·lit).",
+    "Plànol: cada territori ix en el seu lloc amb el seu número i el seu color (verd assignat, groc el que porta molt, roig el que fa més d'un any). L'app ho trau sola del QR de la imatge del seu mapa i ho compartix amb En línia. Si algun no té QR, en la seua fitxa › Editar › La seua ubicació."
+   ]
   }
  }
 }

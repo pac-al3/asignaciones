@@ -640,6 +640,25 @@ async def plano(b):
     comprobar("1 de 6 territorios hechos" in texto and "Sin hacer: 02, 03, 04, 05, 06" in texto, "al terminar, sale el resumen con lo que faltó")
     await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(500)
     comprobar(await pg.locator(".plano-campana").count() == 0, "terminada, el plano vuelve a lo de siempre")
+    # 1.0.72: los que no tienen zona salen por el QR de su mapa (y no hay satélite)
+    await pg.evaluate("""async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');const M=await import('./js/mapas.js');
+      if(!window.qrcode) await new Promise(ok=>{const s=document.createElement('script');s.src='vendor/qrcode.js';s.onload=ok;document.head.appendChild(s)});
+      const D=S.datos.territorios; D.lista.forEach(x=>{delete x.zona;delete x.punto}); D.mapas={};
+      for (const n of [1,2]) {
+        const c=document.createElement('canvas'); c.width=735; c.height=1160; const g=c.getContext('2d'); g.fillStyle='#e9e5dc'; g.fillRect(0,0,735,1160);
+        const q=qrcode(0,'M'); q.addData(T.enlaceMaps([39.47+n*0.002,-0.39])); q.make(); const m=q.getModuleCount(), k=4;
+        g.fillStyle='#fff'; g.fillRect(62,996-m*k-8,m*k+16,m*k+16); g.fillStyle='#000';
+        for(let r=0;r<m;r++)for(let cc=0;cc<m;cc++) if(q.isDark(r,cc)) g.fillRect(70+cc*k,996-m*k+r*k,k,k);
+        const b=await new Promise(ok=>c.toBlob(ok,'image/png')); await M.guardar('t'+n+'.png',b); D.mapas['t'+n+'.png']=[n];
+      }
+      S.guardar('territorios');}""")
+    await pg.goto(WEB + "index.html#territorios/plano"); await pg.reload(); await pg.wait_for_timeout(5000)
+    puntos = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.territorios.lista.filter(x=>x.punto).map(x=>[x.numero,x.punto])})()")
+    comprobar(len(puntos) == 2 and abs(puntos[0][1][0] - 39.472) < 1e-5, f"lee el QR de cada mapa y guarda dónde está ({puntos})")
+    comprobar(await pg.locator(".plano-pin").count() == 2, "los territorios sin zona salen como un círculo con su número")
+    comprobar(await pg.locator(".plano-pin-fuera, .plano-pin-tarde").count() == 2, "con el color de si están asignados")
+    comprobar(await pg.locator("[data-c=sat], [data-c=calles]").count() == 0, "sin satélite ni botón de calles")
+    comprobar("No sé dónde están" in await pg.inner_text("#pagina"), "dice cuáles no sabe dónde están")
     comprobar(not err, f"sin errores ({err})")
     await ctx.close()
 

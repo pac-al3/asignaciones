@@ -962,6 +962,7 @@ async function editarTerritorio(numero) {
     { valor: "crear", icono: "mapa", color: "#6b4f2a", titulo: x.zona ? t("Rehacer su mapa") : t("Hacer su mapa aquí"), texto: t("Dibujas la zona, pones el punto y sale la tarjeta con su QR. Sin My Maps ni la plantilla.") },
     { valor: "imagen", icono: "subir", color: "#2c5aa0", titulo: t("Cambiar la imagen del mapa"), texto: t("Una imagen (PNG o JPG) o un PDF solo para este territorio.") },
     { valor: "recortar", icono: "recortar", color: "#2e6b78", titulo: t("Recortar el mapa"), texto: t("Si la imagen trae más territorios, deja solo el suyo.") },
+    { valor: "ubicacion", icono: "plano", color: "#1f9d55", titulo: t("Su ubicación"), texto: x.punto ? t("Para el plano. Ahora: {p}", { p: x.punto.map((v) => v.toFixed(5)).join(", ") }) : t("Para que salga en el plano: pega el enlace de Google Maps o las coordenadas.") },
     { valor: "numero", icono: "texto", color: "#5c6b73", titulo: t("Cambiar el número"), texto: t("Se lleva su historial y su mapa, y el número también cambia en la imagen.") },
     { valor: "numimg", icono: "mapa", color: "#2e6b78", titulo: t("Poner su número en el mapa"), texto: t("Si la imagen trae otro número, se cambia por el {n}.", { n: T.numTxt(numero) }) },
     { valor: "ocultar", icono: "ojo", color: "#6b6a66", titulo: x.oculto ? t("Volver a mostrarlo") : t("Ocultarlo"), texto: t("Los ocultos no salen en la lista pero sí en el S-13. Para los que tiene otra congregación.") },
@@ -971,6 +972,17 @@ async function editarTerritorio(numero) {
   if (v === "crear") { const { editorMapa } = await import("./editor-mapa.js"); editorMapa(numero, { alGuardar: refrescar }); }
   else if (v === "imagen") cambiarImagen(numero);
   else if (v === "recortar") recortarMapa(numero);
+  else if (v === "ubicacion") {
+    const cuerpo = el(`<div><p class="suave" style="margin-top:0">${esc(t("En Google Maps, mantén pulsado el sitio (o haz clic derecho) y copia las coordenadas, o copia el enlace. Pégalo aquí."))}</p>
+      <label class="campo"><span>${esc(t("Ubicación"))}</span><input data-c="p" value="${esc(x.punto ? x.punto.map((v) => v.toFixed(6)).join(", ") : "")}" placeholder="39.4699, -0.3763"></label></div>`);
+    dialogo({ titulo: t("Su ubicación"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", icono: "check", accion: (d) => {
+      const txt = $("[data-c=p]", cuerpo).value.trim(), p = T.puntoDeTexto(txt);
+      if (txt && !p) { toast(t("No entiendo esa ubicación. Pega el enlace de Google Maps o las coordenadas.")); return; }
+      Atras.antes(t("cambiar la ubicación del {n}", { n: T.numTxt(numero) }));
+      if (p) x.punto = p; else delete x.punto;
+      guardar(); d.cerrar(); refrescar(); hecho(t("Ubicación guardada."));
+    } }] });
+  }
   else if (v === "numimg") {
     Atras.antes(t("poner el número en el mapa del {n}", { n: T.numTxt(numero) }));
     const n = await numerosEnMapas([numero]);
