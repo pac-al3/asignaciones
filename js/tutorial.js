@@ -28,6 +28,8 @@ export const GUIA = [
     titulo: "Más opciones en «⋯»", texto: "En el móvil, arriba solo está el botón principal. Lo que se usa menos está aquí, en «⋯», para que la pantalla esté despejada." },
   { desde: "1.0.0", pagina: "hermanos", sel: ["[data-a=nuevo]"],
     titulo: "Añadir un hermano", texto: "Para añadir a alguien: escribe su nombre y elige si es hermano o hermana y su privilegio." },
+  { desde: "1.0.74", pagina: "hermanos", sel: [".bloques .lista li", "[data-a=nuevo]"],
+    titulo: "Cuando alguien estará fuera", texto: "En la ficha de cada hermano, «Estará fuera» guarda sus vacaciones o viajes. Esos días «Rellenar» no le pone partes ni servicios, al elegir a mano sale como ocupado y, si ya tenía algo, te avisa. Después vuelve solo." },
   { desde: "1.0.0", pagina: "hermanos", sel: ["[data-a=mas-op]"],
     titulo: "Añadir varios de golpe", texto: "En «⋯»: pega una lista de nombres (uno por línea) y elige qué son todos: ancianos, siervos, bautizados…" },
   { desde: "1.0.3", pagina: "hermanos", sel: [".filtros"],

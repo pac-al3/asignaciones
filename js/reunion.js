@@ -334,6 +334,7 @@ function infoPersona(info) {
   const T = (r) => L.rolTxt(r, va);
   const fc = (iso) => { const d = L.partes(iso); return `${d.d} ${L.mesTxt(d.m, va).slice(0, 3)}`; };
   const trozos = [];
+  if (info.fuera) trozos.push(t("Estará fuera esos días"));
   if (info.aqui.length) trozos.push(t("Esta semana: {r}", { r: info.aqui.map(T).join(", ") }));
   if (info.enServ.length) trozos.push(t("Servicio: {r}", { r: info.enServ.map((c) => t(L.COLUMNAS_SERVICIO[c])).join(", ") }));
   if (info.ultima) {
@@ -371,6 +372,7 @@ export function rankingPersonas(s, dic, k, rol, sala, sexo) {
   const orden = { libre: 0, cerca: 1, ocupado: 2 };
   return candidatos(rol, sala, sexo).map((h) => {
     const info = L.estadoPersona(h.nombre, s, roles, serv, { dic, k });
+    if (L.fueraReunion(h, s.fecha)) { info.estado = "ocupado"; info.fuera = true; }   // estará fuera esos días
     const ult = info.ultima ? L.diasEntre(info.ultima[0], s.fecha) : 9999;
     return { h, info, ult, texto: infoPersona(info) };
   }).sort((x, y) => orden[x.info.estado] - orden[y.info.estado] || y.ult - x.ult || x.h.nombre.localeCompare(y.h.nombre));

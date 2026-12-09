@@ -261,6 +261,14 @@ export function marcado(h, rol) {
   const v = (h.puede || {})[rol];
   return v === undefined || v === null ? porDefecto(h, rol) : !!v;
 }
+/** «Estará fuera» (vacaciones, viaje…): h.fuera = [[desde, hasta], …]. ¿Coincide con esos días? */
+export function fueraEntre(h, desde, hasta = desde) {
+  return ((h && h.fuera) || []).some(([a, b]) => a && b && a <= hasta && b >= desde);
+}
+/** Los días de la reunión de entre semana (el martes de la visita incluido). */
+export const fueraReunion = (h, fecha) => fueraEntre(h, masDias(fecha, -1), masDias(fecha, 1));
+/** Las ausencias de hoy en adelante, ordenadas. */
+export const ausencias = (h, hoy = hoyIso()) => ((h && h.fuera) || []).filter(([, b]) => b >= hoy).sort((x, y) => (x[0] < y[0] ? -1 : 1));
 export function puede(h, rol, sala = "P") {
   if (!h || h.activo === false || h.situacion || !marcado(h, rol)) return false;
   if (ROLES_ESTUDIANTE.includes(rol)) {
@@ -930,6 +938,7 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
         const cap = capacidad(pu, i);
         for (const h of hs.lista) {
           if (!puedePuesto(h, cap)) continue;
+          if (cual === "semana" ? fueraEntre(h, masDias(fecha, -2), masDias(fecha, 4)) : fueraEntre(h, fecha)) continue;   // estará fuera
           const kk = clave(h.nombre);
           if (yaAqui.has(kk)) continue;
           let p = 0;
@@ -1111,6 +1120,7 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
       let mejor = null, mejorP = null;
       for (const h of hs.lista) {
         if (!puede(h, rol, sala || "P")) continue;
+        if (fueraReunion(h, fecha)) continue;                  // estará fuera esos días
         if (Object.keys(serv).length && rol !== "oracion" && !permiteServicio(serv, h.nombre, rol, dic)) continue;
         if (sexo && h.sexo !== sexo) continue;
         const kk = clave(h.nombre);
@@ -1181,6 +1191,7 @@ const AV = {
     servicio: "está en vídeo/sonido o plataforma esta semana",
     micros: "está en micrófonos esta semana y en esta parte se usan",
     noQuiere: "de momento no quiere asignaciones",
+    fuera: "estará fuera esos días",
     noMarcado: (r, aux) => `no tiene marcado «${r}»` + (aux ? " en la sala principal" : ""),
     repite: (r, f, c) => `ya tiene «${r}» el ${f} (${c})`,
     tambien: (r, f, c) => `también tiene «${r}» el ${f} (${c})`,
@@ -1195,6 +1206,7 @@ const AV = {
     servicio: "està en vídeo/so o plataforma esta setmana",
     micros: "està en micròfons esta setmana i en esta part es fan servir",
     noQuiere: "de moment no vol assignacions",
+    fuera: "estarà fora eixos dies",
     noMarcado: (r, aux) => `no té marcat «${r}»` + (aux ? " en la sala principal" : ""),
     repite: (r, f, c) => `ja té «${r}» el ${f} (${c})`,
     tambien: (r, f, c) => `també té «${r}» el ${f} (${c})`,
@@ -1228,6 +1240,7 @@ export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, i
       else if (micros.has(kk) && usaMicros(rol, dic)) res.push(["servicio", n, T.micros]);
     }
     const h = hs ? buscarHermano(hs, n) : null;
+    if (h && fueraReunion(h, s.fecha)) res.push(["ficha", n, T.fuera]);
     if (h && !puede(h, rol, sala || "P")) {
       if (h.activo === false) res.push(["ficha", n, T.noQuiere]);
       else res.push(["ficha", n, T.noMarcado(rolTxt(rol, idioma), sala === "P" && h.solo_auxiliar)]);

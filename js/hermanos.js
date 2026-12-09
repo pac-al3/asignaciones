@@ -38,6 +38,10 @@ function porGrupo(lista) {
 function estadoTxt(h) {
   if (h.situacion) return t(Object.fromEntries(L.SITUACIONES)[h.situacion] || "");
   if (h.activo === false) return t("De momento no");
+  const fuera = L.ausencias(h)[0];
+  if (fuera && fuera[0] <= L.masDias(L.hoyIso(), 30))
+    return fuera[0] <= L.hoyIso() ? t("Fuera hasta el {f}", { f: L.fechaCorta(fuera[1], idiomaActual()) })
+      : t("Fuera del {a} al {b}", { a: L.fechaCorta(fuera[0], idiomaActual()), b: L.fechaCorta(fuera[1], idiomaActual()) });
   if (h.solo_ayudante) return t("Solo de ayudante");
   if (h.solo_auxiliar) return t("Solo sala auxiliar");
   return "";
@@ -211,6 +215,36 @@ function ficha(h) {
     }
     return g;
   };
+  // «Estará fuera»: vacaciones, viajes… esos días no le toca nada (ni en la reunión ni en servicios)
+  const bloqueFuera = () => {
+    const va = idiomaActual();
+    const g = el(`<div class="fuera-bloque" style="margin-bottom:12px"><div style="font-weight:600;margin-bottom:6px">${esc(t("Estará fuera"))}</div>
+      <div class="fuera-lista"></div>
+      <div class="fuera-nueva oculto" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:6px 0">
+        <label class="campo"><span>${esc(t("Desde"))}</span><input type="date" class="f-desde"></label>
+        <label class="campo"><span>${esc(t("Hasta"))}</span><input type="date" class="f-hasta"></label>
+        <button class="btn acento f-ok">${esc(t("Guardar"))}</button></div>
+      <button class="btn f-mas">${ico("mas1")}<span>${esc(t("Añadir fechas"))}</span></button>
+      <p class="suave peq" style="margin:6px 0 0">${esc(t("Esos días no le toca nada: ni partes ni servicios. Luego vuelve solo."))}</p></div>`);
+    const lista = $(".fuera-lista", g);
+    for (const [a, b] of L.ausencias(x)) {
+      const fila = el(`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="pildora activa" style="flex:1">${esc(t("Del {a} al {b}", { a: L.fechaCorta(a, va), b: L.fechaCorta(b, va) }))}</span>
+        <button class="btn icono-solo" title="${esc(t("Quitar"))}" aria-label="${esc(t("Quitar"))}">✕</button></div>`);
+      $("button", fila).onclick = () => { x.fuera = (x.fuera || []).filter(([p, q]) => p !== a || q !== b); guardar(); pintar(); };
+      lista.appendChild(fila);
+    }
+    const nueva = $(".fuera-nueva", g), desde = $(".f-desde", g), hasta = $(".f-hasta", g);
+    $(".f-mas", g).onclick = () => { nueva.classList.remove("oculto"); $(".f-mas", g).classList.add("oculto"); desde.value ||= L.hoyIso(); desde.focus(); };
+    desde.onchange = () => { if (!hasta.value || hasta.value < desde.value) hasta.value = desde.value; };
+    $(".f-ok", g).onclick = () => {
+      let a = desde.value, b = hasta.value || desde.value;
+      if (!a) return toast(t("Pon desde qué día."));
+      if (b < a) [a, b] = [b, a];
+      x.fuera = [...(x.fuera || []).filter(([, q]) => q >= L.masDias(L.hoyIso(), -60)), [a, b]];   // las muy viejas se quitan solas
+      guardar(); pintar();
+    };
+    return g;
+  };
   const pintar = () => {
     $$("[data-p]", cuerpo).forEach((b) => b.classList.toggle("activa", b.dataset.p === pest));
     zona.innerHTML = "";
@@ -225,6 +259,7 @@ function ficha(h) {
         ["anciano", t("Anciano"), mujer], ["estudiante", t("Estudiante de la Biblia")]], x.privilegio, (v) => L.cambiarPrivilegio(x, v)));
       zona.appendChild(grupoPildoras(t("Asignaciones"), [["si", t("Disponible")], ["no", t("De momento no")]],
         x.activo === false ? "no" : "si", (v) => { x.activo = v === "si"; }));
+      zona.appendChild(bloqueFuera());
       zona.appendChild(grupoPildoras(t("Sala"), [["no", t("Ambas salas")], ["si", t("Solo sala auxiliar")]],
         x.solo_auxiliar ? "si" : "no", (v) => { x.solo_auxiliar = v === "si"; }));
       zona.appendChild(grupoPildoras(t("Situación"), [["", t("En la congregación")], ["se_fue", t("Se ha ido")],

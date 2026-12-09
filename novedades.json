@@ -743,6 +743,16 @@
     "Plànol: tries el fons, Carrers o Satèl·lit, amb els colors en els dos.",
     "Plànol: la zona de cada territori ix del dibuix del seu mapa. L'app troba el contorn roig, el posa en el lloc del seu QR i tu l'encaixes movent el plànol fins que coincidisquen els carrers: es veu sencer, amb la seua forma i el seu número."
    ]
+  },
+  "1.0.74": {
+   "es": [
+    "Hermanos: nuevo «Estará fuera» en la ficha de cada uno. Pon sus vacaciones o viajes y esos días «Rellenar» no le pone partes ni servicios. Vuelve solo cuando pasan.",
+    "Al elegir a mano, quien está fuera sale como ocupado, y si ya tenía una parte esos días, te avisa."
+   ],
+   "va": [
+    "Germans: nou «Estarà fora» en la fitxa de cadascú. Posa les seues vacances o viatges i eixos dies «Omplir» no li posa parts ni serveis. Torna sol quan passen.",
+    "En triar a mà, qui està fora ix com a ocupat, i si ja tenia una part eixos dies, t'avisa."
+   ]
   }
  }
 }
