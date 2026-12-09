@@ -6,7 +6,7 @@ import * as S from "./store.js";
 import * as T from "./terr.js";
 import * as Atras from "./terr-deshacer.js";
 import { t, idiomaActual } from "./i18n.js";
-import { el, esc, ico, $, $$, dialogo, toast, confirmar, mensaje, elegirArchivo, leerBytes, descargar, compartir, cargando, pantallaInicio, esMovil } from "./ui.js";
+import { el, esc, ico, $, $$, dialogo, toast, confirmar, mensaje, menuOpciones, elegirArchivo, leerBytes, descargar, compartir, cargando, pantallaInicio, esMovil } from "./ui.js";
 import { CAPAS, urlsDe, leaflet } from "./editor-mapa.js";
 import { ir, refrescar } from "./app.js";
 import { ficha, mesesAviso } from "./territorios.js";
@@ -21,7 +21,13 @@ export const COLORES = {
   tarde: { color: "#f2b705", titulo: "Lleva más de {m} meses" },
   libre: { color: "#e8eef7", borde: "#ffffff", titulo: "Libre" },
   olvidado: { color: "#e0453a", titulo: "Libre: más de un año sin hacerse" },
+  // en una campaña (Conmemoración, asamblea…)
+  hecho: { color: "#2f6fdb", titulo: "Hecho en la campaña" },
+  pendiente: { color: "#e8eef7", borde: "#ffffff", titulo: "Falta" },
 };
+const CLAVES = { estado: ["fuera", "tarde", "libre", "olvidado"], campana: ["hecho", "pendiente"] };
+const flojo = (k) => k === "libre" || k === "pendiente";
+let modoPlano = "";                   // "campana" o "estado" (si hay campaña, se empieza por ella)
 /** Cómo está cada territorio para el plano: fuera, tarde, libre u olvidado. */
 export function tipoDe(e) {
   if (!e.libre) return e.tarde ? "tarde" : "fuera";
@@ -83,10 +89,28 @@ export async function paginaPlano(cont) {
     return;
   }
   const estados = new Map(lista.map((x) => [x.numero, T.estado(D(), x.numero, hoy, mesesAviso())]));
-  const cuenta = { fuera: 0, tarde: 0, libre: 0, olvidado: 0 };
-  for (const x of conZona) cuenta[tipoDe(estados.get(x.numero))]++;
-  const leyenda = el(`<div class="plano-leyenda">${Object.entries(COLORES).map(([k, c]) =>
-    `<span class="plano-ley" data-k="${k}"><i style="background:${c.color}"></i>${esc(t(c.titulo, { m: mesesAviso() }))} <b>${cuenta[k]}</b></span>`).join("")}
+  const camp = T.campanaActiva(D());
+  const modo = camp && modoPlano !== "estado" ? "campana" : "estado";
+  const tipoN = (n) => (modo === "campana" ? (T.hechoEnCampana(D(), camp, n) ? "hecho" : "pendiente") : tipoDe(estados.get(n)));
+  const cuenta = {};
+  for (const x of conZona) cuenta[tipoN(x.numero)] = (cuenta[tipoN(x.numero)] || 0) + 1;
+  // la campaña: cómo va
+  const bc = el(`<button class="btn" data-a="campana">${ico("estrella")}<span>${esc(camp ? t("Campaña") : t("Empezar una campaña"))}</span></button>`);
+  barra.insertBefore(bc, $("[data-a=kml]", barra));
+  bc.onclick = () => (camp ? opcionesCampana() : empezarCampana());
+  if (camp) {
+    const pr = T.progresoCampana(D(), camp);
+    const panel = el(`<div class="carta plano-campana"><div class="pc-fila"><span class="pc-ico">${ico("estrella")}</span>
+        <div class="esp"><b>${esc(camp.nombre)}</b><div class="suave peq">${esc(t("Desde el {f}", { f: L.fechaCorta(camp.desde, idiomaActual()) }))}</div></div>
+        <div class="segmento peq"><button data-m="campana">${esc(t("Campaña"))}</button><button data-m="estado">${esc(t("Cómo están"))}</button></div></div>
+      <div class="pc-barra"><i style="width:${pr.porcentaje}%"></i></div>
+      <div class="pc-txt"><b>${esc(t("{h} de {n} territorios hechos ({p} %)", { h: pr.hechos.length, n: pr.total, p: pr.porcentaje }))}</b>
+        ${modo === "campana" ? `<span class="suave peq">${esc(t("Toca un territorio para marcarlo como hecho."))}</span>` : ""}</div></div>`);
+    $$("[data-m]", panel).forEach((b) => { b.classList.toggle("activa", b.dataset.m === modo); b.onclick = () => { modoPlano = b.dataset.m; refrescar(); }; });
+    cont.appendChild(panel);
+  }
+  const leyenda = el(`<div class="plano-leyenda">${CLAVES[modo].map((k) => { const c = COLORES[k];
+    return `<span class="plano-ley" data-k="${k}"><i style="background:${c.color}"></i>${esc(t(c.titulo, { m: mesesAviso() }))} <b>${cuenta[k] || 0}</b></span>`; }).join("")}
     <span class="esp"></span><div class="segmento peq plano-capa"><button data-c="sat">${esc(t("Satélite"))}</button><button data-c="calles">${esc(t("Calles"))}</button></div></div>`);
   cont.appendChild(leyenda);
   const caja = el(`<div class="plano-mapa"><p class="suave" style="padding:20px">${esc(t("Cargando el mapa…"))}</p></div>`);
@@ -103,7 +127,7 @@ export async function paginaPlano(cont) {
   const ponerCapa = () => {
     fondo.forEach((c) => mapa.removeLayer(c));
     const capa = capaDe(capaPlano || (cfg().terr_plano_capa === "calles" ? "calles" : "sat"));
-    fondo = (urlsDe(capa) || CAPAS.osm.urls).map((u) => Lf.tileLayer(u, { maxZoom: CAPAS[capa].max, maxNativeZoom: 19, attribution: CAPAS[capa].atrib}).addTo(mapa));
+    fondo = (urlsDe(capa) || CAPAS.osm.urls).map((u) => Lf.tileLayer(u, { maxZoom: CAPAS[capa].max, maxNativeZoom: 19, attribution: CAPAS[capa].atrib }).addTo(mapa));
     fondo.forEach((c) => c.bringToBack());
     $$("[data-c]", leyenda).forEach((b) => b.classList.toggle("activa", b.dataset.c === (capaPlano || cfg().terr_plano_capa || "sat")));
   };
@@ -111,19 +135,97 @@ export async function paginaPlano(cont) {
   ponerCapa();
   const grupo = Lf.featureGroup().addTo(mapa);
   if (D().limite && D().limite.length >= 3) Lf.polygon(D().limite, { color: "#ffffff", weight: 3, dashArray: "8 6", fill: false, interactive: false }).addTo(mapa);
+  const tocar = (n) => (modo === "campana" ? tocarEnCampana(n) : ficha(n));
   for (const x of conZona) {
-    const e = estados.get(x.numero), k = tipoDe(e), c = COLORES[k];
-    const pol = Lf.polygon(x.zona, { color: c.borde || c.color, weight: 2, fillColor: c.color, fillOpacity: k === "libre" ? 0.18 : 0.42 }).addTo(grupo);
+    const e = estados.get(x.numero), k = tipoN(x.numero), c = COLORES[k];
+    const pol = Lf.polygon(x.zona, { color: c.borde || c.color, weight: 2, fillColor: c.color, fillOpacity: flojo(k) ? 0.18 : 0.42 }).addTo(grupo);
     const p = T.puntoEtiqueta(x.zona);
     Lf.marker(p, { icon: Lf.divIcon({ className: "plano-num", html: `<span class="plano-num-${k}">${esc(T.numTxt(x.numero))}</span>`, iconSize: null }), interactive: true })
-      .addTo(mapa).on("click", () => ficha(x.numero));
-    const info = e.libre ? (e.ultima ? t("Libre · se hizo el {f}", { f: L.fechaCorta(e.ultima, idiomaActual()) }) : t("Libre"))
+      .addTo(mapa).on("click", () => tocar(x.numero));
+    let info = e.libre ? (e.ultima ? t("Libre · se hizo el {f}", { f: L.fechaCorta(e.ultima, idiomaActual()) }) : t("Libre"))
       : t("{h} · desde el {f}", { h: e.hermano, f: L.fechaCorta(e.desde, idiomaActual()) });
+    if (modo === "campana") { const f = T.hechoEnCampana(D(), camp, x.numero); info = f ? t("Hecho en la campaña el {f}", { f: L.fechaCorta(f, idiomaActual()) }) : t("Falta en la campaña") + " · " + info; }
     pol.bindTooltip(`<b>${esc(T.numTxt(x.numero))}${x.nombre ? " · " + esc(x.nombre) : ""}</b><br>${esc(info)}`, { sticky: true });
-    pol.on("click", () => ficha(x.numero));
+    pol.on("click", () => tocar(x.numero));
   }
   const bi = $("[data-a=imprimir]", barra);
-  if (bi) bi.onclick = () => imprimirPlano(mapa, estados, conZona);
+  if (bi) bi.onclick = () => imprimirPlano(conZona, tipoN, modo, camp);
+}
+
+// ---------------------------------------------------------------- la campaña
+const NOMBRES_CAMPANA = ["Campaña de la Conmemoración", "Campaña de la asamblea"];
+function empezarCampana() {
+  const cuerpo = el(`<div><p class="suave" style="margin-top:0">${esc(t("Durante la campaña, el plano pinta de azul cada territorio que se termina y te dice cuánto falta. Se cuentan solos los que se devuelven completados; los que se hacen sin entregarlos, los marcas tú tocándolos en el plano."))}</p>
+    <label class="campo"><span>${esc(t("Qué campaña"))}</span><select data-c="tipo">${NOMBRES_CAMPANA.map((n) => `<option>${esc(t(n))}</option>`).join("")}<option value="">${esc(t("Otra…"))}</option></select></label>
+    <label class="campo" data-otra hidden><span>${esc(t("Nombre"))}</span><input data-c="nombre" placeholder="${esc(t("Campaña especial"))}"></label>
+    <label class="campo"><span>${esc(t("Desde"))}</span><input type="date" data-c="desde" value="${L.hoyIso()}"></label>
+    ${(D().campanas || []).length ? `<p class="peq"><a href="#" data-a="anteriores">${esc(t("Ver las campañas anteriores"))}</a></p>` : ""}</div>`);
+  const sel = $("[data-c=tipo]", cuerpo);
+  sel.onchange = () => { $("[data-otra]", cuerpo).hidden = sel.value !== ""; };
+  const ant = $("[data-a=anteriores]", cuerpo);
+  dialogo({ titulo: t("Empezar una campaña"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Empezar"), clase: "acento", icono: "estrella", accion: (d) => {
+    const nombre = sel.value || $("[data-c=nombre]", cuerpo).value.trim() || t("Campaña especial");
+    const desde = $("[data-c=desde]", cuerpo).value || L.hoyIso();
+    Atras.antes(t("empezar la campaña"));
+    T.empezarCampana(D(), nombre, desde); guardar(); modoPlano = "campana"; d.cerrar();
+    if (location.hash !== "#territorios/plano") ir("territorios", "plano"); else refrescar();
+    toast(t("Campaña empezada. Toca los territorios que se vayan haciendo."));
+  } }] });
+  if (ant) ant.onclick = (e) => { e.preventDefault(); campanasAnteriores(); };
+}
+function tocarEnCampana(n) {
+  const c = T.campanaActiva(D()), x = T.territorio(D(), n), f = T.hechoEnCampana(D(), c, n), manual = (c.hechos || {})[n];
+  const e = T.estado(D(), n, L.hoyIso(), mesesAviso());
+  const txt = f ? (manual ? t("Hecho en la campaña el {f}.", { f: L.fechaCorta(f, idiomaActual()) }) : t("Hecho en la campaña: se devolvió completado el {f}.", { f: L.fechaCorta(f, idiomaActual()) }))
+    : t("Todavía no se ha hecho en esta campaña.") + (e.libre ? "" : " " + t("Lo tiene {h}.", { h: e.hermano }));
+  dialogo({ titulo: `${t("Territorio")} ${T.numTxt(n)}${x.nombre ? " · " + x.nombre : ""}`, cuerpo: `<p style="margin:0">${esc(txt)}</p>`, pie: [
+    { texto: t("Ver la ficha"), accion: (d) => { d.cerrar(); ficha(n); } },
+    f ? (manual ? { texto: t("Quitar de hechos"), accion: (d) => { Atras.antes(t("quitar de hechos")); T.marcarCampana(D(), c, n, null); guardar(); d.cerrar(); refrescar(); } } : null)
+      : { texto: t("Hecho"), clase: "acento", icono: "check", accion: (d) => { Atras.antes(t("marcar hecho en la campaña")); T.marcarCampana(D(), c, n, L.hoyIso()); guardar(); d.cerrar(); refrescar(); } },
+  ].filter(Boolean) });
+}
+async function opcionesCampana() {
+  const c = T.campanaActiva(D());
+  const v = await menuOpciones(c.nombre, [
+    { valor: "resumen", icono: "lista", color: "#2f6fdb", titulo: t("Cómo va"), texto: t("El resumen para pasarlo (al superintendente, al grupo…).") },
+    { valor: "terminar", icono: "check", color: "#1f9d55", titulo: t("Terminar la campaña"), texto: t("Se guarda el resumen y el plano vuelve a lo de siempre.") },
+    ...((D().campanas || []).length > 1 ? [{ valor: "anteriores", icono: "calendario", color: "#5c6b73", titulo: t("Campañas anteriores"), texto: t("Cómo fue cada una.") }] : []),
+  ]);
+  if (v === "resumen") resumenCampana(c);
+  else if (v === "anteriores") campanasAnteriores();
+  else if (v === "terminar") {
+    const pr = T.progresoCampana(D(), c);
+    if (!(await confirmar(t("Terminar la campaña"), t("Se han hecho {h} de {n} territorios ({p} %). ¿La termino?", { h: pr.hechos.length, n: pr.total, p: pr.porcentaje }), { si: t("Terminar") }))) return;
+    Atras.antes(t("terminar la campaña"));
+    T.terminarCampana(D(), L.hoyIso()); guardar(); modoPlano = ""; refrescar();
+    resumenCampana(c);
+  }
+}
+/** El resumen de una campaña, en texto para copiar o mandar. */
+export function textoCampana(c) {
+  const pr = T.progresoCampana(D(), c), id = idiomaActual();
+  const l = [c.nombre, c.hasta ? t("Del {a} al {b}", { a: L.fechaCorta(c.desde, id), b: L.fechaCorta(c.hasta, id) }) : t("Desde el {f}", { f: L.fechaCorta(c.desde, id) }),
+    t("{h} de {n} territorios hechos ({p} %)", { h: pr.hechos.length, n: pr.total, p: pr.porcentaje })];
+  if (pr.pendientes.length) l.push(t("Sin hacer: {l}", { l: pr.pendientes.map(T.numTxt).join(", ") }));
+  return l.join("\n");
+}
+function resumenCampana(c) {
+  const texto = textoCampana(c);
+  dialogo({ titulo: c.nombre, cuerpo: `<p style="margin:0;white-space:pre-line">${esc(texto)}</p>`, pie: [
+    { texto: esMovil() ? t("Compartir") : t("Copiar"), icono: esMovil() ? "compartir" : "copia", accion: async () => {
+      if (esMovil() && navigator.share) { try { await navigator.share({ text: texto }); } catch (e) { /* cancelado */ } return; }
+      try { await navigator.clipboard.writeText(texto); toast(t("Copiado.")); } catch (e) { toast(t("No he podido copiarlo."), { error: true }); }
+    } },
+    { texto: t("Listo"), clase: "acento" },
+  ] });
+}
+function campanasAnteriores() {
+  const l = (D().campanas || []).filter((c) => c.hasta).slice().reverse();
+  const cuerpo = el(`<ul class="lista">${l.length ? l.map((c, i) => { const pr = T.progresoCampana(D(), c);
+    return `<li class="fila-click" data-i="${i}"><div class="esp"><b>${esc(c.nombre)}</b><div class="suave peq">${esc(t("Del {a} al {b}", { a: L.fechaCorta(c.desde, idiomaActual()), b: L.fechaCorta(c.hasta, idiomaActual()) }))}</div></div><b>${pr.porcentaje} %</b></li>`; }).join("")
+    : `<li class="suave">${esc(t("Todavía no ha terminado ninguna."))}</li>`}</ul>`);
+  $$("[data-i]", cuerpo).forEach((li) => li.onclick = () => resumenCampana(l[Number(li.dataset.i)]));
+  dialogo({ titulo: t("Campañas anteriores"), cuerpo, pie: [{ texto: t("Listo"), clase: "acento" }] });
 }
 
 // ---------------------------------------------------------------- imprimir / descargar (una imagen grande del plano)
@@ -133,7 +235,7 @@ function cargarImg(url) {
 }
 const urlTesela = (u, z, x, y) => u.replace("{s}", "abc"[(x + y) % 3]).replace("{z}", z).replace("{x}", x).replace("{y}", y).replace("{r}", "@2x");
 /** Dibuja el plano en un lienzo (A4 apaisado a buena resolución): mapa, zonas, números, título y leyenda. */
-export async function dibujarPlano(Lf, estados, conZona, capa) {
+export async function dibujarPlano(Lf, conZona, capa, tipoN, modo = "estado", camp = null) {
   const W = 2480, H = 1754, cab = 120, pie = 90, MH = H - cab - pie;
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d");
@@ -164,16 +266,16 @@ export async function dibujarPlano(Lf, estados, conZona, capa) {
   const trazo = (zona) => { g.beginPath(); zona.forEach((p, i) => { const [x, y] = aPx(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); };
   if (D().limite && D().limite.length >= 3) { trazo(D().limite); g.setLineDash([16, 12]); g.lineWidth = 5; g.strokeStyle = "#fff"; g.stroke(); g.setLineDash([]); }
   for (const x of conZona) {
-    const tipo = tipoDe(estados.get(x.numero)), col = COLORES[tipo];
+    const tipo = tipoN(x.numero), col = COLORES[tipo];
     trazo(x.zona);
-    g.globalAlpha = tipo === "libre" ? 0.2 : 0.45; g.fillStyle = col.color; g.fill(); g.globalAlpha = 1;
+    g.globalAlpha = flojo(tipo) ? 0.2 : 0.45; g.fillStyle = col.color; g.fill(); g.globalAlpha = 1;
     g.lineWidth = 4; g.strokeStyle = col.borde || col.color; g.stroke();
   }
   // los números, en una etiqueta blanca (se leen sobre cualquier fondo)
   g.font = "bold 34px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
   for (const x of conZona) {
     const [px, py] = aPx(T.puntoEtiqueta(x.zona)), txt = T.numTxt(x.numero), w = g.measureText(txt).width + 22;
-    g.fillStyle = "rgba(255,255,255,.95)"; g.strokeStyle = COLORES[tipoDe(estados.get(x.numero))].color; g.lineWidth = 4;
+    g.fillStyle = "rgba(255,255,255,.95)"; g.strokeStyle = COLORES[tipoN(x.numero)].color; g.lineWidth = 4;
     g.beginPath(); g.roundRect(px - w / 2, py - 24, w, 48, 10); g.fill(); g.stroke();
     g.fillStyle = "#111"; g.fillText(txt, px, py + 1);
   }
@@ -181,14 +283,16 @@ export async function dibujarPlano(Lf, estados, conZona, capa) {
   // título y leyenda
   g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#111";
   g.font = "bold 54px Arial, Helvetica, sans-serif";
-  g.fillText(t("Territorios") + (cfg().congregacion ? " · " + cfg().congregacion : ""), 50, cab / 2);
+  const pr = camp && modo === "campana" ? T.progresoCampana(D(), camp) : null;
+  g.fillText(pr ? `${camp.nombre} · ${pr.porcentaje} %` : t("Territorios") + (cfg().congregacion ? " · " + cfg().congregacion : ""), 50, cab / 2);
   g.font = "32px Arial, Helvetica, sans-serif"; g.fillStyle = "#555"; g.textAlign = "right";
   g.fillText(L.hoyIso().split("-").reverse().join("/"), W - 50, cab / 2);
   g.textAlign = "left"; let lx = 50;
-  for (const [kk, col] of Object.entries(COLORES)) {
+  for (const kk of CLAVES[modo]) {
+    const col = COLORES[kk];
     g.fillStyle = col.color; g.strokeStyle = "#888"; g.lineWidth = 2;
     g.fillRect(lx, H - pie / 2 - 18, 36, 36); g.strokeRect(lx, H - pie / 2 - 18, 36, 36);
-    const txt = t(col.titulo, { m: mesesAviso() }) + " (" + conZona.filter((x) => tipoDe(estados.get(x.numero)) === kk).length + ")";
+    const txt = t(col.titulo, { m: mesesAviso() }) + " (" + conZona.filter((x) => tipoN(x.numero) === kk).length + ")";
     g.fillStyle = "#222"; g.font = "30px Arial, Helvetica, sans-serif"; g.fillText(txt, lx + 50, H - pie / 2);
     lx += 50 + g.measureText(txt).width + 60;
   }
@@ -196,12 +300,12 @@ export async function dibujarPlano(Lf, estados, conZona, capa) {
   g.fillText(CAPAS[capa].atrib, W - 50, H - pie / 2);
   return c;
 }
-async function imprimirPlano(mapa, estados, conZona) {
+async function imprimirPlano(conZona, tipoN, modo, camp) {
   const fin = cargando(t("Preparando el plano…"));
   let blob;
   try {
     const Lf = await leaflet();
-    const c = await dibujarPlano(Lf, estados, conZona, capaDe(capaPlano || cfg().terr_plano_capa || "sat"));
+    const c = await dibujarPlano(Lf, conZona, capaDe(capaPlano || cfg().terr_plano_capa || "sat"), tipoN, modo, camp);
     blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
   } catch (e) { S.registrarError(e, "plano"); toast(t("No he podido preparar el plano."), { error: true }); return; }
   finally { fin(); }

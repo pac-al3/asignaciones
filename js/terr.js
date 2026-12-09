@@ -677,3 +677,38 @@ export function aplicarKml(T, marcas, { cambiar = true } = {}) {
   r.sinNumero = sin.map((m) => m.nombre || "?");
   return r;
 }
+
+// ---------------------------------------------------------------- campañas (Conmemoración, asamblea…) — 1.0.70
+// T.campanas: [{ id, nombre, desde: "AAAA-MM-DD", hasta: "" | "AAAA-MM-DD", hechos: { "19": "AAAA-MM-DD" } }]
+// Un territorio está hecho en la campaña si se marcó a mano o si se devolvió completado entre «desde» y «hasta».
+export const campanaActiva = (T) => (T.campanas || []).find((c) => !c.hasta) || null;
+export function empezarCampana(T, nombre, desde) {
+  if (campanaActiva(T)) return campanaActiva(T);
+  const c = { id: nuevoId(), nombre: String(nombre || "").trim() || "Campaña", desde, hasta: "", hechos: {} };
+  (T.campanas ||= []).push(c);
+  return c;
+}
+export function terminarCampana(T, hasta) {
+  const c = campanaActiva(T);
+  if (c) c.hasta = hasta < c.desde ? c.desde : hasta;
+  return c;
+}
+/** La fecha en que se hizo el territorio en la campaña ("" si todavía no). */
+export function hechoEnCampana(T, c, numero) {
+  if (!c) return "";
+  const manual = (c.hechos || {})[numero];
+  if (manual) return manual;
+  const fin = c.hasta || "9999-12-31";
+  const r = registrosDe(T, numero).filter((r) => r.completado && r.completado >= c.desde && r.completado <= fin).map((r) => r.completado).sort();
+  return r[0] || "";
+}
+export function marcarCampana(T, c, numero, fecha) {
+  c.hechos ||= {};
+  if (fecha) c.hechos[numero] = fecha; else delete c.hechos[numero];
+}
+/** Cómo va: { hechos: [n], pendientes: [n], total, porcentaje } (solo los territorios que se ven en la lista). */
+export function progresoCampana(T, c) {
+  const nums = T.lista.filter((x) => !x.oculto).map((x) => x.numero).sort((a, b) => a - b);
+  const hechos = nums.filter((n) => hechoEnCampana(T, c, n)), pendientes = nums.filter((n) => !hechoEnCampana(T, c, n));
+  return { hechos, pendientes, total: nums.length, porcentaje: nums.length ? Math.round((hechos.length * 100) / nums.length) : 0 };
+}

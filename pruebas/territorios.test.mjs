@@ -206,3 +206,23 @@ test("territorios: plano de la congregación desde un KML de Google Earth (1.0.7
   const circulo = [...Array(3000)].map((_, i) => [39.4 + 0.01 * Math.sin(i / 477.5), -0.4 + 0.01 * Math.cos(i / 477.5)]);
   assert.ok(T.simplificarZona(circulo).length <= 400);
 });
+
+test("territorios: campaña (Conmemoración) — hechos a mano y por lo devuelto (1.0.70)", () => {
+  const D = T.vacio(); for (let n = 1; n <= 4; n++) T.territorio(D, n);
+  T.territorio(D, 4).oculto = true;
+  T.entregar(D, 1, "Ana", "2027-02-01"); T.devolver(D, 1, "2027-03-10");     // completado dentro de la campaña
+  T.entregar(D, 2, "Luis", "2027-01-01"); T.devolver(D, 2, "2027-02-20");    // antes: no cuenta
+  const c = T.empezarCampana(D, "Campaña de la Conmemoración", "2027-03-01");
+  assert.equal(T.empezarCampana(D, "Otra", "2027-03-02"), c, "solo una a la vez");
+  assert.equal(T.hechoEnCampana(D, c, 1), "2027-03-10");
+  assert.equal(T.hechoEnCampana(D, c, 2), "");
+  T.marcarCampana(D, c, 3, "2027-03-12");
+  let pr = T.progresoCampana(D, c);
+  assert.deepEqual([pr.hechos, pr.pendientes, pr.total, pr.porcentaje], [[1, 3], [2], 3, 67]);
+  T.marcarCampana(D, c, 3, null);
+  T.terminarCampana(D, "2027-04-15");
+  assert.equal(T.campanaActiva(D), null);
+  T.entregar(D, 2, "Luis", "2027-04-20"); T.devolver(D, 2, "2027-05-01");    // después: tampoco cuenta
+  pr = T.progresoCampana(D, c);
+  assert.deepEqual(pr.hechos, [1]);
+});

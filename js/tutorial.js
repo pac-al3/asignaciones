@@ -200,6 +200,8 @@ export const GUIA = [
     titulo: "Ver el programa de la reunión", texto: "Debajo de «Servicios» tienes el programa de la reunión de cada mes, con si ya está hecho o le faltan partes. Tócalo para verlo en PDF (solo verlo; lo cambia quien prepara la reunión). En «Ver todos» están todos los meses." },
   { desde: "1.0.70", pagina: "territorios", sel: ["[data-a=plano]"],
     titulo: "Plano de la congregación", texto: "En «Plano» ves todos los territorios en el mapa, con su número y de colores: verde los entregados, amarillo los que llevan mucho y rojo los que hace más de un año que no se hacen. Añade el archivo de Google Earth (KML o KMZ) y se pueden imprimir." },
+  { desde: "1.0.70", pagina: "territorios", sel: ["[data-a=plano]"],
+    titulo: "Campaña en el plano", texto: "En la campaña de la Conmemoración o de la asamblea, «Plano › Empezar una campaña» pinta de azul cada territorio que se hace y te dice cuánto falta. Al terminarla, sale el resumen." },
   { desde: "1.0.70", pagina: "territorios", sel: ["[data-a=mapas]"],
     titulo: "Descargar todos los mapas", texto: "En «Mapas › Descargar todas» bajas una carpeta con la imagen de cada territorio, en orden." },
   { desde: "1.0.69", pagina: "mas", sel: [".opcion[data-op=pdf]"],

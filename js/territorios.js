@@ -134,6 +134,7 @@ export function paginaTerritorios(cont, sub = "") {
     cont.appendChild(b);
   }
   bandaVisita(cont, hoy);
+  bandaCampana(cont);
   bandaParaEntregar(cont, hoy, estados);
   const filtros = el(`<div class="terr-filtros"><div class="segmento">
       <button data-f="todos">${esc(t("Todos"))}</button><button data-f="fuera">${esc(t("Entregados"))}</button>
@@ -286,6 +287,17 @@ function bandaParaEntregar(cont, hoy, estados) {
 }
 
 // ---------------------------------------------------------------- visita del superintendente: dos territorios para él y su esposa
+/** 1.0.70: si hay una campaña en marcha, cómo va (y al plano para marcar). */
+function bandaCampana(cont) {
+  const c = T.campanaActiva(D());
+  if (!c) return;
+  const pr = T.progresoCampana(D(), c);
+  const b = el(`<div class="banda banda-campana">${ico("estrella")}<div class="esp"><b>${esc(c.nombre)}</b>
+    <div class="peq">${esc(t("{h} de {n} territorios hechos ({p} %)", { h: pr.hechos.length, n: pr.total, p: pr.porcentaje }))}</div></div>
+    <button class="btn peq">${esc(t("Ver en el plano"))}</button></div>`);
+  $("button", b).onclick = () => ir("territorios", "plano");
+  cont.appendChild(b);
+}
 function bandaVisita(cont, hoy) {
   const v = proximaVisita(hoy);
   if (!v || L.diasEntre(hoy, v.fecha) > 60) return;

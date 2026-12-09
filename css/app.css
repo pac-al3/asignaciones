@@ -1545,3 +1545,14 @@ html[data-tema="oscuro"] .nav button.activa[data-pag] svg { color: #fff !importa
 .plano-num .plano-num-libre { border-color: #9aa7b8; }
 .plano-num .plano-num-olvidado { border-color: #e0453a; }
 @media (max-width: 700px) { .plano-mapa { height: calc(100vh - 290px); } }
+.plano-campana { padding: 12px 14px; margin: 0 0 10px; }
+.plano-campana .pc-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.plano-campana .pc-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #2f6fdb; color: #fff; }
+.plano-campana .pc-ico svg { width: 20px; height: 20px; }
+.pc-barra { height: 10px; border-radius: 6px; background: rgba(127,127,127,.2); margin: 10px 0 6px; overflow: hidden; }
+.pc-barra i { display: block; height: 100%; background: #2f6fdb; border-radius: 6px; }
+.pc-txt { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.plano-num .plano-num-hecho { border-color: #2f6fdb; }
+.plano-num .plano-num-pendiente { border-color: #9aa7b8; }
+.banda.banda-campana { background: #2f6fdb; }
+.lista li.fila-click { display: flex; align-items: center; gap: 10px; cursor: pointer; }

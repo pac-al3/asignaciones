@@ -691,12 +691,14 @@
   "1.0.70": {
    "es": [
     "Territorios › Plano: todos los territorios en el mapa (satélite o calles), con su número y de colores: verde entregado, amarillo el que lleva mucho, rojo el que hace más de un año que no se hace. Se añade el archivo de Google Earth (KML o KMZ). Se puede imprimir.",
+    "Campañas (Conmemoración, asamblea…): en el plano, «Empezar una campaña» pinta de azul cada territorio que se hace y dice cuánto falta («23 de 48, 48 %»). Los devueltos cuentan solos; los demás se marcan tocándolos. Al terminar, sale el resumen para pasarlo.",
     "Mapas › Descargar todas: una carpeta con la imagen de cada territorio, en orden.",
     "S-13: la columna «Última fecha en que se completó» ya sale también cuando se completó y se renovó en el mismo año.",
     "El número dentro de la imagen del mapa se pone bien en su recuadro (antes a veces salía torcido o encima del de antes)."
    ],
    "va": [
     "Territoris › Plànol: tots els territoris en el mapa (satèl·lit o carrers), amb el seu número i de colors: verd entregat, groc el que porta molt, roig el que fa més d'un any que no es fa. S'afig l'arxiu de Google Earth (KML o KMZ). Es pot imprimir.",
+    "Campanyes (Commemoració, assemblea…): en el plànol, «Començar una campanya» pinta de blau cada territori que es fa i diu quant falta («23 de 48, 48 %»). Els tornats compten sols; els altres es marquen tocant-los. En acabar, ix el resum per a passar-lo.",
     "Mapes › Descarregar-les totes: una carpeta amb la imatge de cada territori, en orde.",
     "S-13: la columna «Última data en què es va completar» ja ix també quan es va completar i es va renovar en el mateix any.",
     "El número dins de la imatge del mapa es posa bé en el seu requadre (abans a vegades eixia tort o damunt de l'anterior)."
