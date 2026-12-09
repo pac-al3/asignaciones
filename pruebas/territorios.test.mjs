@@ -226,3 +226,22 @@ test("territorios: campaña (Conmemoración) — hechos a mano y por lo devuelto
   pr = T.progresoCampana(D, c);
   assert.deepEqual(pr.hechos, [1]);
 });
+
+test("territorios: KML con todos juntos en un sitio, números como marcas o en sus datos (1.0.70)", () => {
+  const cuadro = (x0) => [[x0, 39.47], [x0 + 0.003, 39.47], [x0 + 0.003, 39.473], [x0, 39.473], [x0, 39.47]].map(([a, b]) => `${a},${b},0`).join(" ");
+  const pol = (x0) => `<Polygon><outerBoundaryIs><LinearRing><coordinates>${cuadro(x0)}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
+  const kml = `<kml><Document>
+    <Placemark><name>LA TORRE</name><MultiGeometry>${pol(-0.40)}${pol(-0.39)}${pol(-0.38)}</MultiGeometry></Placemark>
+    <Placemark><name>1</name><Point><coordinates>-0.3985,39.4715,0</coordinates></Point></Placemark>
+    <Placemark><name>T-2</name><Point><coordinates>-0.3885,39.4715,0</coordinates></Point></Placemark>
+    <Placemark><name>Zona</name><ExtendedData><Data name="Número"><value>7</value></Data></ExtendedData>${pol(-0.37)}</Placemark>
+    <Placemark><name>Otra</name><description>Territorio 8, calle Mayor</description>${pol(-0.36)}</Placemark>
+  </Document></kml>`;
+  const r = T.leerKmlTodo(kml);
+  assert.deepEqual(r.zonas.map((z) => z.numero), [1, 2, null, 7, 8]);
+  assert.equal(r.puntos.length, 2);
+  const D = T.vacio(); for (const n of [1, 2, 7, 8]) T.territorio(D, n);
+  const a = T.aplicarKml(D, r.zonas);
+  assert.deepEqual(a.puestos, [1, 2, 7, 8]);
+  assert.deepEqual(a.sinNumero, ["LA TORRE"]);
+});

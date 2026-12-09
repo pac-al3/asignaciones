@@ -703,6 +703,14 @@
     "S-13: la columna «Última data en què es va completar» ja ix també quan es va completar i es va renovar en el mateix any.",
     "El número dins de la imatge del mapa es posa bé en el seu requadre (abans a vegades eixia tort o damunt de l'anterior)."
    ]
+  },
+  "1.0.71": {
+   "es": [
+    "Plano: entiende más archivos de Google Earth (todos los territorios dentro de una sola zona, el número puesto como marca o en sus datos) y, si no puede, explica qué trae el archivo y cómo guardarlo bien."
+   ],
+   "va": [
+    "Plànol: entén més arxius de Google Earth (tots els territoris dins d'una sola zona, el número posat com a marca o en les seues dades) i, si no pot, explica què porta l'arxiu i com guardar-lo bé."
+   ]
   }
  }
 }

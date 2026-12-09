@@ -44,12 +44,13 @@ export async function importarKml() {
   try {
     const bytes = await leerBytes(a);
     if (/\.kmz$/i.test(a.name) || (bytes[0] === 0x50 && bytes[1] === 0x4b)) {
-      const f = T.leerZip(bytes).filter((x) => /\.kml$/i.test(x.nombre)).sort((x, y) => (/(^|\/)doc\.kml$/i.test(y.nombre) ? 1 : 0) - (/(^|\/)doc\.kml$/i.test(x.nombre) ? 1 : 0))[0];
-      if (!f) throw new Error("kmz sin kml");
-      texto = new TextDecoder().decode(await f.bytes());
+      // todos los .kml de dentro (a veces el principal solo enlaza a los demás)
+      const fs = T.leerZip(bytes).filter((x) => /\.kml$/i.test(x.nombre));
+      if (!fs.length) throw new Error("kmz sin kml");
+      for (const f of fs) texto += new TextDecoder().decode(await f.bytes()) + "\n";
     } else texto = new TextDecoder().decode(bytes);
   } catch (e) { S.registrarError(e, "kml"); toast(t("No he podido leer ese archivo."), { error: true }); return; }
-  const marcas = T.leerKml(texto);
+  const todo = T.leerKmlTodo(texto), marcas = todo.zonas;
   if (!marcas.length) { mensaje(t("No hay zonas"), t("En ese archivo no encuentro territorios dibujados (polígonos). En Google Earth, dibuja cada territorio con «Añadir polígono» y ponle de nombre su número.")); return; }
   const nums = new Set(D().lista.map((x) => x.numero));
   const yaTenian = marcas.filter((m) => m.numero != null && nums.has(m.numero) && (T.territorio(D(), m.numero).zona || []).length >= 3).length;
@@ -57,8 +58,27 @@ export async function importarKml() {
   if (yaTenian) cambiar = await confirmar(t("Zonas ya dibujadas"), t("{n} territorios ya tenían su zona dibujada. ¿La cambio por la del archivo?", { n: yaTenian }), { si: t("Sí, cambiarlas"), no: t("No, solo las nuevas") });
   Atras.antes(t("añadir el plano de Google Earth"));
   const r = T.aplicarKml(D(), marcas, { cambiar });
+  const lineas = [];
+  if (!r.puestos.length) {
+    // no ha casado ninguno: decir claro qué trae el archivo
+    const sinNum = marcas.filter((m) => m.numero == null);
+    if (marcas.length === 1 && sinNum.length === 1) {
+      D().limite = marcas[0].zona;
+      lineas.push(t("Este archivo solo trae una zona, «{n}», y sin número: parece el límite de la congregación, no los territorios uno a uno. La he guardado como límite.", { n: marcas[0].nombre || "?" }));
+      lineas.push("", t("En Google Earth, para guardar todos los territorios, haz clic con el botón derecho en la carpeta que los contiene (no en una sola zona) y «Guardar lugar como…» KMZ."));
+    } else if (sinNum.length === marcas.length) {
+      lineas.push(t("El archivo trae {z} zonas, pero ninguna tiene número (todas se llaman «{n}»).", { z: marcas.length, n: [...new Set(sinNum.map((m) => m.nombre || "?"))].slice(0, 3).join("», «") }));
+    } else lineas.push(t("{n} territorios puestos en el plano.", { n: 0 }));
+    if (r.noEstan.length) lineas.push(t("En el archivo hay números que no están en tu lista: {l}.", { l: r.noEstan.map(T.numTxt).join(", ") }));
+    lineas.push("", t("Para que salga cada territorio, en Google Earth cada uno tiene que ser una zona (polígono) aparte con su número en el nombre: «1», «2», «Territorio 3»… También vale una marca con el número dentro de cada zona."));
+    lineas.push("", t("En el archivo hay: {z} zonas, {p} marcas ({c} con número), {i} imágenes.", { z: marcas.length, p: todo.puntos.length, c: todo.puntos.filter((p) => p.numero != null).length, i: todo.imagenes }));
+    guardar();
+    await mensaje(t("Plano de la congregación"), lineas.join("\n"));
+    refrescar();
+    return;
+  }
   guardar();
-  const lineas = [t("{n} territorios puestos en el plano.", { n: r.puestos.length })];
+  lineas.push(t("{n} territorios puestos en el plano.", { n: r.puestos.length }));
   if (r.limite) lineas.push(t("También el límite de la congregación."));
   if (r.noEstan.length) lineas.push(t("En el archivo hay números que no están en tu lista: {l}.", { l: r.noEstan.map(T.numTxt).join(", ") }));
   if (r.sinNumero.length) lineas.push(t("Sin número en el nombre (no sé de qué territorio son): {l}.", { l: r.sinNumero.slice(0, 8).join(", ") + (r.sinNumero.length > 8 ? "…" : "") }));

@@ -552,38 +552,64 @@ export function juntarLista(T, leido) {
 // y abarca a los demás es el límite de la congregación (T.limite).
 const textoXml = (s) => String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ")
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
-/** Las figuras de un KML: [{ nombre, numero (o null), zona: [[lat,lng]…] }] (de cada sitio, su polígono más grande). */
-export function leerKml(texto) {
-  const out = [];
-  const marcas = String(texto || "").match(/<(?:\w+:)?Placemark\b[\s\S]*?<\/(?:\w+:)?Placemark>/g) || [];
-  for (const m of marcas) {
-    const nombre = textoXml((m.match(/<(?:\w+:)?name>([\s\S]*?)<\/(?:\w+:)?name>/) || [])[1]);
-    // de cada polígono, su borde de fuera (o una línea cerrada, que también se usa para marcar zonas)
-    const bordes = [];
-    for (const p of m.match(/<(?:\w+:)?Polygon\b[\s\S]*?<\/(?:\w+:)?Polygon>/g) || []) {
-      const fuera = (p.match(/<(?:\w+:)?outerBoundaryIs>([\s\S]*?)<\/(?:\w+:)?outerBoundaryIs>/) || [, p])[1];
-      const c = (fuera.match(/<(?:\w+:)?coordinates>([\s\S]*?)<\/(?:\w+:)?coordinates>/) || [])[1];
-      if (c) bordes.push(c);
-    }
-    if (!bordes.length) for (const l of m.match(/<(?:\w+:)?(?:LineString|LinearRing)\b[\s\S]*?<\/(?:\w+:)?(?:LineString|LinearRing)>/g) || []) {
-      const c = (l.match(/<(?:\w+:)?coordinates>([\s\S]*?)<\/(?:\w+:)?coordinates>/) || [])[1];
-      if (c) bordes.push(c);
-    }
-    let mejor = null, area = 0;
-    for (const c of bordes) {
-      const z = c.trim().split(/\s+/).map((p) => p.split(",").map(Number)).filter((p) => p.length >= 2 && isFinite(p[0]) && isFinite(p[1]) && Math.abs(p[1]) <= 90)
-        .map(([lng, lat]) => [lat, lng]);
-      if (z.length > 1 && z[0][0] === z[z.length - 1][0] && z[0][1] === z[z.length - 1][1]) z.pop();
-      if (z.length < 3) continue;
-      const a = areaZona(z);
-      if (!mejor || a > area) { mejor = z; area = a; }
-    }
-    if (!mejor) continue;
-    const num = (nombre.match(/\d+/) || [])[0];
-    out.push({ nombre, numero: num && Number(num) > 0 && Number(num) < 10000 ? Number(num) : null, zona: simplificarZona(mejor) });
+const RX = (tag) => new RegExp(`<(?:\\w+:)?${tag}\\b[^>]*>([\\s\\S]*?)<\\/(?:\\w+:)?${tag}>`, "g");
+const primero = (txt, tag) => { const m = RX(tag).exec(txt); return m ? m[1] : ""; };
+const todos = (txt, tag) => [...txt.matchAll(RX(tag))].map((m) => m[1]);
+const numeroValido = (x) => { const n = Number(x); return n > 0 && n < 10000 ? n : null; };
+/** El número de un sitio: del nombre («19», «Territorio 19», «T-19 Calle Mayor»); si no, de sus datos (Número,
+ *  Territorio…) o del principio de la descripción. */
+function numeroDe(m, nombre) {
+  const n = (nombre.match(/\d+/) || [])[0];
+  if (n) return numeroValido(n);
+  for (const d of m.match(/<(?:\w+:)?(?:Data|SimpleData)\b[^>]*name="[^"]*"[^>]*>[\s\S]*?<\/(?:\w+:)?(?:Data|SimpleData)>/g) || []) {
+    const clave = ((d.match(/name="([^"]*)"/) || [])[1] || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (!/num|n[ºo°]|terr|^id$|name|nombre/i.test(clave)) continue;
+    const v = textoXml(/<(?:\w+:)?value>/.test(d) ? primero(d, "value") : d.replace(/^<[^>]*>|<[^>]*>$/g, ""));
+    const k = (v.match(/^\D{0,15}?(\d+)\b/) || [])[1];
+    if (k) return numeroValido(k);
   }
-  return out;
+  const k = (textoXml(primero(m, "description")).match(/^\s*(?:territorio|territori|terr\.?|t-?|n[ºo°.]*)?\s*(\d+)\b/i) || [])[1];
+  return k ? numeroValido(k) : null;
 }
+const aZona = (c) => {
+  const z = c.trim().split(/\s+/).map((p) => p.split(",").map(Number)).filter((p) => p.length >= 2 && isFinite(p[0]) && isFinite(p[1]) && Math.abs(p[1]) <= 90)
+    .map(([lng, lat]) => [lat, lng]);
+  if (z.length > 1 && z[0][0] === z[z.length - 1][0] && z[0][1] === z[z.length - 1][1]) z.pop();
+  return z;
+};
+/** Todo lo que trae un KML: { zonas: [{ nombre, numero, zona }], puntos: [{ nombre, numero, punto }], imagenes, enlaces }.
+ *  Si un sitio sin número trae varias zonas (todos los territorios juntos), sale cada una aparte; y a las zonas sin
+ *  número se les pone el de la marca con número que tengan dentro (los números puestos como chinchetas). */
+export function leerKmlTodo(texto) {
+  const xml = String(texto || "");
+  const zonas = [], puntos = [];
+  for (const m of xml.match(/<(?:\w+:)?Placemark\b[\s\S]*?<\/(?:\w+:)?Placemark>/g) || []) {
+    const nombre = textoXml(primero(m, "name"));
+    const numero = numeroDe(m, nombre);
+    // de cada polígono, su borde de fuera (o una línea, que también se usa para marcar zonas)
+    let bordes = todos(m, "Polygon").map((p) => primero(primero(p, "outerBoundaryIs") || p, "coordinates")).filter(Boolean);
+    if (!bordes.length) bordes = todos(m, "(?:LineString|LinearRing)").map((l) => primero(l, "coordinates")).filter(Boolean);
+    const zs = bordes.map(aZona).filter((z) => z.length >= 3);
+    if (!zs.length) {
+      const p = todos(m, "Point").map((x) => aZona(primero(x, "coordinates"))[0]).find(Boolean);
+      if (p) puntos.push({ nombre, numero, punto: p });
+      continue;
+    }
+    if (numero != null || zs.length === 1) zonas.push({ nombre, numero, zona: simplificarZona(zs.reduce((a, b) => (areaZona(b) > areaZona(a) ? b : a))) });
+    else zs.forEach((z) => zonas.push({ nombre, numero: null, zona: simplificarZona(z), grupo: true }));
+  }
+  // números puestos como marcas encima de cada zona
+  const conNum = puntos.filter((p) => p.numero != null);
+  for (const z of zonas) {
+    if (z.numero != null) continue;
+    const dentro = conNum.filter((p) => dentroDe(p.punto, z.zona));
+    if (dentro.length === 1) { z.numero = dentro[0].numero; z.nombre = dentro[0].nombre; }
+  }
+  const imagenes = (xml.match(/<(?:\w+:)?GroundOverlay\b/g) || []).length, enlaces = (xml.match(/<(?:\w+:)?NetworkLink\b/g) || []).length;
+  return { zonas, puntos, imagenes, enlaces };
+}
+/** Las zonas de un KML: [{ nombre, numero (o null), zona: [[lat,lng]…] }]. */
+export const leerKml = (texto) => leerKmlTodo(texto).zonas;
 /** Menos puntos (Douglas-Peucker) para que no pese: como mucho unos 400, sin que se note. */
 export function simplificarZona(zona, max = 400) {
   const r = (p) => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6];
@@ -674,7 +700,9 @@ export function aplicarKml(T, marcas, { cambiar = true } = {}) {
     const dentro = zonas.filter((x) => dentroDe(centroDe(x.zona), sin[0].zona)).length;
     if (dentro >= zonas.length * 0.6) { T.limite = sin[0].zona; r.limite = true; sin.shift(); }
   }
-  r.sinNumero = sin.map((m) => m.nombre || "?");
+  const veces = new Map();
+  for (const m of sin) veces.set(m.nombre || "?", (veces.get(m.nombre || "?") || 0) + 1);
+  r.sinNumero = [...veces].map(([n, k]) => (k > 1 ? `${n} (×${k})` : n));
   return r;
 }
 

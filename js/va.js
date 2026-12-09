@@ -2003,4 +2003,9 @@ export const VA = {
   "Terminar": "Acabar",
   "Campaña en el plano": "Campanya en el plànol",
   "En la campaña de la Conmemoración o de la asamblea, «Plano › Empezar una campaña» pinta de azul cada territorio que se hace y te dice cuánto falta. Al terminarla, sale el resumen.": "En la campanya de la Commemoració o de l'assemblea, «Plànol › Començar una campanya» pinta de blau cada territori que es fa i et diu quant falta. En acabar-la, ix el resum.",
+  "Este archivo solo trae una zona, «{n}», y sin número: parece el límite de la congregación, no los territorios uno a uno. La he guardado como límite.": "Este arxiu només porta una zona, «{n}», i sense número: pareix el límit de la congregació, no els territoris un a un. L'he guardada com a límit.",
+  "En Google Earth, para guardar todos los territorios, haz clic con el botón derecho en la carpeta que los contiene (no en una sola zona) y «Guardar lugar como…» KMZ.": "En Google Earth, per a guardar tots els territoris, fes clic amb el botó dret en la carpeta que els conté (no en una sola zona) i «Guardar lloc com a…» KMZ.",
+  "El archivo trae {z} zonas, pero ninguna tiene número (todas se llaman «{n}»).": "L'arxiu porta {z} zones, però cap té número (totes es diuen «{n}»).",
+  "Para que salga cada territorio, en Google Earth cada uno tiene que ser una zona (polígono) aparte con su número en el nombre: «1», «2», «Territorio 3»… También vale una marca con el número dentro de cada zona.": "Perquè isca cada territori, en Google Earth cadascun ha de ser una zona (polígon) a part amb el seu número en el nom: «1», «2», «Territori 3»… També val una marca amb el número dins de cada zona.",
+  "En el archivo hay: {z} zonas, {p} marcas ({c} con número), {i} imágenes.": "En l'arxiu hi ha: {z} zones, {p} marques ({c} amb número), {i} imatges.",
 };

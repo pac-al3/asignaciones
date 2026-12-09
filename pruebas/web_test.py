@@ -568,6 +568,15 @@ async def plano(b):
       S.datos.territorios=D; S.guardar('territorios'); S.guardarYa();}""")
     await pg.goto(WEB + "index.html#territorios/plano"); await pg.wait_for_timeout(900)
     comprobar(await pg.locator(".pantalla-inicio").count() == 1, "sin zonas, el plano explica cómo añadir el archivo de Google Earth")
+    # un archivo con solo el límite (lo que le pasó a Félix): lo dice claro y lo guarda como límite
+    solo = "<kml><Placemark><name>LA TORRE</name><Polygon><outerBoundaryIs><LinearRing><coordinates>-0.41,39.46 -0.37,39.46 -0.37,39.48 -0.41,39.48 -0.41,39.46</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></kml>"
+    async with pg.expect_file_chooser() as fc:
+        await pg.click(".pantalla-inicio [data-a=preparar]")
+    await (await fc.value).set_files(files=[{"name": "LA TORRE.kml", "mimeType": "application/vnd.google-earth.kml+xml", "buffer": solo.encode()}])
+    await pg.wait_for_timeout(700)
+    texto = await pg.inner_text(".velo")
+    comprobar("parece el límite de la congregación" in texto and "carpeta" in texto, "si solo trae el límite, lo explica y dice cómo guardar la carpeta")
+    await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(700)
     # un KMZ (zip con doc.kml) con 5 territorios en forma de L, uno que no está y el límite
     kml = "<?xml version='1.0'?><kml xmlns='http://www.opengis.net/kml/2.2'><Document>"
     for n in range(1, 6):
