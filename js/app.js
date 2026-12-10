@@ -14,7 +14,7 @@ import { bandaRecordatorios } from "./recordatorios.js";
 import { aplicarTema } from "./tema.js";
 import { sincronizar } from "./semanas.js";
 import { paginaMas } from "./mas.js";
-import { paginaInicio } from "./inicio.js";
+import { paginaInicio, pendientesPorPagina } from "./inicio.js";
 import * as Tutorial from "./tutorial.js";
 import * as N from "./nube.js";
 import { paginaEnLinea, textoEstado, cajaCodigoNuevo } from "./enlinea.js";
@@ -38,7 +38,7 @@ window.addEventListener("sin-espacio", () => toast(t("No queda espacio para guar
 
 // ---------------------------------------------------------------- páginas
 const PAGINAS = {
-  inicio: { titulo: "Inicio", icono: "inicio", fn: paginaInicio },
+  inicio: { titulo: "Esta semana", corto: "Semana", icono: "inicio", fn: paginaInicio },
   reunion: { titulo: "Reunión", icono: "reunion", fn: paginaReunion },
   hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
   servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
@@ -159,7 +159,9 @@ function pintar() {
   bandaActualizacion(cont);
   try { sincronizar(); } catch (e) { S.registrarError(e, "sincronizar semanas"); }
   // en el móvil, el aviso de recordatorios solo sale en Inicio (en las demás pantallas estorbaba)
-  if (nombre !== "mas" && veo("hojitas") && (!esMovil() || !PAGINAS[nombre] || nombre === "inicio")) { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
+  // 1.0.75: en «Esta semana» tampoco (los recordatorios ya son uno de sus pasos)
+  if (nombre !== "mas" && nombre !== "inicio" && PAGINAS[nombre] && veo("hojitas") && !esMovil()) { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
+  numerosMenu();
   try {
     p.fn(cont, sub || "");
     iconoTitulo(cont, PAGINAS[nombre] ? nombre : "inicio", sub);
@@ -231,20 +233,38 @@ function montarNavegacion() {
   nav.innerHTML = "";
   pest.innerHTML = "";
   const vis = Object.entries(PAGINAS).filter(([k]) => (N.esperando() ? k === "mas" : veo(k)));
+  // 1.0.75: en el ordenador, el menú va a la izquierda, por grupos
+  const grupo = { reunion: "Preparar", hermanos: "Congregación" };
+  let puesto = {};
   for (const [k, p] of vis) {
-    const b1 = el(`<button data-pag="${k}" title="${esc(t(p.titulo))}" class="${k === "mas" ? "derecha" : ""}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
+    const gk = grupo[k] || (k === "hojitas" || k === "servicios" || k === "territorios" ? (vis.some(([x]) => x === "reunion") ? null : "Preparar")
+      : k === "eventos" || k === "equilibrio" ? (vis.some(([x]) => x === "hermanos") ? null : "Congregación") : null);
+    if (gk && !puesto[gk]) { puesto[gk] = 1; nav.appendChild(el(`<div class="nav-grupo">${esc(t(gk))}</div>`)); }
+    const b1 = el(`<button data-pag="${k}" title="${esc(t(p.titulo))}" class="${k === "mas" ? "derecha" : ""}"><span class="nav-ico">${ico(p.icono)}</span><span>${esc(t(p.titulo))}</span><span class="nav-n oculto"></span></button>`);
     b1.addEventListener("click", () => ir(k));
     nav.appendChild(b1);
   }
   // en el móvil caben 6: Inicio, tus tareas y, si queda sitio, Hermanos y Eventos; lo demás, en «Más»
   for (const k of pestanasMovil()) {
     const p = PAGINAS[k];
-    const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span>${esc(t(p.titulo))}</span></button>`);
+    const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span>${esc(t(p.corto || p.titulo))}</span><span class="nav-n oculto"></span></button>`);
     b2.addEventListener("click", () => ir(k));
     pest.appendChild(b2);
   }
   document.getElementById("congre").textContent = S.datos.cfg.congregacion
     ? t("Congregación {c}", { c: S.datos.cfg.congregacion }) : t("Vida y Ministerio");
+}
+/** 1.0.75: en el menú, cuánto falta en cada apartado. */
+function numerosMenu() {
+  const r = N.esperando() ? {} : pendientesPorPagina();
+  for (const b of document.querySelectorAll(".nav [data-pag], .pestanas [data-pag]")) {
+    const s = b.querySelector(".nav-n");
+    if (!s) continue;
+    const x = r[b.dataset.pag];
+    s.classList.toggle("oculto", !x);
+    s.classList.toggle("punto", !!x && !x.n);
+    s.textContent = x && x.n ? (x.n > 99 ? "99+" : String(x.n)) : "";
+  }
 }
 export function cambiarIdioma(i) {
   S.datos.cfg.idioma = i;

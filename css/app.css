@@ -1646,3 +1646,91 @@ html[data-tema="oscuro"] .tb-aviso { background: #3a3013; color: #f3d48a; }
 .zi-op { display: inline-flex; align-items: center; gap: 8px; }
 .zi-zonas { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 700px) { .zi-mapa { height: 52vh; } }
+
+/* ================================================================ 1.0.75: «Esta semana» y el menú a la izquierda */
+.nav-grupo { display: none; }
+.nav-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: #e2533f; color: #fff;
+  font-size: 11.5px; font-weight: 700; line-height: 1; margin-left: auto; }
+.nav-n.punto { min-width: 9px; width: 9px; height: 9px; padding: 0; }
+.nav .nav-ico { display: inline-grid; }
+@media (min-width: 861px) {
+  #app { padding-left: 248px; }
+  .cabecera { position: fixed; top: 0; left: 0; bottom: 0; width: 248px; flex-direction: column; align-items: stretch; gap: 14px;
+    padding: 18px 14px 14px; overflow-y: auto; background: var(--marino); box-shadow: none; }
+  .cabecera .marca { flex-wrap: wrap; padding: 0 6px 4px; row-gap: 8px; }
+  .cabecera .marca > div { min-width: 0; flex: 1; }
+  .chip-nube { margin-left: 0; }
+  .chip-nube .txt { display: inline !important; }
+  .chip-nube { padding: 3px 10px !important; }
+  .cabecera .nav { flex: 1; flex-direction: column; gap: 2px; overflow: visible; }
+  .nav button, .nav button[data-pag] { display: flex !important; width: 100%; align-items: center; gap: 11px; padding: 7px 10px !important; font-size: 14.5px !important; border-radius: 11px; text-align: left; }
+  .nav button span { display: inline !important; }
+  .nav button .nav-ico, .nav button .nav-n { display: inline-grid !important; }
+  .nav button .nav-n.oculto { display: none !important; }
+  .nav button[data-pag] svg { width: 30px; height: 30px; padding: 6px; }
+  .nav .derecha { margin-left: 0; }
+  .nav-grupo { display: block; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: rgba(255, 255, 255, .5); padding: 14px 10px 5px; }
+  .perfil-btn { width: 100%; margin: 0; padding: 6px 10px 6px 6px !important; border-radius: 14px; }
+  .perfil-nombre { display: inline !important; max-width: none; }
+  .pagina { padding-top: 24px; }
+  .avisos { left: calc(50% + 124px); }
+}
+@media (min-width: 861px) and (max-height: 700px) { .nav-grupo { padding-top: 8px; } .nav button[data-pag] { padding: 4px 10px !important; } }
+.pestanas button { position: relative; }
+.pestanas .nav-n { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; min-width: 18px; height: 18px; font-size: 10.5px; padding: 0 5px; box-shadow: 0 0 0 2px #fff; }
+.pestanas .nav-n.punto { min-width: 9px; height: 9px; top: 6px; left: calc(50% + 10px); }
+
+/* la semana */
+.sem-grid { display: block; }
+.sem-hero { background: var(--marino); color: #fff; border-radius: 20px; padding: 24px 26px 22px; box-shadow: var(--sombra-2); }
+.sem-arr { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; }
+.sem-saludo { color: rgba(255, 255, 255, .72); font-size: 14px; }
+.sem-hero h1 { font-size: 27px; line-height: 1.2; margin: 4px 0 6px; color: #fff; }
+.sem-hero h1::first-letter, .sem-sub::first-letter { text-transform: uppercase; }
+.sem-sub { color: rgba(255, 255, 255, .8); }
+.sem-listo { text-align: center; flex: none; }
+.sem-anillo { --p: 0; width: 72px; height: 72px; border-radius: 50%; background: conic-gradient(#7fe0a8 calc(var(--p) * 1%), rgba(255, 255, 255, .15) 0); display: grid; place-items: center; }
+.sem-anillo span { width: 56px; height: 56px; border-radius: 50%; background: var(--marino); display: grid; place-items: center; font-weight: 700; font-size: 17px; }
+.sem-listo small { display: block; margin-top: 5px; color: rgba(255, 255, 255, .72); font-size: 12.5px; }
+.sem-pasos { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin-top: 20px; }
+.sem-paso { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; padding: 12px; border-radius: 14px; cursor: pointer;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); color: #fff; font: inherit; transition: background .15s, transform .15s; }
+.sem-paso:hover { background: rgba(255, 255, 255, .14); }
+.sem-paso-t { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 14.5px; }
+.sem-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--c); color: #fff; flex: none; }
+.sem-ico svg { width: 17px; height: 17px; }
+.sem-estado { font-size: 13px; color: rgba(255, 255, 255, .8); display: inline-flex; align-items: center; gap: 4px; }
+.sem-estado svg { width: 15px; height: 15px; }
+.sem-paso.ok .sem-estado { color: #7fe0a8; }
+.sem-paso.falta .sem-estado { color: #ffd38a; font-weight: 600; }
+.sem-paso.ahora { background: #fff; color: var(--tinta); border-color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.sem-paso.ahora .sem-estado { color: var(--rojo); font-weight: 700; }
+.sem-ir { margin-top: auto; font-size: 13px; font-weight: 700; color: var(--acento); }
+.sem-sig { display: flex; align-items: center; gap: 14px; margin-top: 16px; background: rgba(255, 255, 255, .08); border-radius: 14px; padding: 12px 14px; }
+.sem-sig p { flex: 1; margin: 0; color: rgba(255, 255, 255, .85); }
+.sem-sig p b { color: #fff; }
+.sem-sig .sem-btn { flex: none; background: #fff; color: var(--marino); border-color: #fff; font-weight: 700; padding: 11px 18px; }
+.sem-sig .sem-btn:hover { background: #e9eef8; }
+.sem-todo { display: flex; align-items: center; gap: 10px; }
+.sem-todo svg { width: 22px; height: 22px; color: #7fe0a8; flex: none; }
+.sem-grid > .ini-yo { margin-top: 18px; }
+html[data-tema="oscuro"] .sem-hero, html[data-tema="oscuro"] .sem-anillo span { background: #132038; }
+@media (max-width: 860px) {
+  .sem-hero { padding: 18px 16px; border-radius: 18px; }
+  .sem-hero h1 { font-size: 22px; }
+  .sem-anillo { width: 60px; height: 60px; } .sem-anillo span { width: 47px; height: 47px; font-size: 15px; }
+  .sem-listo small { display: none; }
+  .sem-pasos { grid-template-columns: 1fr; gap: 8px; margin-top: 16px; }
+  .sem-paso { flex-direction: row; align-items: center; padding: 10px 12px; }
+  .sem-paso-t { flex: 1; }
+  .sem-ir { margin: 0; }
+  .sem-sig { flex-direction: column; align-items: stretch; text-align: center; }
+  .sem-sig .sem-btn { justify-content: center; padding: 13px; }
+  .sem-todo { justify-content: center; text-align: left; }
+  .sem-grid > .ini-yo { margin-top: 14px; }
+}
+@media (min-width: 861px) { .cabecera .marca > div { flex: 1 1 150px; } }
+@media (max-width: 860px) { .sem-paso .sem-ir { display: none; } }
+html[data-tema="oscuro"] .sem-paso.ahora { color: #15181d; }
+html[data-tema="oscuro"] .sem-paso.ahora .sem-estado { color: #b3261e; }
+html[data-tema="oscuro"] .sem-paso.ahora .sem-ir { color: #2350b0; }

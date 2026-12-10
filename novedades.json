@@ -753,6 +753,18 @@
     "Germans: nou «Estarà fora» en la fitxa de cadascú. Posa les seues vacances o viatges i eixos dies «Omplir» no li posa parts ni serveis. Torna sol quan passen.",
     "En triar a mà, qui està fora ix com a ocupat, i si ja tenia una part eixos dies, t'avisa."
    ]
+  },
+  "1.0.75": {
+   "es": [
+    "Inicio ahora se llama «Esta semana»: la próxima reunión y, debajo, los pasos de la semana (programa, servicios, hojitas, recordatorios y territorios). Cada uno dice si está al día o cuánto falta.",
+    "«Siguiente paso»: un botón grande con lo siguiente que falta, para no tener que buscarlo.",
+    "En el ordenador el menú está a la izquierda, por grupos (Preparar y Congregación), y cada apartado lleva un número rojo con lo que le falta. En el móvil, los números salen en las pestañas de abajo."
+   ],
+   "va": [
+    "Inici ara es diu «Esta setmana»: la pròxima reunió i, davall, els passos de la setmana (programa, serveis, fulletes, recordatoris i territoris). Cadascun diu si està al dia o quant falta.",
+    "«Següent pas»: un botó gran amb el següent que falta, per a no haver de buscar-lo.",
+    "A l'ordinador el menú està a l'esquerra, per grups (Preparar i Congregació), i cada apartat porta un número roig amb el que li falta. Al mòbil, els números ixen en les pestanyes de baix."
+   ]
   }
  }
 }
