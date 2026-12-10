@@ -109,7 +109,8 @@ function noPuede(p, s, dic, k, rol, sala, nombre) {
   const cuerpo = el(`<div class="elegir-serv"><p class="suave" style="margin-top:0">${esc(t("¿Quién lo hace en lugar de {n}? Primero, los que están libres esa semana y llevan más tiempo sin parte.", { n: nombre }))}</p>
     <button class="btn acento auto" style="width:100%;margin-bottom:12px">${ico("varita")}<span>${esc(t("Que lo elija la app"))}</span></button>
     ${recom.length ? `<div class="es-tit">${esc(t("Te recomiendo"))}</div><div class="es-recom"></div>` : `<p class="suave">${esc(t("No hay nadie libre esa semana: mira la lista completa."))}</p>`}
-    <button class="btn enlace" data-a="todos">${esc(t("Ver a todos ({n})", { n: lista.length }))}</button></div>`);
+    <button class="btn enlace" data-a="todos">${esc(t("Ver a todos ({n})", { n: lista.length }))}</button>
+    <button class="btn" data-a="cambio" style="width:100%;margin-top:10px">${ico("deshacer")}<span>${esc(t("Cambiar con otro hermano"))}</span></button></div>`);
   let d;
   for (const x of recom) {
     const b = el(`<button class="es-boton"><span class="es-ini">${esc(x.h.nombre.split(" ").filter((w) => w.length > 2).map((w) => w[0]).slice(0, 2).join("").toUpperCase())}</span>
@@ -128,5 +129,68 @@ function noPuede(p, s, dic, k, rol, sala, nombre) {
     const v = await elegirPersona(p, s, dic, k, rol, sala, sexo);
     if (v && L.clave(v) !== L.clave(nombre)) cambiar(p, s, dic, k, rol, nombre, v);
   };
+  $("[data-a=cambio]", cuerpo).onclick = () => { d.cerrar(); intercambio(p, s, dic, k, rol, sala, nombre); };
   d = dialogo({ titulo: t("{n} no puede", { n: nombre }), cuerpo });
+}
+
+/** 1.0.78: intercambio. Quien no puede esta semana se cambia con alguien que tiene una parte parecida otra semana. */
+export function posiblesCambios(s, rol, sala, nombre) {
+  const yo = L.buscarHermano(S.datos.hermanos, nombre);
+  const res = [];
+  for (const [p2, s2] of semanasProximas()) {
+    if (s2.fecha === s.fecha) continue;
+    for (const [dic2, k2, rol2, sala2] of L.huecos(s2, conAux())) {
+      const otro = (dic2[k2] || "").trim();
+      if (!otro || rol2 !== rol || L.clave(otro) === L.clave(nombre)) continue;
+      const h2 = L.buscarHermano(S.datos.hermanos, otro);
+      if (h2 && !L.puede(h2, rol, sala)) continue;
+      if (yo && !L.puede(yo, rol2, sala2)) continue;
+      if (rol === "ayudante" && yo && h2 && yo.sexo !== h2.sexo) continue;
+      res.push({ p2, s2, dic2, k2, rol2, otro });
+    }
+  }
+  return res;
+}
+function intercambio(p, s, dic, k, rol, sala, nombre) {
+  const l = posiblesCambios(s, rol, sala, nombre);
+  const id = idiomaActual();
+  const cuerpo = el(`<div class="anp"><p class="suave" style="margin-top:0">${esc(t("{n} hace la parte del otro hermano otra semana, y el otro hace esta. Los dos tienen que estar de acuerdo.", { n: nombre }))}</p><div class="anp-lista"></div></div>`);
+  let d;
+  for (const x of l) {
+    const b = el(`<button class="es-boton"><span class="esp"><b>${esc(x.otro)}</b><span class="suave peq">${esc(L.textoDia(x.s2.fecha, x.s2.visita, { idioma: id, diaNormal: dia() }))} · ${esc(etiqueta(x.dic2, x.k2, x.rol2, x.s2))}</span></span>${ico("der")}</button>`);
+    b.onclick = () => {
+      d.cerrar();
+      dic[k] = x.otro;
+      x.dic2[x.k2] = nombre;
+      S.guardarPrograma(p);
+      if (x.p2 !== p) S.guardarPrograma(x.p2);
+      const lista = (cfg().sustituciones ||= []);
+      lista.push({ fecha: s.fecha, antes: nombre, despues: x.otro, que: etiqueta(dic, k, rol, s), intercambio: x.s2.fecha });
+      if (lista.length > 60) lista.splice(0, lista.length - 60);
+      S.guardar("cfg");
+      refrescar();
+      toast(t("Intercambio hecho: {a} ⇄ {b}", { a: nombre, b: x.otro }), ROLES_HOJITA.includes(rol) ? { accion: { texto: t("Mandar hojita"), fn: () => ir("hojitas") }, ms: 8000 } : {});
+    };
+    $(".anp-lista", cuerpo).appendChild(b);
+  }
+  if (!l.length) $(".anp-lista", cuerpo).appendChild(el(`<p class="suave">${esc(t("No hay nadie con una parte parecida en las próximas semanas."))}</p>`));
+  d = dialogo({ titulo: t("Cambiar con otro hermano"), cuerpo });
+}
+
+/** 1.0.76: «Alguien no puede» desde Esta semana: eliges quién y luego a quién pones (sin salir de la pantalla). */
+export function alguienNoPuede(mier) {
+  const par = semanasProximas().find(([, s]) => s.fecha === mier) || semanasProximas()[0];
+  if (!par) { toast(t("Aún no hay programa para esta semana."), { error: true }); return; }
+  const [p, s] = par;
+  const hs = L.huecos(s, conAux()).filter(([dic, k]) => (dic[k] || "").trim());
+  const cuerpo = el(`<div class="anp"><p class="suave" style="margin-top:0">${esc(t("¿Quién ha avisado de que no puede?"))}</p><div class="anp-lista"></div></div>`);
+  let d;
+  for (const [dic, k, rol, sala] of hs) {
+    const nombre = dic[k].trim();
+    const b = el(`<button class="es-boton"><span class="esp"><b>${esc(nombre)}</b><span class="suave peq">${esc(etiqueta(dic, k, rol, s))}${sala === "A" ? ` · ${esc(t("Sala auxiliar"))}` : ""}</span></span>${ico("der")}</button>`);
+    b.onclick = () => { d.cerrar(); noPuede(p, s, dic, k, rol, sala, nombre); };
+    $(".anp-lista", cuerpo).appendChild(b);
+  }
+  if (!hs.length) $(".anp-lista", cuerpo).appendChild(el(`<p class="suave">${esc(t("Aún no hay nadie asignado."))}</p>`));
+  d = dialogo({ titulo: t("Alguien no puede"), cuerpo });
 }

@@ -765,6 +765,52 @@
     "«Següent pas»: un botó gran amb el següent que falta, per a no haver de buscar-lo.",
     "A l'ordinador el menú està a l'esquerra, per grups (Preparar i Congregació), i cada apartat porta un número roig amb el que li falta. Al mòbil, els números ixen en les pestanyes de baix."
    ]
+  },
+  "1.0.76": {
+   "es": [
+    "«Alguien no puede» en Esta semana: eliges quién ha avisado y a quién pones, sin salir de la pantalla.",
+    "«Necesita atención»: quién repite pronto o tiene dos cosas esa semana, y quién lleva más de 3 meses sin parte.",
+    "Buscador (la lupa, o Ctrl K en el ordenador): escribes un nombre y ves sus últimas partes y lo próximo que tiene. También busca territorios por número."
+   ],
+   "va": [
+    "«Algú no pot» en Esta setmana: tries qui ha avisat i a qui poses, sense eixir de la pantalla.",
+    "«Necessita atenció»: qui repetix prompte o té dues coses eixa setmana, i qui porta més de 3 mesos sense part.",
+    "Buscador (la lupa, o Ctrl K a l'ordinador): escrius un nom i veus les seues últimes parts i el pròxim que té. També busca territoris per número."
+   ]
+  },
+  "1.0.77": {
+   "es": [
+    "Modo reunión para el presidente: cada parte en grande, quién la hace y un reloj que avisa al pasarse. Con los anuncios de la semana para ir marcándolos.",
+    "Reunión: nuevo campo «Anuncios» en cada semana.",
+    "Parejas: en la ficha de cada hermano, con quién va mejor de ayudante y con quién nunca. «Rellenar» lo respeta.",
+    "Lecciones: el consejero apunta qué lección trabajó cada estudiante (también desde el Modo reunión) y al elegir a mano te digo cuál le toca.",
+    "«Necesita atención» también dice quién podría tener más partes."
+   ],
+   "va": [
+    "Mode reunió per al president: cada part en gran, qui la fa i un rellotge que avisa en passar-se. Amb els anuncis de la setmana per a anar marcant-los.",
+    "Reunió: nou camp «Anuncis» en cada setmana.",
+    "Parelles: en la fitxa de cada germà, amb qui va millor d'ajudant i amb qui mai. «Omplir» ho respecta.",
+    "Lliçons: el conseller apunta quina lliçó va treballar cada estudiant (també des del Mode reunió) i en triar a mà et dic quina li toca.",
+    "«Necessita atenció» també diu qui podria tindre més parts."
+   ]
+  },
+  "1.0.78": {
+   "es": [
+    "Nuevo apartado «Coordinación» para los ancianos: revisión del programa antes de darlo por bueno (pedir revisión, visto bueno o devolverlo con una nota).",
+    "Resumen del mes por grupos y comparado con el anterior, para mandarlo a los ancianos, y «Tablón»: una hoja con el programa y los servicios para colgar en el Salón.",
+    "El año de un vistazo: los próximos 12 meses, cuánto está puesto y los eventos.",
+    "Asistencia de cada reunión, con los promedios y la tabla del año de servicio para el S-88.",
+    "Historial de cambios: quién cambió cada nombre y cuándo, con «Deshacer».",
+    "«Alguien no puede»: ahora también puedes hacer un intercambio con otro hermano."
+   ],
+   "va": [
+    "Nou apartat «Coordinació» per als ancians: revisió del programa abans de donar-lo per bo (demanar revisió, vistiplau o tornar-lo amb una nota).",
+    "Resum del mes per grups i comparat amb l'anterior, per a enviar-lo als ancians, i «Tauler»: un full amb el programa i els serveis per a penjar en el Saló.",
+    "L'any d'un colp d'ull: els pròxims 12 mesos, quant està posat i els esdeveniments.",
+    "Assistència de cada reunió, amb les mitjanes i la taula de l'any de servei per al S-88.",
+    "Historial de canvis: qui va canviar cada nom i quan, amb «Desfer».",
+    "«Algú no pot»: ara també pots fer un intercanvi amb un altre germà."
+   ]
   }
  }
 }

@@ -196,7 +196,7 @@ function tabla() {
 }
 
 // ---------------------------------------------------------------- ficha
-function ficha(h) {
+export function ficha(h) {
   const nuevo = !h;
   const x = h ? h : L.nuevoHermano("", { sexo: "H", lectura: true, discurso: true });
   let pest = "datos";
@@ -245,6 +245,37 @@ function ficha(h) {
     };
     return g;
   };
+  // 1.0.77: con quién va mejor de ayudante y con quién no
+  const bloqueParejas = () => {
+    const otros = S.datos.hermanos.lista.filter((y) => y !== x && y.sexo === x.sexo && y.activo !== false && !y.situacion);
+    const g = el(`<div class="parejas" style="margin:14px 0 12px"><div style="font-weight:600;margin-bottom:6px">${esc(t("Parejas (en las demostraciones)"))}</div>
+      <label class="campo" style="margin-bottom:8px"><span>${esc(t("Mejor con (si puede)"))}</span><select class="pj-con"><option value="">${esc(t("Nadie en especial"))}</option>
+        ${otros.map((y) => `<option ${x.pareja && L.clave(x.pareja) === L.clave(y.nombre) ? "selected" : ""}>${esc(y.nombre)}</option>`).join("")}</select></label>
+      <div style="margin-bottom:4px">${esc(t("Nunca con"))}</div><div class="pildoras pj-no"></div>
+      <select class="pj-anadir" style="margin-top:6px"><option value="">${esc(t("Añadir a alguien…"))}</option>${otros.map((y) => `<option>${esc(y.nombre)}</option>`).join("")}</select>
+      <p class="suave peq" style="margin:6px 0 0">${esc(t("Al rellenar, la app lo pone con su pareja si puede y nunca con los de «Nunca con». Por ejemplo, un matrimonio o dos personas que mejor no coincidan."))}</p></div>`);
+    $(".pj-con", g).onchange = (e) => { x.pareja = e.target.value; guardar(); };
+    const no = $(".pj-no", g);
+    for (const n of x.no_con || []) {
+      const b = el(`<button class="pildora activa">${esc(n)} ✕</button>`);
+      b.onclick = () => { x.no_con = (x.no_con || []).filter((y) => y !== n); guardar(); pintar(); };
+      no.appendChild(b);
+    }
+    if (!(x.no_con || []).length) no.appendChild(el(`<span class="suave peq">${esc(t("Nadie"))}</span>`));
+    $(".pj-anadir", g).onchange = (e) => { const v = e.target.value; if (v && !(x.no_con || []).includes(v)) { x.no_con = [...(x.no_con || []), v]; guardar(); pintar(); } };
+    return g;
+  };
+  // 1.0.77: lecciones del folleto que ha trabajado como estudiante (las apunta el consejero)
+  const bloqueLecciones = () => {
+    const ls = (x.lecciones || []).slice().sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+    const g = el(`<div class="lecciones" style="margin-bottom:12px"><div style="font-weight:600;margin-bottom:6px">${esc(t("Lecciones como estudiante"))}</div>
+      <div class="lc-lista"></div><button class="btn peq lc-mas">${ico("mas1")}<span>${esc(t("Apuntar lección"))}</span></button></div>`);
+    const lista = $(".lc-lista", g);
+    if (!ls.length) lista.appendChild(el(`<p class="suave peq" style="margin:0 0 6px">${esc(t("Aún no hay lecciones apuntadas."))}</p>`));
+    for (const l of ls.slice(0, 6)) lista.appendChild(el(`<div class="bus-fila"><span class="suave">${esc(L.fechaCorta(l.fecha, idiomaActual()))}</span><span><b>${esc(t("Lección {n}", { n: l.leccion }))}</b>${l.nota ? " · " + esc(l.nota) : ""}</span></div>`));
+    $(".lc-mas", g).onclick = () => apuntarLeccion(x, () => pintar());
+    return g;
+  };
   const pintar = () => {
     $$("[data-p]", cuerpo).forEach((b) => b.classList.toggle("activa", b.dataset.p === pest));
     zona.innerHTML = "";
@@ -288,6 +319,7 @@ function ficha(h) {
       const sa = el(`<label class="check"><input type="checkbox" ${x.solo_ayudante ? "checked" : ""}> ${esc(t("Solo de ayudante"))}</label>`);
       $("input", sa).onchange = (e) => { x.solo_ayudante = e.target.checked; guardar(); };
       zona.appendChild(sa);
+      if (!nuevo) { zona.appendChild(bloqueParejas()); zona.appendChild(bloqueLecciones()); }
       if (!x.privilegio) zona.appendChild(el(`<p class="suave peq">${esc(t("Elige su privilegio en «Datos» para ver lo que puede hacer en la reunión."))}</p>`));
     } else {
       const campo = (k, etq, tipo = "text", ayuda = "") => {
@@ -592,4 +624,28 @@ async function pdfHermanos() {
     y -= 10;
   }
   return await doc.save();
+}
+
+/** 1.0.77: el consejero apunta qué lección trabajó el estudiante (y una nota). Se propone la siguiente a la última. */
+export function apuntarLeccion(h, luego = () => {}, fecha = L.hoyIso()) {
+  const ult = siguienteLeccion(h);
+  const cuerpo = el(`<div><label class="campo" style="margin-bottom:10px"><span>${esc(t("Lección"))}</span><input type="number" min="1" max="99" class="lc-n" value="${ult || ""}"></label>
+    <label class="campo" style="margin-bottom:10px"><span>${esc(t("Fecha"))}</span><input type="date" class="lc-f" value="${esc(fecha)}"></label>
+    <label class="campo"><span>${esc(t("Nota (opcional)"))}</span><input type="text" class="lc-t" placeholder="${esc(t("Por ejemplo: bien la introducción; trabajar las preguntas"))}"></label></div>`);
+  dialogo({ titulo: t("Lección de {n}", { n: h.nombre }), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", accion: (d) => {
+    const n = Number($(".lc-n", cuerpo).value);
+    if (!n) { toast(t("Pon el número de la lección.")); return; }
+    h.lecciones = [...(h.lecciones || []), { fecha: $(".lc-f", cuerpo).value || L.hoyIso(), leccion: n, nota: $(".lc-t", cuerpo).value.trim() }];
+    S.guardar("hermanos");
+    d.cerrar();
+    toast(t("Lección apuntada."));
+    luego();
+  } }] });
+}
+/** La lección que toca ahora: la siguiente a la última apuntada (o nada si no hay ninguna). */
+export function siguienteLeccion(h) {
+  const ls = (h && h.lecciones) || [];
+  if (!ls.length) return 0;
+  const ult = ls.reduce((a, b) => (a.fecha >= b.fecha ? a : b));
+  return Number(ult.leccion) + 1;
 }

@@ -140,8 +140,46 @@ export function programa(a, m) {
   return datos.programas[claveMes(a, m)] || null;
 }
 export function guardarPrograma(p) {
+  if (!respaldo && ultimo && !baseCambios) baseCambios = ultimo;     // 1.0.78: para el historial de cambios
   datos.programas[claveMes(p.anio, p.mes)] = p;
   guardar("programas");
+  clearTimeout(tCambios);
+  tCambios = setTimeout(anotarCambiosNombres, 900);
+}
+// ---------------------------------------------------------------- 1.0.78 historial de cambios (quién cambió qué nombre y cuándo)
+let baseCambios = null, tCambios = null;
+const quienEdita = () => { try { return JSON.parse(localStorage.getItem("asig.nube") || "{}").yo || ""; } catch { return ""; } };
+export function anotarCambiosNombres() {
+  clearTimeout(tCambios);
+  if (!baseCambios || respaldo) { baseCambios = null; return; }
+  let antes;
+  try { antes = JSON.parse(baseCambios).programas || {}; } catch { antes = {}; }
+  baseCambios = null;
+  const nuevos = [];
+  for (const [mes, p] of Object.entries(datos.programas)) {
+    const v = antes[mes];
+    if (!v) continue;
+    for (const s of p.semanas) {
+      const sv = v.semanas.find((x) => x.fecha === s.fecha);
+      if (!sv) continue;
+      L.completarSemana(sv);
+      const hn = L.huecos(s, true), hv = L.huecos(sv, true);
+      if (hn.length !== hv.length) continue;
+      hn.forEach(([dic, k, rol, sala], i) => {
+        const a = ((hv[i][0] || {})[hv[i][1]] || "").trim(), b = (dic[k] || "").trim();
+        if (a === b) return;
+        const que = (["tesoros", "perlas", "vida", "necesidades", "demostracion", "discurso", "diria", "lectura"].includes(rol) && dic.titulo ? dic.titulo.replace(/^\d+\.\s*/, "") : L.rolTxt(rol, datos.cfg.idioma || "es")) + (sala === "A" ? " (A)" : "");
+        nuevos.push({ ts: new Date().toISOString(), mes, fecha: s.fecha, i, que, antes: a, despues: b, quien: quienEdita() });
+      });
+    }
+  }
+  if (!nuevos.length) return;
+  const l = (datos.cfg.cambios ||= []);
+  // muchos a la vez (Rellenar, Limpiar…): una sola línea
+  if (nuevos.length > 8) l.push({ ts: nuevos[0].ts, mes: nuevos[0].mes, fecha: nuevos[0].fecha, masivo: nuevos.length, puestos: nuevos.filter((x) => x.despues).length, quien: quienEdita() });
+  else l.push(...nuevos);
+  if (l.length > 150) l.splice(0, l.length - 150);
+  guardar("cfg");
 }
 export function borrarPrograma(a, m) {
   delete datos.programas[claveMes(a, m)];

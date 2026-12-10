@@ -778,12 +778,96 @@ async def plantillas(b):
     await ctx.close()
 
 
+async def semana(b):
+    print("Esta semana: «Alguien no puede», «Necesita atención» y buscador (1.0.76)")
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(900)
+        comprobar(await pg.locator(".ini-atencion .at-fila").count() > 0, f"{ancho}px: sale «Necesita atención»")
+        await pg.click(".sem-np"); await pg.wait_for_timeout(300)
+        n = await pg.locator(".anp-lista .es-boton").count()
+        comprobar(n > 3, f"{ancho}px: «Alguien no puede» lista a los de esa semana ({n})")
+        quien = (await pg.inner_text(".anp-lista .es-boton b")).strip()
+        await pg.locator(".anp-lista .es-boton").first.click(); await pg.wait_for_timeout(300)
+        comprobar(quien in await pg.inner_text(".velo .cab"), "y luego pregunta a quién pones")
+        await pg.click(".velo .auto"); await pg.wait_for_timeout(500)
+        cambios = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return (S.datos.cfg.sustituciones||[]).map(x=>x.antes)})()")
+        comprobar(quien in cambios, "«Que lo elija la app» lo cambia")
+        if ancho > 500: await pg.keyboard.press("Control+k")
+        else: await pg.click("#buscar-btn")
+        await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".velo .buscador").count() == 1, "se abre el buscador")
+        nombre = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista[0].nombre})()")
+        await pg.keyboard.type(nombre); await pg.wait_for_timeout(300)
+        await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
+        comprobar(nombre in await pg.inner_text(".bus-det h3"), "escribes un nombre y salen sus partes")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
+async def reunion_modo(b):
+    print("Modo reunión, anuncios y lecciones (1.0.77)")
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
+        await pg.fill(".anuncios", "Limpieza general el sábado"); await pg.wait_for_timeout(300)
+        await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(700)
+        if ancho < 500: await pg.click(".ini-detalle summary"); await pg.wait_for_timeout(200)
+        await pg.click("[data-a=modo]"); await pg.wait_for_timeout(400)
+        comprobar(await pg.locator(".modo-r").count() == 1, f"{ancho}px: se abre el Modo reunión")
+        n = await pg.locator(".mr-item").count()
+        comprobar(n >= 12 or ancho < 500, f"con todas las partes en orden ({n})")
+        await pg.click(".mr-sig"); await pg.click(".mr-sig"); await pg.click(".mr-go"); await pg.wait_for_timeout(1200)
+        comprobar(await pg.inner_text(".mr-reloj") != "10:00", "el reloj corre")
+        await pg.click(".mr-an"); await pg.wait_for_timeout(200)
+        comprobar("Limpieza general" in await pg.inner_text(".mr-panel"), "salen los anuncios")
+        await pg.click(".mr-salir"); await pg.wait_for_timeout(200)
+        h = await pg.evaluate("(async()=>{const S=await import('./js/store.js');const H=await import('./js/hermanos.js');const h=S.datos.hermanos.lista.find(x=>x.sexo==='M');H.apuntarLeccion(h);return h.nombre})()")
+        await pg.wait_for_timeout(200); await pg.fill(".lc-n", "7"); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(300)
+        n = await pg.evaluate("(async()=>{const S=await import('./js/store.js');const H=await import('./js/hermanos.js');return H.siguienteLeccion(S.datos.hermanos.lista.find(x=>x.sexo==='M'))})()")
+        comprobar(n == 8, f"se apunta la lección y toca la siguiente ({n})")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
+async def coordinacion(b):
+    print("Coordinación, asistencia e intercambios (1.0.78)")
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.goto(WEB + "index.html#coordinacion"); await pg.wait_for_timeout(800)
+        comprobar(await pg.locator(".coord-rev").count() == 1 and await pg.locator(".cb-fila").count() == 4, f"{ancho}px: revisión y resumen por grupos")
+        await pg.click(".coord-rev .btn.acento"); await pg.wait_for_timeout(400)
+        await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(800)
+        at = await pg.inner_text(".ini-atencion")
+        comprobar("visto bueno" in at, "«Necesita atención» avisa del visto bueno")
+        await pg.goto(WEB + "index.html#coordinacion/anio"); await pg.wait_for_timeout(600)
+        comprobar(await pg.locator(".coord-m").count() == 12, "el año: 12 meses")
+        antes = await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const p=S.todosLosProgramas().at(-1);const h=L.huecos(p.semanas[1],true).find(([d,k])=>(d[k]||'').trim());const a=h[0][h[1]];h[0][h[1]]='Nombre Nuevo';S.guardarPrograma(p);return a})()""")
+        await pg.wait_for_timeout(1300)
+        await pg.click(".coord-seg [data-p=cambios]"); await pg.wait_for_timeout(500)
+        comprobar("Nombre Nuevo" in await pg.inner_text(".coord-cambios"), "el historial apunta el cambio")
+        await pg.click(".cc-fila .btn"); await pg.wait_for_timeout(300); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(500)
+        v = await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');return L.huecos(S.todosLosProgramas().at(-1).semanas[1],true).map(([d,k])=>d[k]).join('|')})()""")
+        comprobar(antes in v and "Nombre Nuevo" not in v, "«Deshacer» desde el historial")
+        await pg.click(".coord-seg [data-p=asistencia]"); await pg.wait_for_timeout(500)
+        await pg.click(".asis-nav [data-a=ant]"); await pg.wait_for_timeout(400)
+        ins = pg.locator(".asis-fila input:not([disabled])")
+        for i in range(await ins.count()): await ins.nth(i).fill("80"); await ins.nth(i).press("Tab")
+        comprobar("80" in await pg.inner_text(".asis-prom") and await pg.locator(".asis-tabla tbody tr").count() == 12, "asistencia y tabla S-88")
+        await pg.evaluate("(async()=>{const X=await import('./js/sustituciones.js');const Sem=await import('./js/semanas.js');const L=await import('./js/logica.js');X.alguienNoPuede(Sem.miercolesDe(L.hoyIso()))})()")
+        await pg.wait_for_timeout(300); await pg.click(".velo .anp-lista .es-boton"); await pg.wait_for_timeout(300)
+        await pg.click(".velo [data-a=cambio]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".velo .anp-lista .es-boton").count() > 0, "intercambio: hay con quién cambiar")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

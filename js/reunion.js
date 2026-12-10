@@ -79,12 +79,14 @@ export function paginaReunion(cont) {
   $("[data-a=mas-op]", barra).onclick = async () => {
     const v = await menuOpciones(t("Más opciones"), [
       { valor: "serv", icono: "servicios", color: "#a8770f", titulo: t("Añadir la tabla de servicios"), texto: t("La foto de la tabla que hace el hermano de servicios: así nadie tiene parte la semana que tiene servicio.") },
+      { valor: "modo", icono: "reloj", color: "#14294f", titulo: t("Modo reunión"), texto: t("Para el presidente: cada parte en grande, con su tiempo y los anuncios.") },
       { valor: "wa", icono: "whatsapp", color: "#2c7a4b", titulo: t("Compartir la semana"), texto: t("El programa de esta semana por WhatsApp.") },
       { valor: "limpiar", icono: "escoba", color: "#a8770f", titulo: t("Limpiar mes"), texto: t("Quita los nombres del mes y deja el programa.") },
       { valor: "borrar", icono: "papelera", color: "#8b2824", titulo: t("Borrar meses…"), texto: t("Borra meses enteros que ya no necesites.") },
       { valor: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("La de ejemplo o la vuestra.") },
     ]);
-    if (v === "wa") compartirSemana(p, p.semanas[estado.i]);
+    if (v === "modo") import("./modo-reunion.js").then((M) => M.abrirModoReunion(p.semanas[estado.i].fecha));
+    else if (v === "wa") compartirSemana(p, p.semanas[estado.i]);
     else if (v === "serv") anadirTablaHecha();
     else if (v === "limpiar") limpiarMes(p);
     else if (v === "borrar") borrarMeses();
@@ -223,6 +225,11 @@ function formulario(p, s, va) {
   bl.onclick = () => dialogoLimpieza(s.fecha);
   limp.append(il, bl);
   arriba.appendChild(campo(t("Limpieza"), limp));
+  // 1.0.77: anuncios de la semana (el presidente los ve en el Modo reunión)
+  const an = el(`<textarea rows="2" class="anuncios" placeholder="${esc(t("Uno por línea. Por ejemplo: el sábado hay limpieza general"))}"></textarea>`);
+  an.value = s.anuncios || "";
+  an.oninput = () => { s.anuncios = an.value; guardar(); };
+  arriba.appendChild(campo(t("Anuncios"), an));
   f.appendChild(arriba);
 
   const cabecera = () => el(`<div class="cab-partes"><span>Nº</span><span>${esc(t("Parte"))}</span><span>${esc(t("Min"))}</span>
@@ -374,8 +381,17 @@ export function rankingPersonas(s, dic, k, rol, sala, sexo) {
     const info = L.estadoPersona(h.nombre, s, roles, serv, { dic, k });
     if (L.fueraReunion(h, s.fecha)) { info.estado = "ocupado"; info.fuera = true; }   // estará fuera esos días
     const ult = info.ultima ? L.diasEntre(info.ultima[0], s.fecha) : 9999;
-    return { h, info, ult, texto: infoPersona(info) };
-  }).sort((x, y) => orden[x.info.estado] - orden[y.info.estado] || y.ult - x.ult || x.h.nombre.localeCompare(y.h.nombre));
+    const r = { h, info, ult, texto: infoPersona(info), pref: 0 };
+    const lc = (h.lecciones || []).reduce((a, b) => (!a || b.fecha >= a.fecha ? b : a), null);
+    if (lc && ["lectura", "demostracion", "discurso", "diria"].includes(rol)) r.texto += " · " + t("toca la lección {n}", { n: Number(lc.leccion) + 1 });
+    // 1.0.77 parejas: «mejor con» arriba del todo; «nunca con», abajo y avisado
+    if (rol === "ayudante") {
+      const est = L.buscarHermano(S.datos.hermanos, dic[{ p2: "p", a2: "a" }[k]] || "");
+      if (est && (L.nuncaCon(est, h) || L.nuncaCon(h, est))) { info.estado = "ocupado"; info.nunca = true; r.texto = t("No emparejar con {n}", { n: est.nombre }); }
+      else if (est && ((est.pareja && L.clave(est.pareja) === L.clave(h.nombre)) || (h.pareja && L.clave(h.pareja) === L.clave(est.nombre)))) { r.pref = 1; r.texto = t("Su pareja preferida") + " · " + r.texto; }
+    }
+    return r;
+  }).sort((x, y) => y.pref - x.pref || orden[x.info.estado] - orden[y.info.estado] || y.ult - x.ult || x.h.nombre.localeCompare(y.h.nombre));
 }
 export function elegirPersona(p, s, dic, k, rol, sala, sexo) {
   return new Promise((ok) => {
@@ -391,7 +407,7 @@ export function elegirPersona(p, s, dic, k, rol, sala, sexo) {
       const vis = lista.filter((x) => !txt || L.clave(x.h.nombre).includes(txt));
       for (const x of vis) {
         const fila = el(`<button class="persona ${L.clave(dic[k] || "") === L.clave(x.h.nombre) ? "actual" : ""}"><i class="punto ${x.info.estado}"></i>
-          <span><div class="t">${esc(x.h.nombre)}</div><div class="s">${esc(infoPersona(x.info))}</div></span></button>`);
+          <span><div class="t">${esc(x.h.nombre)}</div><div class="s">${esc(x.texto)}</div></span></button>`);
         fila.onclick = () => d.cerrar(x.h.nombre);
         res.appendChild(fila);
       }

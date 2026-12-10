@@ -3,13 +3,14 @@ import * as L from "./logica.js";
 import * as S from "./store.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "./i18n.js";
-import { el, esc, ico, $ } from "./ui.js";
+import { el, esc, ico, $, dialogo } from "./ui.js";
 import { ir, veo, perfil, misTareas } from "./app.js";
 import { abrirRecordatorios, pendientes, semanaQueViene } from "./recordatorios.js";
 import { hojitaHecha } from "./hojitas.js";
 import { tardeCuantos, mesesAviso, faltaReservarVisita, reservarVisita } from "./territorios.js";
 import * as T from "./terr.js";
 import { quienSoy, loQueMeToca, elegirQuienSoy } from "./yo.js";
+import { alguienNoPuede } from "./sustituciones.js";
 
 const cfg = () => S.datos.cfg;
 const diaE = () => Number(cfg().dia_reunion ?? 2);
@@ -159,10 +160,18 @@ export function paginaInicio(cont) {
     b.onclick = sig.fn;
     caja.appendChild(b);
   } else caja.appendChild(el(`<p class="sem-todo">${ico("hecho")}<span><b>${esc(t("Todo al día"))}</b> · ${esc(t("No falta nada en las próximas semanas."))}</span></p>`));
+  if (Sem.semanaDe(mier) && (veo("reunion") || veo("hojitas"))) {
+    const np = el(`<button class="btn sem-np">${ico("error")}<span>${esc(t("Alguien no puede"))}</span></button>`);
+    np.onclick = () => alguienNoPuede(mier);
+    caja.appendChild(np);
+  }
   g.appendChild(sem);
 
   // ---- lo que me toca a mí (si sé quién eres entre los hermanos)
   if (S.datos.hermanos.lista.length) g.appendChild(cajaLoQueTeToca(hoy));
+
+  // ---- 1.0.76: lo que conviene mirar antes de dar la semana por buena
+  if (["reunion", "hojitas", "servicios"].some(veo) && S.datos.hermanos.lista.length) { const at = cajaAtencion(hoy, mier); if (at) g.appendChild(at); }
 
   // ---- el detalle de la semana, plegado (en el ordenador, abierto)
   const plegable = el(`<details class="ini-detalle" ${window.matchMedia("(min-width: 861px)").matches ? "open" : ""}><summary>${esc(t("Ver la semana: partes, servicios y eventos"))}</summary></details>`);
@@ -176,7 +185,7 @@ export function paginaInicio(cont) {
     const s = Sem.semanaDe(mier);
     const sem = el(`<section class="carta pad ini-semana"><div class="ini-cab"><h2>${ico("reunion")} ${esc(t("Partes de esa semana"))}</h2>
       <span class="suave peq">${esc(L.rangoSemana(mier, id))}</span></div><div class="ini-cuerpo"></div>
-      <div class="ini-pie"><button class="btn peq" data-a="ver">${esc(veo("hojitas") && perfil() === "hojitas" ? t("Ver hojitas") : t("Ver la reunión"))} ${ico("der")}</button></div></section>`);
+      <div class="ini-pie">${s && (veo("reunion") || veo("hojitas")) ? `<button class="btn peq no-puede" data-a="nopuede">${ico("error")}<span>${esc(t("Alguien no puede"))}</span></button>` : ""}${s ? `<button class="btn peq" data-a="modo">${ico("reloj")}<span>${esc(t("Modo reunión"))}</span></button>` : ""}<button class="btn peq" data-a="ver">${esc(veo("hojitas") && perfil() === "hojitas" ? t("Ver hojitas") : t("Ver la reunión"))} ${ico("der")}</button></div></section>`);
     const cuerpo = $(".ini-cuerpo", sem);
     if (!s) cuerpo.appendChild(el(`<p class="suave">${esc(t("Aún no hay programa para esta semana."))}</p>`));
     else {
@@ -196,6 +205,10 @@ export function paginaInicio(cont) {
       if (!asigs.length) cuerpo.appendChild(el(`<p class="suave">${esc(t("Aún no hay nadie asignado."))}</p>`));
     }
     $("[data-a=ver]", sem).onclick = () => ir(perfil() === "hojitas" ? "hojitas" : "reunion");
+    const np = $("[data-a=nopuede]", sem);
+    if (np) np.onclick = () => alguienNoPuede(mier);
+    const mo = $("[data-a=modo]", sem);
+    if (mo) mo.onclick = () => import("./modo-reunion.js").then((M) => M.abrirModoReunion(mier));
     return sem;
   };
 
@@ -289,4 +302,104 @@ function cajaLoQueTeToca(hoy) {
       <div class="suave peq">${esc(diaTxt(x.fecha))} · ${esc(cuandoTxt(x.fecha, hoy))}${x.detalle ? " · " + esc(x.detalle) : ""}</div></div></div>`));
   }
   return c;
+}
+
+/** 1.0.76 «Necesita atención»: avisos de la próxima semana (repite, muy seguido…) y quién lleva mucho sin parte. */
+const MESES_SIN_PARTE = 3;
+function cajaAtencion(hoy, mier) {
+  const id = idiomaActual();
+  const filas = [];
+  const s = Sem.semanaDe(mier);
+  const progs = S.todosLosProgramas();
+  if (s) {
+    const avisos = L.avisosSemana(s, L.usoPorPersona(progs, S.datos.historial), S.datos.hermanos,
+      { serv: S.datos.servicios[mier] || {}, roles: L.rolesPorPersona(progs, S.datos.historial), idioma: id });
+    for (const [, nombre, texto] of avisos.slice(0, 3)) filas.push({ ico: "persona", color: "#2c5aa0", tit: nombre, txt: texto, boton: t("Revisar"), fn: () => ir(veo("reunion") ? "reunion" : "hojitas") });
+    if (avisos.length > 3) filas.push({ ico: "reunion", color: "#2c5aa0", tit: t("{n} avisos más esta semana", { n: avisos.length - 3 }), txt: t("Los tienes todos en «Revisa esta semana»."), boton: t("Ver"), fn: () => ir(veo("reunion") ? "reunion" : "hojitas") });
+  }
+  // 1.0.78: el programa espera el visto bueno
+  if (veo("coordinacion")) {
+    for (const p of progs.filter((x) => (x.revision || {}).estado === "revisar")) filas.push({ ico: "hecho", color: "#0f766e",
+      tit: t("El programa de {m} espera el visto bueno", { m: L.mesTxt(p.mes, id) }), txt: t("Revísalo en Coordinación y dale el visto bueno."), boton: t("Revisar"), fn: () => ir("coordinacion", "mes") });
+  }
+  const olvidados = sinParteHaceTiempo(hoy, progs);
+  if (olvidados.length) filas.push({ ico: "hermanos", color: "#a8456f",
+    tit: olvidados.length === 1 ? t("1 hermano lleva más de {m} meses sin parte", { m: MESES_SIN_PARTE }) : t("{n} hermanos llevan más de {m} meses sin parte", { n: olvidados.length, m: MESES_SIN_PARTE }),
+    txt: olvidados.slice(0, 3).map((h) => h.nombre).join(", ") + (olvidados.length > 3 ? "…" : ""), boton: t("Ver"), fn: () => verOlvidados(olvidados) });
+  const cand = candidatos(hoy, progs);
+  if (cand.length) filas.push({ ico: "estrella", color: "#5b3a99",
+    tit: cand.length === 1 ? t("1 hermano podría tener más partes") : t("{n} hermanos podrían tener más partes", { n: cand.length }),
+    txt: cand.slice(0, 2).map((x) => `${x.h.nombre} (${x.por})`).join(", ") + (cand.length > 2 ? "…" : ""), boton: t("Ver"), fn: () => verCandidatos(cand) });
+  if (!filas.length) return null;
+  const c = el(`<section class="carta pad ini-atencion"><div class="ini-cab"><h2>${ico("campana")} ${esc(t("Necesita atención"))}</h2></div><div class="ini-cuerpo"></div></section>`);
+  for (const f of filas) {
+    const r = el(`<div class="at-fila" style="--c:${f.color}"><span class="at-ico">${ico(f.ico)}</span><span class="esp"><b>${esc(f.tit)}</b><span class="suave peq">${esc(f.txt)}</span></span>
+      <button class="btn peq">${esc(f.boton)}</button></div>`);
+    $("button", r).onclick = f.fn;
+    $(".ini-cuerpo", c).appendChild(r);
+  }
+  return c;
+}
+/** Hermanos que pueden tener parte, sin nada en las próximas semanas y cuya última parte fue hace más de 3 meses (o nunca). */
+function sinParteHaceTiempo(hoy, progs) {
+  const uso = L.usoPorPersona(progs, S.datos.historial);
+  const limite = L.masDias(hoy, -30 * MESES_SIN_PARTE);
+  const hayDatos = Object.values(uso).some((u) => u.some(([f]) => f <= limite));   // si aún no hay historial de hace 3 meses, no avisa
+  if (!hayDatos) return [];
+  return S.datos.hermanos.lista.filter((h) => {
+    if (h.activo === false || h.situacion) return false;
+    const u = uso[L.clave(h.nombre)] || [];
+    if (u.some(([f]) => f > hoy)) return false;
+    const pas = u.filter(([f]) => f <= hoy).map(([f]) => f).sort();
+    return !pas.length || pas.at(-1) < limite;
+  }).sort((a, b) => a.nombre.localeCompare(b.nombre));
+}
+function verOlvidados(lista) {
+  import("./buscar.js").then((B) => {
+    const cuerpo = el(`<div><p class="suave" style="margin-top:0">${esc(t("No tienen nada en las próximas semanas y su última parte fue hace más de {m} meses. Al rellenar, la app ya los pone primero.", { m: MESES_SIN_PARTE }))}</p><div class="anp-lista"></div></div>`);
+    let d;
+    for (const h of lista) {
+      const b = el(`<button class="es-boton"><span class="esp"><b>${esc(h.nombre)}</b></span>${ico("der")}</button>`);
+      b.onclick = () => { d.cerrar(); B.abrirBuscador(h.nombre); };
+      $(".anp-lista", cuerpo).appendChild(b);
+    }
+    d = dialogo({ titulo: t("Necesita atención"), cuerpo });
+  });
+}
+
+/** 1.0.77 Candidatos: quién podría empezar a tener más partes.
+ *  - lleva 6 meses solo de ayudante (nunca su propia parte);
+ *  - varón bautizado que puede leer la Biblia y nunca la ha leído;
+ *  - siervo que nunca ha hecho una parte de Tesoros o de Vida cristiana. */
+function candidatos(hoy, progs) {
+  const roles = L.rolesPorPersona(progs, S.datos.historial);
+  const hace6 = L.masDias(hoy, -183);
+  const hayDatos = Object.values(roles).some((u) => u.some(([f]) => f <= hace6));
+  if (!hayDatos) return [];
+  const res = [];
+  for (const h of S.datos.hermanos.lista) {
+    if (h.activo === false || h.situacion) continue;
+    const r = roles[L.clave(h.nombre)] || [];
+    const tiene = (rs) => r.some(([, x]) => rs.includes(x));
+    const recientes = r.filter(([f]) => f >= hace6);
+    if (!h.solo_ayudante && recientes.length >= 2 && recientes.every(([, x]) => x === "ayudante") && L.puede(h, h.sexo === "H" ? "discurso" : "demostracion", "P"))
+      res.push({ h, por: t("solo de ayudante") });
+    else if (h.sexo === "H" && L.puede(h, "lectura", "P") && !tiene(["lectura"]) && !["anciano", "siervo"].includes(h.privilegio))
+      res.push({ h, por: t("nunca ha leído la Biblia") });
+    else if (h.privilegio === "siervo" && L.puede(h, "tesoros", "P") && !tiene(["tesoros", "vida", "perlas"]))
+      res.push({ h, por: t("aún no ha tenido Tesoros ni Vida cristiana") });
+  }
+  return res.sort((a, b) => a.h.nombre.localeCompare(b.h.nombre));
+}
+function verCandidatos(lista) {
+  import("./buscar.js").then((B) => {
+    const cuerpo = el(`<div><p class="suave" style="margin-top:0">${esc(t("Quizá estén listos para más. Míralo con los demás ancianos; si os parece bien, marcadlo en su ficha («Qué puede hacer»)."))}</p><div class="anp-lista"></div></div>`);
+    let d;
+    for (const x of lista) {
+      const b = el(`<button class="es-boton"><span class="esp"><b>${esc(x.h.nombre)}</b><span class="suave peq">${esc(x.por)}</span></span>${ico("der")}</button>`);
+      b.onclick = () => { d.cerrar(); B.abrirBuscador(x.h.nombre); };
+      $(".anp-lista", cuerpo).appendChild(b);
+    }
+    d = dialogo({ titulo: t("Podrían tener más partes"), cuerpo });
+  });
 }

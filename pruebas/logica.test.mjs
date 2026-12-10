@@ -102,3 +102,28 @@ test("presidente del sábado: «Rellenar» no lo pone; solo ancianos y siervos p
   serv[m].finde.oracion[0] = "Presidente Inventado";
   assert.ok(L.usoServicios(serv).some((u) => u[1] === "presidente_finde" && u[3] === m));
 });
+
+test("parejas (1.0.77): «nunca con» no se juntan y «mejor con» van juntos si se puede", () => {
+  const d = datosPrueba();
+  const sem = semanasDe(d);
+  // vaciar los ayudantes y elegir dos estudiantes con reglas
+  const demos = [];
+  for (const s of sem) for (const p of s.maestros) for (const [k, k2] of [["p", "p2"], ["a", "a2"]]) if (p[k] && p[k2]) { demos.push([s, p, k, k2]); }
+  assert.ok(demos.length > 4);
+  const [, p0, k0] = demos[0];
+  const est = L.buscarHermano(d.hermanos, p0[k0]);
+  const mismos = d.hermanos.lista.filter((h) => h !== est && h.sexo === est.sexo && L.puede(h, "ayudante", "P"));
+  est.no_con = mismos.slice(0, Math.floor(mismos.length / 2)).map((h) => h.nombre);
+  for (const [, p, , k2] of demos) p[k2] = "";
+  const progs = Object.values(d.programas);
+  for (const prog of progs) L.rellenar(prog, prog.semanas.map((_, i) => i), d.hermanos, L.usoPorPersona(progs, []), {});
+  for (const [, p, k, k2] of demos) if (L.clave(p[k]) === L.clave(est.nombre))
+    assert.ok(!est.no_con.some((n) => L.clave(n) === L.clave(p[k2])), `${est.nombre} con ${p[k2]}`);
+  // «mejor con»
+  const pareja = mismos.at(-1);
+  est.no_con = []; est.pareja = pareja.nombre;
+  for (const [, p, , k2] of demos) p[k2] = "";
+  for (const prog of progs) L.rellenar(prog, prog.semanas.map((_, i) => i), d.hermanos, L.usoPorPersona(progs, []), {});
+  const suyas = demos.filter(([, p, k]) => L.clave(p[k]) === L.clave(est.nombre));
+  assert.ok(suyas.some(([, p, , k2]) => L.clave(p[k2]) === L.clave(pareja.nombre)), "con su pareja al menos una vez");
+});

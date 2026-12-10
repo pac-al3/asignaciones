@@ -1079,6 +1079,11 @@ export function rellenarServiciosVariado(miercoles, servicios, semanaDe, hs, cfg
   return r;
 }
 
+/** 1.0.77: «Nunca con»: a no quiere que le pongan con b (h.no_con = [nombres]). */
+export function nuncaCon(a, b) {
+  if (!a || !b) return false;
+  return (a.no_con || []).some((n) => clave(n) === clave(b.nombre));
+}
 export function ponerOraciones(s, serv) {
   const ors = ((serv || {}).oracion || []).filter((n) => n && !n.toLowerCase().includes("circuito"));
   ["oracion_inicial", "oracion_final"].forEach((k, i) => { if (ors[i] && !s[k]) s[k] = ors[i]; });
@@ -1167,6 +1172,12 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
           }
         }
         if (ocupado) p -= 1e8;
+        // 1.0.77 parejas: «mejor con» (si puede, va con esa persona) y «nunca con»
+        if (companero) {
+          const est = buscarHermano(hs, dic[comp]);
+          if (nuncaCon(est, h) || nuncaCon(h, est)) continue;
+          if ((est && est.pareja && clave(est.pareja) === kk) || (h.pareja && clave(h.pareja) === companero)) p += 5e7;
+        }
         if (mejorP === null || p > mejorP) { mejor = h; mejorP = p; }
       }
       if (!mejor) continue;

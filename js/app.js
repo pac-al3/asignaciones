@@ -7,6 +7,7 @@ import { paginaReunion } from "./reunion.js";
 import { paginaHojitas } from "./hojitas.js";
 import { paginaHermanos } from "./hermanos.js";
 import { paginaEquilibrio } from "./equilibrio.js";
+import { paginaCoordinacion } from "./coordinacion.js";
 import { paginaServicios } from "./servicios.js";
 import { paginaEventos } from "./eventos.js";
 import { paginaTerritorios } from "./territorios.js";
@@ -46,6 +47,7 @@ const PAGINAS = {
   hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
   eventos: { titulo: "Eventos", icono: "estrella", fn: paginaEventos },
   equilibrio: { titulo: "Equilibrio", icono: "balanza", fn: paginaEquilibrio, movil: false },
+  coordinacion: { titulo: "Coordinación", icono: "grafica", fn: paginaCoordinacion, movil: false },
   mas: { titulo: "Más", icono: "mas", fn: paginaMas },
   enlinea: { titulo: "En línea", icono: "nube", fn: paginaEnLinea, movil: false },
 };
@@ -53,11 +55,11 @@ const PAGINAS = {
 // (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
 export const PERFILES = {
   todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios, territorios y eventos.", icono: "estrella", color: "#2f5bd3",
-    pags: ["inicio", "reunion", "hojitas", "servicios", "territorios", "hermanos", "eventos", "equilibrio", "mas"] },
+    pags: ["inicio", "reunion", "hojitas", "servicios", "territorios", "hermanos", "eventos", "equilibrio", "coordinacion", "mas"] },
   reunion: { titulo: "Preparo el programa de la reunión", texto: "Pongo quién hace cada parte y saco el PDF del programa.", icono: "reunion", color: "#2c5aa0",
-    pags: ["inicio", "reunion", "eventos", "hermanos", "equilibrio", "mas"] },
+    pags: ["inicio", "reunion", "eventos", "hermanos", "equilibrio", "coordinacion", "mas"] },
   hojitas: { titulo: "Hago las hojitas y los recordatorios", texto: "Añado el PDF del programa ya hecho, mando las hojitas y recuerdo las asignaciones.", icono: "hojitas", color: "#2c7a4b",
-    pags: ["inicio", "hojitas", "reunion", "eventos", "hermanos", "equilibrio", "mas"] },
+    pags: ["inicio", "hojitas", "reunion", "eventos", "hermanos", "equilibrio", "coordinacion", "mas"] },
   servicios: { titulo: "Hago los servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#a8770f",
     pags: ["inicio", "servicios", "eventos", "hermanos", "equilibrio", "mas"] },
   territorios: { titulo: "Llevo los territorios", texto: "Entrego y recojo los territorios, mando los mapas y saco el S-13.", icono: "mapa", color: "#6b4f2a",
@@ -238,7 +240,7 @@ function montarNavegacion() {
   let puesto = {};
   for (const [k, p] of vis) {
     const gk = grupo[k] || (k === "hojitas" || k === "servicios" || k === "territorios" ? (vis.some(([x]) => x === "reunion") ? null : "Preparar")
-      : k === "eventos" || k === "equilibrio" ? (vis.some(([x]) => x === "hermanos") ? null : "Congregación") : null);
+      : k === "eventos" || k === "equilibrio" || k === "coordinacion" ? (vis.some(([x]) => x === "hermanos") ? null : "Congregación") : null);
     if (gk && !puesto[gk]) { puesto[gk] = 1; nav.appendChild(el(`<div class="nav-grupo">${esc(t(gk))}</div>`)); }
     const b1 = el(`<button data-pag="${k}" title="${esc(t(p.titulo))}" class="${k === "mas" ? "derecha" : ""}"><span class="nav-ico">${ico(p.icono)}</span><span>${esc(t(p.titulo))}</span><span class="nav-n oculto"></span></button>`);
     b1.addEventListener("click", () => ir(k));
@@ -592,6 +594,7 @@ registrarSW();
   window.addEventListener("hashchange", pintar);
   pintar();
   montarChipNube();
+  import("./buscar.js").then((B) => B.montarBuscador()).catch((e) => S.registrarError(e, "buscador"));
   import("./perfil.js").then((P) => P.montarPerfil()).catch((e) => S.registrarError(e, "perfil"));
   N.arrancar();
   // la primera vez, el tutorial; después de una actualización, solo lo nuevo
