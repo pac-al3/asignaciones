@@ -40,8 +40,16 @@ export function tipoTxt(tipo, i, idioma = "es") {
 export function sinAcentos(s) {
   return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
+const cacheClave = new Map();     // 1.0.79: se llama miles de veces con los mismos nombres
 export function clave(s) {
-  return sinAcentos(s).toLowerCase().replace(/[^a-z]/g, "");
+  s = s || "";
+  let r = cacheClave.get(s);
+  if (r === undefined) {
+    r = sinAcentos(s).toLowerCase().replace(/[^a-z]/g, "");
+    if (cacheClave.size > 20000) cacheClave.clear();
+    cacheClave.set(s, r);
+  }
+  return r;
 }
 export function mesTxt(n, idioma = "es") {
   return (idioma === "va" ? MESES_VA : MESES)[n - 1];
@@ -81,16 +89,34 @@ export function aFecha(iso) {
 export function aIso(f) {
   return f.toISOString().slice(0, 10);
 }
+const cacheDia = new Map(), cacheIso = new Map();
+/** Días desde 1970 (para restar fechas sin crear objetos Date cada vez). */
+function numDia(iso) {
+  let n = cacheDia.get(iso);
+  if (n === undefined) {
+    n = Math.round(aFecha(iso).getTime() / 86400000);
+    if (cacheDia.size > 20000) cacheDia.clear();
+    cacheDia.set(iso, n);
+  }
+  return n;
+}
+function isoDeNum(n) {
+  let s = cacheIso.get(n);
+  if (s === undefined) {
+    s = aIso(new Date(n * 86400000));
+    if (cacheIso.size > 20000) cacheIso.clear();
+    cacheIso.set(n, s);
+  }
+  return s;
+}
 export function masDias(iso, n) {
-  const f = aFecha(iso);
-  f.setUTCDate(f.getUTCDate() + n);
-  return aIso(f);
+  return isoDeNum(numDia(iso) + n);
 }
 export function diaSemana(iso) {            // 0 lunes … 6 domingo
-  return (aFecha(iso).getUTCDay() + 6) % 7;
+  return (((numDia(iso) + 3) % 7) + 7) % 7;  // el 1-1-1970 fue jueves
 }
 export function diasEntre(a, b) {           // b - a en días
-  return Math.round((aFecha(b) - aFecha(a)) / 86400000);
+  return numDia(b) - numDia(a);
 }
 export function hoyIso() {
   const d = new Date();

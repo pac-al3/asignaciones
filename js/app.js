@@ -145,6 +145,7 @@ export function ir(nombre, sub = "") {
   else pintar();
 }
 function pintar() {
+  window.__nPinta = (window.__nPinta || 0) + 1;      // 1.0.79: para lo que se calcula una vez por pantalla
   const [nombre, sub] = (location.hash.slice(1) || "inicio").split("/");
   if (N.esperando() && nombre !== "enlinea" && nombre !== "mas") { pantallaEsperando(); return; }
   if (N.codigoCambiado() && nombre !== "enlinea" && nombre !== "mas") {

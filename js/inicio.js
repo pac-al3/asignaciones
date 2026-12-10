@@ -46,8 +46,23 @@ function saludo() {
   return h < 13 ? t("Buenos días") : h < 20 ? t("Buenas tardes") : t("Buenas noches");
 }
 
+// 1.0.79: lo que se calcula una vez por pantalla (Esta semana y los números del menú lo piden a la vez)
+const cachePantalla = new Map();
+function unaVez(k, fn) {
+  const n = window.__nPinta || 0, c = cachePantalla.get(k);
+  if (c && c.n === n) return c.r;
+  const r = fn();
+  cachePantalla.set(k, { n, r });
+  setTimeout(() => cachePantalla.delete(k), 0);
+  return r;
+}
+const usoC = (progs) => unaVez("uso", () => L.usoPorPersona(progs, S.datos.historial));
+const rolesC = (progs) => unaVez("roles", () => L.rolesPorPersona(progs, S.datos.historial));
 /** Lo que falta en las próximas cuatro semanas. */
 function porHacer(hoy) {
+  return unaVez("porHacer" + hoy, () => porHacerYa(hoy));
+}
+function porHacerYa(hoy) {
   const items = [];
   // programa del mes que viene
   const { a, m, d } = L.partes(hoy);
@@ -78,9 +93,14 @@ function porHacer(hoy) {
     // hojitas sin mandar de las reuniones de las próximas 3 semanas
     let nh = 0;
     const lim = L.masDias(hoy, 21);
-    for (const p of S.todosLosProgramas()) for (const x of L.aAsignaciones(p, p.idioma || "es")) {
+    const desde = L.masDias(hoy, -10).slice(0, 7), hasta = lim.slice(0, 7);
+    for (const p of S.todosLosProgramas()) {
+      const ym = `${p.anio}-${String(p.mes).padStart(2, "0")}`;
+      if (ym < desde || ym > hasta) continue;
+      for (const x of L.aAsignaciones(p, p.idioma || "es")) {
       const f = L.diaReunion(x.fecha, x.visita, diaE());
       if (f >= hoy && f <= lim && !hojitaHecha(x)) nh++;
+      }
     }
     if (nh) items.push({ paso: "hojitas", n: nh, corto: t("{n} por mandar", { n: nh }), boton: t("Mandar hojitas"), pag: "hojitas", ico: "hojitas", color: "#2c7a4b", tit: t("{n} hojitas por mandar", { n: nh }), txt: t("De las próximas tres semanas."), fn: () => ir("hojitas") });
   }
@@ -312,8 +332,8 @@ function cajaAtencion(hoy, mier) {
   const s = Sem.semanaDe(mier);
   const progs = S.todosLosProgramas();
   if (s) {
-    const avisos = L.avisosSemana(s, L.usoPorPersona(progs, S.datos.historial), S.datos.hermanos,
-      { serv: S.datos.servicios[mier] || {}, roles: L.rolesPorPersona(progs, S.datos.historial), idioma: id });
+    const avisos = L.avisosSemana(s, usoC(progs), S.datos.hermanos,
+      { serv: S.datos.servicios[mier] || {}, roles: rolesC(progs), idioma: id });
     for (const [, nombre, texto] of avisos.slice(0, 3)) filas.push({ ico: "persona", color: "#2c5aa0", tit: nombre, txt: texto, boton: t("Revisar"), fn: () => ir(veo("reunion") ? "reunion" : "hojitas") });
     if (avisos.length > 3) filas.push({ ico: "reunion", color: "#2c5aa0", tit: t("{n} avisos más esta semana", { n: avisos.length - 3 }), txt: t("Los tienes todos en «Revisa esta semana»."), boton: t("Ver"), fn: () => ir(veo("reunion") ? "reunion" : "hojitas") });
   }
@@ -342,7 +362,7 @@ function cajaAtencion(hoy, mier) {
 }
 /** Hermanos que pueden tener parte, sin nada en las próximas semanas y cuya última parte fue hace más de 3 meses (o nunca). */
 function sinParteHaceTiempo(hoy, progs) {
-  const uso = L.usoPorPersona(progs, S.datos.historial);
+  const uso = usoC(progs);
   const limite = L.masDias(hoy, -30 * MESES_SIN_PARTE);
   const hayDatos = Object.values(uso).some((u) => u.some(([f]) => f <= limite));   // si aún no hay historial de hace 3 meses, no avisa
   if (!hayDatos) return [];
@@ -372,7 +392,7 @@ function verOlvidados(lista) {
  *  - varón bautizado que puede leer la Biblia y nunca la ha leído;
  *  - siervo que nunca ha hecho una parte de Tesoros o de Vida cristiana. */
 function candidatos(hoy, progs) {
-  const roles = L.rolesPorPersona(progs, S.datos.historial);
+  const roles = rolesC(progs);
   const hace6 = L.masDias(hoy, -183);
   const hayDatos = Object.values(roles).some((u) => u.some(([f]) => f <= hace6));
   if (!hayDatos) return [];

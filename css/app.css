@@ -1918,3 +1918,11 @@ html[data-tema="oscuro"] .asis-tabla tr.act td { background: rgba(15,118,110,.25
   .cc-cuando { width: 74px; }
   .cc-fila .btn span { display: none; }
 }
+
+/* ---------------------------------------------------------------- 1.0.79 más fluido al desplazar
+   El desenfoque detrás de la barra de arriba y de las pestañas obligaba a repintar en cada movimiento (tirones en el móvil). */
+.cabecera, .pestanas { backdrop-filter: none; -webkit-backdrop-filter: none; }
+@media (max-width: 860px) {
+  .pestanas { background: #fff; }
+  html[data-tema="oscuro"] .pestanas { background: #191b1f; }
+}

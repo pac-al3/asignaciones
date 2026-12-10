@@ -814,13 +814,26 @@ export function dialogoLimpieza(mier) {
 }
 
 // ---------------------------------------------------------------- elegir a mano
+// 1.0.79: los servicios de todos los meses se calculan una vez por pantalla, no una por hueco
+let usoCache = null;
+function usoTodos() {
+  const n = window.__nPinta || 0;
+  if (!usoCache || usoCache.n !== n) { usoCache = { n, l: L.usoServicios(S.datos.servicios, diaF(), diaE()) }; setTimeout(() => { usoCache = null; }, 0); }
+  return usoCache.l;
+}
 /** Los que pueden hacer ese hueco, de mejor a peor: {h, est: libre|cerca|ocupado, info: [...]} */
 function candidatos(mier, cual, pu, i) {
   const s = semanaDe(mier);
   const fecha = cual === "semana" ? mier : fechaReunion(mier, cual);
   const presi = L.esPresidente(cual, pu, i);
   const cap = presi ? "presidente_finde" : L.capacidad(pu, i);
-  const uso = L.usoServicios(S.datos.servicios, diaF(), diaE()).filter((u) => !(u[3] === mier && u[1] === cap && u[4] === cual));
+  const porPersona = new Map();
+  for (const u of usoTodos()) {
+    if (u[3] === mier && u[1] === cap && u[4] === cual) continue;
+    let l = porPersona.get(u[2]);
+    if (!l) porPersona.set(u[2], (l = []));
+    l.push(u);
+  }
   const enEsta = new Set();
   if (pu === "oracion") nombres(mier, cual, "oracion").forEach((x, j) => { if (x && j !== i) enEsta.add(L.clave(x)); });
   else {
@@ -830,7 +843,7 @@ function candidatos(mier, cual, pu, i) {
   // el presidente del sábado: solo ancianos y siervos ministeriales
   const lista = S.datos.hermanos.lista.filter((h) => (presi ? L.puedePresidir(h, "finde") : L.puedePuesto(h, cap))).map((h) => {
     const kk = L.clave(h.nombre);
-    const suyos = uso.filter((u) => u[2] === kk);
+    const suyos = porPersona.get(kk) || [];
     const choque = cual !== "finde" || pu === "atalaya" ? L.choqueConReunion(h.nombre, s, pu) : null;
     const estaSemana = suyos.filter((u) => u[3] === mier && !L.esOracionCap(u[1]));
     const cerca = suyos.some((u) => !L.esOracionCap(u[1]) && Math.abs(L.diasEntre(fecha, u[0])) < 14);

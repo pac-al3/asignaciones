@@ -811,6 +811,14 @@
     "Historial de canvis: qui va canviar cada nom i quan, amb «Desfer».",
     "«Algú no pot»: ara també pots fer un intercanvi amb un altre germà."
    ]
+  },
+  "1.0.79": {
+   "es": [
+    "Más rápida: Servicios y «Esta semana» abren el doble o el triple de rápido, y en el móvil el desplazamiento va sin tirones."
+   ],
+   "va": [
+    "Més ràpida: Serveis i «Esta setmana» s'obrin el doble o el triple de ràpid, i en el mòbil el desplaçament va sense estirades."
+   ]
   }
  }
 }
