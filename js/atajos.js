@@ -2,6 +2,7 @@
 import * as S from "./store.js";
 import { t } from "./i18n.js";
 import { el, esc, dialogo, toast, esMovil } from "./ui.js";
+import { modoElegido } from "./tema.js";
 import { ir, veo, refrescar } from "./app.js";
 
 const IR = [["1", "inicio", "Esta semana"], ["2", "reunion", "Reunión"], ["3", "hojitas", "Hojitas"], ["4", "servicios", "Servicios"],
@@ -19,14 +20,16 @@ export function montarAtajos() {
     const a = document.activeElement;
     const enCampo = /^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName || "") || a?.isContentEditable;
     if (enCampo || e.altKey || document.querySelector(".velo, .bloqueo")) return;
-    if (e.key === "?") { e.preventDefault(); return verAtajos(); }
+    // 1.0.85: en «sencillo», una tecla suelta no cambia de pantalla sin querer (Ctrl K y Ctrl Z sí funcionan)
+    const simple = modoElegido() === "sencillo";
+    if (e.key === "?" && !simple) { e.preventDefault(); return verAtajos(); }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
       e.preventDefault();
       const b = visible("[data-a=deshacer]");
       if (b) b.click(); else if (S.deshacer()) { refrescar(); toast(t("Deshecho.")); }
       return;
     }
-    if (e.ctrlKey || e.metaKey) return;
+    if (e.ctrlKey || e.metaKey || simple) return;
     const dest = IR.find(([k]) => k === e.key);
     if (dest && (dest[1] === "inicio" || dest[1] === "mas" || veo(dest[1]))) { e.preventDefault(); return ir(dest[1]); }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -36,7 +39,7 @@ export function montarAtajos() {
     }
     if (e.key.toLowerCase() === "p") { const b = visible("[data-a=pdf]"); if (b) { e.preventDefault(); b.click(); } }
   });
-  if (!esMovil() && !localStorage.getItem("asig.atajos_visto")) {
+  if (!esMovil() && modoElegido() === "avanzado" && !localStorage.getItem("asig.atajos_visto")) {
     localStorage.setItem("asig.atajos_visto", "1");
     setTimeout(() => toast(t("Consejo: pulsa «?» para ver los atajos de teclado."), { ms: 6000 }), 8000);
   }

@@ -905,6 +905,18 @@
     "Dreceres de teclat en l'ordinador: prem «?».",
     "Els avisos d'errors van sense noms ni telèfons de germans."
    ]
+  },
+  "1.0.85": {
+   "es": [
+    "Tres modos para ver Atril: Sencillo, Normal y Avanzado (Más › Cómo se ve Atril). Los tres hacen lo mismo; cambia cuántas cosas ves a la vez.",
+    "Sencillo: letra grande, un menú corto y en «Esta semana» un solo botón con lo siguiente que hay que hacer. Lo demás está en «Más opciones» y en «Más › Todos los apartados».",
+    "Normal: Equilibrio y Coordinación pasan a «Más». Avanzado: todo como hasta ahora."
+   ],
+   "va": [
+    "Tres modes per a vore Atril: Senzill, Normal i Avançat (Més › Com es veu Atril). Els tres fan el mateix; canvia quantes coses veus alhora.",
+    "Senzill: lletra gran, un menú curt i en «Esta setmana» un sol botó amb el següent que cal fer. La resta està en «Més opcions» i en «Més › Tots els apartats».",
+    "Normal: Equilibri i Coordinació passen a «Més». Avançat: tot com fins ara."
+   ]
   }
  }
 }

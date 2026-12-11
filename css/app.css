@@ -2039,3 +2039,26 @@ html[data-tema="oscuro"] .asis-tabla tr.act td { background: rgba(15,118,110,.25
 .pdf-corto { margin-left: auto; }
 .letra-seg { display: flex; }
 .letra-seg button { flex: 1; }
+
+/* ---------------------------------------------------------------- 1.0.85 modos: sencillo, normal y avanzado */
+html:not([data-modo=avanzado]) .buscar-btn kbd { display: none; }
+html[data-modo=sencillo] .nav-grupo { display: none; }
+html[data-modo=sencillo] .nav [data-pag] { min-height: 50px; font-size: 16.5px; }
+html[data-modo=sencillo] .sem-pasos, html[data-modo=sencillo] .sem-listo { display: none; }
+html[data-modo=sencillo] .sem-sig { flex-direction: column; align-items: stretch; text-align: center; padding: 18px; gap: 14px; margin-top: 20px; }
+html[data-modo=sencillo] .sem-sig p { font-size: 18px; line-height: 1.4; }
+html[data-modo=sencillo] .sem-sig .btn { width: 100%; justify-content: center; min-height: 54px; font-size: 18px; }
+html[data-modo=sencillo] .btn { min-height: 44px; }
+html[data-modo=sencillo] .barra .mas-movil { gap: 8px; }
+html[data-modo=sencillo] .barra .mas-movil span { display: inline; }
+.ini-atencion.plegada > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; font-size: 16.5px; }
+.ini-atencion.plegada > summary::-webkit-details-marker { display: none; }
+.ini-atencion.plegada > summary::after { content: "▾"; margin-left: auto; color: var(--suave); }
+.ini-atencion.plegada[open] > summary { margin-bottom: 12px; }
+.ini-atencion.plegada[open] > summary::after { content: "▴"; }
+.ini-atencion.plegada > summary svg { width: 20px; height: 20px; color: #c0392b; }
+@media (max-width: 860px) {
+  html[data-modo=sencillo] .pestanas button { font-size: 14px; }
+}
+.todos-apartados .ta-tit { padding: 12px 16px 4px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); }
+.modo-op .esp b { font-size: 17px; }

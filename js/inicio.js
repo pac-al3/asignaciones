@@ -14,6 +14,7 @@ import { alguienNoPuede } from "./sustituciones.js";
 import * as RD from "./revisar-datos.js";
 import { tarjetaPreparar } from "./preparar.js";
 import { carpetaPidePermiso, guardarEnCarpetaAhora } from "./avisos.js";
+import { modoElegido } from "./tema.js";
 import { cajaCambiosRecientes } from "./coordinar.js";
 
 const cfg = () => S.datos.cfg;
@@ -226,7 +227,7 @@ export function paginaInicio(cont) {
   if (veo("reunion") || veo("coordinacion")) { const cr = cajaCambiosRecientes(hoy); if (cr) g.appendChild(cr); }   // 1.0.83
 
   // ---- el detalle de la semana, plegado (en el ordenador, abierto)
-  const plegable = el(`<details class="ini-detalle" ${window.matchMedia("(min-width: 861px)").matches ? "open" : ""}><summary>${esc(t("Ver la semana: partes, servicios y eventos"))}</summary></details>`);
+  const plegable = el(`<details class="ini-detalle" ${window.matchMedia("(min-width: 861px)").matches && modoElegido() === "avanzado" ? "open" : ""}><summary>${esc(t("Ver la semana: partes, servicios y eventos"))}</summary></details>`);
   const rejilla = el(`<div class="inicio-rejilla"><div class="col"></div><div class="col"></div></div>`);
   const [izq, der] = rejilla.children;
   plegable.appendChild(rejilla);
@@ -399,6 +400,17 @@ function cajaAtencion(hoy, mier) {
     tit: cand.length === 1 ? t("1 hermano podría tener más partes") : t("{n} hermanos podrían tener más partes", { n: cand.length }),
     txt: cand.slice(0, 2).map((x) => `${x.h.nombre} (${x.por})`).join(", ") + (cand.length > 2 ? "…" : ""), boton: t("Ver"), fn: () => verCandidatos(cand) });
   if (!filas.length) return null;
+  // 1.0.85: en «sencillo», una sola línea («Hay 2 cosas que revisar») que se abre con un toque
+  if (modoElegido() === "sencillo") {
+    const c = el(`<details class="carta pad ini-atencion plegada"><summary>${ico("campana")} <b>${esc(filas.length === 1 ? t("Hay 1 cosa que revisar") : t("Hay {n} cosas que revisar", { n: filas.length }))}</b></summary><div class="ini-cuerpo"></div></details>`);
+    for (const f of filas) {
+      const r = el(`<div class="at-fila" style="--c:${f.color}"><span class="at-ico">${ico(f.ico)}</span><span class="esp"><b>${esc(f.tit)}</b><span class="suave peq">${esc(f.txt)}</span></span>
+        <button class="btn peq">${esc(f.boton)}</button></div>`);
+      $("button", r).onclick = f.fn;
+      $(".ini-cuerpo", c).appendChild(r);
+    }
+    return c;
+  }
   const c = el(`<section class="carta pad ini-atencion"><div class="ini-cab"><h2>${ico("campana")} ${esc(t("Necesita atención"))}</h2></div><div class="ini-cuerpo"></div></section>`);
   for (const f of filas) {
     const r = el(`<div class="at-fila" style="--c:${f.color}"><span class="at-ico">${ico(f.ico)}</span><span class="esp"><b>${esc(f.tit)}</b><span class="suave peq">${esc(f.txt)}</span></span>

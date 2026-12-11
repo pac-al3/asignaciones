@@ -34,3 +34,20 @@ export function ponerLetra(v) {
   aplicarLetra();
 }
 aplicarLetra();
+
+// ---------------------------------------------------------------- 1.0.85 modo: sencillo, normal o avanzado (solo en este dispositivo)
+// Los tres hacen lo mismo; cambia cuánto se ve a la vez. Quien ya usaba Atril sigue en «avanzado» (como estaba).
+export const MODOS = ["sencillo", "normal", "avanzado"];
+export const modoElegido = () => { const m = localStorage.getItem("asig.modo"); return MODOS.includes(m) ? m : "avanzado"; };
+export const hayModo = () => MODOS.includes(localStorage.getItem("asig.modo"));
+export const sencillo = () => modoElegido() === "sencillo";
+export function aplicarModo() { document.documentElement.dataset.modo = modoElegido(); }
+export function ponerModo(m) {
+  if (!MODOS.includes(m)) return;
+  const antes = localStorage.getItem("asig.modo");
+  localStorage.setItem("asig.modo", m);
+  // en «sencillo», la letra grande desde el principio (se puede cambiar en Apariencia)
+  if (m === "sencillo" && antes !== "sencillo" && letraElegida() === "normal") ponerLetra("grande");
+  aplicarModo();
+}
+aplicarModo();

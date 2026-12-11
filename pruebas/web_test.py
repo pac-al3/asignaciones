@@ -41,7 +41,7 @@ async def ruta_mock(route):
     await route.fulfill(response=resp)
 
 
-async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False):
+async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False, modo="avanzado"):
     ctx = await b.new_context(viewport={"width": ancho, "height": 900})
     if mock:
         await ctx.route(SUPABASE + "/**", ruta_mock)
@@ -54,6 +54,8 @@ async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=Fa
           S.datos.cfg.tutorial_visto='9.9.9'; if(p){S.datos.cfg.perfil=p;} S.guardar(); S.guardarYa();}""", [DATOS, perfil])
     if espacio:
         await pg.evaluate(ESPACIO_FALSO)
+    if modo:
+        await pg.evaluate(f"localStorage.setItem('asig.modo', '{modo}')")
     await pg.reload(); await pg.wait_for_timeout(1000)
     return ctx, pg, errores
 
@@ -79,7 +81,8 @@ async def crear_cuenta(P, codigo, yo, correo=None, clave="clave-de-prueba"):
 async def tutorial(b):
     for ancho in (1300, 390):
         print(f"Tutorial completo ({ancho}px)")
-        ctx, pg, err = await pagina(b, ancho, datos=False)
+        ctx, pg, err = await pagina(b, ancho, datos=False, modo=None)
+        await pg.locator(".velo [data-modo=normal]").click(); await pg.wait_for_timeout(600)          # 1.0.85: primero el modo
         await pg.locator(".perfil-op").first.click(); await pg.locator(".velo [data-a=listo]").click(); await pg.wait_for_timeout(800)
         await pg.locator(".tuto [data-a=sig]").click(); await pg.wait_for_timeout(600)
         await pg.locator(".tema-todo").click(); await pg.wait_for_timeout(1000)
@@ -982,12 +985,40 @@ async def comodidad(b):
         await ctx.close()
 
 
+async def modos(b):
+    print("Modos: sencillo, normal y avanzado (1.0.85)")
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        menu = ".nav [data-pag]" if ancho > 500 else ".pestanas [data-pag]"
+        n_av = await pg.locator(menu).count()
+        comprobar(await pg.evaluate("document.documentElement.dataset.modo") == "avanzado", f"{ancho}px: quien ya usaba Atril sigue en avanzado")
+        await pg.evaluate("(async()=>{const A=await import('./js/app.js');A.elegirModo()})()"); await pg.wait_for_timeout(400)
+        await pg.click(".velo [data-modo=sencillo]"); await pg.wait_for_timeout(600)
+        comprobar(await pg.evaluate("document.documentElement.dataset.modo") == "sencillo", f"{ancho}px: cambia a sencillo")
+        comprobar(await pg.evaluate("document.documentElement.dataset.letra") == "grande", f"{ancho}px: sencillo pone la letra grande")
+        n_se = await pg.locator(menu).count()
+        comprobar(n_se < n_av, f"{ancho}px: menú más corto en sencillo ({n_se} < {n_av})")
+        await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(900)
+        comprobar(not await pg.locator(".sem-pasos").is_visible(), f"{ancho}px: en «Esta semana», solo el siguiente paso")
+        await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(700)
+        comprobar(await pg.locator(".todos-apartados [data-op=grafica]").count() == 1, f"{ancho}px: Coordinación sigue en «Más › Todos los apartados»")
+        await pg.click(".todos-apartados [data-op=grafica]"); await pg.wait_for_timeout(800)
+        comprobar("#coordinacion" in pg.url, f"{ancho}px: se puede entrar en Coordinación")
+        await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
+        comprobar(await pg.locator(".barra .mas-movil").is_visible(), f"{ancho}px: «Más opciones» en Reunión")
+        await pg.evaluate("localStorage.setItem('asig.modo','normal')"); await pg.reload(); await pg.wait_for_timeout(900)
+        if ancho > 500:
+            comprobar(await pg.locator(".nav [data-pag=coordinacion]").count() == 0 and await pg.locator(".nav [data-pag=reunion]").count() == 1, "normal: Coordinación pasa a «Más»")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

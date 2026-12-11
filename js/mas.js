@@ -2,12 +2,13 @@
 import * as S from "./store.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, descargar, compartir, b64, mensaje, menuOpciones, esMovil } from "./ui.js";
-import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, textoTareas, misTareas, pestanasMovil } from "./app.js";
+import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, textoTareas, misTareas, pestanasMovil, enMenu, elegirModo, TEXTO_MODOS } from "./app.js";
 import { anadirPlantilla } from "./hojitas.js";
 import { VERSION } from "./config.js";
 import * as L from "./logica.js";
 import * as Tutorial from "./tutorial.js";
-import { temaElegido, ponerTema, letraElegida, ponerLetra } from "./tema.js";
+import { temaElegido, ponerTema, letraElegida, ponerLetra, modoElegido } from "./tema.js";
+const RESUMEN_MODO = { sencillo: "letra grande y pocos botones.", normal: "lo de cada día a la vista.", avanzado: "todo a la vista." };
 import * as N from "./nube.js";
 import { textoEstado } from "./enlinea.js";
 
@@ -24,11 +25,25 @@ export function paginaMas(cont, sub) {
   const g1 = el(`<div class="carta"></div>`);
   g1.appendChild(opcion("nube", "#2b4f9e", t("En línea"), N.activo() ? textoEstado() : t("Trabaja con los demás de tu congregación sobre los mismos datos."), () => ir("enlinea")));
   // 1.0.68: lo que ya está en la barra de arriba (o abajo en el móvil) no se repite aquí
-  const abajo = pestanasMovil();
-  if (esMovil() && veo("eventos") && !abajo.includes("eventos")) g1.appendChild(opcion("estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…"), () => ir("eventos")));
-  if (esMovil() && veo("hermanos") && !abajo.includes("hermanos")) g1.appendChild(opcion("hermanos", "#5b3a99", t("Hermanos"), t("La lista de hermanos y lo que puede hacer cada uno."), () => ir("hermanos")));
-  if (esMovil() && veo("territorios") && !abajo.includes("territorios")) g1.appendChild(opcion("mapa", "#6b4f2a", t("Territorios"), t("Entregar y recoger territorios, mapas por WhatsApp y el S-13."), () => ir("territorios")));
-  if (esMovil() && veo("coordinacion")) g1.appendChild(opcion("grafica", "#0f766e", t("Coordinación"), t("Revisión del mes, resumen, asistencia y cambios."), () => ir("coordinacion")));
+  // 1.0.85: según el modo, los apartados que no caben en el menú salen aquí («Todos los apartados»)
+  const abajo = esMovil() ? pestanasMovil() : [];
+  const yaEnMenu = (k) => (esMovil() ? abajo.includes(k) : enMenu(k));
+  const APARTADOS = [
+    ["reunion", "reunion", "#2c5aa0", t("Reunión"), t("El programa de cada semana y el PDF.")],
+    ["hojitas", "hojitas", "#2c7a4b", t("Hojitas"), t("Mandar las hojitas y los recordatorios.")],
+    ["servicios", "servicios", "#a8770f", t("Servicios"), t("Acomodadores, micros, vídeo, sonido y plataforma.")],
+    ["territorios", "mapa", "#6b4f2a", t("Territorios"), t("Entregar y recoger territorios, mapas por WhatsApp y el S-13.")],
+    ["hermanos", "hermanos", "#5b3a99", t("Hermanos"), t("La lista de hermanos y lo que puede hacer cada uno.")],
+    ["eventos", "estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…")],
+    ["equilibrio", "balanza", "#8b3a2b", t("Equilibrio"), t("Cuánto sale cada hermano y ajustarlo.")],
+    ["coordinacion", "grafica", "#0f766e", t("Coordinación"), t("Revisión del mes, resumen, asistencia y cambios.")],
+  ].filter(([k]) => veo(k) && !yaEnMenu(k) && !(esMovil() && k === "equilibrio"));
+  if (APARTADOS.length) {
+    const g0 = el(`<div class="carta todos-apartados"><div class="ta-tit">${esc(t("Todos los apartados"))}</div></div>`);
+    for (const [k, icono, color, tit, txt] of APARTADOS) g0.appendChild(opcion(icono, color, tit, txt, () => ir(k)));
+    menu.appendChild(g0);
+  }
+  g1.appendChild(opcion("ojo", "#2f5bd3", t("Cómo se ve Atril"), t("Modo {m}: {x}", { m: t(TEXTO_MODOS[modoElegido()].titulo), x: t(RESUMEN_MODO[modoElegido()]) }), () => elegirModo()));
   g1.appendChild(opcion("ajustes", "#5c6b73", t("Ajustes"), t("Congregación, día de la reunión y logotipo."), () => ir("mas", "ajustes")));
   g1.appendChild(opcion("pdf", "#8a5a2b", t("Plantillas"), t("El programa, las hojitas, los servicios y el S-13: la de ejemplo o la vuestra."),
     () => import("./editor-plantilla.js").then((E) => E.dialogoPlantillas((k) => veo(k)))));

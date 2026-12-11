@@ -12,7 +12,7 @@ import { paginaServicios } from "./servicios.js";
 import { paginaEventos } from "./eventos.js";
 import { paginaTerritorios } from "./territorios.js";
 import { bandaRecordatorios } from "./recordatorios.js";
-import { aplicarTema } from "./tema.js";
+import { aplicarTema, modoElegido, hayModo, ponerModo, MODOS } from "./tema.js";
 import { sincronizar } from "./semanas.js";
 import { paginaMas } from "./mas.js";
 import { paginaInicio, pendientesPorPagina } from "./inicio.js";
@@ -148,6 +148,37 @@ export function elegirPerfil({ primeraVez = false } = {}) {
   });
 }
 
+// ---------------------------------------------------------------- 1.0.85 modo: sencillo, normal o avanzado
+export const TEXTO_MODOS = {
+  sencillo: { titulo: "Sencillo", icono: "persona", color: "#2c7a4b",
+    texto: "Letra grande, pocos botones y un menú corto. Lo demás está en «Más opciones» y en «Más». Para quien no se maneja mucho con el móvil o el ordenador." },
+  normal: { titulo: "Normal", icono: "inicio", color: "#2b4f9e",
+    texto: "Lo de cada día a la vista. Equilibrio y Coordinación están en «Más»." },
+  avanzado: { titulo: "Avanzado", icono: "ajustes", color: "#5b3a99",
+    texto: "Todo a la vista, con los atajos de teclado. Para quien se maneja bien." },
+};
+export function elegirModo({ primeraVez = false } = {}) {
+  return new Promise((ok) => {
+    const cuerpo = el(`<div class="perfiles modos"><p class="suave" style="margin-top:0">${esc(primeraVez
+      ? t("Los tres hacen lo mismo; cambia cuántas cosas ves a la vez. Lo puedes cambiar cuando quieras en «Más».")
+      : t("Los tres hacen lo mismo; cambia cuántas cosas ves a la vez. Solo en este dispositivo."))}</p></div>`);
+    let d;
+    for (const k of MODOS) {
+      const m = TEXTO_MODOS[k];
+      const b = el(`<button class="perfil-op modo-op ${hayModo() && modoElegido() === k ? "activa" : ""}" data-modo="${k}"><span class="ini-ico" style="--c:${m.color}">${ico(m.icono)}</span>
+        <span class="esp"><b>${esc(t(m.titulo))}</b><span class="suave peq">${esc(t(m.texto))}</span></span><span class="marca-sel">${ico("check")}</span></button>`);
+      b.onclick = () => { ponerModo(k); d.cerrar(k); };
+      cuerpo.appendChild(b);
+    }
+    d = dialogo({ titulo: t("¿Cómo quieres ver Atril?"), cuerpo, alCerrar: (v) => {
+      if (!hayModo()) ponerModo(primeraVez ? "normal" : modoElegido());
+      montarNavegacion();
+      pintar();
+      ok(v);
+    } });
+  });
+}
+
 export function ir(nombre, sub = "") {
   const h = "#" + nombre + (sub ? "/" + sub : "");
   if (location.hash !== h) location.hash = h;
@@ -233,9 +264,18 @@ export function refrescar() {
   pintar();
   window.scrollTo(0, y);
 }
+/** 1.0.85 Qué apartados salen en el menú según el modo (los demás siguen en «Más › Todos los apartados»). */
+export function enMenu(k) {
+  const m = modoElegido();
+  if (m === "avanzado" || k === "inicio" || k === "mas") return true;
+  if (m === "normal") return !["equilibrio", "coordinacion", "enlinea"].includes(k);
+  return k === "hermanos" || misTareas().includes(k);
+}
 /** Las pestañas de abajo en el móvil (como mucho 6, con «Más» al final). */
 export function pestanasMovil() {
   if (N.esperando()) return ["mas"];
+  // 1.0.85 en «sencillo», como mucho 4 pestañas grandes: Semana, lo tuyo y Más
+  if (modoElegido() === "sencillo") return [...new Set(["inicio", ...misTareas()])].filter((k) => PAGINAS[k] && veo(k)).slice(0, 3).concat("mas");
   const orden = ["inicio", ...misTareas(), "hermanos", "eventos"];
   const l = [...new Set(orden)].filter((k) => PAGINAS[k] && PAGINAS[k].movil !== false && k !== "mas" && veo(k));
   return [...l.slice(0, 5), "mas"];
@@ -244,7 +284,7 @@ function montarNavegacion() {
   const nav = document.getElementById("nav"), pest = document.getElementById("pestanas");
   nav.innerHTML = "";
   pest.innerHTML = "";
-  const vis = Object.entries(PAGINAS).filter(([k]) => (N.esperando() ? k === "mas" : veo(k)));
+  const vis = Object.entries(PAGINAS).filter(([k]) => (N.esperando() ? k === "mas" : veo(k) && enMenu(k)));
   // 1.0.75: en el ordenador, el menú va a la izquierda, por grupos
   const grupo = { reunion: "Preparar", hermanos: "Congregación" };
   let puesto = {};
@@ -611,6 +651,8 @@ registrarSW();
   import("./avisos.js").then((A) => A.montarAvisos()).catch((e) => S.registrarError(e, "avisos"));   // 1.0.81
   N.arrancar();
   // la primera vez, el tutorial; después de una actualización, solo lo nuevo
+  // 1.0.85: quien empieza elige primero el modo (quien ya usaba Atril sigue en «avanzado», como estaba)
+  if (!S.datos.cfg.perfil && !hayModo() && !S.enEjemplo()) await elegirModo({ primeraVez: true });
   if (!S.datos.cfg.perfil && !S.enEjemplo() && !N.mandaOtro()) { await elegirPerfil({ primeraVez: true }); pintar(); }
   const tuto = N.esperando() ? null : Tutorial.pendiente();
   if (tuto) {

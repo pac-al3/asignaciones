@@ -200,6 +200,8 @@ export const GUIA = [
     titulo: "Invitar y ver quién está", texto: "«Mandar invitación» envía el enlace y el código por WhatsApp. Abajo ves quién está y qué hace cada uno. Arriba, junto al nombre, el punto verde dice que está todo al día." },
   { desde: "1.0.63", pagina: "servicios", sel: [".serv-progs", ".barra"],
     titulo: "Ver el programa de la reunión", texto: "Debajo de «Servicios» tienes el programa de la reunión de cada mes, con si ya está hecho o le faltan partes. Tócalo para verlo en PDF (solo verlo; lo cambia quien prepara la reunión). En «Ver todos» están todos los meses." },
+  { desde: "1.0.85", pagina: "mas", sel: ["[data-op=ojo]", ".menu-mas"],
+    titulo: "Sencillo, Normal o Avanzado", texto: "En «Más › Cómo se ve Atril» eliges cuántas cosas ves a la vez. Sencillo: letra grande y pocos botones. Normal: lo de cada día. Avanzado: todo. Los tres hacen lo mismo." },
   { desde: "1.0.84", pagina: "mas", sel: [".barra"],
     titulo: "Apariencia y letra", texto: "En tu perfil › Editar perfil › Apariencia puedes elegir «Oscura por la noche» y la letra más grande (solo en este dispositivo)." },
   { desde: "1.0.84", pagina: "reunion", sel: ["[data-a=pdf]", ".barra"],
