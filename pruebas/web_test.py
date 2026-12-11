@@ -291,7 +291,7 @@ async def movil(b):
     await ctx.close()
     ctx, pg, err = await pagina(b, 1300)
     await pg.goto(WEB + "index.html#hojitas"); await pg.wait_for_timeout(900)
-    comprobar(await pg.is_visible(".barra [data-a=recordar]") and not await pg.locator(".mas-movil").count(), "en el ordenador, todo igual")
+    comprobar(await pg.is_visible(".barra [data-a=recordar]") and not await pg.is_visible(".barra [data-a=hecho]"), "en el ordenador, Recordatorios a la vista y «Añadir programa» en «Más opciones» (1.0.86)")
     await ctx.close()
 
 
@@ -657,7 +657,8 @@ async def plano(b):
     await pg.screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/plano.png")
     # descargar todas las imágenes: una carpeta con cada territorio en orden
     await pg.goto(WEB + "index.html#territorios"); await pg.wait_for_timeout(700)
-    await pg.click("[data-a=mapas]"); await pg.wait_for_timeout(400)
+    await pg.click(".barra .mas-movil"); await pg.wait_for_timeout(300)                     # 1.0.86: «Mapas» está en «Más opciones»
+    await pg.locator(".velo .mm-op").filter(has_text="Mapas").click(); await pg.wait_for_timeout(500)
     async with pg.expect_download() as dl:
         await pg.click(".velo [data-a=bajar]")
     ruta = await (await dl.value).path()
@@ -954,7 +955,8 @@ async def coordinar(b):
         await pg.click("[data-a=repaso]"); await pg.wait_for_timeout(400)
         comprobar(await pg.locator(".velo .rp-fila").count() > 10, "repasar en 1 minuto")
         while await pg.locator(".velo").count(): await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200)
-        await pg.click("[data-a=informe]"); await pg.wait_for_timeout(600)
+        await pg.click("[data-a=mas-coord]"); await pg.wait_for_timeout(300)                     # 1.0.86: dentro de «Más opciones»
+        await pg.click(".velo [data-v=informe]"); await pg.wait_for_timeout(600)
         comprobar(await pg.locator(".velo .informe tbody tr").count() == 6, "informe para la visita")
         while await pg.locator(".velo").count(): await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200)
         await pg.evaluate("(async()=>{const B=await import('./js/buscar.js');B.abrirBuscador('lectura')})()"); await pg.wait_for_timeout(500)
@@ -1007,6 +1009,13 @@ async def modos(b):
         await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
         comprobar(await pg.locator(".barra .mas-movil").is_visible(), f"{ancho}px: «Más opciones» en Reunión")
         await pg.evaluate("localStorage.setItem('asig.modo','normal')"); await pg.reload(); await pg.wait_for_timeout(900)
+        if ancho > 500:   # 1.0.86 botones más sencillos en los apartados
+            await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
+            comprobar(not await pg.locator(".barra [data-a=importar]").is_visible() and await pg.locator(".barra .mas-movil").is_visible(), "Reunión: «Añadir programa» dentro de «Más opciones»")
+            comprobar(await pg.locator(".banda").filter(has_text="recordatorios").count() == 0, "sin la banda verde fuera de Hojitas")
+            await pg.locator(".barra .mas-movil").click(); await pg.wait_for_timeout(400)
+            comprobar(await pg.locator(".velo .mm-op").filter(has_text="Añadir programa").count() == 1, "y se puede usar desde ahí")
+            await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
         if ancho > 500:
             comprobar(await pg.locator(".nav [data-pag=coordinacion]").count() == 0 and await pg.locator(".nav [data-pag=reunion]").count() == 1, "normal: Coordinación pasa a «Más»")
         comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))

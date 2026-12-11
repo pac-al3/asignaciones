@@ -203,7 +203,8 @@ function pintar() {
   try { sincronizar(); } catch (e) { S.registrarError(e, "sincronizar semanas"); }
   // en el móvil, el aviso de recordatorios solo sale en Inicio (en las demás pantallas estorbaba)
   // 1.0.75: en «Esta semana» tampoco (los recordatorios ya son uno de sus pasos)
-  if (nombre !== "mas" && nombre !== "inicio" && PAGINAS[nombre] && veo("hojitas") && !esMovil()) { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
+  // 1.0.86: y solo en Hojitas (en todos los apartados liaba)
+  if (nombre === "hojitas" && veo("hojitas") && !esMovil()) { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
   numerosMenu();
   try {
     p.fn(cont, sub || "");

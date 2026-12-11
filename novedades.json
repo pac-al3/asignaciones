@@ -917,6 +917,18 @@
     "Senzill: lletra gran, un menú curt i en «Esta setmana» un sol botó amb el següent que cal fer. La resta està en «Més opcions» i en «Més › Tots els apartats».",
     "Normal: Equilibri i Coordinació passen a «Més». Avançat: tot com fins ara."
    ]
+  },
+  "1.0.86": {
+   "es": [
+    "Botones más sencillos: arriba de cada apartado están solo los principales y lo demás, en «Más opciones».",
+    "Coordinación: Tablón, Excel e Informe para la visita están en «Más opciones».",
+    "El aviso verde de los recordatorios ya solo sale en Hojitas."
+   ],
+   "va": [
+    "Botons més senzills: dalt de cada apartat estan només els principals i la resta, en «Més opcions».",
+    "Coordinació: Tauler, Excel i Informe per a la visita estan en «Més opcions».",
+    "L'avís verd dels recordatoris ja només ix en Fulletes."
+   ]
   }
  }
 }

@@ -249,17 +249,21 @@ export function pantallaInicio({ icono, color = "var(--acento)", titulo, texto, 
  *  y pasa el resto a un solo botón «⋯». Los botones de la página con data-menu-movil también van ahí. */
 export function compactarBarra(barra, raiz = document) {
   // 1.0.85: en el modo «sencillo», también en el ordenador (las opciones raras, dentro de «Más opciones»)
+  // 1.0.86: en el ordenador, en todos los modos: arriba solo lo principal y lo demás en «Más opciones» (con su nombre)
   const simple = document.documentElement.dataset.modo === "sencillo";
-  if (!barra || !(esMovil() || simple) || barra.querySelector(".mas-movil") || barra.dataset.sinCompactar) return;
+  const pc = !esMovil();
+  if (!barra || barra.querySelector(".mas-movil") || barra.dataset.sinCompactar) return;
   const extra = $$("[data-menu-movil]", raiz);
-  const mover = $$(":scope > .btn", barra).filter((b) => !b.classList.contains("acento") && !b.classList.contains("elegir-meses")
-    && b.dataset.a !== "deshacer" && b.dataset.a !== "rellenar");
-  if (mover.length + extra.length < (simple ? 1 : 2)) return;
+  const queda = (b) => b.classList.contains("acento") || b.classList.contains("elegir-meses") || b.dataset.a === "deshacer" || b.dataset.a === "rellenar"
+    || (pc && !simple && (b.dataset.a === "pdf" || b.dataset.a === "recordar" || b.dataset.a === "s13"));
+  const mover = $$(":scope > .btn", barra).filter((b) => !queda(b));
+  if (mover.length + extra.length < (pc || simple ? 1 : 2)) return;
   for (const b of [...mover, ...extra]) b.classList.add("en-menu");
   const d = $(':scope > [data-a="deshacer"]', barra);
   if (d) d.classList.add("icono-solo");
   barra.classList.add("compacta");
-  const mas = el(`<button class="btn ${simple ? "" : "icono-solo "}mas-movil" aria-label="${esc(t("Más opciones"))}" title="${esc(t("Más opciones"))}">${ico("mas")}${simple ? `<span>${esc(t("Más opciones"))}</span>` : ""}</button>`);
+  const conTexto = simple || pc;
+  const mas = el(`<button class="btn ${conTexto ? "" : "icono-solo "}mas-movil" aria-label="${esc(t("Más opciones"))}" title="${esc(t("Más opciones"))}">${ico("mas")}${conTexto ? `<span>${esc(t("Más opciones"))}</span>` : ""}</button>`);
   mas.onclick = () => {
     const cuerpo = el(`<div class="menu-movil"></div>`);
     let dlg;

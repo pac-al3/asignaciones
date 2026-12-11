@@ -4,7 +4,7 @@ import * as L from "./logica.js";
 import * as S from "./store.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "./i18n.js";
-import { el, esc, ico, $, $$, toast, confirmar, esMovil, dialogo } from "./ui.js";
+import { el, esc, ico, $, $$, toast, confirmar, esMovil, dialogo, menuOpciones } from "./ui.js";
 import { ir, refrescar, veo } from "./app.js";
 
 const estado = { pest: "mes", mes: null };
@@ -71,20 +71,26 @@ function vistaMes(cont) {
   const p = S.programa(a, m);
   const ant = S.programa(...(m === 1 ? [a - 1, 12] : [a, m - 1]));
   const sel = el(`<div class="coord-mes"><select aria-label="${esc(t("Mes"))}"></select>
-    <button class="btn" data-a="wa">${ico("whatsapp")}<span>${esc(t("Mandar a los ancianos"))}</span></button>
-    <button class="btn" data-a="tablon">${ico("pdf")}<span>${esc(t("Tablón"))}</span></button>
     <button class="btn" data-a="repaso">${ico("ojo")}<span>${esc(t("Repasar en 1 minuto"))}</span></button>
-    <button class="btn" data-a="excel">${ico("tabla")}<span>${esc(t("Excel"))}</span></button>
-    <button class="btn" data-a="informe">${ico("estrella")}<span>${esc(t("Informe para la visita"))}</span></button></div>`);
+    <button class="btn" data-a="wa">${ico("whatsapp")}<span>${esc(t("Mandar a los ancianos"))}</span></button>
+    <button class="btn" data-a="mas-coord" title="${esc(t("Tablón, Excel e informe para la visita"))}">${ico("mas")}<span>${esc(t("Más opciones"))}</span></button></div>`);
   for (const [x, y] of S.meses()) $("select", sel).appendChild(el(`<option value="${x}-${y}" ${x === a && y === m ? "selected" : ""}>${esc(L.mesTxt(y, id))} ${x}</option>`));
   $("select", sel).onchange = (e) => { estado.mes = e.target.value.split("-").map(Number); refrescar(); };
   cont.appendChild(sel);
   if (!p) { cont.appendChild(el(`<div class="carta vacio"><h2>${esc(t("Aún no hay programa"))}</h2><p>${esc(t("Cuando añadas el programa de un mes, aquí verás su resumen."))}</p></div>`)); return; }
   $("[data-a=wa]", sel).onclick = () => mandarResumen(p);
-  $("[data-a=tablon]", sel).onclick = () => tablon(p);
   $("[data-a=repaso]", sel).onclick = () => import("./coordinar.js").then((X) => X.repasoRapido(p));
-  $("[data-a=excel]", sel).onclick = () => import("./coordinar.js").then((X) => X.exportarExcel(p));
-  $("[data-a=informe]", sel).onclick = () => import("./coordinar.js").then((X) => X.informeVisita());
+  // 1.0.86: lo que se usa menos, dentro de «Más opciones»
+  $("[data-a=mas-coord]", sel).onclick = async () => {
+    const v = await menuOpciones(t("Más opciones"), [
+      { valor: "tablon", icono: "pdf", color: "#0f766e", titulo: t("Tablón"), texto: t("El programa del mes para el tablón de anuncios.") },
+      { valor: "excel", icono: "tabla", color: "#2c7a4b", titulo: t("Excel"), texto: t("Todo el mes en una hoja de cálculo.") },
+      { valor: "informe", icono: "estrella", color: "#5b3a99", titulo: t("Informe para la visita"), texto: t("Resumen de 6 meses para el superintendente.") },
+    ]);
+    if (v === "tablon") tablon(p);
+    else if (v === "excel") import("./coordinar.js").then((X) => X.exportarExcel(p));
+    else if (v === "informe") import("./coordinar.js").then((X) => X.informeVisita());
+  };
   import("./coordinar.js").then((X) => { const r = X.cajaRelevo(); const ref = cont.querySelector(".coord-rev"); if (ref) ref.after(r); else cont.appendChild(r); });
 
   // ---- revisión antes de darlo por bueno

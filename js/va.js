@@ -2566,4 +2566,12 @@ export const VA = {
   "Hay {n} cosas que revisar": "Hi ha {n} coses que revisar",
   "Sencillo, Normal o Avanzado": "Senzill, Normal o Avançat",
   "En «Más › Cómo se ve Atril» eliges cuántas cosas ves a la vez. Sencillo: letra grande y pocos botones. Normal: lo de cada día. Avanzado: todo. Los tres hacen lo mismo.": "En «Més › Com es veu Atril» tries quantes coses veus alhora. Senzill: lletra gran i pocs botons. Normal: el de cada dia. Avançat: tot. Els tres fan el mateix.",
+  // 1.0.86
+  "Tablón, Excel e informe para la visita": "Tauler, Excel i informe per a la visita",
+  "El programa del mes para el tablón de anuncios.": "El programa del mes per al tauler d'anuncis.",
+  "Todo el mes en una hoja de cálculo.": "Tot el mes en un full de càlcul.",
+  "Resumen de 6 meses para el superintendente.": "Resum de 6 mesos per al superintendent.",
+  "Arriba de cada apartado están solo los botones principales. Lo que se usa menos (por ejemplo, «Añadir programa») está en «Más opciones».": "Dalt de cada apartat estan només els botons principals. El que s'usa menys (per exemple, «Afegir programa») està en «Més opcions».",
+  "En «Más opciones» descargas el programa del mes en un archivo que se abre con Excel.": "En «Més opcions» descarregues el programa del mes en un arxiu que s'obri amb Excel.",
+  "Un resumen de los últimos 6 meses para el superintendente: partes, hermanos que han participado, asistencia y quién se ha quedado sin parte. Está en «Más opciones». Se imprime o se guarda en PDF.": "Un resum dels últims 6 mesos per al superintendent: parts, germans que han participat, assistència i qui s'ha quedat sense part. Està en «Més opcions». S'imprimeix o es guarda en PDF.",
 };
