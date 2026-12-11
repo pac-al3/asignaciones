@@ -7,6 +7,7 @@ import { veo } from "./app.js";
 import { loQueMeToca } from "./yo.js";
 import { ficha as fichaHermano } from "./hermanos.js";
 import { ficha as fichaTerritorio } from "./territorios.js";
+import { buscarParte } from "./coordinar.js";
 
 export function montarBuscador() {
   const cab = document.querySelector(".cabecera");
@@ -28,7 +29,7 @@ export function montarBuscador() {
 const iniciales = (n) => n.split(" ").filter((w) => w.length > 2).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
 export function abrirBuscador(inicial = "") {
-  const cuerpo = el(`<div class="buscador"><label class="bus-campo">${ico("buscar")}<input type="search" placeholder="${esc(veo("territorios") ? t("Nombre de un hermano o número de territorio") : t("Nombre de un hermano"))}" autocomplete="off"></label>
+  const cuerpo = el(`<div class="buscador"><label class="bus-campo">${ico("buscar")}<input type="search" placeholder="${esc(veo("territorios") ? t("Un hermano, una parte o un territorio") : t("Un hermano o una parte"))}" autocomplete="off"></label>
     <div class="bus-res"></div></div>`);
   const inp = $("input", cuerpo), res = $(".bus-res", cuerpo);
   if (typeof inicial === "string") inp.value = inicial;
@@ -52,7 +53,17 @@ export function abrirBuscador(inicial = "") {
       b.onclick = () => { d.cerrar(); fichaTerritorio(x.numero); };
       res.appendChild(b);
     }
-    if (!hs.length && !ts.length) res.appendChild(el(`<p class="suave">${esc(t("No hay nadie con ese nombre."))}</p>`));
+    // 1.0.83 buscar por parte: «lectura», «consejero», el título de una parte…
+    const ps = hs.length > 3 ? [] : buscarParte(inp.value.trim());
+    for (const x of ps) {
+      const hoy = L.hoyIso();
+      const prox = x.lista.filter(([f]) => f >= hoy).reverse().slice(0, 3), ant = x.lista.filter(([f]) => f < hoy).slice(0, 5);
+      const b = el(`<div class="bus-parte"><b>${ico("reunion")} ${esc(x.que)}</b>
+        ${prox.length ? `<div class="suave peq">${esc(t("Próximas"))}</div>${prox.map(([f, n]) => `<div class="bus-fila"><span>${esc(L.fechaCorta(f, idiomaActual()))}</span><span>${esc(n)}</span></div>`).join("")}` : ""}
+        ${ant.length ? `<div class="suave peq">${esc(t("Últimas"))}</div>${ant.map(([f, n]) => `<div class="bus-fila"><span>${esc(L.fechaCorta(f, idiomaActual()))}</span><span>${esc(n)}</span></div>`).join("")}` : ""}</div>`);
+      res.appendChild(b);
+    }
+    if (!hs.length && !ts.length && !ps.length) res.appendChild(el(`<p class="suave">${esc(t("No hay nadie con ese nombre."))}</p>`));
   };
   inp.oninput = pintar;
   inp.onkeydown = (e) => { if (e.key === "Enter") { const b = $(".es-boton", res); if (b) b.click(); } };
@@ -84,7 +95,8 @@ function detalle(d, h, volver) {
     <div class="bus-cols"><section><div class="es-tit">${esc(t("Lo próximo"))}</div><div data-l="prox"></div></section>
     <section><div class="es-tit">${esc(t("Lo último"))}</div><div data-l="pas"></div></section></div>
     ${(h.lecciones || []).length ? `<p class="peq" style="margin:12px 0 0">${esc(t("Lecciones: la última, la {a}; toca la {b}.", { a: ultLec(h), b: ultLec(h) + 1 }))}</p>` : ""}
-    <div class="botones"><button class="btn" data-a="ficha">${ico("hermanos")}<span>${esc(t("Abrir su ficha"))}</span></button></div></div>`);
+    <div class="botones"><button class="btn" data-a="ficha">${ico("hermanos")}<span>${esc(t("Abrir su ficha"))}</span></button>
+    ${prox.length ? `<button class="btn" data-a="cal">${ico("calendario")}<span>${esc(t("Al calendario"))}</span></button>` : ""}</div></div>`);
   const lp = $("[data-l=prox]", c), la = $("[data-l=pas]", c);
   if (!prox.length) lp.appendChild(el(`<p class="suave peq">${esc(t("Nada en las próximas semanas."))}</p>`));
   for (const x of prox) lp.appendChild(el(`<div class="bus-fila"><span class="suave">${esc(L.fechaCorta(x.fecha, id))}</span><span>${esc(x.que)}${x.con ? ` · ${esc(t("con {n}", { n: x.con }))}` : ""}</span></div>`));
@@ -92,6 +104,7 @@ function detalle(d, h, volver) {
   for (const [f, rol] of pas) la.appendChild(el(`<div class="bus-fila"><span class="suave">${esc(L.fechaCorta(f, id))}</span><span>${esc(L.rolTxt(rol, id))}</span></div>`));
   $("[data-a=volver]", c).onclick = () => { c.remove(); b.classList.remove("oculto"); volver(); $("input", b).focus(); };
   $("[data-a=ficha]", c).onclick = () => { d.cerrar(); fichaHermano(h); };
+  if ($("[data-a=cal]", c)) $("[data-a=cal]", c).onclick = () => import("./calendario.js").then((C) => C.alCalendario(h.nombre));
   const b = $(".buscador", d.cuerpo);
   b.classList.add("oculto");
   d.cuerpo.appendChild(c);

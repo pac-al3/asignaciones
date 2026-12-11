@@ -120,10 +120,51 @@ test("parejas (1.0.77): «nunca con» no se juntan y «mejor con» van juntos si
   for (const [, p, k, k2] of demos) if (L.clave(p[k]) === L.clave(est.nombre))
     assert.ok(!est.no_con.some((n) => L.clave(n) === L.clave(p[k2])), `${est.nombre} con ${p[k2]}`);
   // «mejor con»
-  const pareja = mismos.at(-1);
-  est.no_con = []; est.pareja = pareja.nombre;
+  // (alguien libre las semanas en que el estudiante tiene su parte; si no, ese día no se puede juntar)
   for (const [, p, , k2] of demos) p[k2] = "";
+  const semEst = demos.filter(([, p, k]) => L.clave(p[k]) === L.clave(est.nombre)).map(([s]) => s);
+  const libre = (h) => semEst.some((s) => !L.huecos(s, true).some(([dic, k]) => L.clave(dic[k] || "") === L.clave(h.nombre)));
+  const pareja = mismos.filter(libre).at(-1) || mismos.at(-1);
+  est.no_con = []; est.pareja = pareja.nombre;
   for (const prog of progs) L.rellenar(prog, prog.semanas.map((_, i) => i), d.hermanos, L.usoPorPersona(progs, []), {});
   const suyas = demos.filter(([, p, k]) => L.clave(p[k]) === L.clave(est.nombre));
   assert.ok(suyas.some(([, p, , k2]) => L.clave(p[k2]) === L.clave(pareja.nombre)), "con su pareja al menos una vez");
+});
+
+test("reparto justo (1.0.82): solo algunas semanas, nuevos, lecturas por turno y tiempo", () => {
+  assert.equal(L.semanaDelMes("2026-12-02"), 1);
+  assert.equal(L.semanaDelMes("2026-12-09"), 2);
+  assert.equal(L.semanaDelMes("2026-12-12"), 2);            // el sábado cuenta como la semana de su miércoles
+  assert.equal(L.semanaDelMes("2026-12-30"), 5);
+  const d = datosPrueba();
+  const progs = Object.values(d.programas);
+  const sem = semanasDe(d);
+  const vaciar = () => { for (const s of sem) for (const [dic, k, rol] of L.huecos(s, true)) if (!["presidente", "oracion"].includes(rol)) dic[k] = ""; };
+  // solo la 1.ª semana: nunca sale en las demás
+  vaciar();
+  const h1 = d.hermanos.lista.find((h) => L.puede(h, "demostracion", "P") && h.privilegio === "bautizado");
+  h1.semanas_mes = [1];
+  for (const prog of progs) L.rellenar(prog, prog.semanas.map((_, i) => i), d.hermanos, L.usoPorPersona(progs, []), {});
+  for (const s of sem) for (const [dic, k] of L.huecos(s, true)) if (L.clave(dic[k] || "") === L.clave(h1.nombre)) assert.equal(L.semanaDelMes(s.fecha), 1, s.fecha);
+  delete h1.semanas_mes;
+  // nuevo: tiene una parte sencilla en el primer mes
+  vaciar();
+  const h2 = d.hermanos.lista.filter((h) => L.puede(h, "demostracion", "P") && h !== h1).at(-1);
+  h2.nuevo_desde = sem[0].fecha;
+  L.rellenar(progs[0], progs[0].semanas.map((_, i) => i), d.hermanos, L.usoPorPersona(progs, []), {});
+  const suyas = progs[0].semanas.flatMap((s) => L.huecos(s, true).filter(([dic, k]) => L.clave(dic[k] || "") === L.clave(h2.nombre)).map((x) => x[2]));
+  assert.ok(suyas.length >= 1 && !suyas.includes("discurso"), "parte sencilla: " + suyas.join(","));
+  // tiempo: una parte de más hace saltar el aviso
+  const s0 = sem[0];
+  assert.ok(!L.avisosSemana(s0, {}, d.hermanos).some((x) => x[0] === "tiempo"));
+  s0.vida[0].min = 40;
+  assert.ok(L.avisosSemana(s0, {}, d.hermanos).some((x) => x[0] === "tiempo"));
+});
+
+test("nombres cortos en el PDF (1.0.84)", () => {
+  assert.equal(L.nombreCorto("Juan García Pérez"), "Juan García");
+  assert.equal(L.nombreCorto("José Luis García"), "José Luis García");
+  assert.equal(L.nombreCorto("José Luis García Pérez"), "José Luis García");
+  assert.equal(L.nombreCorto("Pedro Gómez de la Torre"), "Pedro Gómez");
+  assert.equal(L.nombreCorto("Marta Ruiz"), "Marta Ruiz");
 });

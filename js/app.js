@@ -19,6 +19,7 @@ import { paginaInicio, pendientesPorPagina } from "./inicio.js";
 import * as Tutorial from "./tutorial.js";
 import * as N from "./nube.js";
 import { paginaEnLinea, textoEstado, cajaCodigoNuevo } from "./enlinea.js";
+import { montarBloqueo } from "./pin.js";
 
 // ---------------------------------------------------------------- errores: se guardan para el informe
 window.addEventListener("error", (e) => {
@@ -29,6 +30,14 @@ window.addEventListener("unhandledrejection", (e) => {
   S.registrarError(e.reason, "pantalla " + location.hash);
   avisarError();
 });
+/** 1.0.84 Los errores van sin nombres de hermanos: si alguno aparece en el texto, se cambia por «[nombre]». */
+export function sinNombres(txt) {
+  let r = String(txt || "");
+  const ns = S.datos.hermanos.lista.flatMap((h) => [h.nombre, ...String(h.nombre || "").split(/\s+/).filter((w) => w.length > 3)]).filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  for (const n of ns) r = r.split(n).join("[nombre]");
+  return r.replace(/\+?\d[\d\s]{7,}\d/g, "[teléfono]");
+}
 let ultimoAviso = 0;
 function avisarError() {
   if (Date.now() - ultimoAviso < 8000) return;
@@ -370,7 +379,7 @@ export function abrirFeedback(porError = false) {
         `Navegador: ${navigator.userAgent}\nPantalla: ${screen.width}x${screen.height}\n` +
         `Instalada: ${window.matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "sí" : "no"}\n` +
         `Datos: ${S.datos.hermanos.lista.length} hermanos, ${Object.keys(S.datos.programas).length} meses\n`;
-      for (const e of S.errores.slice(-4)) r += `\n[${e.cuando}] ${e.donde}\n${e.txt}\n`;
+      for (const e of S.errores.slice(-4)) r += `\n[${e.cuando}] ${e.donde}\n${sinNombres(e.txt)}\n`;
     }
     return r.slice(0, 3500);
   };
@@ -586,6 +595,7 @@ S.cargar();
 migrarTerritorios();
 ponerIdioma(S.datos.cfg.idioma);
 aplicarTema();
+montarBloqueo();                               // 1.0.80: si hay PIN, se pide antes de ver nada
 registrarSW();
 (async () => {
   await tieneAcceso();                         // el enlace antiguo con ?c= ya no basta: hay que estar en una congregación
@@ -597,6 +607,8 @@ registrarSW();
   montarChipNube();
   import("./buscar.js").then((B) => B.montarBuscador()).catch((e) => S.registrarError(e, "buscador"));
   import("./perfil.js").then((P) => P.montarPerfil()).catch((e) => S.registrarError(e, "perfil"));
+  import("./atajos.js").then((A) => A.montarAtajos()).catch((e) => S.registrarError(e, "atajos"));   // 1.0.84
+  import("./avisos.js").then((A) => A.montarAvisos()).catch((e) => S.registrarError(e, "avisos"));   // 1.0.81
   N.arrancar();
   // la primera vez, el tutorial; después de una actualización, solo lo nuevo
   if (!S.datos.cfg.perfil && !S.enEjemplo() && !N.mandaOtro()) { await elegirPerfil({ primeraVez: true }); pintar(); }

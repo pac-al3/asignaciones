@@ -959,6 +959,31 @@ async function rellenarMes() {
   refrescar();
   toast(n ? t("He puesto {n} servicios sin chocar con la reunión.", { n }) : t("No había huecos que rellenar (o nadie puede hacerlos)."));
 }
+/** 1.0.81 (preparar el mes): rellena solo los huecos de servicios de un mes. Devuelve cuántos ha puesto. */
+export function rellenarServiciosDe(a, m) {
+  mesesPosibles();
+  if (!cfg().serv_lista.includes(`${a}-${m}`)) cfg().serv_lista.push(`${a}-${m}`);
+  const mierc = L.miercolesServicios(a, m).filter((f) => L.diaFinde(f, diaF()) >= L.hoyIso());
+  if (!mierc.length) return 0;
+  Sem.sincronizar();
+  if (L.aprenderPuestos(S.datos.hermanos, S.datos.servicios)) S.guardar("hermanos");
+  const n = L.rellenarServiciosVariado(mierc, S.datos.servicios, semanaDe, S.datos.hermanos, cfg(), mierc.length > 6 ? 25 : 40);
+  for (const p of new Set(mierc.map(programaDe).filter(Boolean))) S.guardarPrograma(p);
+  S.guardar("servicios", "cfg");
+  return n;
+}
+/** Huecos de servicios que quedan en un mes (de hoy en adelante). */
+export function huecosServicios(a, m) {
+  const n = L.cuantos(cfg());
+  let k = 0;
+  for (const mier of L.miercolesServicios(a, m)) {
+    if (L.diaFinde(mier, diaF()) < L.hoyIso()) continue;
+    const sv = S.datos.servicios[mier] || {};
+    if (sv.asamblea || Sem.asamblea(mier)) continue;
+    for (const pu of ["acomodador", "micros", "plataforma", "atalaya"]) k += Math.max(0, (n[pu] || 0) - (sv[pu] || []).filter(Boolean).length);
+  }
+  return k;
+}
 async function limpiarMes() {
   const mes = nombreMeses();
   if (!(await confirmar(t("Limpiar mes"), t("¿Quitar todos los servicios de {m}? También las oraciones.", { m: mes }), { si: t("Limpiar") }))) return;

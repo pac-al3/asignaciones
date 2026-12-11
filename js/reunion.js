@@ -14,6 +14,7 @@ import * as Sem from "./semanas.js";
 import { dialogoLimpieza, anadirTablaHecha } from "./servicios.js";
 import { chipsEventos } from "./eventos.js";
 import { avisoPlantilla } from "./editor-plantilla.js";
+import { mesAnteriorTxt } from "./coordinar.js";
 
 const estado = { a: null, m: null, i: 0, deshacer: null };
 
@@ -42,6 +43,17 @@ function barraVacia() {
     ${S.puedeDeshacer() ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}</div>`);
   if ($("[data-a=deshacer]", b)) $("[data-a=deshacer]", b).onclick = deshacer;
   return b;
+}
+// 1.0.80: un mes con el visto bueno queda bloqueado; para cambiarlo hay que confirmarlo (y queda apuntado en la revisión)
+const desbloqueados = new Set();
+const claveP = (p) => `${p.anio}-${p.mes}`;
+const bloqueado = (p) => (p.revision || {}).estado === "aprobado" && !desbloqueados.has(claveP(p));
+async function desbloquear(p) {
+  const rv = p.revision || {};
+  if (!(await confirmar(t("Este mes tiene el visto bueno"), t("{n} le dio el visto bueno. Si cambias algo, quedará apuntado en Coordinación para que lo vean los demás.", { n: rv.por || t("Alguien") }), { si: t("Cambiar de todos modos") }))) return false;
+  desbloqueados.add(claveP(p));
+  refrescar();
+  return true;
 }
 export function paginaReunion(cont) {
   const p = progActual();
@@ -73,7 +85,7 @@ export function paginaReunion(cont) {
   sel.onchange = () => { const [a, m] = sel.value.split("-").map(Number); estado.a = a; estado.m = m; estado.i = 0; refrescar(); };
   $("[data-a=importar]", barra).onclick = menuImportar;
   $("[data-a=pdf]", barra).onclick = () => menuPdf(p);
-  $("[data-a=rellenar]", barra).onclick = () => rellenar(p);
+  $("[data-a=rellenar]", barra).onclick = async () => { if (!bloqueado(p) || (await desbloquear(p))) rellenar(p); };
   const bd = $("[data-a=deshacer]", barra);
   if (bd) bd.onclick = deshacer;
   $("[data-a=mas-op]", barra).onclick = async () => {
@@ -81,14 +93,20 @@ export function paginaReunion(cont) {
       { valor: "serv", icono: "servicios", color: "#a8770f", titulo: t("Añadir la tabla de servicios"), texto: t("La foto de la tabla que hace el hermano de servicios: así nadie tiene parte la semana que tiene servicio.") },
       { valor: "modo", icono: "reloj", color: "#14294f", titulo: t("Modo reunión"), texto: t("Para el presidente: cada parte en grande, con su tiempo y los anuncios.") },
       { valor: "wa", icono: "whatsapp", color: "#2c7a4b", titulo: t("Compartir la semana"), texto: t("El programa de esta semana por WhatsApp.") },
+      { valor: "plant", icono: "lista", color: "#2c5aa0", titulo: t("Plantillas de semana"), texto: t("Guarda una semana especial y ponla en otra con un toque.") },
+      { valor: "mover", icono: "calendario", color: "#0f766e", titulo: t("Pasar a otra semana"), texto: t("Los nombres de esta semana pasan a otra (o se cambian entre las dos).") },
+      { valor: "sup", icono: "hermanos", color: "#5b3a99", titulo: t("Suplentes de reserva"), texto: t("Un hermano libre para cada parte, por si alguien no puede.") },
       { valor: "limpiar", icono: "escoba", color: "#a8770f", titulo: t("Limpiar mes"), texto: t("Quita los nombres del mes y deja el programa.") },
       { valor: "borrar", icono: "papelera", color: "#8b2824", titulo: t("Borrar meses…"), texto: t("Borra meses enteros que ya no necesites.") },
       { valor: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("La de ejemplo o la vuestra.") },
     ]);
     if (v === "modo") import("./modo-reunion.js").then((M) => M.abrirModoReunion(p.semanas[estado.i].fecha));
     else if (v === "wa") compartirSemana(p, p.semanas[estado.i]);
+    else if (v === "plant") import("./coordinar.js").then((X) => X.plantillasSemana(p, p.semanas[estado.i]));
+    else if (v === "mover") import("./coordinar.js").then((X) => X.moverSemana(p, p.semanas[estado.i]));
+    else if (v === "sup") import("./sustituciones.js").then((X) => X.verSuplentes(p));
     else if (v === "serv") anadirTablaHecha();
-    else if (v === "limpiar") limpiarMes(p);
+    else if (v === "limpiar") { if (!bloqueado(p) || (await desbloquear(p))) limpiarMes(p); }
     else if (v === "borrar") borrarMeses();
     else if (v === "plantilla") import("./editor-plantilla.js").then((E) => E.elegirPlantilla("reunion", { datos: () => datosPrograma(p) }));
   };
@@ -111,12 +129,29 @@ export function paginaReunion(cont) {
   if (sinR) {
     const c = Sem.conmemoracion(s.fecha);
     cont.appendChild(el(`<div class="carta pad semana-asamblea">${ico("reunion")}<div><b>${esc(sinR)}</b>
-      <div class="suave">${esc(c && !Sem.asamblea(s.fecha) ? t("Esta semana no hay reunión de entre semana: no se pone ninguna asignación.") : t("Esta semana no hay reuniones: no se pone ninguna asignación ni servicio, y la limpieza no cuenta."))}</div></div></div>`));
+      <div class="suave">${esc(!Sem.asamblea(s.fecha) ? t("Esta semana no hay reunión de entre semana: no se pone ninguna asignación.") : t("Esta semana no hay reuniones: no se pone ninguna asignación ni servicio, y la limpieza no cuenta."))}</div></div></div>`));
+    // 1.0.83 si ya tenía nombres (por ejemplo, la reunión se cancela), se pueden pasar a otra semana
+    if (L.huecos(s, true).some(([d, k, rol]) => rol !== "oracion" && (d[k] || "").trim())) {
+      const b = el(`<button class="btn acento" style="margin-top:10px">${ico("calendario")}<span>${esc(t("Pasar los nombres a otra semana"))}</span></button>`);
+      b.onclick = () => import("./coordinar.js").then((X) => X.moverSemana(p, s));
+      cont.appendChild(b);
+    }
     return;
   }
 
   cont.appendChild(revisa(p, s));
-  cont.appendChild(formulario(p, s, va));
+  const form = formulario(p, s, va);
+  if (bloqueado(p)) {
+    const rv = p.revision || {};
+    const ban = el(`<div class="carta pad mes-bloqueado">${ico("candado")}<div class="esp"><b>${esc(t("Este mes tiene el visto bueno"))}</b>
+      <div class="suave peq">${esc(t("{n} lo aprobó el {f}. Está bloqueado para que nadie lo cambie sin querer.", { n: rv.por || t("Alguien"), f: L.fechaCorta(rv.fecha || L.hoyIso(), idiomaActual()) }))}</div></div>
+      <button class="btn">${esc(t("Cambiar algo"))}</button></div>`);
+    $("button", ban).onclick = () => desbloquear(p);
+    cont.appendChild(ban);
+    form.classList.add("bloqueado");
+    form.setAttribute("inert", "");
+  }
+  cont.appendChild(form);
 }
 const dia = () => Number(S.datos.cfg.dia_reunion ?? 2);
 
@@ -169,7 +204,7 @@ function guardarProg(p) {
 }
 
 // ---------------------------------------------------------------- avisos («Revisa esta semana»)
-const TIPOS_AVISO = { doble: "Dos cosas", servicio: "Servicios", ficha: "Su ficha", repite: "Repite parte", seguido: "Muy seguido" };
+const TIPOS_AVISO = { doble: "Dos cosas", servicio: "Servicios", ficha: "Su ficha", repite: "Repite parte", seguido: "Muy seguido", tiempo: "Tiempo" };
 function revisa(p, s) {
   const progs = S.todosLosProgramas();
   const avisos = L.avisosSemana(s, L.usoPorPersona(progs, S.datos.historial), S.datos.hermanos,
@@ -371,9 +406,13 @@ function elegir(p, s, dic, k, rol, sala, compDe = null) {
   return b;
 }
 /** Quién puede hacer esa parte, de más a menos disponible (libre y que más tiempo lleva sin parte, primero). */
+let rolesCache = null;     // 1.0.81: al calcular muchos a la vez (suplentes), una sola vez
+function rolesAhora() {
+  if (!rolesCache) { rolesCache = L.rolesPorPersona(S.todosLosProgramas(), S.datos.historial); setTimeout(() => { rolesCache = null; }, 0); }
+  return rolesCache;
+}
 export function rankingPersonas(s, dic, k, rol, sala, sexo) {
-  const progs = S.todosLosProgramas();
-  const roles = L.rolesPorPersona(progs, S.datos.historial);
+  const roles = rolesAhora();
   const serv = S.datos.servicios[s.fecha] || {};
   estado._fecha = s.fecha;
   const orden = { libre: 0, cerca: 1, ocupado: 2 };
@@ -398,6 +437,7 @@ export function elegirPersona(p, s, dic, k, rol, sala, sexo) {
     const lista = rankingPersonas(s, dic, k, rol, sala, sexo);
     const cuerpo = el(`<div>
       <input type="search" placeholder="${esc(t("Buscar o escribir un nombre"))}" style="margin-bottom:8px">
+      ${(() => { try { const x = mesAnteriorTxt(s, rol); return x ? `<div class="suave peq mes-ant">${esc(x)}</div>` : ""; } catch { return ""; } })()}
       <div class="leyenda"><span><i class="punto libre"></i>${esc(t("Libre"))}</span><span><i class="punto cerca"></i>${esc(t("Parte 1 o 2 semanas antes o después"))}</span><span><i class="punto ocupado"></i>${esc(t("Ya tiene algo esta semana"))}</span></div>
       <div class="res"></div></div>`);
     const res = $(".res", cuerpo), q = $("input", cuerpo);
@@ -634,12 +674,24 @@ function borrarMeses() {
     const marcados = $$("input:checked", cuerpo).map((i) => i.value.split("-").map(Number));
     if (!marcados.length) return;
     d.cerrar();
-    if (!(await confirmar(t("Borrar meses"), t("¿Borrar {n} mes(es)? No se puede deshacer.", { n: marcados.length }), { si: t("Borrar"), peligro: true }))) return;
+    if (!(await confirmar(t("Borrar meses"), t("¿Borrar {n} mes(es)? Se quedan 30 días en la papelera (Más › Papelera).", { n: marcados.length }), { si: t("Borrar"), peligro: true }))) return;
     for (const [a, m] of marcados) S.borrarPrograma(a, m);
     estado.a = null;
     refrescar();
   } }] });
 }
+/** 1.0.81 (preparar el mes): rellena todo el mes sin preguntar. Devuelve cuántos nombres ha puesto. */
+export function rellenarMesEntero(p) {
+  const conAux = S.datos.cfg.sala_auxiliar !== false;
+  const progs = S.todosLosProgramas().filter((x) => !(x.anio === p.anio && x.mes === p.mes)).concat([p]);
+  const hist = S.datos.historial;
+  const hechos = L.rellenar(p, p.semanas.map((_, i) => i), S.datos.hermanos, L.usoPorPersona(progs, hist), { conAux,
+    servicios: S.datos.servicios, roles: L.rolesPorPersona(progs, hist), detalle: L.detallePorPersona(progs, hist),
+    frec: (h, rol) => L.frecuencia(h, rol === "presidente" ? "presidente_entre" : "reunion", S.datos.cfg) });
+  S.guardarPrograma(p);
+  return hechos.length;
+}
+export function abrirImportar() { return menuImportar(); }
 function rellenar(p) {
   const cuerpo = el(`<div>
     <p class="suave" style="margin:0 0 10px">${esc(t("Pongo a quien lleva más tiempo sin parte, sin repetir la misma asignación ni la misma pareja, y respetando quién puede hacer cada cosa. No toco lo que ya está puesto."))}</p>
@@ -697,7 +749,19 @@ export function datosPrograma(p) {
   });
   return { hoja: { mes: `${L.may(L.mesTxt(p.mes, id))} ${p.anio}`, cong: S.datos.cfg.congregacion || "" }, bloques };
 }
+/** 1.0.84 Copia del programa con los nombres cortos (solo para el PDF). */
+function conNombresCortos(p) {
+  const q = JSON.parse(JSON.stringify(p));
+  // si dos hermanos quedarían igual, esos van completos
+  const cuantos = new Map();
+  for (const h of S.datos.hermanos.lista) { const c = L.clave(L.nombreCorto(h.nombre)); cuantos.set(c, (cuantos.get(c) || 0) + 1); }
+  const uno = (n) => { const c = L.nombreCorto(n); return (cuantos.get(L.clave(c)) || 0) > 1 ? n : c; };
+  const corto = (v) => String(v || "").split(" / ").map(uno).join(" / ");
+  for (const s of q.semanas) for (const [dic, k] of L.huecos(s, true)) if (dic[k]) dic[k] = corto(dic[k]);
+  return q;
+}
 async function hacerPdf(p, porHoja) {
+  if (S.datos.cfg.pdf_corto) p = conNombresCortos(p);
   const P = await import("./plantillas.js");
   if (P.propia("reunion")) return await P.generar("reunion", datosPrograma(p), P.propia("reunion"), nombrePdf(p).replace(/\.pdf$/, ""));
   const logo = S.datos.archivos.logo ? { bytes: b64.a(S.datos.archivos.logo.b64), tipo: S.datos.archivos.logo.tipo } : null;
@@ -714,7 +778,8 @@ function menuPdf(p) {
   let bytes = null;
   const cuerpo = el(`<div>
     <div class="barra"><span class="suave">${esc(t("Semanas por hoja:"))}</span>
-      <div class="segmento"><button data-h="1">${esc(t("1 semana"))}</button><button data-h="2">${esc(t("2 semanas"))}</button></div></div>
+      <div class="segmento"><button data-h="1">${esc(t("1 semana"))}</button><button data-h="2">${esc(t("2 semanas"))}</button></div>
+      <label class="check peq pdf-corto"><input type="checkbox" ${S.datos.cfg.pdf_corto ? "checked" : ""}> ${esc(t("Nombres cortos (sin el segundo apellido)"))}</label></div>
     <div class="vista-pdf"><p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p></div></div>`);
   const vista = $(".vista-pdf", cuerpo);
   // a la izquierda, lo comprobado; a la derecha, el PDF
@@ -736,6 +801,7 @@ function menuPdf(p) {
     }
   };
   $$("[data-h]", cuerpo).forEach((b) => b.onclick = () => { porHoja = Number(b.dataset.h); S.datos.cfg.por_hoja = porHoja; S.guardar("cfg"); pintar(); });
+  $(".pdf-corto input", cuerpo).onchange = (e) => { S.datos.cfg.pdf_corto = e.target.checked; S.guardar("cfg"); pintar(); };
   dialogo({ titulo: t("PDF del programa"), cuerpo, ancho: true, clase: "dialogo-ancho-pdf", pie: [
     { texto: t("Imprimir"), icono: "imprimir", clase: "solo-escritorio", accion: () => bytes && imprimirPdf(bytes) },
     { texto: t("Descargar"), icono: "descargar", accion: () => bytes && descargar(bytes, nombrePdf(p)) },

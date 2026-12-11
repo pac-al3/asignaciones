@@ -19,17 +19,18 @@ function grupoDe(h) {
 }
 
 export function paginaCoordinacion(cont, sub = "") {
-  if (["mes", "anio", "asistencia", "cambios"].includes(sub)) estado.pest = sub;
+  if (["mes", "anio", "reparto", "asistencia", "cambios"].includes(sub)) estado.pest = sub;
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Coordinación"))}</h1></div></div>`);
   cont.appendChild(barra);
   const seg = el(`<div class="segmento coord-seg" role="tablist">
-    <button data-p="mes">${esc(t("Mes"))}</button><button data-p="anio">${esc(t("Año"))}</button>
+    <button data-p="mes">${esc(t("Mes"))}</button><button data-p="anio">${esc(t("Año"))}</button><button data-p="reparto">${esc(t("Reparto"))}</button>
     <button data-p="asistencia">${esc(t("Asistencia"))}</button>
     <button data-p="cambios">${esc(t("Cambios"))}</button></div>`);
   $$("button", seg).forEach((b) => { b.classList.toggle("activa", b.dataset.p === estado.pest); b.onclick = () => { estado.pest = b.dataset.p; ir("coordinacion", b.dataset.p); }; });
   cont.appendChild(seg);
   if (estado.pest === "anio") return vistaAnio(cont);
   if (estado.pest === "cambios") return vistaCambios(cont);
+  if (estado.pest === "reparto") return import("./reparto.js").then((R) => R.vistaReparto(cont));
   if (estado.pest === "asistencia") return import("./asistencia.js").then((A) => A.vistaAsistencia(cont));
   vistaMes(cont);
 }
@@ -71,13 +72,20 @@ function vistaMes(cont) {
   const ant = S.programa(...(m === 1 ? [a - 1, 12] : [a, m - 1]));
   const sel = el(`<div class="coord-mes"><select aria-label="${esc(t("Mes"))}"></select>
     <button class="btn" data-a="wa">${ico("whatsapp")}<span>${esc(t("Mandar a los ancianos"))}</span></button>
-    <button class="btn" data-a="tablon">${ico("pdf")}<span>${esc(t("Tablón"))}</span></button></div>`);
+    <button class="btn" data-a="tablon">${ico("pdf")}<span>${esc(t("Tablón"))}</span></button>
+    <button class="btn" data-a="repaso">${ico("ojo")}<span>${esc(t("Repasar en 1 minuto"))}</span></button>
+    <button class="btn" data-a="excel">${ico("tabla")}<span>${esc(t("Excel"))}</span></button>
+    <button class="btn" data-a="informe">${ico("estrella")}<span>${esc(t("Informe para la visita"))}</span></button></div>`);
   for (const [x, y] of S.meses()) $("select", sel).appendChild(el(`<option value="${x}-${y}" ${x === a && y === m ? "selected" : ""}>${esc(L.mesTxt(y, id))} ${x}</option>`));
   $("select", sel).onchange = (e) => { estado.mes = e.target.value.split("-").map(Number); refrescar(); };
   cont.appendChild(sel);
   if (!p) { cont.appendChild(el(`<div class="carta vacio"><h2>${esc(t("Aún no hay programa"))}</h2><p>${esc(t("Cuando añadas el programa de un mes, aquí verás su resumen."))}</p></div>`)); return; }
   $("[data-a=wa]", sel).onclick = () => mandarResumen(p);
   $("[data-a=tablon]", sel).onclick = () => tablon(p);
+  $("[data-a=repaso]", sel).onclick = () => import("./coordinar.js").then((X) => X.repasoRapido(p));
+  $("[data-a=excel]", sel).onclick = () => import("./coordinar.js").then((X) => X.exportarExcel(p));
+  $("[data-a=informe]", sel).onclick = () => import("./coordinar.js").then((X) => X.informeVisita());
+  import("./coordinar.js").then((X) => { const r = X.cajaRelevo(); const ref = cont.querySelector(".coord-rev"); if (ref) ref.after(r); else cont.appendChild(r); });
 
   // ---- revisión antes de darlo por bueno
   const rv = p.revision || { estado: "borrador" };
@@ -86,9 +94,12 @@ function vistaMes(cont) {
     <p class="suave">${esc(rv.estado === "aprobado" ? t("{n} le dio el visto bueno el {f}.", { n: rv.por || t("Alguien"), f: L.fechaCorta(rv.fecha || L.hoyIso(), id) })
       : rv.estado === "revisar" ? t("{n} lo dejó listo para revisar el {f}. Míralo y, si está bien, dale el visto bueno.", { n: rv.por || t("Alguien"), f: L.fechaCorta(rv.fecha || L.hoyIso(), id) })
       : t("Cuando termines el programa, pide que lo revise otro anciano antes de mandar las hojitas."))}</p>
-    ${rv.nota ? `<p class="coord-nota">«${esc(rv.nota)}»</p>` : ""}<div class="botones"></div></section>`);
+    ${rv.nota ? `<p class="coord-nota">«${esc(rv.nota)}»</p>` : ""}
+    ${rv.estado === "aprobado" && (rv.despues || []).length ? `<details class="coord-lista coord-despues"><summary>${esc(t("Cambiado después del visto bueno ({n})", { n: rv.despues.length }))}</summary><div class="peq">${
+      rv.despues.slice().reverse().map((x) => `${esc(L.fechaCorta(x.fecha, id))} · ${esc(x.que)}: ${x.antes ? `<s>${esc(x.antes)}</s>` : esc(t("vacío"))} → <b>${esc(x.despues || t("vacío"))}</b>${x.quien ? ` <span class="suave">(${esc(x.quien)})</span>` : ""}`).join("<br>")}</div></details>` : ""}
+    <div class="botones"></div></section>`);
   const bts = $(".botones", c1);
-  const poner = (estadoN, nota = "") => { p.revision = { estado: estadoN, por: yo(), fecha: L.hoyIso(), nota }; S.guardarPrograma(p); refrescar(); };
+  const poner = (estadoN, nota = "") => { p.revision = { estado: estadoN, por: yo(), fecha: L.hoyIso(), nota }; S.guardar("programas"); refrescar(); };
   if (rv.estado === "borrador") { const b = el(`<button class="btn acento">${esc(t("Pedir revisión"))}</button>`); b.onclick = () => poner("revisar"); bts.appendChild(b); }
   if (rv.estado === "revisar") {
     const b = el(`<button class="btn acento">${esc(t("Dar el visto bueno"))}</button>`); b.onclick = () => poner("aprobado"); bts.appendChild(b);

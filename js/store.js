@@ -174,6 +174,7 @@ export function anotarCambiosNombres() {
     }
   }
   if (!nuevos.length) return;
+  avisosDeCambio(nuevos);
   const l = (datos.cfg.cambios ||= []);
   // muchos a la vez (Rellenar, Limpiar…): una sola línea
   if (nuevos.length > 8) l.push({ ts: nuevos[0].ts, mes: nuevos[0].mes, fecha: nuevos[0].fecha, masivo: nuevos.length, puestos: nuevos.filter((x) => x.despues).length, quien: quienEdita() });
@@ -181,7 +182,56 @@ export function anotarCambiosNombres() {
   if (l.length > 150) l.splice(0, l.length - 150);
   guardar("cfg");
 }
+// ---------------------------------------------------------------- 1.0.80 avisar del cambio y meses con visto bueno
+/** Si se cambia a alguien que ya tenía su hojita o su recordatorio, hay que avisarle (y al nuevo). */
+function avisosDeCambio(nuevos) {
+  const hoy = L.hoyIso();
+  const hechas = datos.cfg.hojitas_hechas || {}, rec = datos.cfg.recordados || {};
+  const av = (datos.cfg.avisar_cambio ||= []);
+  const tocados = new Set();
+  for (const x of nuevos) {
+    if (!x.antes || x.fecha < L.masDias(hoy, -6)) continue;
+    const k = L.clave(x.antes);
+    const hojita = Object.keys(hechas).some((h) => h.startsWith(x.fecha + "|") && h.endsWith("|" + k));
+    const recordado = (rec[x.fecha] || []).length > 0;
+    if (hojita || recordado) av.push({ ts: x.ts, fecha: x.fecha, que: x.que, antes: x.antes, despues: x.despues });
+    // un mes con visto bueno que se cambia después: queda apuntado en la revisión
+    const p = datos.programas[x.mes];
+    if (p && p.revision && p.revision.estado === "aprobado") {
+      const l = (p.revision.despues ||= []);
+      l.push({ fecha: x.fecha, que: x.que, antes: x.antes, despues: x.despues, quien: x.quien, ts: x.ts });
+      if (l.length > 30) l.splice(0, l.length - 30);
+      tocados.add(x.mes);
+    }
+  }
+  if (av.length > 40) av.splice(0, av.length - 40);
+  if (tocados.size) guardar("programas");
+}
+// ---------------------------------------------------------------- 1.0.80 papelera (solo en este dispositivo, 30 días)
+const CLAVE_PAPELERA = "asig.papelera";
+export function papelera() {
+  let l;
+  try { l = JSON.parse(localStorage.getItem(CLAVE_PAPELERA) || "[]"); } catch { l = []; }
+  const lim = Date.now() - 30 * 86400000;
+  return l.filter((x) => x.ts > lim);
+}
+function guardarPapelera(l) {
+  try { localStorage.setItem(CLAVE_PAPELERA, JSON.stringify(l.slice(-40))); }
+  catch { try { localStorage.setItem(CLAVE_PAPELERA, JSON.stringify(l.slice(-5))); } catch { /* sin espacio: no se guarda */ } }
+}
+/** tipo: "mes" | "hermano" | "territorio". */
+export function aPapelera(tipo, titulo, contenido) {
+  if (respaldo) return;
+  const l = papelera();
+  l.push({ id: Math.random().toString(36).slice(2, 10), ts: Date.now(), tipo, titulo, datos: JSON.parse(JSON.stringify(contenido)) });
+  guardarPapelera(l);
+}
+export function sacarDePapelera(id) {
+  guardarPapelera(papelera().filter((x) => x.id !== id));
+}
 export function borrarPrograma(a, m) {
+  const p = datos.programas[claveMes(a, m)];
+  if (p) aPapelera("mes", `${L.mesTxt(m, datos.cfg.idioma || "es")} ${a}`, p);
   delete datos.programas[claveMes(a, m)];
   guardar("programas");
 }

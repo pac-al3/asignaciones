@@ -245,6 +245,24 @@ export function ficha(h) {
     };
     return g;
   };
+  // 1.0.82: solo puede algunas semanas del mes, y «nuevo o vuelve» (pronto una parte sencilla)
+  const bloqueDisponible = () => {
+    const sm = Array.isArray(x.semanas_mes) ? x.semanas_mes : [];
+    const g = el(`<div style="margin-bottom:12px"><div style="font-weight:600;margin-bottom:6px">${esc(t("Qué semanas puede"))}</div>
+      <div class="pildoras disp-sem"><button class="pildora ${sm.length ? "" : "activa"}" data-s="0">${esc(t("Todas"))}</button>
+      ${[1, 2, 3, 4, 5].map((n) => `<button class="pildora ${sm.includes(n) ? "activa" : ""}" data-s="${n}">${esc(t("{n}.ª", { n }))}</button>`).join("")}</div>
+      <p class="suave peq" style="margin:6px 0 0">${esc(t("Si solo puede algunas semanas (por turnos de trabajo, por ejemplo), marca cuáles. Las demás no le toca nada."))}</p>
+      <label class="check" style="margin-top:10px"><input type="checkbox" class="nuevo" ${x.nuevo_desde ? "checked" : ""}> ${esc(x.sexo === "M" ? t("Es nueva o vuelve después de tiempo") : t("Es nuevo o vuelve después de tiempo"))}</label>
+      <p class="suave peq" style="margin:4px 0 0">${esc(t("Al rellenar le doy pronto una parte sencilla (lectura o demostración, no un discurso). Se quita solo después de 2 partes."))}</p></div>`);
+    $$("[data-s]", g).forEach((b) => b.onclick = () => {
+      const n = Number(b.dataset.s);
+      if (!n) x.semanas_mes = [];
+      else { const l = new Set(sm); l.has(n) ? l.delete(n) : l.add(n); x.semanas_mes = [...l].sort(); if (x.semanas_mes.length === 5) x.semanas_mes = []; }
+      guardar(); pintar();
+    });
+    $(".nuevo", g).onchange = (e) => { if (e.target.checked) x.nuevo_desde = L.hoyIso(); else delete x.nuevo_desde; guardar(); };
+    return g;
+  };
   // 1.0.77: con quién va mejor de ayudante y con quién no
   const bloqueParejas = () => {
     const otros = S.datos.hermanos.lista.filter((y) => y !== x && y.sexo === x.sexo && y.activo !== false && !y.situacion);
@@ -291,6 +309,7 @@ export function ficha(h) {
       zona.appendChild(grupoPildoras(t("Asignaciones"), [["si", t("Disponible")], ["no", t("De momento no")]],
         x.activo === false ? "no" : "si", (v) => { x.activo = v === "si"; }));
       zona.appendChild(bloqueFuera());
+      zona.appendChild(bloqueDisponible());
       zona.appendChild(grupoPildoras(t("Sala"), [["no", t("Ambas salas")], ["si", t("Solo sala auxiliar")]],
         x.solo_auxiliar ? "si" : "no", (v) => { x.solo_auxiliar = v === "si"; }));
       zona.appendChild(grupoPildoras(t("Situación"), [["", t("En la congregación")], ["se_fue", t("Se ha ido")],
@@ -350,6 +369,7 @@ export function ficha(h) {
         const b = el(`<button class="btn enlace peligro peq">${esc(t("Borrar (solo si lo añadiste por error)"))}</button>`);
         b.onclick = async () => {
           if (!(await confirmar(t("Borrar"), t("¿Borrar a {n} de la lista?\nSi se ha ido de la congregación, mejor márcalo en «Datos › Situación».", { n: x.nombre }), { si: t("Borrar"), peligro: true }))) return;
+          S.aPapelera("hermano", x.nombre, x);
           S.datos.hermanos.lista = S.datos.hermanos.lista.filter((y) => y !== x);
           S.guardar("hermanos");
           d.cerrar();
@@ -443,6 +463,7 @@ function barraSeleccion(repintar) {
   $("[data-a=borrar]", b).onclick = async () => {
     const nombres = hs.slice(0, 6).map((h) => h.nombre).join(", ") + (hs.length > 6 ? "…" : "");
     if (!(await confirmar(t("Borrar"), t("¿Borrar a {n} hermanos de la lista?\n{l}\n\nSi se han ido de la congregación, mejor márcalos en «Más cambios › Situación».", { n: hs.length, l: nombres }), { si: t("Borrar"), peligro: true }))) return;
+    for (const h of hs) S.aPapelera("hermano", h.nombre, h);
     S.datos.hermanos.lista = S.datos.hermanos.lista.filter((h) => !estado.sel.has(h));
     S.guardar("hermanos");
     estado.sel.clear();

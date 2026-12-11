@@ -7,7 +7,7 @@ import { anadirPlantilla } from "./hojitas.js";
 import { VERSION } from "./config.js";
 import * as L from "./logica.js";
 import * as Tutorial from "./tutorial.js";
-import { temaElegido, ponerTema } from "./tema.js";
+import { temaElegido, ponerTema, letraElegida, ponerLetra } from "./tema.js";
 import * as N from "./nube.js";
 import { textoEstado } from "./enlinea.js";
 
@@ -36,6 +36,13 @@ export function paginaMas(cont, sub) {
   menu.appendChild(g1);
   const g2 = el(`<div class="carta"></div>`);
   g2.appendChild(opcion("copia", "#2c7a4b", t("Copia de seguridad"), t("Guarda todo en un archivo o pásalo a otro dispositivo."), copiaSeguridad));
+  const enPapelera = S.papelera().length;
+  g2.appendChild(opcion("papelera", "#8b2824", t("Papelera"), enPapelera ? (enPapelera === 1 ? t("1 cosa borrada que puedes recuperar.") : t("{n} cosas borradas que puedes recuperar.", { n: enPapelera })) : t("Lo que borres se queda aquí 30 días."),
+    () => import("./papelera.js").then((P) => P.abrirPapelera())));
+  g2.appendChild(opcion("candado", "#14294f", t("Bloqueo con PIN"), localStorage.getItem("asig.pin") ? t("Activado en este dispositivo.") : t("Que Atril pida un PIN al abrirla."),
+    () => import("./pin.js").then((P) => P.configurarPin().then(() => setTimeout(() => ir("mas"), 400)))));
+  g2.appendChild(opcion("campana", "#c0392b", t("Avisos en este dispositivo"), localStorage.getItem("asig.notif") === "1" ? t("Activados: te aviso cuando falta algo.") : t("Que Atril te avise cuando falta algo."),
+    () => import("./avisos.js").then((A) => A.configurarAvisos())));
   g2.appendChild(opcion("movil", "#2c5aa0", t("Descargar la app"), t("Windows (.exe), iPhone, iPad, Mac y Android."), instalar));
   g2.appendChild(opcion("compartir", "#2e6b78", t("Compartir Atril"), t("Pasa el enlace de la app por WhatsApp o cópialo."), compartirWeb));
   menu.appendChild(g2);
@@ -74,13 +81,21 @@ async function compartirWeb() {
 }
 
 export function elegirTema() {
-  const cuerpo = el(`<div class="temas">
+  const cuerpo = el(`<div><div class="temas">
     <button data-t="claro"><span class="muestra claro"></span>${esc(t("Clara"))}</button>
     <button data-t="oscuro"><span class="muestra oscuro"></span>${esc(t("Oscura"))}</button>
-    <button data-t="auto"><span class="muestra auto"></span>${esc(t("Como el dispositivo"))}</button></div>`);
+    <button data-t="auto"><span class="muestra auto"></span>${esc(t("Como el dispositivo"))}</button>
+    <button data-t="noche"><span class="muestra noche"></span>${esc(t("Oscura por la noche"))}</button></div>
+    <div style="font-weight:600;margin:16px 0 6px">${esc(t("Tamaño de la letra"))}</div>
+    <div class="segmento letra-seg"><button data-l="normal">${esc(t("Normal"))}</button><button data-l="grande" style="font-size:1.08em">${esc(t("Grande"))}</button><button data-l="muy_grande" style="font-size:1.18em">${esc(t("Muy grande"))}</button></div>
+    <p class="suave peq" style="margin:6px 0 0">${esc(t("Solo en este dispositivo."))}</p></div>`);
   $$("[data-t]", cuerpo).forEach((b) => {
     b.classList.toggle("activa", b.dataset.t === temaElegido());
     b.onclick = () => { ponerTema(b.dataset.t); d.cerrar(); ir("mas"); };
+  });
+  $$("[data-l]", cuerpo).forEach((b) => {
+    b.classList.toggle("activa", b.dataset.l === letraElegida());
+    b.onclick = () => { ponerLetra(b.dataset.l); $$("[data-l]", cuerpo).forEach((x) => x.classList.toggle("activa", x === b)); };
   });
   const d = dialogo({ titulo: t("Apariencia"), cuerpo });
 }
@@ -145,6 +160,7 @@ function copiaSeguridad() {
     </div>
     <p class="suave peq" style="margin:12px 0 0">${esc(t("Desde la app de Windows: «Más › Pasar datos a la app web» crea un archivo que se abre aquí."))}</p></div>`);
   const d = dialogo({ titulo: t("Copia de seguridad"), cuerpo });
+  import("./avisos.js").then(async (A) => cuerpo.appendChild(await A.seccionAutomatica(() => d.cerrar())));
   $("[data-a=guardar]", cuerpo).onclick = async () => {
     const txt = JSON.stringify(S.copia());
     const hoy = L.hoyIso();
@@ -250,6 +266,16 @@ export function instalar() {
 }
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__instalar = e; });
 
-function acerca() {
-  mensaje(t("Acerca de"), t("Atril {v}\nPara preparar la reunión Vida y Ministerio Cristianos: programa, hojitas y recordatorios.\nLos datos se guardan solo en este dispositivo.", { v: VERSION }));
+async function acerca() {
+  // 1.0.80: ¿está guardada para usarla sin internet (en el Salón, sin cobertura)?
+  let sinInternet = false;
+  try {
+    if ("caches" in window && navigator.serviceWorker && navigator.serviceWorker.controller) {
+      const c = await caches.open("asignaciones-" + VERSION);
+      sinInternet = !!(await c.match("index.html")) && !!(await c.match("js/app.js")) && !!(await c.match("css/app.css"));
+    }
+  } catch { /* sin caché */ }
+  mensaje(t("Acerca de"), t("Atril {v}\nPara preparar la reunión Vida y Ministerio Cristianos: programa, hojitas y recordatorios.", { v: VERSION }) + "\n\n" +
+    (sinInternet ? "✓ " + t("Lista para usar sin internet: abre aunque no haya cobertura en el Salón.")
+      : t("Aún no está guardada para usar sin internet. Ábrela una vez con conexión y espera unos segundos.")));
 }

@@ -20,6 +20,7 @@ export const TIPOS_EVENTO = {
   regional: { es: "Asamblea regional", va: "Assemblea regional", color: "#5b3a99", sinReunion: "semana" },
   visita: { es: "Visita del superintendente", va: "Visita del superintendent", color: "#a8770f" },
   conmemoracion: { es: "Conmemoración", va: "Commemoració", color: "#8b2824", sinReunion: "dia" },
+  cancelada: { es: "Reunión cancelada", va: "Reunió cancel·lada", color: "#6b6a66", sinReunion: "dia" },     // 1.0.83
   otro: { es: "Otro evento", va: "Un altre esdeveniment", color: "#2e6b78" },
 };
 const idioma = () => (S.datos.cfg.idioma === "va" ? "va" : "es");
@@ -63,6 +64,9 @@ export function sinReunion(mier, cual) {
   if (a) return a;
   const c = conmemoracion(mier);
   if (c && c.entreSemana === (cual === "entre")) return MAYUS(TIPOS_EVENTO.conmemoracion[idioma()]);
+  // 1.0.83 reunión cancelada (por ejemplo, por el tiempo): entre semana o el fin de semana, según el día
+  const x = eventosSemana(mier).find((e) => e.tipo === "cancelada" && (L.diaSemana(e.fecha) < 5) === (cual === "entre"));
+  if (x) return MAYUS(TIPOS_EVENTO.cancelada[idioma()]) + (x.nota ? ` · ${x.nota}` : "");
   return "";
 }
 /** tipo: "" (hay reunión), "circuito" o "regional". */

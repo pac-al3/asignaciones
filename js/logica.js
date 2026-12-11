@@ -291,8 +291,32 @@ export function marcado(h, rol) {
 export function fueraEntre(h, desde, hasta = desde) {
   return ((h && h.fuera) || []).some(([a, b]) => a && b && a <= hasta && b >= desde);
 }
+/** 1.0.84 Nombre corto para el PDF: sin el segundo apellido («Juan García Pérez» → «Juan García»,
+ *  «José Luis García Pérez» → «José Luis García»). Con tres palabras, si la segunda es un nombre de pila, no se toca. */
+const NOMBRES_DE_PILA = new Set(["jose", "luis", "maria", "antonio", "manuel", "carlos", "angel", "miguel", "carmen", "isabel", "pilar", "luisa",
+  "teresa", "elena", "jesus", "ramon", "javier", "pablo", "andres", "alberto", "ignacio", "francisco", "juan", "pedro", "vicente", "enrique",
+  "fernando", "dolores", "rosa", "mercedes", "victoria", "cristina", "eugenia", "alejandro", "daniel", "emilio", "rafael", "jaime", "joaquin",
+  "ana", "lucia", "paula", "sofia", "mar", "angeles", "eva", "jorge", "martin", "felix", "mariano", "esteban", "julio", "ines", "belen", "ester"]);
+export function nombreCorto(n) {
+  const w = String(n || "").trim().split(/\s+/).filter(Boolean);
+  if (w.length < 3) return w.join(" ");
+  if (w.length === 3 && NOMBRES_DE_PILA.has(clave(w[1]))) return w.join(" ");
+  const enlace = ["de", "del", "la", "las", "los", "y", "i"];
+  // fuera la última palabra (y «de», «del»… que quede colgando)
+  let fin = w.length - 1;
+  while (fin > 2 && enlace.includes(w[fin - 1].toLowerCase())) fin--;
+  return w.slice(0, fin).join(" ");
+}
+/** 1.0.82 Poca disponibilidad: h.semanas_mes = [1, 3] → solo puede la 1.ª y la 3.ª semana de cada mes
+ *  (cuenta el miércoles de esa semana: la 1.ª es la del día 1 al 7). */
+export function semanaDelMes(iso) {
+  const d = new Date(iso + "T12:00:00Z");
+  const mier = new Date(d.getTime() + (2 - ((d.getUTCDay() + 6) % 7)) * 864e5);
+  return Math.ceil(mier.getUTCDate() / 7);
+}
+export const semanaDisponible = (h, fecha) => !(h && Array.isArray(h.semanas_mes) && h.semanas_mes.length) || h.semanas_mes.includes(semanaDelMes(fecha));
 /** Los días de la reunión de entre semana (el martes de la visita incluido). */
-export const fueraReunion = (h, fecha) => fueraEntre(h, masDias(fecha, -1), masDias(fecha, 1));
+export const fueraReunion = (h, fecha) => fueraEntre(h, masDias(fecha, -1), masDias(fecha, 1)) || !semanaDisponible(h, fecha);
 /** Las ausencias de hoy en adelante, ordenadas. */
 export const ausencias = (h, hoy = hoyIso()) => ((h && h.fuera) || []).filter(([, b]) => b >= hoy).sort((x, y) => (x[0] < y[0] ? -1 : 1));
 export function puede(h, rol, sala = "P") {
@@ -965,6 +989,7 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
         for (const h of hs.lista) {
           if (!puedePuesto(h, cap)) continue;
           if (cual === "semana" ? fueraEntre(h, masDias(fecha, -2), masDias(fecha, 4)) : fueraEntre(h, fecha)) continue;   // estará fuera
+          if (!semanaDisponible(h, fecha)) continue;                                   // 1.0.82 solo puede algunas semanas
           const kk = clave(h.nombre);
           if (yaAqui.has(kk)) continue;
           let p = 0;
@@ -1127,6 +1152,11 @@ function mesAnterior(iso) {
  * Se evita (y solo se salta si no queda nadie): dos cosas la misma semana, la semana de antes o después,
  * pasarse en el mes, repetir la misma asignación o la misma pareja.
  */
+/** 1.0.82 Nuevo en la congregación o que vuelve: h.nuevo_desde. Lo es hasta que tiene 2 partes de estudiante desde esa fecha (o pasan 6 meses). */
+export function esNuevo(h, fecha, suyas) {
+  if (!h || !h.nuevo_desde || fecha < h.nuevo_desde || diasEntre(h.nuevo_desde, fecha) > 183) return false;
+  return (suyas || []).filter(([f, g]) => f >= h.nuevo_desde && f < fecha && (g === "estudiante" || g === "ayudante")).length < 2;
+}
 export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}, roles = null, detalle = null, azar = Math.random, frec = null } = {}) {
   const hechos = [];
   for (const i of indices) {
@@ -1175,7 +1205,12 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
         // así entran en el reparto y quedan equilibrados entre ellos
         if (estudiante && anciano) dCual = dMismo;
         const w = frec ? frec(h, rol) : 1;                         // «Equilibrio»: cuánto debe salir
-        let p = Math.floor(Math.min(dCual * w, 400) / 7) * 1000 + Math.min(dRol * w, 400) + azar();
+        // 1.0.82 la lectura de la Biblia y el consejero de la sala auxiliar van por turno: primero quien hace más que no la tiene
+        const porTurno = rol === "lectura" || rol === "consejero";
+        let p = porTurno ? Math.floor(Math.min(dRol * w, 400) / 7) * 1000 + Math.min(dCual * w, 400) + azar()
+          : Math.floor(Math.min(dCual * w, 400) / 7) * 1000 + Math.min(dRol * w, 400) + azar();
+        // 1.0.82 nuevo o que vuelve: pronto una parte sencilla (lectura o demostración), no un discurso
+        if (estudiante && esNuevo(h, fecha, suyas)) p += asig === "discurso" || rol === "discurso" ? -5e5 : 5e6;
         if (estudiante && !anciano) {
           if (nMes >= Math.max(1, Math.round(w))) p -= 1e6;
           if (nAnt >= Math.max(2, Math.round(2 * w))) p -= 1e6;
@@ -1190,6 +1225,9 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
           if (previas.length) {
             const ultima = previas.reduce((a, b) => (JSON.stringify(b) > JSON.stringify(a) ? b : a));
             if (ultima[1] === asig) p -= 1e5;
+            // 1.0.82 la misma clase de parte otra vez: cuenta también las dos anteriores
+            const tres = [...previas].sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(1, 3);
+            p -= tres.filter((x) => x[1] === asig).length * 4e4;
             if (companero && ultima[2] === companero) p -= 1e5;
           }
           if (companero) {
@@ -1229,6 +1267,8 @@ const AV = {
     micros: "está en micrófonos esta semana y en esta parte se usan",
     noQuiere: "de momento no quiere asignaciones",
     fuera: "estará fuera esos días",
+    algunas: (l) => `solo puede la ${l.map((x) => x + ".ª").join(" y la ")} semana del mes`,
+    sobra: (n, max) => `es lo que suman las partes, y caben ${max} (sin canciones ni palabras de introducción)`,
     noMarcado: (r, aux) => `no tiene marcado «${r}»` + (aux ? " en la sala principal" : ""),
     repite: (r, f, c) => `ya tiene «${r}» el ${f} (${c})`,
     tambien: (r, f, c) => `también tiene «${r}» el ${f} (${c})`,
@@ -1244,6 +1284,8 @@ const AV = {
     micros: "està en micròfons esta setmana i en esta part es fan servir",
     noQuiere: "de moment no vol assignacions",
     fuera: "estarà fora eixos dies",
+    algunas: (l) => `només pot la ${l.map((x) => x + "a").join(" i la ")} setmana del mes`,
+    sobra: (n, max) => `és el que sumen les parts, i caben ${max} (sense càntics ni paraules d'introducció)`,
     noMarcado: (r, aux) => `no té marcat «${r}»` + (aux ? " en la sala principal" : ""),
     repite: (r, f, c) => `ja té «${r}» el ${f} (${c})`,
     tambien: (r, f, c) => `també té «${r}» el ${f} (${c})`,
@@ -1255,6 +1297,8 @@ const AV = {
     fecha: (d) => `${d.d} ${deMes(d.m, "va")}`,
   },
 };
+/** Minutos de las partes (Tesoros + Maestros + Vida cristiana + Estudio) en una reunión de 1 h 45 min. */
+export const MINUTOS_PARTES = 84;
 export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, idioma = "es" } = {}) {
   const T = AV[idioma] || AV.es;
   const [nada, micros] = limitesServicio(serv);
@@ -1277,7 +1321,7 @@ export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, i
       else if (micros.has(kk) && usaMicros(rol, dic)) res.push(["servicio", n, T.micros]);
     }
     const h = hs ? buscarHermano(hs, n) : null;
-    if (h && fueraReunion(h, s.fecha)) res.push(["ficha", n, T.fuera]);
+    if (h && fueraReunion(h, s.fecha)) res.push(["ficha", n, semanaDisponible(h, s.fecha) ? T.fuera : T.algunas(h.semanas_mes)]);
     if (h && !puede(h, rol, sala || "P")) {
       if (h.activo === false) res.push(["ficha", n, T.noQuiere]);
       else res.push(["ficha", n, T.noMarcado(rolTxt(rol, idioma), sala === "P" && h.solo_auxiliar)]);
@@ -1302,13 +1346,17 @@ export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, i
       .map(([f]) => [Math.abs(diasEntre(fecha, f)), f]).sort((a, b) => a[0] - b[0]);
     if (cerca.length && cerca[0][0] <= dias) res.push(["seguido", n, T.parte(T.fecha(partes(cerca[0][1])), cuando(cerca[0][1]))]);
   }
+  // 1.0.82 las partes no caben en el tiempo de la reunión
+  const mins = (l) => (l || []).reduce((a, x) => a + (Number(x && x.min) || 0), 0);
+  const total = mins(s.tesoros) + mins(s.maestros) + mins(s.vida) + (Number(s.estudio && s.estudio.min) || 0);
+  if (s.tesoros && s.tesoros.length && total > MINUTOS_PARTES) res.push(["tiempo", `${total} min`, T.sobra(total, MINUTOS_PARTES)]);
   for (const [n, rs] of estaSemana.values()) {
     if (rs.length > 1) {
       const nombres = rs.map(([r, sala]) => rolTxt(r, idioma) + (sala === "A" ? T.aux : ""));
       res.push(["doble", n, T.doble(rs.length, nombres.slice(0, -1).join(", ") + T.y + nombres.at(-1))]);
     }
   }
-  const orden = { doble: 0, servicio: 1, ficha: 2, repite: 3, seguido: 4 };
+  const orden = { tiempo: 0, doble: 0, servicio: 1, ficha: 2, repite: 3, seguido: 4 };
   const vistos = new Set();
   return res.filter((x) => { const k = x.join("|"); if (vistos.has(k)) return false; vistos.add(k); return true; })
     .sort((a, b) => orden[a[0]] - orden[b[0]]);

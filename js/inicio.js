@@ -11,6 +11,10 @@ import { tardeCuantos, mesesAviso, faltaReservarVisita, reservarVisita } from ".
 import * as T from "./terr.js";
 import { quienSoy, loQueMeToca, elegirQuienSoy } from "./yo.js";
 import { alguienNoPuede } from "./sustituciones.js";
+import * as RD from "./revisar-datos.js";
+import { tarjetaPreparar } from "./preparar.js";
+import { carpetaPidePermiso, guardarEnCarpetaAhora } from "./avisos.js";
+import { cajaCambiosRecientes } from "./coordinar.js";
 
 const cfg = () => S.datos.cfg;
 const diaE = () => Number(cfg().dia_reunion ?? 2);
@@ -115,6 +119,30 @@ function porHacerYa(hoy) {
   return items;
 }
 
+/** 1.0.81 Para los avisos del móvil: lo que falta hoy, en frases cortas. */
+export function resumenPorHacer(hoy) {
+  return porHacerYa(hoy).filter((it) => it.paso !== "hermanos").map((it) => it.tit);
+}
+/** 1.0.81 Avisos con fecha para los próximos días (los enseña el service worker aunque no se abra Atril). */
+export function pendientesSemanas(hoy) {
+  const r = [], id = idiomaActual();
+  if (veo("hojitas")) {
+    const porDia = new Map();
+    const lim = L.masDias(hoy, 35);
+    for (const p of S.todosLosProgramas()) for (const x of L.aAsignaciones(p, p.idioma || "es")) {
+      const f = L.diaReunion(x.fecha, x.visita, diaE());
+      if (f > hoy && f <= lim && !hojitaHecha(x)) porDia.set(f, (porDia.get(f) || 0) + 1);
+    }
+    for (const [f, n] of porDia) r.push({ fecha: L.masDias(f, -10), titulo: t("{n} hojitas por mandar", { n }), texto: t("Para la reunión del {f}.", { f: L.fechaCorta(f, id) }) });
+  }
+  if (["reunion", "hojitas", "servicios"].some(veo)) {
+    const { a, m } = L.partes(hoy);
+    const [sa, sm] = m === 12 ? [a + 1, 1] : [a, m + 1];
+    if (!S.programa(sa, sm)) r.push({ fecha: `${a}-${String(m).padStart(2, "0")}-12`, titulo: t("Añade el programa de {m}", { m: L.mesTxt(sm, id) }), texto: t("Así lo tienes listo con tiempo.") });
+  }
+  return r;
+}
+
 /** Los pasos de la semana (solo los de las tareas que haces), con lo que falta en cada uno. */
 const PASOS = [
   { k: "hermanos", tit: "Hermanos", ico: "hermanos", color: "#a8456f", pag: "hermanos", ve: () => !S.datos.hermanos.lista.length },
@@ -187,11 +215,15 @@ export function paginaInicio(cont) {
   }
   g.appendChild(sem);
 
+  // ---- 1.0.81: preparar el mes que viene en un solo paso
+  if (S.datos.hermanos.lista.length) { try { const pr = tarjetaPreparar(hoy); if (pr) g.appendChild(pr); } catch (e) { S.registrarError(e, "preparar el mes"); } }
+
   // ---- lo que me toca a mí (si sé quién eres entre los hermanos)
   if (S.datos.hermanos.lista.length) g.appendChild(cajaLoQueTeToca(hoy));
 
   // ---- 1.0.76: lo que conviene mirar antes de dar la semana por buena
   if (["reunion", "hojitas", "servicios"].some(veo) && S.datos.hermanos.lista.length) { const at = cajaAtencion(hoy, mier); if (at) g.appendChild(at); }
+  if (veo("reunion") || veo("coordinacion")) { const cr = cajaCambiosRecientes(hoy); if (cr) g.appendChild(cr); }   // 1.0.83
 
   // ---- el detalle de la semana, plegado (en el ordenador, abierto)
   const plegable = el(`<details class="ini-detalle" ${window.matchMedia("(min-width: 861px)").matches ? "open" : ""}><summary>${esc(t("Ver la semana: partes, servicios y eventos"))}</summary></details>`);
@@ -312,7 +344,9 @@ function cajaLoQueTeToca(hoy) {
     return c;
   }
   const lista = loQueMeToca(yo);
-  const c = el(`<section class="ini-yo carta pad"><div class="ini-yo-cab"><h2 class="ini-h2">${esc(t("Lo que te toca"))}</h2></div><div class="ini-yo-lista"></div></section>`);
+  const c = el(`<section class="ini-yo carta pad"><div class="ini-yo-cab"><h2 class="ini-h2">${esc(t("Lo que te toca"))}</h2>
+    ${lista.length ? `<button class="btn peq" data-a="cal">${ico("calendario")}<span>${esc(t("Al calendario"))}</span></button>` : ""}</div><div class="ini-yo-lista"></div></section>`);
+  if ($("[data-a=cal]", c)) $("[data-a=cal]", c).onclick = () => import("./calendario.js").then((C) => C.alCalendario(yo));
   const caja = $(".ini-yo-lista", c);
   if (!lista.length) caja.appendChild(el(`<p class="suave" style="margin:0">${esc(t("No tienes nada en las próximas semanas."))}</p>`));
   for (const [i, x] of lista.slice(0, 8).entries()) {
@@ -329,6 +363,20 @@ const MESES_SIN_PARTE = 3;
 function cajaAtencion(hoy, mier) {
   const id = idiomaActual();
   const filas = [];
+  // 1.0.80: lo urgente primero: avisar del cambio a quien ya tenía la hojita
+  const avs = RD.avisosPendientes(hoy);
+  for (const x of avs.slice(0, 3)) filas.push({ ico: "whatsapp", color: "#c0392b", tit: t("Avisa a {a} del cambio", { a: x.antes }),
+    txt: t("Ya no tiene «{q}» el {f}.", { q: x.que, f: L.fechaCorta(x.fecha, id) }) + (x.despues ? " " + t("Ahora lo hace {b}.", { b: x.despues }) : ""), boton: t("Avisar"), fn: () => RD.avisarCambio(x) });
+  if (avs.length > 3) filas.push({ ico: "whatsapp", color: "#c0392b", tit: t("{n} avisos de cambio más", { n: avs.length - 3 }), txt: t("Los verás aquí cuando avises a los primeros."), boton: t("Ver"), fn: () => RD.avisarCambio(avs[3]) });
+  if (carpetaPidePermiso()) filas.push({ ico: "descargar", color: "#2c7a4b", tit: t("Guarda la copia de esta semana"), txt: t("El navegador pide un toque para escribir en tu carpeta de copias."), boton: t("Guardar"), fn: guardarEnCarpetaAhora });
+  const nc = unaVez("nc", () => RD.noCorresponden(hoy));
+  if (nc.length) filas.push({ ico: "persona", color: "#c0392b", tit: nc.length === 1 ? t("1 parte que ya no le corresponde") : t("{n} partes que ya no les corresponden", { n: nc.length }),
+    txt: [...new Map(nc.map((x) => [x.nombre, `${x.nombre} (${x.motivo})`])).values()].slice(0, 2).join(", ") + (new Set(nc.map((x) => x.nombre)).size > 2 ? "…" : ""), boton: t("Ver"), fn: () => RD.verNoCorresponden(nc) });
+  if (veo("hermanos")) {
+    const np = unaVez("np", () => RD.nombresParecidos());
+    if (np.length) filas.push({ ico: "hermanos", color: "#a86b00", tit: np.length === 1 ? t("1 nombre puede estar repetido") : t("{n} nombres pueden estar repetidos", { n: np.length }),
+      txt: np.slice(0, 2).map(([a, b]) => `${a.nombre} / ${b.nombre}`).join(", "), boton: t("Revisar"), fn: () => RD.verParecidos(np) });
+  }
   const s = Sem.semanaDe(mier);
   const progs = S.todosLosProgramas();
   if (s) {

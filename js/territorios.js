@@ -1081,6 +1081,7 @@ async function editarTerritorio(numero) {
     const regs = T.registrosDe(D(), numero).length;
     if (!(await confirmar(t("Quitar este territorio"), t("Se quita el {n}{h} y los siguientes bajan un número: el {s} pasa a ser el {n}, y así todos. Su historial y su mapa se mueven con ellos.", { n: T.numTxt(numero), s: T.numTxt(numero + 1), h: regs ? t(" (y sus {r} entregas)", { r: regs }) : "" }), { si: t("Quitar y correr"), peligro: true }))) return;
     Atras.antes(t("quitar el territorio {n}", { n: T.numTxt(numero) }));
+    S.aPapelera("territorio", t("Territorio {n}", { n: T.numTxt(numero) }), { t: D().lista.find((y) => y.numero === numero), registros: T.registrosDe(D(), numero) });
     T.quitarYCorrer(D(), numero);
     guardar();
     await numerosEnMapas(D().lista.filter((y) => y.numero >= numero).map((y) => y.numero));

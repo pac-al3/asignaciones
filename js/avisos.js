@@ -1,0 +1,213 @@
+// 1.0.81 Avisos en el móvil y copia de seguridad automática cada semana. Todo se queda en este dispositivo.
+import * as S from "./store.js";
+import * as L from "./logica.js";
+import { t, idiomaActual } from "./i18n.js";
+import { el, esc, ico, $, dialogo, toast, confirmar, mensaje } from "./ui.js";
+import { veo, rehacerCabecera, refrescar } from "./app.js";
+
+// ---------------------------------------------------------------- avisos
+const hoy = () => L.hoyIso();
+export const avisosActivos = () => localStorage.getItem("asig.notif") === "1" && "Notification" in window && Notification.permission === "granted";
+export const puedeAvisar = () => "Notification" in window && "serviceWorker" in navigator;
+
+async function mostrar(titulo, texto, tag) {
+  const reg = await navigator.serviceWorker.ready;
+  await reg.showNotification(titulo, { body: texto, tag, icon: "iconos/icono-192.png", badge: "iconos/icono-192.png", data: { url: "./#inicio" } });
+}
+
+/** Lo que el service worker enseñará aunque no abras Atril (en Android, con la app instalada). */
+async function avisosFuturos() {
+  const lista = [];
+  const { pendientesSemanas } = await import("./inicio.js");
+  for (const x of pendientesSemanas(hoy())) lista.push(x);
+  return lista;
+}
+
+/** Al abrir Atril (y al volver a ella): un aviso al día con lo que falta, y deja apuntados los de los próximos días. */
+export async function comprobarAvisos() {
+  if (!avisosActivos()) return;
+  try {
+    const { resumenPorHacer } = await import("./inicio.js");
+    const h = hoy();
+    if (localStorage.getItem("asig.notif_dia") !== h) {
+      const items = resumenPorHacer(h);
+      if (items.length) {
+        localStorage.setItem("asig.notif_dia", h);
+        await mostrar(items.length === 1 ? items[0] : t("Atril: {n} cosas por hacer", { n: items.length }), items.length === 1 ? t("Ábrela para verlo.") : items.slice(0, 4).join(" · "), "atril-hoy");
+      }
+    }
+    const futuros = (await avisosFuturos()).filter((x) => x.fecha > h);
+    const c = await caches.open("atril-avisos");
+    await c.put("avisos.json", new Response(JSON.stringify({ hecho: h, avisos: futuros }), { headers: { "Content-Type": "application/json" } }));
+  } catch (e) { S.registrarError(e, "avisos"); }
+}
+
+export async function configurarAvisos() {
+  if (!puedeAvisar()) return mensaje(t("Avisos en este dispositivo"), t("Este navegador no puede mostrar avisos. En el iPhone, primero añade Atril a la pantalla de inicio."));
+  const activo = avisosActivos();
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const cuerpo = el(`<div>
+    <p class="suave" style="margin:0 0 10px">${esc(t("Atril te avisa con una notificación cuando falta algo: el programa del mes, partes o servicios sin nadie, hojitas o recordatorios por mandar."))}</p>
+    <p class="suave peq" style="margin:0 0 12px">${esc(ios ? t("En el iPhone el aviso sale cuando abres Atril.") : t("En Android, con Atril instalada, el aviso sale aunque no la abras (una vez al día como mucho)."))}</p>
+    <div style="display:grid;gap:10px">
+      ${activo ? `<button class="btn" data-a="probar">${ico("campana")}${esc(t("Mandarme un aviso de prueba"))}</button>
+        <button class="btn" data-a="quitar">${esc(t("Quitar los avisos"))}</button>`
+        : `<button class="btn acento" data-a="activar">${ico("campana")}${esc(t("Activar los avisos"))}</button>`}
+    </div></div>`);
+  const d = dialogo({ titulo: t("Avisos en este dispositivo"), cuerpo });
+  const b = (k) => $(`[data-a=${k}]`, cuerpo);
+  if (b("activar")) b("activar").onclick = async () => {
+    const p = await Notification.requestPermission();
+    if (p !== "granted") return mensaje(t("Avisos en este dispositivo"), t("Sin el permiso no puedo avisarte. Puedes darlo en los ajustes del navegador."));
+    localStorage.setItem("asig.notif", "1");
+    localStorage.removeItem("asig.notif_dia");
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg.periodicSync) await reg.periodicSync.register("atril-avisos", { minInterval: 12 * 3600 * 1000 });
+    } catch {}
+    d.cerrar();
+    await mostrar(t("Avisos activados"), t("Así te llegarán los avisos de Atril."), "atril-prueba");
+    comprobarAvisos();
+    rehacerCabecera();
+  };
+  if (b("probar")) b("probar").onclick = () => mostrar(t("Aviso de prueba"), t("Así te llegarán los avisos de Atril."), "atril-prueba");
+  if (b("quitar")) b("quitar").onclick = async () => {
+    localStorage.removeItem("asig.notif");
+    try { const reg = await navigator.serviceWorker.ready; if (reg.periodicSync) await reg.periodicSync.unregister("atril-avisos"); } catch {}
+    try { await caches.delete("atril-avisos"); } catch {}
+    d.cerrar();
+    toast(t("Avisos quitados."));
+    rehacerCabecera();
+  };
+}
+
+// ---------------------------------------------------------------- copia automática cada semana
+const DB = "atril-copias", GUARDAR = 4;
+function abrirDB() {
+  return new Promise((ok, mal) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore("copias", { keyPath: "fecha" }); r.result.createObjectStore("ajustes"); };
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => mal(r.error);
+  });
+}
+async function tx(almacen, modo, fn) {
+  const db = await abrirDB();
+  return new Promise((ok, mal) => {
+    const x = db.transaction(almacen, modo);
+    const st = x.objectStore(almacen);
+    let res;
+    Promise.resolve(fn(st)).then((v) => { res = v; });
+    x.oncomplete = () => { db.close(); ok(res); };
+    x.onerror = () => { db.close(); mal(x.error); };
+  });
+}
+const pedir = (r) => new Promise((ok, mal) => { r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); });
+export async function copiasAutomaticas() {
+  try { return (await tx("copias", "readonly", (st) => pedir(st.getAll()))).sort((a, b) => b.fecha.localeCompare(a.fecha)); } catch { return []; }
+}
+async function carpeta() { try { return await tx("ajustes", "readonly", (st) => pedir(st.get("carpeta"))); } catch { return null; } }
+export const ultimaAutomatica = () => localStorage.getItem("asig.copia_auto") || "";
+let faltaPermiso = false;
+export const carpetaPidePermiso = () => faltaPermiso;
+
+async function escribirEnCarpeta(dir, txt, fecha) {
+  const f = await dir.getFileHandle(`Atril copia ${fecha.slice(0, 10)}.json`, { create: true });
+  const w = await f.createWritable();
+  await w.write(txt);
+  await w.close();
+}
+/** Al abrir: si hace 7 días o más de la última, guarda una copia aquí (y en la carpeta elegida, si hay). */
+export async function copiaSemanal(forzar = false) {
+  if (!S.datos.hermanos.lista.length || S.enEjemplo()) return false;
+  const ult = ultimaAutomatica();
+  if (!forzar && ult && L.diasEntre(ult.slice(0, 10), hoy()) < 7) return false;
+  const obj = S.copia();
+  const txt = JSON.stringify(obj);
+  const fecha = new Date().toISOString();
+  await tx("copias", "readwrite", async (st) => {
+    st.put({ fecha, txt, hermanos: obj.hermanos.lista.length, meses: Object.keys(obj.programas || {}).length });
+    const todas = (await pedir(st.getAllKeys())).sort();
+    for (const k of todas.slice(0, Math.max(0, todas.length - GUARDAR))) st.delete(k);
+  });
+  localStorage.setItem("asig.copia_auto", fecha);
+  const dir = await carpeta();
+  if (dir) {
+    try {
+      const p = await dir.queryPermission({ mode: "readwrite" });
+      if (p === "granted") { await escribirEnCarpeta(dir, txt, fecha); S.datos.cfg.ultima_copia = fecha; S.guardar("cfg"); faltaPermiso = false; }
+      else faltaPermiso = true;
+    } catch { faltaPermiso = true; }
+  }
+  return true;
+}
+/** Con un toque (hace falta para que el navegador deje escribir en la carpeta). */
+export async function guardarEnCarpetaAhora() {
+  const dir = await carpeta();
+  if (!dir) return;
+  if ((await dir.requestPermission({ mode: "readwrite" })) !== "granted") return;
+  const fecha = new Date().toISOString();
+  await escribirEnCarpeta(dir, JSON.stringify(S.copia()), fecha);
+  S.datos.cfg.ultima_copia = fecha; S.guardar("cfg");
+  faltaPermiso = false;
+  toast(t("Copia guardada en la carpeta «{c}».", { c: dir.name }));
+  refrescar();
+}
+
+/** La parte de «Copia automática» dentro de Más › Copia de seguridad. */
+export async function seccionAutomatica(cerrarDialogo) {
+  const caja = el(`<div class="copia-auto"><h3>${ico("reloj")} ${esc(t("Copia automática cada semana"))}</h3>
+    <p class="suave peq">${esc(t("Atril guarda sola una copia cada semana en este dispositivo (las 4 últimas). Si algo sale mal, la recuperas desde aquí."))}</p>
+    <div class="ca-lista"></div><div class="ca-carpeta"></div></div>`);
+  const pinta = async () => {
+    const lista = await copiasAutomaticas();
+    const id = idiomaActual();
+    $(".ca-lista", caja).innerHTML = lista.length ? "" : `<div class="suave peq">${esc(t("Aún no hay ninguna. La primera se hace sola al abrir Atril."))}</div>`;
+    for (const c of lista) {
+      const f = el(`<div class="ca-fila"><span class="esp"><b>${esc(L.fechaCorta(c.fecha.slice(0, 10), id))}</b>
+        <span class="suave peq">${esc(t("{h} hermanos y {m} meses de programa.", { h: c.hermanos, m: c.meses }))}</span></span>
+        <button class="btn peq">${esc(t("Recuperar"))}</button></div>`);
+      $("button", f).onclick = async () => {
+        if (!(await confirmar(t("Recuperar la copia"), t("Se cambiarán los datos de este dispositivo por los del {f}. Antes guardo una copia de cómo está ahora.", { f: L.fechaCorta(c.fecha.slice(0, 10), id) }), { si: t("Recuperar") }))) return;
+        await copiaSemanal(true);
+        S.restaurar(JSON.parse(c.txt));
+        cerrarDialogo && cerrarDialogo();
+        rehacerCabecera();
+        toast(t("Datos cargados."));
+      };
+      $(".ca-lista", caja).appendChild(f);
+    }
+    const cc = $(".ca-carpeta", caja);
+    cc.innerHTML = "";
+    if (!window.showDirectoryPicker) return;
+    const dir = await carpeta();
+    if (dir) {
+      const f = el(`<div class="ca-fila"><span class="esp"><b>${esc(t("También en la carpeta «{c}»", { c: dir.name }))}</b>
+        <span class="suave peq">${esc(t("Si la carpeta está en OneDrive o Google Drive, la copia queda fuera del ordenador."))}</span></span>
+        <button class="btn peq" data-a="ya">${esc(t("Guardar ahora"))}</button><button class="btn peq" data-a="quitar">${esc(t("Quitar"))}</button></div>`);
+      $("[data-a=ya]", f).onclick = guardarEnCarpetaAhora;
+      $("[data-a=quitar]", f).onclick = async () => { await tx("ajustes", "readwrite", (st) => st.delete("carpeta")); pinta(); };
+      cc.appendChild(f);
+    } else {
+      const b = el(`<button class="btn">${ico("descargar")}${esc(t("Guardarla también en una carpeta (por ejemplo OneDrive)"))}</button>`);
+      b.onclick = async () => {
+        let d;
+        try { d = await window.showDirectoryPicker({ id: "atril-copias", mode: "readwrite" }); } catch { return; }
+        await tx("ajustes", "readwrite", (st) => st.put(d, "carpeta"));
+        await escribirEnCarpeta(d, JSON.stringify(S.copia()), new Date().toISOString());
+        S.datos.cfg.ultima_copia = new Date().toISOString(); S.guardar("cfg");
+        toast(t("Copia guardada en la carpeta «{c}».", { c: d.name }));
+        pinta();
+      };
+      cc.appendChild(b);
+    }
+  };
+  await pinta();
+  return caja;
+}
+
+/** Arranque: copia semanal y avisos, sin molestar. */
+export function montarAvisos() {
+  setTimeout(() => { copiaSemanal().catch((e) => S.registrarError(e, "copia automática")).then(() => { if (faltaPermiso) refrescar(); }); comprobarAvisos(); }, 4000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") comprobarAvisos(); });
+}

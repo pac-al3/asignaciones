@@ -819,6 +819,92 @@
    "va": [
     "Més ràpida: Serveis i «Esta setmana» s'obrin el doble o el triple de ràpid, i en el mòbil el desplaçament va sense estirades."
    ]
+  },
+  "1.0.80": {
+   "es": [
+    "Avisar del cambio: si cambias a alguien que ya tenía su hojita o su recordatorio, «Esta semana» te lo recuerda con el mensaje de WhatsApp preparado.",
+    "El mes con visto bueno queda bloqueado; si lo cambias, queda apuntado en Coordinación.",
+    "Papelera: los meses, hermanos y territorios borrados se pueden recuperar durante 30 días.",
+    "Bloqueo con PIN para que nadie más abra Atril en tu móvil (Más › Bloqueo con PIN).",
+    "Avisos de partes que ya no le corresponden a alguien (privilegio, situación o ausencia) y de nombres repetidos, con «Unir».",
+    "En «Acerca de» ves si Atril está lista para usarse sin internet."
+   ],
+   "va": [
+    "Avisar del canvi: si canvies algú que ja tenia la seua fulleta o el seu recordatori, «Esta setmana» t'ho recorda amb el missatge de WhatsApp preparat.",
+    "El mes amb vistiplau queda bloquejat; si el canvies, queda apuntat en Coordinació.",
+    "Paperera: els mesos, germans i territoris esborrats es poden recuperar durant 30 dies.",
+    "Bloqueig amb PIN perquè ningú més òbriga Atril en el teu mòbil (Més › Bloqueig amb PIN).",
+    "Avisos de parts que ja no li corresponen a algú (privilegi, situació o absència) i de noms repetits, amb «Unir».",
+    "En «Quant a» veus si Atril està llesta per a usar-la sense internet."
+   ]
+  },
+  "1.0.81": {
+   "es": [
+    "Preparar el mes en un paso: en «Esta semana» ves lo que falta del mes que viene y «Hacer lo que falta» pone partes y servicios y pide la revisión.",
+    "Suplentes de reserva: un hermano libre para cada parte, que se propone primero si alguien no puede.",
+    "Avisos en el móvil (Más › Avisos en este dispositivo) cuando falta algo.",
+    "Copia de seguridad automática cada semana, y en el ordenador también en la carpeta que elijas (por ejemplo OneDrive).",
+    "«Al calendario»: las partes de un hermano en el calendario del móvil, con aviso el día antes."
+   ],
+   "va": [
+    "Preparar el mes en un pas: en «Esta setmana» veus el que falta del mes que ve i «Fer el que falta» posa parts i serveis i demana la revisió.",
+    "Suplents de reserva: un germà lliure per a cada part, que es proposa primer si algú no pot.",
+    "Avisos en el mòbil (Més › Avisos en este dispositiu) quan falta alguna cosa.",
+    "Còpia de seguretat automàtica cada setmana, i en l'ordinador també en la carpeta que tries (per exemple OneDrive).",
+    "«Al calendari»: les parts d'un germà en el calendari del mòbil, amb avís el dia abans."
+   ]
+  },
+  "1.0.82": {
+   "es": [
+    "Coordinación › Reparto: quién no está las próximas semanas, en un calendario.",
+    "Turnos de la lectura de la Biblia, el consejero de la sala auxiliar y las oraciones: primero quien hace más que no lo tiene.",
+    "Seguimiento de los nuevos y de los estudiantes que aún no están bautizados.",
+    "En la ficha: «Qué semanas puede» (solo algunas semanas del mes) y «Es nuevo o vuelve» (pronto una parte sencilla).",
+    "Al rellenar se evita dar a alguien la misma clase de parte varias veces seguidas.",
+    "Aviso si las partes de una semana no caben en el tiempo de la reunión."
+   ],
+   "va": [
+    "Coordinació › Repartiment: qui no està les pròximes setmanes, en un calendari.",
+    "Torns de la lectura de la Bíblia, el conseller de la sala auxiliar i les oracions: primer qui fa més que no ho té.",
+    "Seguiment dels nous i dels estudiants que encara no estan batejats.",
+    "En la fitxa: «Quines setmanes pot» (només algunes setmanes del mes) i «És nou o torna» (prompte una part senzilla).",
+    "En omplir s'evita donar a algú la mateixa classe de part diverses voltes seguides.",
+    "Avís si les parts d'una setmana no caben en el temps de la reunió."
+   ]
+  },
+  "1.0.83": {
+   "es": [
+    "Coordinación › Mes: «Repasar en 1 minuto», «Excel» e «Informe para la visita» del superintendente (6 meses).",
+    "«Quién prepara cada cosa» y «Pasar el relevo», con lo pendiente por WhatsApp.",
+    "«Cambios recientes» en Esta semana.",
+    "Reunión cancelada (en Eventos) y «Pasar a otra semana» los nombres.",
+    "Plantillas de semana especial (Reunión › Más opciones).",
+    "Al elegir a mano ves quién lo hizo el mes anterior, y el buscador encuentra también partes («lectura», «consejero»…)."
+   ],
+   "va": [
+    "Coordinació › Mes: «Repassar en 1 minut», «Excel» i «Informe per a la visita» del superintendent (6 mesos).",
+    "«Qui prepara cada cosa» i «Passar el relleu», amb el que queda pendent per WhatsApp.",
+    "«Canvis recents» en Esta setmana.",
+    "Reunió cancel·lada (en Esdeveniments) i «Passar a una altra setmana» els noms.",
+    "Plantilles de setmana especial (Reunió › Més opcions).",
+    "En triar a mà veus qui ho va fer el mes anterior, i el buscador troba també parts («lectura», «conseller»…)."
+   ]
+  },
+  "1.0.84": {
+   "es": [
+    "Modo oscuro automático: como el dispositivo (ahora es lo normal) u «Oscura por la noche».",
+    "Letra más grande (Apariencia), solo en el dispositivo que elijas.",
+    "PDF del programa con nombres cortos (sin el segundo apellido).",
+    "Atajos de teclado en el ordenador: pulsa «?».",
+    "Los avisos de errores van sin nombres ni teléfonos de hermanos."
+   ],
+   "va": [
+    "Mode fosc automàtic: com el dispositiu (ara és el normal) o «Fosca per la nit».",
+    "Lletra més gran (Aparença), només en el dispositiu que tries.",
+    "PDF del programa amb noms curts (sense el segon cognom).",
+    "Dreceres de teclat en l'ordinador: prem «?».",
+    "Els avisos d'errors van sense noms ni telèfons de germans."
+   ]
   }
  }
 }

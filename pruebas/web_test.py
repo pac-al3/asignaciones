@@ -862,12 +862,132 @@ async def coordinacion(b):
         await ctx.close()
 
 
+async def seguridad(b):
+    print("Seguridad y datos: avisar del cambio, mes bloqueado, papelera, PIN, nombres y privilegios (1.0.80)")
+    J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const Sem=await import('./js/semanas.js');" + c + "})()"
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        antes = await pg.evaluate(J("""const H=await import('./js/hojitas.js');const m=Sem.miercolesDe(L.hoyIso());const p=S.todosLosProgramas().find(x=>x.semanas.some(y=>y.fecha===m));
+          const a=L.aAsignaciones(p).find(x=>x.fecha===m);H.marcarHojita(a);const v=a.ref.p[a.ref.k];a.ref.p[a.ref.k]='Nuevo Nombre';S.guardarPrograma(p);return v;"""))
+        await pg.wait_for_timeout(1300)
+        await pg.evaluate(J("""const m=L.masDias(Sem.miercolesDe(L.hoyIso()),7);const s=S.todosLosProgramas().flatMap(p=>p.semanas).find(x=>x.fecha===m);L.buscarHermano(S.datos.hermanos,s.presidente).privilegio='bautizado';
+          S.datos.hermanos.lista.push(L.nuevoHermano('José García',{sexo:'H',privilegio:'bautizado'}),L.nuevoHermano('Jose Garcia',{sexo:'H',privilegio:'bautizado'}));S.guardar('hermanos')"""))
+        await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(1000)
+        at = await pg.inner_text(".ini-atencion")
+        comprobar(f"Avisa a {antes}" in at and "ya no le corresponde" in at and "repetido" in at, f"{ancho}px: avisos de cambio, privilegio y nombres repetidos")
+        await pg.click(".ini-atencion .at-fila:has-text('repetido') .btn"); await pg.wait_for_timeout(300)
+        await pg.click(".velo .np-par [data-a=a]"); await pg.wait_for_timeout(300); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(500)
+        comprobar(await pg.evaluate(J("return S.datos.hermanos.lista.filter(h=>L.clave(h.nombre)==='josegarcia').length")) == 1, "unir dos nombres")
+        await pg.evaluate(J("""const m=Sem.miercolesDe(L.hoyIso());const p=S.todosLosProgramas().find(x=>x.semanas.some(y=>y.fecha===m));p.revision={estado:'aprobado',por:'Prueba',fecha:L.hoyIso()};S.guardar('programas');"""))
+        await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
+        comprobar(await pg.locator(".mes-bloqueado").count() == 1, "el mes con visto bueno está bloqueado")
+        await pg.evaluate(J("const p=S.todosLosProgramas().at(-1);S.borrarPrograma(p.anio,p.mes);"))
+        await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(600)
+        await pg.click("[data-op=papelera]"); await pg.wait_for_timeout(300)
+        n0 = await pg.evaluate(J("return S.todosLosProgramas().length"))
+        await pg.click(".velo .at-fila:has-text('Programa') .btn"); await pg.wait_for_timeout(400)
+        comprobar(await pg.evaluate(J("return S.todosLosProgramas().length")) == n0 + 1, "recuperar un mes de la papelera")
+        await pg.keyboard.press("Escape")
+        await pg.click("[data-op=candado]"); await pg.wait_for_timeout(300)
+        await pg.fill(".velo .pin1", "1234"); await pg.fill(".velo .pin2", "1234"); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(400)
+        await pg.reload(); await pg.wait_for_timeout(900)
+        comprobar(await pg.locator(".bloqueo").count() == 1, "pide el PIN al abrir")
+        await pg.fill(".bl-pin", "1234"); await pg.click(".bl-entrar"); await pg.wait_for_timeout(400)
+        comprobar(await pg.locator(".bloqueo").count() == 0, "con el PIN correcto entra")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
+async def preparar(b):
+    print("Avisos y preparación: preparar el mes, suplentes, calendario, avisos y copia automática (1.0.81)")
+    J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const Sem=await import('./js/semanas.js');" + c + "})()"
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await ctx.grant_permissions(["notifications"], origin=WEB.rstrip("/"))
+        r = await pg.evaluate(J("""const P=await import('./js/preparar.js');const {a,m}=L.partes(L.hoyIso());const p=S.programa(a,m);
+          for(const se of p.semanas) for(const [d,k,rol] of L.huecos(se,true)) if(rol!=='presidente') d[k]='';
+          p.revision=null;S.guardarPrograma(p);await P.prepararTodo(a,m);return [P.pasos(a,m).find(x=>x.k==='partes').hecho,(S.programa(a,m).revision||{}).estado]"""))
+        comprobar(r == [True, "revisar"], f"{ancho}px: «Hacer lo que falta» pone las partes y pide la revisión")
+        n = await pg.evaluate(J("""const X=await import('./js/sustituciones.js');const {a,m}=L.partes(L.hoyIso());return X.ponerSuplentes(S.programa(a,m))"""))
+        comprobar(n > 0, "suplentes de reserva")
+        ics = await pg.evaluate(J("""const C=await import('./js/calendario.js');const s=S.todosLosProgramas().flatMap(p=>p.semanas).find(y=>y.fecha>=L.hoyIso());return C.ics(s.presidente).texto"""))
+        comprobar(ics.startswith("BEGIN:VCALENDAR") and "BEGIN:VEVENT" in ics, "archivo de calendario")
+        await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(600)
+        await pg.click("[data-op=campana]"); await pg.wait_for_timeout(300)
+        await pg.click(".velo [data-a=activar]"); await pg.wait_for_timeout(1500)
+        comprobar(await pg.evaluate("(async()=>!!(await (await caches.open('atril-avisos')).match('avisos.json')))()"), "avisos activados")
+        await pg.wait_for_timeout(3000)
+        await pg.click("[data-op=copia]"); await pg.wait_for_timeout(900)
+        comprobar(await pg.locator(".velo .copia-auto .ca-fila").count() >= 1, "copia automática de la semana")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
+async def reparto(b):
+    print("Reparto justo: ausencias, turnos, nuevos, semanas que puede y tiempo (1.0.82)")
+    J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const Sem=await import('./js/semanas.js');" + c + "})()"
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        nom = await pg.evaluate(J("""const hs=S.datos.hermanos.lista;const a=hs[3],c=hs.find(h=>h.privilegio==='bautizado'&&h.sexo==='M');
+          a.fuera=[[L.masDias(L.hoyIso(),7),L.masDias(L.hoyIso(),20)]];c.nuevo_desde=L.hoyIso();S.guardar('hermanos');return [a.nombre,c.nombre]"""))
+        await pg.goto(WEB + "index.html#coordinacion/reparto"); await pg.wait_for_timeout(1200)
+        comprobar(nom[0] in await pg.inner_text(".rep-aus"), f"{ancho}px: ausencia en el calendario")
+        comprobar(await pg.locator(".rep-turnos .rep-fila").count() >= 3, "turnos")
+        comprobar(nom[1] in await pg.inner_text(".rep-nuevos"), "nuevos y estudiantes")
+        await pg.evaluate(J("""const m=Sem.miercolesDe(L.hoyIso());const p=S.todosLosProgramas().find(x=>x.semanas.some(y=>y.fecha===m));const s=p.semanas.find(y=>y.fecha===m);s.vida[0].min=30;S.guardarPrograma(p);"""))
+        await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
+        comprobar("caben 84" in await pg.inner_text(".revisa"), "aviso de tiempo")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
+async def coordinar(b):
+    print("Coordinación: repasar, Excel, informe, relevo, plantillas, cancelada, mover y buscar por parte (1.0.83)")
+    J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const Sem=await import('./js/semanas.js');" + c + "})()"
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.goto(WEB + "index.html#coordinacion/mes"); await pg.wait_for_timeout(1000)
+        comprobar(await pg.locator(".coord-relevo").count() == 1, f"{ancho}px: quién prepara cada cosa")
+        await pg.click("[data-a=repaso]"); await pg.wait_for_timeout(400)
+        comprobar(await pg.locator(".velo .rp-fila").count() > 10, "repasar en 1 minuto")
+        while await pg.locator(".velo").count(): await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200)
+        await pg.click("[data-a=informe]"); await pg.wait_for_timeout(600)
+        comprobar(await pg.locator(".velo .informe tbody tr").count() == 6, "informe para la visita")
+        while await pg.locator(".velo").count(): await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200)
+        await pg.evaluate("(async()=>{const B=await import('./js/buscar.js');B.abrirBuscador('lectura')})()"); await pg.wait_for_timeout(500)
+        comprobar(await pg.locator(".velo .bus-parte").count() >= 1, "buscar por parte")
+        while await pg.locator(".velo").count(): await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200)
+        r = await pg.evaluate(J("""const Sm=await import('./js/semanas.js');const m=L.masDias(Sem.miercolesDe(L.hoyIso()),7);Sm.anadirEvento('cancelada',m);return !!Sm.sinReunion(m,'entre') && !Sm.sinReunion(m,'finde')"""))
+        comprobar(r, "reunión cancelada solo entre semana")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
+async def comodidad(b):
+    print("Comodidad: oscuro automático, letra, nombres cortos, atajos y errores sin nombres (1.0.84)")
+    J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');" + c + "})()"
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.evaluate("(async()=>{const M=await import('./js/mas.js');M.elegirTema()})()"); await pg.wait_for_timeout(400)
+        await pg.click(".velo [data-l=grande]"); await pg.wait_for_timeout(200)
+        comprobar(await pg.evaluate("document.documentElement.style.zoom") == "1.12", f"{ancho}px: letra grande")
+        await pg.click(".velo [data-l=normal]"); await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+        r = await pg.evaluate(J("const A=await import('./js/app.js');return A.sinNombres('x '+S.datos.hermanos.lista[0].nombre)"))
+        comprobar("[nombre]" in r, "errores sin nombres")
+        if ancho > 500:
+            await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(800)
+            await pg.mouse.click(700, 10); await pg.keyboard.press("2"); await pg.wait_for_timeout(700)
+            comprobar("#reunion" in pg.url, "atajo de teclado")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

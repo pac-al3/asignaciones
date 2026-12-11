@@ -23,7 +23,7 @@ function semanasProximas() {
   }
   return res.sort((a, b) => (a[1].fecha < b[1].fecha ? -1 : 1)).slice(0, 8);
 }
-function etiqueta(dic, k, rol, s) {
+export function etiqueta(dic, k, rol, s) {
   const r = L.rolTxt(rol, idiomaActual());
   if (["tesoros", "perlas", "vida", "necesidades"].includes(rol) && dic.titulo) return dic.titulo.replace(/^\d+\.\s*/, "");
   if (rol === "oracion") return k === "oracion_inicial" ? t("Oración de inicio") : t("Oración de conclusión");
@@ -102,10 +102,57 @@ function cambiar(p, s, dic, k, rol, antes, nuevo) {
   const accion = ROLES_HOJITA.includes(rol) ? { accion: { texto: t("Mandar hojita"), fn: () => ir("hojitas") }, ms: 8000 } : {};
   toast(t("Cambiado: {a} → {b}", { a: antes, b: nuevo }), accion);
 }
+// ---------------------------------------------------------------- 1.0.81 suplentes de reserva
+const idxDe = (s, dic, k) => L.huecos(s, true).findIndex(([d, kk]) => d === dic && kk === k);
+export const suplenteDe = (s, dic, k) => ((s.suplentes || {})[idxDe(s, dic, k)] || "");
+/** Para cada parte puesta, un suplente libre esa semana (distinto en cada parte de la misma semana). */
+export function ponerSuplentes(p) {
+  let n = 0;
+  for (const s of p.semanas) {
+    if (s.asamblea || Sem.asamblea(s.fecha) || Sem.sinReunion(s.fecha, "entre") || s.fecha < Sem.miercolesDe(L.hoyIso())) continue;
+    const usados = new Set(L.huecos(s, true).map(([d, k]) => L.clave(d[k] || "")).filter(Boolean));
+    s.suplentes = {};
+    L.huecos(s, true).forEach(([dic, k, rol, sala], i) => {
+      const n0 = (dic[k] || "").trim();
+      if (!n0 || rol === "oracion") return;
+      const rk = rankingPersonas(s, dic, k, rol, sala, sexoDe(dic, k, rol)).filter((y) => !usados.has(L.clave(y.h.nombre)));
+      const x = rk.find((y) => y.info.estado === "libre") || rk.find((y) => y.info.estado === "cerca");   // si nadie está libre, alguien con parte cerca
+      if (!x) return;
+      s.suplentes[i] = x.h.nombre;
+      usados.add(L.clave(x.h.nombre));
+      n++;
+    });
+  }
+  S.guardarPrograma(p);
+  return n;
+}
+export function verSuplentes(p) {
+  const id = idiomaActual();
+  const cuerpo = el(`<div><p class="suave" style="margin-top:0">${esc(t("Para cada parte, un hermano libre esa semana por si el que la tiene avisa de que no puede. En «Alguien no puede» te lo propongo primero."))}</p><div class="sup-lista"></div></div>`);
+  const pintar = () => {
+    const z = $(".sup-lista", cuerpo); z.innerHTML = "";
+    for (const s of p.semanas) {
+      const filas = L.huecos(s, true).map(([dic, k, rol], i) => [dic, k, rol, (s.suplentes || {})[i]]).filter(([dic, k, , sup]) => (dic[k] || "").trim() && sup);
+      if (!filas.length) continue;
+      z.appendChild(el(`<div class="es-tit">${esc(L.textoDia(s.fecha, s.visita, { idioma: id, diaNormal: dia() }))}</div>`));
+      for (const [dic, k, rol, sup] of filas) z.appendChild(el(`<div class="bus-fila"><span>${esc(etiqueta(dic, k, rol, s))}</span><span><b>${esc(dic[k])}</b> <span class="suave">→ ${esc(sup)}</span></span></div>`));
+    }
+    if (!z.children.length) z.appendChild(el(`<p class="suave">${esc(t("Aún no hay suplentes. Toca «Calcular».")) }</p>`));
+  };
+  pintar();
+  dialogo({ titulo: t("Suplentes de {m}", { m: L.mesTxt(p.mes, id) }), cuerpo, ancho: true, pie: [{ texto: t("Cerrar"), valor: null },
+    { texto: t("Calcular"), clase: "acento", accion: () => { const n = ponerSuplentes(p); pintar(); toast(t("{n} suplentes apuntados.", { n })); } }] });
+}
 function noPuede(p, s, dic, k, rol, sala, nombre) {
   const sexo = sexoDe(dic, k, rol);
   const lista = rankingPersonas(s, dic, k, rol, sala, sexo).filter((x) => L.clave(x.h.nombre) !== L.clave(nombre));
+  const sup = suplenteDe(s, dic, k);
   const recom = lista.filter((x) => x.info.estado === "libre").slice(0, 4);
+  // 1.0.81: el suplente apuntado, el primero
+  const iSup = sup ? recom.findIndex((x) => L.clave(x.h.nombre) === L.clave(sup)) : -1;
+  if (iSup > 0) recom.unshift(...recom.splice(iSup, 1));
+  else if (sup && iSup < 0) { const x = lista.find((y) => L.clave(y.h.nombre) === L.clave(sup)); if (x) { recom.unshift(x); recom.length = Math.min(recom.length, 4); } }
+  if (sup && recom[0] && L.clave(recom[0].h.nombre) === L.clave(sup)) recom[0] = { ...recom[0], texto: t("Suplente apuntado") + " · " + recom[0].texto };
   const cuerpo = el(`<div class="elegir-serv"><p class="suave" style="margin-top:0">${esc(t("¿Quién lo hace en lugar de {n}? Primero, los que están libres esa semana y llevan más tiempo sin parte.", { n: nombre }))}</p>
     <button class="btn acento auto" style="width:100%;margin-bottom:12px">${ico("varita")}<span>${esc(t("Que lo elija la app"))}</span></button>
     ${recom.length ? `<div class="es-tit">${esc(t("Te recomiendo"))}</div><div class="es-recom"></div>` : `<p class="suave">${esc(t("No hay nadie libre esa semana: mira la lista completa."))}</p>`}
