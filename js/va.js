@@ -2574,4 +2574,11 @@ export const VA = {
   "Arriba de cada apartado están solo los botones principales. Lo que se usa menos (por ejemplo, «Añadir programa») está en «Más opciones».": "Dalt de cada apartat estan només els botons principals. El que s'usa menys (per exemple, «Afegir programa») està en «Més opcions».",
   "En «Más opciones» descargas el programa del mes en un archivo que se abre con Excel.": "En «Més opcions» descarregues el programa del mes en un arxiu que s'obri amb Excel.",
   "Un resumen de los últimos 6 meses para el superintendente: partes, hermanos que han participado, asistencia y quién se ha quedado sin parte. Está en «Más opciones». Se imprime o se guarda en PDF.": "Un resum dels últims 6 mesos per al superintendent: parts, germans que han participat, assistència i qui s'ha quedat sense part. Està en «Més opcions». S'imprimeix o es guarda en PDF.",
+  "Modo {m}": "Mode {m}",
+  "Descargar o compartir Atril": "Descarregar o compartir Atril",
+  "La app para Windows, iPhone, iPad, Mac y Android, o el enlace por WhatsApp.": "L'app per a Windows, iPhone, iPad, Mac i Android, o l'enllaç per WhatsApp.",
+  "Modo: Sencillo, Normal o Avanzado": "Mode: Senzill, Normal o Avançat",
+  "El programa para Windows (.exe) o, en iPhone, iPad, Mac y Android, cómo ponerla en la pantalla de inicio como una app. Aquí también pasas el enlace por WhatsApp; para entrar, la otra persona necesitará el código de la congregación.": "El programa per a Windows (.exe) o, en iPhone, iPad, Mac i Android, com posar-la en la pantalla d'inici com una app. Ací també passes l'enllaç per WhatsApp; per a entrar, l'altra persona necessitarà el codi de la congregació.",
+  "Menos botones repetidos": "Menys botons repetits",
+  "«Más opciones» abre una sola lista con todo (antes había un menú dentro de otro). Si aún no has dicho qué hermano eres, se elige en el botón con tu nombre. El idioma está en «Más › Cómo se ve Atril».": "«Més opcions» obri una sola llista amb tot (abans hi havia un menú dins d'un altre). Si encara no has dit quin germà eres, es tria en el botó amb el teu nom. L'idioma està en «Més › Com es veu Atril».",
 };

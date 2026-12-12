@@ -929,6 +929,24 @@
     "Coordinació: Tauler, Excel i Informe per a la visita estan en «Més opcions».",
     "L'avís verd dels recordatoris ja només ix en Fulletes."
    ]
+  },
+  "1.0.87": {
+   "es": [
+    "«Más opciones» abre una sola lista con todo: ya no hay un menú dentro de otro.",
+    "Esta semana: sin botones repetidos («Rellenar servicios» y «Alguien no puede» salen una sola vez).",
+    "«¿Quién eres?» ya no ocupa un recuadro en Esta semana: se elige en el botón con tu nombre.",
+    "Más: el idioma está en «Cómo se ve Atril», y «Descargar la app» y «Compartir Atril» van juntos.",
+    "Reunión: «Añadir la tabla de servicios» está solo en Servicios.",
+    "En el ordenador, el menú de tu nombre (abajo a la izquierda) se abre hacia arriba: antes quedaba fuera de la pantalla."
+   ],
+   "va": [
+    "«Més opcions» obri una sola llista amb tot: ja no hi ha un menú dins d'un altre.",
+    "Esta setmana: sense botons repetits («Omplir servicis» i «Algú no pot» ixen una sola vegada).",
+    "«Qui eres?» ja no ocupa un requadre en Esta setmana: es tria en el botó amb el teu nom.",
+    "Més: l'idioma està en «Com es veu Atril», i «Descarregar l'app» i «Compartir Atril» van junts.",
+    "Reunió: «Afegir la taula de servicis» està només en Servicis.",
+    "En l'ordinador, el menú del teu nom (baix a l'esquerra) s'obri cap amunt: abans quedava fora de la pantalla."
+   ]
   }
  }
 }

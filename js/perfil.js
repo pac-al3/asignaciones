@@ -72,6 +72,8 @@ function abrirMenu(b) {
     x.onclick = () => { cerrarMenu(); fn(); };
     ops.appendChild(x);
   };
+  // 1.0.87: «Elegir mi nombre» está aquí (ya no sale el recuadro «¿Quién eres?» en Esta semana)
+  if (!quienSoy() && S.datos.hermanos.lista.length) op("hermanos", t("Elegir mi nombre"), () => elegirQuienSoy(() => { montarPerfil(); refrescar(); }));
   op("persona", t("Editar perfil"), editarPerfil);
   if (N.conCuenta()) {
     op("hermanos", t("Cambiar de cuenta"), async () => { const E = await import("./enlinea.js"); E.pedirCerrarSesion({ cambiar: true }); });
@@ -81,8 +83,11 @@ function abrirMenu(b) {
   }
   document.getElementById("capas").appendChild(m);
   const r = b.getBoundingClientRect();
-  m.style.top = Math.round(r.bottom + 8) + "px";
-  m.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + "px";
+  // 1.0.87: en el ordenador el botón está abajo a la izquierda: el menú se abre hacia arriba (antes quedaba fuera de la pantalla)
+  if (r.top > window.innerHeight / 2) m.style.bottom = Math.round(window.innerHeight - r.top + 8) + "px";
+  else m.style.top = Math.round(r.bottom + 8) + "px";
+  if (r.left < window.innerWidth / 2) m.style.left = Math.max(8, Math.round(r.left)) + "px";
+  else m.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + "px";
   menuAbierto = m;
   b.setAttribute("aria-expanded", "true");
   setTimeout(() => { document.addEventListener("click", fuera, true); document.addEventListener("keydown", tecla); }, 0);

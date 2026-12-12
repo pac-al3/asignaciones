@@ -43,11 +43,11 @@ export function paginaMas(cont, sub) {
     for (const [k, icono, color, tit, txt] of APARTADOS) g0.appendChild(opcion(icono, color, tit, txt, () => ir(k)));
     menu.appendChild(g0);
   }
-  g1.appendChild(opcion("ojo", "#2f5bd3", t("Cómo se ve Atril"), t("Modo {m}: {x}", { m: t(TEXTO_MODOS[modoElegido()].titulo), x: t(RESUMEN_MODO[modoElegido()]) }), () => elegirModo()));
+  // 1.0.87: «Idioma» va dentro de «Cómo se ve Atril» (modo, idioma y apariencia juntos)
+  g1.appendChild(opcion("ojo", "#2f5bd3", t("Cómo se ve Atril"), t("Modo {m}", { m: t(TEXTO_MODOS[modoElegido()].titulo) }) + " · " + (idiomaActual() === "va" ? "Valencià" : "Castellano"), comoSeVe));
   g1.appendChild(opcion("ajustes", "#5c6b73", t("Ajustes"), t("Congregación, día de la reunión y logotipo."), () => ir("mas", "ajustes")));
   g1.appendChild(opcion("pdf", "#8a5a2b", t("Plantillas"), t("El programa, las hojitas, los servicios y el S-13: la de ejemplo o la vuestra."),
     () => import("./editor-plantilla.js").then((E) => E.dialogoPlantillas((k) => veo(k)))));
-  g1.appendChild(opcion("idioma", "#2e6b78", t("Idioma"), idiomaActual() === "va" ? "Valencià" : "Castellano", elegirIdioma));
   menu.appendChild(g1);
   const g2 = el(`<div class="carta"></div>`);
   g2.appendChild(opcion("copia", "#2c7a4b", t("Copia de seguridad"), t("Guarda todo en un archivo o pásalo a otro dispositivo."), copiaSeguridad));
@@ -58,8 +58,8 @@ export function paginaMas(cont, sub) {
     () => import("./pin.js").then((P) => P.configurarPin().then(() => setTimeout(() => ir("mas"), 400)))));
   g2.appendChild(opcion("campana", "#c0392b", t("Avisos en este dispositivo"), localStorage.getItem("asig.notif") === "1" ? t("Activados: te aviso cuando falta algo.") : t("Que Atril te avise cuando falta algo."),
     () => import("./avisos.js").then((A) => A.configurarAvisos())));
-  g2.appendChild(opcion("movil", "#2c5aa0", t("Descargar la app"), t("Windows (.exe), iPhone, iPad, Mac y Android."), instalar));
-  g2.appendChild(opcion("compartir", "#2e6b78", t("Compartir Atril"), t("Pasa el enlace de la app por WhatsApp o cópialo."), compartirWeb));
+  // 1.0.87: «Descargar la app» y «Compartir Atril», en una sola opción
+  g2.appendChild(opcion("movil", "#2c5aa0", t("Descargar o compartir Atril"), t("La app para Windows, iPhone, iPad, Mac y Android, o el enlace por WhatsApp."), compartirWeb));
   menu.appendChild(g2);
   const g3 = el(`<div class="carta"></div>`);
   g3.appendChild(opcion("libro", "#2c5aa0", t("Tutorial"), t("Elige qué quieres saber y te lo enseño."), () => Tutorial.porTemas(Tutorial.GUIA.filter((p) => (veo(p.pagina.split("/")[0]) || p.pagina === "enlinea")))));
@@ -82,12 +82,14 @@ export function paginaMas(cont, sub) {
 const ENLACE_WEB = "https://pac-al3.github.io/asignaciones/";
 async function compartirWeb() {
   const msg = t("Te paso Atril, la app para preparar la reunión Vida y Ministerio, las hojitas y los servicios: {e}\n\nPara entrar hace falta el código de tu congregación.", { e: ENLACE_WEB });
-  const v = await menuOpciones(t("Compartir Atril"), [
+  const v = await menuOpciones(t("Descargar o compartir Atril"), [
+    { valor: "bajar", icono: "movil", color: "#2c5aa0", titulo: t("Descargar la app"), texto: t("Windows (.exe), iPhone, iPad, Mac y Android.") },
     { valor: "whatsapp", icono: "whatsapp", color: "#2c7a4b", titulo: t("Por WhatsApp"), texto: t("Manda el enlace con un mensaje.") },
     ...(navigator.share ? [{ valor: "otras", icono: "compartir", color: "#2e6b78", titulo: t("Otras apps"), texto: t("Correo, Telegram, mensajes…") }] : []),
     { valor: "copiar", icono: "copia", color: "#5c6b73", titulo: t("Copiar el enlace"), texto: ENLACE_WEB },
   ]);
-  if (v === "whatsapp") window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+  if (v === "bajar") instalar();
+  else if (v === "whatsapp") window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
   else if (v === "otras") navigator.share({ title: "Atril", text: msg }).catch(() => {});
   else if (v === "copiar") {
     try { await navigator.clipboard.writeText(ENLACE_WEB); toast(t("Enlace copiado.")); }
@@ -115,6 +117,16 @@ export function elegirTema() {
   const d = dialogo({ titulo: t("Apariencia"), cuerpo });
 }
 
+async function comoSeVe() {
+  const v = await menuOpciones(t("Cómo se ve Atril"), [
+    { valor: "modo", icono: "ojo", color: "#2f5bd3", titulo: t("Modo: Sencillo, Normal o Avanzado"), texto: t("Modo {m}: {x}", { m: t(TEXTO_MODOS[modoElegido()].titulo), x: t(RESUMEN_MODO[modoElegido()]) }) },
+    { valor: "idioma", icono: "idioma", color: "#2e6b78", titulo: t("Idioma"), texto: idiomaActual() === "va" ? "Valencià" : "Castellano" },
+    { valor: "tema", icono: "luna", color: "#14294f", titulo: t("Apariencia"), texto: t("Clara, oscura o como el dispositivo") },
+  ]);
+  if (v === "modo") elegirModo();
+  else if (v === "idioma") elegirIdioma();
+  else if (v === "tema") elegirTema();
+}
 function elegirIdioma() {
   const cuerpo = el(`<div class="pildoras"><button class="pildora" data-i="es">Castellano</button><button class="pildora" data-i="va">Valencià</button></div>`);
   $$("[data-i]", cuerpo).forEach((b) => { b.classList.toggle("activa", b.dataset.i === idiomaActual()); b.onclick = () => { d.cerrar(); cambiarIdioma(b.dataset.i); }; });

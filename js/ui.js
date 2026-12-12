@@ -121,9 +121,19 @@ export function mensaje(titulo, texto) {
     pie: [{ texto: t("Entendido"), clase: "acento", valor: true }], alCerrar: ok }));
 }
 /** Menú de opciones con icono y una línea que explica cada una. */
+// 1.0.87: los botones que «Más opciones» recoge de la barra salen arriba en la misma lista (antes, un menú dentro de otro)
+let delaBarra = null;
 export function menuOpciones(titulo, opciones) {
+  const previos = delaBarra || [];
+  delaBarra = null;
   return new Promise((ok) => {
     const cuerpo = el(`<div></div>`);
+    for (const p of previos) {
+      const b = el(`<button class="opcion"><span class="ico" style="background:var(--acento)">${p.svg}</span>
+        <span><div class="t">${esc(p.texto)}</div>${p.sub ? `<div class="s">${esc(p.sub)}</div>` : ""}</span></button>`);
+      b.addEventListener("click", () => { d.cerrar(null); setTimeout(() => p.boton.click(), 30); });
+      cuerpo.appendChild(b);
+    }
     for (const o of opciones) {
       const b = el(`<button class="opcion" data-v="${esc(o.valor)}" ${o.activo === false ? "disabled" : ""}>
         <span class="ico" style="background:${o.color || "var(--acento)"}">${ico(o.icono)}</span>
@@ -264,7 +274,17 @@ export function compactarBarra(barra, raiz = document) {
   barra.classList.add("compacta");
   const conTexto = simple || pc;
   const mas = el(`<button class="btn ${conTexto ? "" : "icono-solo "}mas-movil" aria-label="${esc(t("Más opciones"))}" title="${esc(t("Más opciones"))}">${ico("mas")}${conTexto ? `<span>${esc(t("Más opciones"))}</span>` : ""}</button>`);
+  const menuPropio = [...mover, ...extra].find((b) => b.dataset.a === "mas-op" || b.dataset.a === "opciones");
   mas.onclick = () => {
+    if (menuPropio) {
+      delaBarra = [...mover, ...extra].filter((b) => b !== menuPropio && !b.disabled).map((b) => {
+        const texto = b.querySelector("span")?.textContent.trim() || (b.getAttribute("aria-label") || b.title || "").trim();
+        return { texto, sub: b.title && b.title !== texto ? b.title : "", svg: b.querySelector("svg")?.outerHTML || "", boton: b };
+      });
+      menuPropio.click();
+      delaBarra = null;
+      return;
+    }
     const cuerpo = el(`<div class="menu-movil"></div>`);
     let dlg;
     for (const b of [...mover, ...extra]) {

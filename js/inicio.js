@@ -197,8 +197,7 @@ export function paginaInicio(cont) {
     const hecho = !p.items.length, ahora = !hecho && p.items.includes(sig);
     const b = el(`<button class="sem-paso ${hecho ? "ok" : ahora ? "ahora" : "falta"}" data-paso="${p.k}" style="--c:${p.color}">
       <span class="sem-paso-t"><span class="sem-ico">${ico(p.ico)}</span><span>${esc(p.tit)}</span></span>
-      <span class="sem-estado">${hecho ? `${ico("hecho")}${esc(t("Al día"))}` : esc(p.items[0].corto || p.items[0].tit)}</span>
-      ${ahora ? `<span class="sem-ir">${esc(p.items[0].boton || t("Ir"))} ›</span>` : ""}</button>`);
+      <span class="sem-estado">${hecho ? `${ico("hecho")}${esc(t("Al día"))}` : esc(p.items[0].corto || p.items[0].tit)}</span></button>`);   // 1.0.87: sin «Rellenar… ›» (ya está en «Siguiente paso»)
     b.onclick = hecho ? () => ir(p.pag) : p.items[0].fn;
     $(".sem-pasos", sem).appendChild(b);
   }
@@ -220,7 +219,8 @@ export function paginaInicio(cont) {
   if (S.datos.hermanos.lista.length) { try { const pr = tarjetaPreparar(hoy); if (pr) g.appendChild(pr); } catch (e) { S.registrarError(e, "preparar el mes"); } }
 
   // ---- lo que me toca a mí (si sé quién eres entre los hermanos)
-  if (S.datos.hermanos.lista.length) g.appendChild(cajaLoQueTeToca(hoy));
+  // 1.0.87: si aún no sé quién eres, no sale el recuadro «¿Quién eres?» (se elige en el botón con tu nombre)
+  if (S.datos.hermanos.lista.length && quienSoy()) g.appendChild(cajaLoQueTeToca(hoy));
 
   // ---- 1.0.76: lo que conviene mirar antes de dar la semana por buena
   if (["reunion", "hojitas", "servicios"].some(veo) && S.datos.hermanos.lista.length) { const at = cajaAtencion(hoy, mier); if (at) g.appendChild(at); }
@@ -238,7 +238,7 @@ export function paginaInicio(cont) {
     const s = Sem.semanaDe(mier);
     const sem = el(`<section class="carta pad ini-semana"><div class="ini-cab"><h2>${ico("reunion")} ${esc(t("Partes de esa semana"))}</h2>
       <span class="suave peq">${esc(L.rangoSemana(mier, id))}</span></div><div class="ini-cuerpo"></div>
-      <div class="ini-pie">${s && (veo("reunion") || veo("hojitas")) ? `<button class="btn peq no-puede" data-a="nopuede">${ico("error")}<span>${esc(t("Alguien no puede"))}</span></button>` : ""}${s ? `<button class="btn peq" data-a="modo">${ico("reloj")}<span>${esc(t("Modo reunión"))}</span></button>` : ""}<button class="btn peq" data-a="ver">${esc(veo("hojitas") && perfil() === "hojitas" ? t("Ver hojitas") : t("Ver la reunión"))} ${ico("der")}</button></div></section>`);
+      <div class="ini-pie">${s ? `<button class="btn peq" data-a="modo">${ico("reloj")}<span>${esc(t("Modo reunión"))}</span></button>` : ""}<button class="btn peq" data-a="ver">${esc(veo("hojitas") && perfil() === "hojitas" ? t("Ver hojitas") : t("Ver la reunión"))} ${ico("der")}</button></div></section>`);
     const cuerpo = $(".ini-cuerpo", sem);
     if (!s) cuerpo.appendChild(el(`<p class="suave">${esc(t("Aún no hay programa para esta semana."))}</p>`));
     else {
@@ -258,8 +258,6 @@ export function paginaInicio(cont) {
       if (!asigs.length) cuerpo.appendChild(el(`<p class="suave">${esc(t("Aún no hay nadie asignado."))}</p>`));
     }
     $("[data-a=ver]", sem).onclick = () => ir(perfil() === "hojitas" ? "hojitas" : "reunion");
-    const np = $("[data-a=nopuede]", sem);
-    if (np) np.onclick = () => alguienNoPuede(mier);
     const mo = $("[data-a=modo]", sem);
     if (mo) mo.onclick = () => import("./modo-reunion.js").then((M) => M.abrirModoReunion(mier));
     return sem;

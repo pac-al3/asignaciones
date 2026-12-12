@@ -11,7 +11,7 @@ import { refrescar } from "./app.js";
 import { importarHecho } from "./hecho.js";
 import { PROXY_JW } from "./config.js";
 import * as Sem from "./semanas.js";
-import { dialogoLimpieza, anadirTablaHecha } from "./servicios.js";
+import { dialogoLimpieza } from "./servicios.js";
 import { chipsEventos } from "./eventos.js";
 import { avisoPlantilla } from "./editor-plantilla.js";
 import { mesAnteriorTxt } from "./coordinar.js";
@@ -90,7 +90,6 @@ export function paginaReunion(cont) {
   if (bd) bd.onclick = deshacer;
   $("[data-a=mas-op]", barra).onclick = async () => {
     const v = await menuOpciones(t("Más opciones"), [
-      { valor: "serv", icono: "servicios", color: "#a8770f", titulo: t("Añadir la tabla de servicios"), texto: t("La foto de la tabla que hace el hermano de servicios: así nadie tiene parte la semana que tiene servicio.") },
       { valor: "modo", icono: "reloj", color: "#14294f", titulo: t("Modo reunión"), texto: t("Para el presidente: cada parte en grande, con su tiempo y los anuncios.") },
       { valor: "wa", icono: "whatsapp", color: "#2c7a4b", titulo: t("Compartir la semana"), texto: t("El programa de esta semana por WhatsApp.") },
       { valor: "plant", icono: "lista", color: "#2c5aa0", titulo: t("Plantillas de semana"), texto: t("Guarda una semana especial y ponla en otra con un toque.") },
@@ -105,7 +104,6 @@ export function paginaReunion(cont) {
     else if (v === "plant") import("./coordinar.js").then((X) => X.plantillasSemana(p, p.semanas[estado.i]));
     else if (v === "mover") import("./coordinar.js").then((X) => X.moverSemana(p, p.semanas[estado.i]));
     else if (v === "sup") import("./sustituciones.js").then((X) => X.verSuplentes(p));
-    else if (v === "serv") anadirTablaHecha();
     else if (v === "limpiar") { if (!bloqueado(p) || (await desbloquear(p))) limpiarMes(p); }
     else if (v === "borrar") borrarMeses();
     else if (v === "plantilla") import("./editor-plantilla.js").then((E) => E.elegirPlantilla("reunion", { datos: () => datosPrograma(p) }));

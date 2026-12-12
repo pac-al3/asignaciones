@@ -482,9 +482,11 @@ async def cuentas(b):
     comprobar("Persona B" in nombres, f"y el responsable le ve con su nombre ({nombres})")
     # quién es entre los hermanos: Inicio se lo pregunta y luego le dice lo que le toca
     await B.goto(B.url.split("#")[0] + "#inicio"); await B.wait_for_timeout(1200)
-    comprobar(await B.is_visible(".ini-yo [data-a=soy]"), "Inicio le pregunta quién es")
+    comprobar(not await B.is_visible(".ini-yo"), "1.0.87: Inicio ya no saca el recuadro «¿Quién eres?»")
     soy = await B.evaluate("(async()=>{const Y=await import('./js/yo.js');const S=await import('./js/store.js');const h=S.datos.hermanos.lista.find(h=>Y.loQueMeToca(h.nombre).length>=2);return h&&h.nombre})()")
-    await B.click(".ini-yo [data-a=soy]"); await B.fill(".velo [data-c=buscar]", soy); await B.wait_for_timeout(300)
+    await B.click("#perfil-btn"); await B.wait_for_timeout(300)
+    await B.locator(".perfil-menu .pm-op", has_text="Elegir mi nombre").click(); await B.wait_for_timeout(300)
+    await B.fill(".velo [data-c=buscar]", soy); await B.wait_for_timeout(300)
     await B.locator(".velo .soy-op", has_text=soy).first.click(); await B.wait_for_timeout(2500)
     filas = await B.locator(".ini-yo-fila").count()
     comprobar(filas >= 2, f"y luego le dice lo que le toca ({soy}: {filas})")
@@ -658,7 +660,7 @@ async def plano(b):
     # descargar todas las imágenes: una carpeta con cada territorio en orden
     await pg.goto(WEB + "index.html#territorios"); await pg.wait_for_timeout(700)
     await pg.click(".barra .mas-movil"); await pg.wait_for_timeout(300)                     # 1.0.86: «Mapas» está en «Más opciones»
-    await pg.locator(".velo .mm-op").filter(has_text="Mapas").click(); await pg.wait_for_timeout(500)
+    await pg.locator(".velo .opcion").filter(has_text="Mapas").first.click(); await pg.wait_for_timeout(500)
     async with pg.expect_download() as dl:
         await pg.click(".velo [data-a=bajar]")
     ruta = await (await dl.value).path()
@@ -1014,7 +1016,8 @@ async def modos(b):
             comprobar(not await pg.locator(".barra [data-a=importar]").is_visible() and await pg.locator(".barra .mas-movil").is_visible(), "Reunión: «Añadir programa» dentro de «Más opciones»")
             comprobar(await pg.locator(".banda").filter(has_text="recordatorios").count() == 0, "sin la banda verde fuera de Hojitas")
             await pg.locator(".barra .mas-movil").click(); await pg.wait_for_timeout(400)
-            comprobar(await pg.locator(".velo .mm-op").filter(has_text="Añadir programa").count() == 1, "y se puede usar desde ahí")
+            comprobar(await pg.locator(".velo .opcion").filter(has_text="Añadir programa").count() == 1, "y se puede usar desde ahí")
+            comprobar(await pg.locator(".velo .opcion").filter(has_text="Modo reunión").count() == 1 and await pg.locator(".velo").filter(has_text="Otras opciones").count() == 0, "1.0.87: una sola lista, sin menú dentro de otro")
             await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
         if ancho > 500:
             comprobar(await pg.locator(".nav [data-pag=coordinacion]").count() == 0 and await pg.locator(".nav [data-pag=reunion]").count() == 1, "normal: Coordinación pasa a «Más»")
