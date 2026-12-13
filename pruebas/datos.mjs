@@ -21,6 +21,12 @@ export function datosPrueba() {
     const h = L.nuevoHermano(`${n} ${APELLIDOS[i % APELLIDOS.length]}`, { sexo, privilegio, lectura: sexo === "H", discurso: sexo === "H" });
     lista.push(h);
   });
+  // 1.0.88 etiquetas (padres, jóvenes…) para las partes de la Guía que hablan de eso
+  const marcar = (idx, ...e) => idx.forEach((i) => { lista[i].etiquetas = e; });
+  marcar([1, 4, 12, 18, 27, 30, 33, 38], "padres", "casado");
+  marcar([22, 23, 44, 47], "joven");
+  marcar([5, 40], "mayor");
+  marcar([29, 35], "precursor");
   const hs = { lista, correcciones: {}, dudosos: [] };
   // quién sabe de vídeo y sonido (como en una congregación real, unos pocos)
   for (const h of lista.filter((x) => x.sexo === "H" && x.privilegio !== "no_bautizado").slice(0, 8)) { L.ponerPuesto(h, "video", true); L.ponerPuesto(h, "sonido", true); }

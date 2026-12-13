@@ -289,6 +289,13 @@ function formulario(p, s, va) {
       caja.append(tit, mic);
       fila.appendChild(caja);
     } else fila.appendChild(tit);
+    // 1.0.88 para quién es la parte (lo dice la Guía según el tema, o lo eliges tú)
+    if (["demostracion", "discurso", "diria", "vida"].includes(rol)) {
+      const celda = fila.lastChild;
+      const col = el(`<div class="tit-col"></div>`);
+      fila.replaceChild(col, celda);
+      col.append(celda, chipPerfil(p, part));
+    }
     const min = el(`<input type="number" min="0" value="${esc(part.min)}" aria-label="${esc(t("Minutos"))}">`);
     min.oninput = () => { part.min = Number(min.value || 0); guardar(); };
     fila.appendChild(min);
@@ -403,6 +410,28 @@ function elegir(p, s, dic, k, rol, sala, compDe = null) {
   };
   return b;
 }
+// 1.0.88 «Para: padres y madres» debajo del título de la parte; tócalo para cambiarlo
+function chipPerfil(p, part) {
+  const b = el(`<button type="button" class="perfil-parte ${part.perfil ? "si" : ""}"></button>`);
+  b.innerHTML = part.perfil
+    ? `${ico("hermanos")}<span>${esc(t("Para: {p}", { p: t(L.perfilTxt(part.perfil)) }))}${part.perfil_motivo && !part.perfil_mano ? ` <i>· ${esc(t("habla de «{m}»", { m: part.perfil_motivo }))}</i>` : ""}</span>`
+    : `<span>${esc(t("Para cualquiera"))}</span>`;
+  b.title = t("¿Para quién es esta parte?");
+  b.onclick = async () => {
+    const v = await menuOpciones(t("¿Para quién es esta parte?"), [
+      { valor: "-", icono: "hermanos", color: "#5c6b73", titulo: t("Para cualquiera"), texto: t("Se reparte como siempre.") },
+      ...L.PERFILES_PARTE.map(([k, pl]) => ({ valor: k, icono: k === "nombrados" ? "estrella" : "hermanos", color: k === "nombrados" ? "#8b2824" : "#5b3a99", titulo: t(pl),
+        texto: k === "nombrados" ? t("Temas delicados, como la sangre. Solo ancianos o siervos ministeriales.") : t("Al rellenar, primero quien tenga esta etiqueta en Hermanos.") })),
+    ]);
+    if (!v) return;
+    if (v === "-") delete part.perfil; else part.perfil = v;
+    part.perfil_mano = true;
+    delete part.perfil_motivo;
+    S.guardarPrograma(p);
+    refrescar();
+  };
+  return b;
+}
 /** Quién puede hacer esa parte, de más a menos disponible (libre y que más tiempo lleva sin parte, primero). */
 let rolesCache = null;     // 1.0.81: al calcular muchos a la vez (suplentes), una sola vez
 function rolesAhora() {
@@ -421,6 +450,9 @@ export function rankingPersonas(s, dic, k, rol, sala, sexo) {
     const r = { h, info, ult, texto: infoPersona(info), pref: 0 };
     const lc = (h.lecciones || []).reduce((a, b) => (!a || b.fecha >= a.fecha ? b : a), null);
     if (lc && ["lectura", "demostracion", "discurso", "diria"].includes(rol)) r.texto += " · " + t("toca la lección {n}", { n: Number(lc.leccion) + 1 });
+    // 1.0.88 la parte es para padres, jóvenes…: quien tiene la etiqueta, arriba
+    const perf = dic && dic.perfil && !(rol === "ayudante" && dic.perfil === "nombrados") ? dic.perfil : "";
+    if (perf && L.cumplePerfil(h, perf)) { r.pref = 0.5; r.texto = (perf === "nombrados" ? t(L.perfilTxt(perf)) : t(L.etiquetaTxt(h, perf))) + " · " + r.texto; }
     // 1.0.77 parejas: «mejor con» arriba del todo; «nunca con», abajo y avisado
     if (rol === "ayudante") {
       const est = L.buscarHermano(S.datos.hermanos, dic[{ p2: "p", a2: "a" }[k]] || "");

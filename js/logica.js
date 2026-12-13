@@ -327,6 +327,56 @@ export function puede(h, rol, sala = "P") {
   }
   return true;
 }
+// ---------------------------------------------------------------- 1.0.88 etiquetas de cada hermano y partes con un perfil
+/** Etiquetas que se ponen en la ficha (las define la app): [clave, como hermano, como hermana, en plural]. */
+export const ETIQUETAS = [
+  ["padres", "Padre", "Madre", "Padres y madres"],
+  ["casado", "Casado", "Casada", "Matrimonios"],
+  ["joven", "Joven", "Joven", "Jóvenes"],
+  ["mayor", "Mayor", "Mayor", "Personas mayores"],
+  ["precursor", "Precursor", "Precursora", "Precursores"],
+];
+/** Para quién puede ser una parte: las etiquetas y, además, «ancianos o siervos» (temas delicados). */
+export const PERFILES_PARTE = [...ETIQUETAS.map(([k, , , pl]) => [k, pl]), ["nombrados", "Ancianos o siervos"]];
+export const perfilTxt = (k) => (PERFILES_PARTE.find(([x]) => x === k) || [k, ""])[1];
+export function etiquetaTxt(h, k) {
+  const e = ETIQUETAS.find(([x]) => x === k);
+  return e ? (h && h.sexo === "M" ? e[2] : e[1]) : k;
+}
+export const etiquetas = (h) => (Array.isArray(h && h.etiquetas) ? h.etiquetas : []);
+export function cumplePerfil(h, perfil) {
+  if (!perfil) return true;
+  if (perfil === "nombrados") return !!h && h.sexo === "H" && ["anciano", "siervo"].includes(h.privilegio);
+  return etiquetas(h).includes(perfil);
+}
+// palabras que dicen de qué trata la parte (castellano y valenciano), en orden: lo delicado primero
+const TEMAS = [
+  ["nombrados", /\b(sangre|transfusi\w*|hemoderivad\w*|fracciones de la sangre|comite judicial|expulsad\w*|desasociad\w*|inmoralidad|sexual\w*|pornografi\w*|abusos?|suicidi\w*|apostat\w*|espiritismo|ocultismo|sang|transfusio)\b/],
+  ["padres", /\b(hij[oa]s?|nin[oa]s?|bebes?|crianza|criar|madres?|padres|mama|papa|fills?|filles|xiquets?|xiquetes?|mare|pares)\b|\bpadre\b/],
+  ["joven", /\b(joven|jovenes|adolescentes?|companer[oa]s? de clase|escuela|colegio|instituto|universidad|jove|joves|escola|institut|universitat)\b/],
+  ["mayor", /\b(persona mayor|personas mayores|edad avanzada|tercera edad|jubilad[oa]s?|residencia|abuel[oa]s?|viud[oa]s?|gent gran|jubilat\w*|iaio|iaia)\b/],
+  ["casado", /\b(matrimonios?|espos[oa]s?|conyuges?|casad[oa]s?|marido|matrimoni|marit)\b/],
+  ["precursor", /\b(precursor\w*|precursorado)\b/],
+];
+/** De qué trata una parte de «Seamos mejores maestros» o «Nuestra vida cristiana» → {perfil, motivo} o null.
+ *  «Padre» con mayúscula es Jehová: no cuenta. Las necesidades de la congregación ya son de ancianos. */
+export function perfilDeParte(seccion, titulo = "", tema = "") {
+  if (seccion === "tesoros" || esNecesidades(titulo)) return null;
+  const orig = `${titulo} . ${tema}`.replace(/\([^)]*\b(lmd|th|lff|be|w|g|ijwyp|lfb)\b[^)]*\)/gi, " ");
+  const txt = sinAcentos(orig.replace(/\bPadres?\b(?!\s+y\b)/g, (m, i) => (m === "Padres" || i === 0 ? m : "Él"))).toLowerCase();
+  for (const [perfil, re] of TEMAS) {
+    if (perfil === "precursor" && seccion !== "vida") continue;
+    const m = txt.match(re);
+    if (m) {
+      // la palabra tal como sale en la Guía (con sus tildes)
+      const ac = { a: "aáà", e: "eéè", i: "iíï", o: "oóò", u: "uúü", n: "nñ", c: "cç" };
+      const re2 = new RegExp(m[0].replace(/[aeiounc]/g, (c) => `[${ac[c]}]`), "i");
+      const o = orig.match(re2);
+      return { perfil, motivo: (o ? o[0] : m[0]).toLowerCase() };
+    }
+  }
+  return null;
+}
 export function ponerRol(h, rol, valor) {
   if (ROLES_ESTUDIANTE.includes(rol)) h[rol] = valor;
   if (rol === "lector") h.lector = false;
@@ -485,7 +535,7 @@ export function leerGuia(texto, anio, mes) {
     else unidas.push(l);
   }
   const semanas = [];
-  let s = null, seccion = null, vistas = [], canciones = [];
+  let s = null, seccion = null, vistas = [], canciones = [], ultima = null;
   const cerrar = () => {
     if (!s) return;
     if (canciones.length) s.canciones = [...canciones, "", "", ""].slice(0, 3);
@@ -498,7 +548,7 @@ export function leerGuia(texto, anio, mes) {
       cerrar();
       s = semanaVacia(f, idioma);
       s.idioma = idioma;
-      seccion = null; vistas = []; canciones = [];
+      seccion = null; vistas = []; canciones = []; ultima = null;
       const m = l.match(/LECTURA SEMANAL DE LA BIBLIA\s*:?\s*(.+)$/i);
       if (m) s.lectura_semanal = m[1].trim();
       else {
@@ -523,8 +573,11 @@ export function leerGuia(texto, anio, mes) {
     if (u === "NUESTRA" || u.includes("NUESTRA VIDA CRISTIANA") || u.includes("LIVING AS CHRISTIANS") || u.startsWith("VISQUEM")) { seccion = "vida"; return; }
     const p = l.match(RE_PARTE);
     if (p) {
-      vistas.push({ num: Number(p[1]), titulo: limpiarTitulo(p[2]), min: Number(p[3]),
-        resto: p[4] + " " + (unidas[i + 1] || ""), seccion, cancionesAntes: canciones.length });
+      ultima = { num: Number(p[1]), titulo: limpiarTitulo(p[2]), min: Number(p[3]),
+        resto: p[4] + " " + (unidas[i + 1] || ""), seccion, cancionesAntes: canciones.length, tema: p[4] || "" };
+      vistas.push(ultima);
+    } else if (ultima && !new RegExp(RE_CANCION.source, "i").test(l) && ultima.tema.length < 600) {
+      ultima.tema = (ultima.tema + " " + l).trim();     // 1.0.88 de qué trata la parte (para saber a quién dársela)
     }
   });
   cerrar();
@@ -555,8 +608,9 @@ function repartir(s, vistas) {
       return parte(titulo, p.min);
     });
   }
-  if (mae.length) s.maestros = mae.map((p) => parte(p.titulo, p.min));
-  if (vida.length) s.vida = vida.map((p) => parte(p.titulo, p.min));
+  const conTema = (p) => parte(p.titulo, p.min, p.tema ? { tema: p.tema.replace(/\s+/g, " ").trim().slice(0, 400) } : {});
+  if (mae.length) s.maestros = mae.map(conTema);
+  if (vida.length) s.vida = vida.map(conTema);
   if (estudio) {
     s.estudio.min = estudio.min;
     s.estudio.titulo = limpiarTitulo(estudio.titulo) || s.estudio.titulo;
@@ -592,7 +646,16 @@ export function aplicarGuia(prog, leidas) {
     if (n.lectura_semanal) s.lectura_semanal = n.lectura_semanal;
     if (n.canciones.some(Boolean)) s.canciones = n.canciones;
     for (const sec of ["tesoros", "maestros", "vida"]) {
-      s[sec] = n[sec].map((p, i) => ({ ...(s[sec][i] ? JSON.parse(JSON.stringify(s[sec][i])) : parte()), titulo: p.titulo, min: p.min }));
+      s[sec] = n[sec].map((p, i) => {
+        const x = { ...(s[sec][i] ? JSON.parse(JSON.stringify(s[sec][i])) : parte()), titulo: p.titulo, min: p.min };
+        if (p.tema) x.tema = p.tema;
+        // 1.0.88 según de qué trata la parte, para quién es (padres, jóvenes, ancianos o siervos…); lo elegido a mano no se toca
+        if (sec !== "tesoros" && !x.perfil_mano) {
+          const d = perfilDeParte(sec, x.titulo, x.tema || "");
+          if (d) { x.perfil = d.perfil; x.perfil_motivo = d.motivo; } else { delete x.perfil; delete x.perfil_motivo; }
+        }
+        return x;
+      });
     }
     s.estudio.min = n.estudio.min;
     s.estudio.titulo = n.estudio.titulo || s.estudio.titulo;
@@ -1236,6 +1299,9 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
           }
         }
         if (ocupado) p -= 1e8;
+        // 1.0.88 la parte es para un perfil (padres, jóvenes, ancianos o siervos…): primero quien lo cumple; los demás solo si no hay nadie
+        const perf = dic.perfil && !(comp && dic.perfil === "nombrados") ? dic.perfil : "";
+        if (perf && !cumplePerfil(h, perf)) p -= 1e9;
         // 1.0.77 parejas: «mejor con» (si puede, va con esa persona) y «nunca con»
         if (companero) {
           const est = buscarHermano(hs, dic[comp]);

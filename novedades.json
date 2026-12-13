@@ -947,6 +947,22 @@
     "Reunió: «Afegir la taula de servicis» està només en Servicis.",
     "En l'ordinador, el menú del teu nom (baix a l'esquerra) s'obri cap amunt: abans quedava fora de la pantalla."
    ]
+  },
+  "1.0.88": {
+   "es": [
+    "Hermanos más sencillo: arriba, cada grupo es un bloque (toca uno para ver solo a esos) y cada hermano tiene su tarjeta, de dos en dos en el móvil.",
+    "Etiquetas en la ficha de cada hermano: padre o madre, casado, joven, mayor y precursor.",
+    "Al leer la Guía, miro de qué trata cada parte: si habla de hijos, se la doy a padres o madres; si es de jóvenes, a jóvenes; si es un tema delicado, como la sangre, a ancianos o siervos ministeriales. Si no hay nadie con esa etiqueta, se reparte como siempre.",
+    "Reunión: debajo de cada parte ves «Para: …» y lo puedes cambiar. Al elegir a mano, quien tiene la etiqueta sale primero.",
+    "Nuevo apartado «Estadísticas»: quién ha tenido partes y cuántas, de qué tipo, quién repite la misma parte o la misma pareja y quién se ha quedado sin nada."
+   ],
+   "va": [
+    "Germans més senzill: dalt, cada grup és un bloc (toca'n un per a veure només eixos) i cada germà té la seua targeta, de dos en dos en el mòbil.",
+    "Etiquetes en la fitxa de cada germà: pare o mare, casat, jove, major i precursor.",
+    "En llegir la Guia, mire de què tracta cada part: si parla de fills, la done a pares o mares; si és de joves, a joves; si és un tema delicat, com la sang, a ancians o servents ministerials. Si no hi ha ningú amb eixa etiqueta, es reparteix com sempre.",
+    "Reunió: davall de cada part veus «Per a: …» i ho pots canviar. En triar a mà, qui té l'etiqueta ix primer.",
+    "Nou apartat «Estadístiques»: qui ha tingut parts i quantes, de quin tipus, qui repetix la mateixa part o la mateixa parella i qui s'ha quedat sense res."
+   ]
   }
  }
 }

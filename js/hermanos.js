@@ -7,10 +7,11 @@ import * as PDF from "./pdfs.js";
 import { verPdf } from "./hojitas.js";
 import { refrescar } from "./app.js";
 
-const estado = { vista: "lista", filtro: "todos", q: "", eligiendo: false, sel: new Set(), orden: "bloques", cerrados: new Set() };
+const estado = { vista: "lista", filtro: "todos", etq: "", q: "", eligiendo: false, sel: new Set(), orden: "bloques", cerrados: new Set() };
 const COLOR_GRUPO = ["#2c5aa0", "#2e6b78", "#2c7a4b", "#7a8a3a", "#6b6a66", "#a8507a", "#c07a9a", "#8a6a7a", "#a8770f", "#8c8c8c", "#8c8c8c", "#8c8c8c", "#8c8c8c"];
-const FILTROS = [["todos", "Todos"], ["anciano", "Ancianos"], ["siervo", "Siervos ministeriales"], ["hermanos", "Hermanos"],
-  ["hermanas", "Hermanas"], ["no_bautizado", "No bautizados"], ["estudiante", "Estudiantes de la Biblia"], ["sin", "Sin asignaciones"], ["fuera", "Ya no están"]];
+// 1.0.88 en el móvil, los bloques de grupo con el nombre corto
+const CORTO = ["Ancianos", "Siervos", "Bautizados", "No bautizados", "Sin clasificar", "Bautizadas", "No bautizadas", "Sin clasificar",
+  "Estudiantes", "De momento no"];
 const CABECERA = { presidente: "Pres.", consejero: "Cons.", oracion: "Orac.", tesoros: "Tes.", perlas: "Perlas", vida: "Vida",
   necesidades: "Nec.", conductor: "Est.", lector: "Lector", lectura: "Lect.", demostracion: "Demo", discurso: "Disc.",
   diria: "Diría", ayudante: "Ayud." };
@@ -21,14 +22,14 @@ function filtrados() {
   return S.datos.hermanos.lista.filter((h) => {
     if (q && !L.clave(h.nombre).includes(q)) return false;
     const f = estado.filtro;
-    if (["anciano", "siervo", "no_bautizado", "estudiante"].includes(f) && (h.privilegio || "") !== f) return false;
-    if (f === "hermanos" && h.sexo !== "H") return false;
-    if (f === "hermanas" && h.sexo !== "M") return false;
-    if (f === "sin" && (h.activo !== false || h.situacion)) return false;
+    if (f.startsWith("g:") && L.grupo(h) !== f.slice(2)) return false;
     if ((f === "fuera") !== !!h.situacion) return false;
+    if (estado.etq && !L.etiquetas(h).includes(estado.etq)) return false;
     return true;
   });
 }
+const iniciales = (n) => String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+const colorDe = (h) => { const i = L.GRUPOS.indexOf(L.grupo(h)); return i >= 0 ? COLOR_GRUPO[i] : "var(--acento)"; };
 function porGrupo(lista) {
   const g = Object.fromEntries(L.GRUPOS.map((x) => [x, []]));
   for (const h of lista) g[L.grupo(h)].push(h);
@@ -71,7 +72,7 @@ export function paginaHermanos(cont) {
   cont.appendChild(barra);
 
   const herr = el(`<div class="barra herr-hermanos">
-    <div class="segmento"><button data-v="lista">${esc(t("Lista"))}</button><button data-v="tabla">${esc(t("Responsabilidades"))}</button></div>
+    <div class="segmento"><button data-v="lista">${esc(t("Fichas"))}</button><button data-v="tabla">${esc(t("Responsabilidades"))}</button></div>
     <input type="search" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
     <select data-a="orden" style="width:auto" aria-label="${esc(t("Ordenar"))}">
       <option value="bloques">${esc(t("Por bloques"))}</option><option value="az">${esc(t("De la A a la Z"))}</option>
@@ -85,15 +86,27 @@ export function paginaHermanos(cont) {
   so.onchange = () => { estado.orden = so.value; pintarCuerpo(); };
   q.oninput = () => { estado.q = q.value; pintarCuerpo(); };
   $("[data-a=elegir]", herr).onclick = () => { estado.eligiendo = !estado.eligiendo; estado.sel.clear(); if (estado.eligiendo) estado.vista = "lista"; refrescar(); };
-  cont.appendChild(herr);
-  const chips = el(`<div class="filtros"></div>`);
-  for (const [k, txt] of FILTROS) {
-    const n = k === "todos" ? hs.filter((h) => !h.situacion).length : null;
-    const b = el(`<button class="filtro ${estado.filtro === k ? "activa" : ""}">${esc(t(txt))}${n !== null ? ` <span>${n}</span>` : ""}</button>`);
-    b.onclick = () => { estado.filtro = k; refrescar(); };
+  // 1.0.88: los grupos son bloques (toca uno para ver solo a esos) y, debajo, las etiquetas
+  const tiles = el(`<div class="h-grupos" role="tablist"></div>`);
+  const tile = (k, txt, n, color, corto = txt) => {
+    const b = el(`<button class="h-grupo ${estado.filtro === k ? "activa" : ""}" style="--c:${color}" data-f="${esc(k)}" title="${esc(txt)}"><b>${n}</b><span class="largo">${esc(txt)}</span><span class="corto">${esc(corto)}</span></button>`);
+    b.onclick = () => { estado.filtro = estado.filtro === k && k !== "todos" ? "todos" : k; refrescar(); };
+    tiles.appendChild(b);
+  };
+  tile("todos", t("Todos"), dentro.length, "var(--acento)");
+  L.GRUPOS.slice(0, 10).forEach((g, i) => { const n = hs.filter((h) => L.grupo(h) === g).length; if (n) tile("g:" + g, t(g), n, COLOR_GRUPO[i], t(CORTO[i])); });
+  const nFuera = hs.length - dentro.length;
+  if (nFuera) tile("fuera", t("Ya no están"), nFuera, "#8c8c8c");
+  const chips = el(`<div class="filtros h-etiquetas"><span class="suave peq h-etq-tit">${esc(t("Etiquetas"))}</span></div>`);
+  for (const [k, , , pl] of L.ETIQUETAS) {
+    const n = dentro.filter((h) => L.etiquetas(h).includes(k)).length;
+    const b = el(`<button class="filtro ${estado.etq === k ? "activa" : ""}" data-e="${k}">${esc(t(pl))} <span>${n}</span></button>`);
+    b.onclick = () => { estado.etq = estado.etq === k ? "" : k; refrescar(); };
     chips.appendChild(b);
   }
-  cont.appendChild(chips);
+  cont.appendChild(tiles);
+  cont.appendChild(herr);
+  if (hs.length) cont.appendChild(chips);
 
   const cuerpo = el(`<div></div>`);
   cont.appendChild(cuerpo);
@@ -121,23 +134,24 @@ function lista(repintar) {
     const todos = [...filtrados()].sort((a, b) => (estado.orden === "menos" ? n12De(a) - n12De(b) : 0) || a.nombre.localeCompare(b.nombre));
     grupos = todos.length ? [[estado.orden === "menos" ? t("Menos asignaciones primero") : t("De la A a la Z"), todos]] : [];
   }
+  const unGrupo = grupos.length === 1 && estado.filtro.startsWith("g:");
   for (const [g, hs] of grupos) {
     const i = L.GRUPOS.indexOf(g);
-    const cerrado = estado.cerrados.has(g) && !estado.q;
-    const bloque = el(`<div class="carta bloque" style="--c:${i >= 0 ? COLOR_GRUPO[i] : "var(--acento)"}"></div>`);
-    const cab = el(`<div class="bloque-cab">${estado.eligiendo ? `<input type="checkbox" ${hs.every((h) => estado.sel.has(h)) ? "checked" : ""}>` : ""}
+    const cerrado = estado.cerrados.has(g) && !estado.q && !unGrupo;
+    const bloque = el(`<section class="h-bloque" style="--c:${i >= 0 ? COLOR_GRUPO[i] : "var(--acento)"}"></section>`);
+    const cab = el(`<div class="h-grupo-cab bloque-cab">${estado.eligiendo ? `<input type="checkbox" ${hs.every((h) => estado.sel.has(h)) ? "checked" : ""}>` : ""}
       <span class="bloque-tit">${esc(t(g))}</span><span class="bloque-n">${hs.length}</span><span class="esp"></span>
-      <span class="bloque-flecha">${cerrado ? "▸" : "▾"}</span></div>`);
+      ${unGrupo ? "" : `<span class="bloque-flecha">${cerrado ? "▸" : "▾"}</span>`}</div>`);
     cab.onclick = (e) => {
       if (estado.eligiendo && e.target.matches("input")) {
         const todos = hs.every((h) => estado.sel.has(h));
         hs.forEach((h) => (todos ? estado.sel.delete(h) : estado.sel.add(h)));
-      } else cerrado ? estado.cerrados.delete(g) : estado.cerrados.add(g);
+      } else if (!unGrupo) cerrado ? estado.cerrados.delete(g) : estado.cerrados.add(g);
       repintar();
     };
     bloque.appendChild(cab);
-    const ul = el(`<ul class="lista"></ul>`);
-    if (!cerrado) bloque.appendChild(ul);
+    const rejilla = el(`<div class="h-tarjetas"></div>`);
+    if (!cerrado) bloque.appendChild(rejilla);
     c.appendChild(bloque);
     for (const h of hs) {
       const u = usos[L.clave(h.nombre)] || [];
@@ -146,16 +160,19 @@ function lista(repintar) {
       const n12 = u.filter(([f]) => f >= hace && f <= hoy).length, nMes = u.filter(([f]) => f.slice(0, 7) === mes).length;
       const est = estadoTxt(h);
       const marcado = estado.sel.has(h);
-      const li = el(`<li class="toca ${h.activo === false || h.situacion ? "fuera" : ""} ${marcado ? "sel" : ""}">
-        ${estado.eligiendo ? `<input type="checkbox" ${marcado ? "checked" : ""}>` : `<span class="punto" style="background:${h.sexo === "H" ? "#9db4d9" : "#e3b3c4"}"></span>`}
-        <div class="princ"><div class="t">${esc(h.nombre)}</div><div class="s">${esc([est, ult ? t("última: {f}", { f: L.fechaCorta(ult, idiomaActual()) }) : t("sin partes aún")].filter(Boolean).join(" · "))}</div></div>
-        <div class="marca-dcha">${nMes ? esc(t("{n} este mes", { n: nMes })) + "<br>" : ""}${esc(t("{n} en 12 meses", { n: n12 }))}</div></li>`);
-      li.onclick = () => {
+      const etq = L.etiquetas(h).map((k) => `<span class="h-etq">${esc(t(L.etiquetaTxt(h, k)))}</span>`).join("");
+      const card = el(`<button type="button" class="h-tarj ${h.activo === false || h.situacion ? "fuera" : ""} ${marcado ? "sel" : ""}" style="--c:${colorDe(h)}">
+        ${estado.eligiendo ? `<input type="checkbox" tabindex="-1" ${marcado ? "checked" : ""}>` : ""}
+        <span class="h-ava">${esc(iniciales(h.nombre))}</span>
+        <span class="h-cuerpo"><span class="h-nom">${esc(h.nombre)}</span>
+          ${etq || est ? `<span class="h-etqs">${etq}${est ? `<span class="h-est">${esc(est)}</span>` : ""}</span>` : ""}
+          <span class="h-dato">${esc(ult ? t("última: {f}", { f: L.fechaCorta(ult, idiomaActual()) }) : t("sin partes aún"))}${nMes ? ` · <b>${esc(t("{n} este mes", { n: nMes }))}</b>` : n12 ? " · " + esc(t("{n} en 12 meses", { n: n12 })) : ""}</span></span></button>`);
+      card.onclick = () => {
         if (!estado.eligiendo) return ficha(h);
         marcado ? estado.sel.delete(h) : estado.sel.add(h);
         repintar();
       };
-      ul.appendChild(li);
+      rejilla.appendChild(card);
     }
   }
   if (!c.children.length) c.appendChild(el(`<div class="carta pad suave">${esc(t("Nadie coincide con la búsqueda."))}</div>`));
@@ -294,6 +311,18 @@ export function ficha(h) {
     $(".lc-mas", g).onclick = () => apuntarLeccion(x, () => pintar());
     return g;
   };
+  // 1.0.88 etiquetas: al leer la Guía, las partes que hablan de hijos, jóvenes… se dan a quien las tenga
+  const bloqueEtiquetas = () => {
+    const g = el(`<div class="etiquetas-bloque" style="margin-bottom:12px"><div style="font-weight:600;margin-bottom:6px">${esc(t("Etiquetas"))}</div><div class="pildoras"></div>
+      <p class="suave peq" style="margin:6px 0 0">${esc(t("Si una parte de la Guía habla de hijos, de jóvenes o de personas mayores, al rellenar se la doy primero a quien tenga esa etiqueta."))}</p></div>`);
+    for (const [k] of L.ETIQUETAS) {
+      const si = L.etiquetas(x).includes(k);
+      const b = el(`<button class="pildora ${si ? "activa" : ""}" data-etq="${k}">${si ? "✓ " : ""}${esc(t(L.etiquetaTxt(x, k)))}</button>`);
+      b.onclick = () => { x.etiquetas = si ? L.etiquetas(x).filter((y) => y !== k) : [...L.etiquetas(x), k]; guardar(); pintar(); };
+      $(".pildoras", g).appendChild(b);
+    }
+    return g;
+  };
   const pintar = () => {
     $$("[data-p]", cuerpo).forEach((b) => b.classList.toggle("activa", b.dataset.p === pest));
     zona.innerHTML = "";
@@ -306,6 +335,7 @@ export function ficha(h) {
       zona.appendChild(grupoPildoras(t("Privilegio"), [["bautizado", mujer ? t("Bautizada") : t("Bautizado")],
         ["no_bautizado", mujer ? t("No bautizada") : t("No bautizado")], ["siervo", t("Siervo ministerial"), mujer],
         ["anciano", t("Anciano"), mujer], ["estudiante", t("Estudiante de la Biblia")]], x.privilegio, (v) => L.cambiarPrivilegio(x, v)));
+      zona.appendChild(bloqueEtiquetas());
       zona.appendChild(grupoPildoras(t("Asignaciones"), [["si", t("Disponible")], ["no", t("De momento no")]],
         x.activo === false ? "no" : "si", (v) => { x.activo = v === "si"; }));
       zona.appendChild(bloqueFuera());
@@ -449,6 +479,7 @@ function barraSeleccion(repintar) {
     <div class="acciones">
       <button class="btn peq acento" data-a="puede" ${hs.length ? "" : "disabled"}>${esc(t("Qué pueden hacer"))}</button>
       <button class="btn peq" data-a="priv" ${hs.length ? "" : "disabled"}>${esc(t("Privilegio"))}</button>
+      <button class="btn peq" data-a="etq" ${hs.length ? "" : "disabled"}>${esc(t("Etiquetas"))}</button>
       <button class="btn peq" data-a="mas" ${hs.length ? "" : "disabled"}>${esc(t("Más cambios"))}</button>
       <button class="btn peq peligro" data-a="borrar" ${hs.length ? "" : "disabled"}>${ico("papelera")}<span>${esc(t("Borrar"))}</span></button>
     </div></div>`);
@@ -460,6 +491,19 @@ function barraSeleccion(repintar) {
   $("[data-a=priv]", b).onclick = () => cambiarVarios(hs, "priv", repintar);
   $("[data-a=puede]", b).onclick = () => quePuedenHacer(hs);
   $("[data-a=mas]", b).onclick = () => cambiarVarios(hs, "mas", repintar);
+  $("[data-a=etq]", b).onclick = async () => {
+    const v = await menuOpciones(t("Etiquetas"), L.ETIQUETAS.map(([k, , , pl]) => {
+      const todos = hs.every((h) => L.etiquetas(h).includes(k));
+      return { valor: k, icono: todos ? "papelera" : "mas1", color: todos ? "#8b2824" : "#2c7a4b", titulo: todos ? t("Quitar «{e}»", { e: t(pl) }) : t("Poner «{e}»", { e: t(pl) }), texto: "" };
+    }));
+    if (!v) return;
+    const quitar = hs.every((h) => L.etiquetas(h).includes(v));
+    for (const h of hs) h.etiquetas = quitar ? L.etiquetas(h).filter((y) => y !== v) : [...new Set([...L.etiquetas(h), v])];
+    S.guardar("hermanos");
+    estado.sel.clear(); estado.eligiendo = false;
+    refrescar();
+    toast(quitar ? t("Etiqueta quitada a {n}.", { n: hs.length }) : t("Etiqueta puesta a {n}.", { n: hs.length }));
+  };
   $("[data-a=borrar]", b).onclick = async () => {
     const nombres = hs.slice(0, 6).map((h) => h.nombre).join(", ") + (hs.length > 6 ? "…" : "");
     if (!(await confirmar(t("Borrar"), t("¿Borrar a {n} hermanos de la lista?\n{l}\n\nSi se han ido de la congregación, mejor márcalos en «Más cambios › Situación».", { n: hs.length, l: nombres }), { si: t("Borrar"), peligro: true }))) return;

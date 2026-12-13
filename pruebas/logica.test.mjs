@@ -168,3 +168,50 @@ test("nombres cortos en el PDF (1.0.84)", () => {
   assert.equal(L.nombreCorto("Pedro Gómez de la Torre"), "Pedro Gómez");
   assert.equal(L.nombreCorto("Marta Ruiz"), "Marta Ruiz");
 });
+
+test("partes de la Guía para un perfil (1.0.88): padres, jóvenes, ancianos o siervos", () => {
+  const texto = [
+    "7-13 DE DICIEMBRE | SALMOS 1-4",
+    "Canción 2 y oración",
+    "TESOROS DE LA BIBLIA",
+    "1. Confía en Jehová (10 mins.)",
+    "2. Busquemos perlas escondidas (10 mins.)",
+    "3. Lectura de la Biblia (4 mins.) Sl 1:1-6 (th lección 5).",
+    "SEAMOS MEJORES MAESTROS",
+    "4. Empecemos conversaciones (3 mins.) PREDICACIÓN INFORMAL. Habla con un compañero de clase. (lmd lección 2 punto 3)",
+    "5. Hagamos revisitas (4 mins.) DE CASA EN CASA. La persona le dijo que le preocupa",
+    "cómo educar a sus hijos. (lmd lección 9 punto 4)",
+    "6. Discurso (5 mins.) ijwbv artículo 3: Acerquémonos a nuestro Padre celestial. (th lección 14)",
+    "NUESTRA VIDA CRISTIANA",
+    "Canción 12",
+    "7. Respetemos la santidad de la sangre (15 mins.) Análisis con el auditorio.",
+    "8. Estudio bíblico de la congregación (30 mins.) lfb historia 3",
+  ].join("\n");
+  const leidas = L.leerGuia(texto, 2026, 12);
+  assert.equal(leidas.length, 1);
+  const p = L.programaVacio(2026, 12, "es");
+  L.aplicarGuia(p, leidas);
+  const s = p.semanas.find((x) => x.fecha === leidas[0].fecha);
+  assert.deepEqual(s.maestros.map((x) => x.perfil || ""), ["joven", "padres", ""]);
+  assert.equal(s.vida[0].perfil, "nombrados");
+  assert.equal(s.maestros[1].perfil_motivo, "hijos");
+  // al rellenar, solo quien tiene la etiqueta (si hay alguien)
+  const d = datosPrueba();
+  d.hermanos.lista.forEach((h, i) => { h.etiquetas = h.privilegio === "anciano" ? [] : [i % 2 ? "joven" : "padres"]; });
+  L.rellenar(p, [p.semanas.indexOf(s)], d.hermanos, {}, { conAux: true, roles: {}, detalle: {}, azar: () => 0.5 });
+  const h = (n) => L.buscarHermano(d.hermanos, n);
+  for (const k of ["p", "p2", "a", "a2"]) {
+    assert.ok(L.cumplePerfil(h(s.maestros[1][k]), "padres"), `revisitas (${k}): ${s.maestros[1][k]}`);
+    assert.ok(L.cumplePerfil(h(s.maestros[0][k]), "joven"), `conversaciones (${k}): ${s.maestros[0][k]}`);
+  }
+  assert.ok(["anciano", "siervo"].includes(h(s.vida[0].p).privilegio));
+  // si nadie tiene la etiqueta, se pone igualmente a alguien
+  for (const x of d.hermanos.lista) x.etiquetas = [];
+  s.maestros[1].p = s.maestros[1].p2 = "";
+  L.rellenar(p, [p.semanas.indexOf(s)], d.hermanos, {}, { conAux: true, roles: {}, detalle: {}, azar: () => 0.5 });
+  assert.ok(s.maestros[1].p && s.maestros[1].p2);
+  // lo elegido a mano se respeta al volver a leer la Guía
+  s.maestros[2].perfil = "mayor"; s.maestros[2].perfil_mano = true;
+  L.aplicarGuia(p, L.leerGuia(texto, 2026, 12));
+  assert.equal(s.maestros[2].perfil, "mayor");
+});

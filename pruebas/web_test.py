@@ -1025,12 +1025,37 @@ async def modos(b):
         await ctx.close()
 
 
+async def bloques_y_estadisticas(b):
+    print("Hermanos en bloques, etiquetas y Estadísticas (1.0.88)")
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.goto(WEB + "index.html#hermanos"); await pg.wait_for_timeout(900)
+        comprobar(await pg.locator(".h-tarj").count() == 50, f"{ancho}px: una tarjeta por hermano")
+        await pg.click(".h-grupo[data-f='g:Ancianos']"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".h-tarj").count() == 10, "tocar «Ancianos» deja solo a los ancianos")
+        await pg.click(".h-grupo[data-f=todos]"); await pg.wait_for_timeout(300)
+        await pg.click(".h-etiquetas [data-e=padres]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".h-tarj").count() == 8, "la etiqueta «Padres y madres» filtra")
+        await pg.locator(".h-tarj").first.click(); await pg.wait_for_timeout(300)
+        await pg.locator(".etiquetas-bloque [data-etq=joven]").dispatch_event("click"); await pg.wait_for_timeout(200)
+        await pg.locator("#capas .velo .cerrar").first.dispatch_event("click"); await pg.wait_for_timeout(300)
+        j = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.filter(h=>(h.etiquetas||[]).includes('joven')).length})()")
+        comprobar(j == 5, f"en la ficha se pone la etiqueta ({j})")
+        await pg.goto(WEB + "index.html#estadisticas"); await pg.wait_for_timeout(900)
+        comprobar(await pg.locator(".est-kpi").count() == 4, "Estadísticas: las cifras")
+        comprobar(await pg.locator(".est-fila:not(.cab)").count() == 50, "y una fila por hermano")
+        await pg.click("[data-g=que] [data-v=estudiante]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".est-barra").count() >= 3, "solo de estudiante")
+        comprobar(not err, f"sin errores ({err})")
+        await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()
