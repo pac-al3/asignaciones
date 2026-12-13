@@ -215,3 +215,14 @@ test("partes de la Guía para un perfil (1.0.88): padres, jóvenes, ancianos o s
   L.aplicarGuia(p, L.leerGuia(texto, 2026, 12));
   assert.equal(s.maestros[2].perfil, "mayor");
 });
+
+test("Guía de verdad (1.0.89): lee lo que tiene que hacer cada uno, no solo el título", () => {
+  const texto = "7-13 DE DICIEMBRE | SALMOS 1-4\nCanción 2 y oración | Palabras de introducción (1 min.)\nTESOROS DE LA BIBLIA\n1. Confía en Jehová\n(10 mins.)\n2. Busquemos perlas escondidas (10 mins.)\n3. Lectura de la Biblia (4 mins.) Sl 1:1-6 (th lección 5).\nSEAMOS MEJORES MAESTROS\n4. Empecemos conversaciones (3 mins.)\nPREDICACIÓN INFORMAL. Muéstrale una\nverdad bíblica a una persona que ves en\ntu día a día (lmd lección 1 punto 3).\n5. Hagamos revisitas (4 mins.)\nPREDICACIÓN INFORMAL. Responde a una\npregunta que surgió en una conversación\nanterior (lmd lección 9 punto 5).\n6. Expliquemos nuestras creencias (5 mins.)\nEscenificación. ijwfq artículo 66. Tema:\n¿Cómo tratan los testigos de Jehová a quienes\nya no pertenecen a su religión? (th lección 4).\nNUESTRA\nVIDA CRISTIANA\nCanción 56\n7. Joven, siéntete orgulloso de ser testigo de Jehová\n(15 mins.) Análisis con el auditorio.\n¿Te sientes orgulloso de ser testigo de Jehová? Si desde\nque eres joven sabes quién eres y en qué crees, te será\nmás fácil defender tus creencias y mantenerte fiel a Jeho-\nvá en los momentos difíciles (Ro 12:2). ¿Cómo puedes\nestar seguro de lo que crees?\nLee Gálatas 6:4. Luego pregunta:\nPara mantenerte fiel en el futuro, ¿por qué es bueno\nque ahora examines tus creencias y tus puntos fuertes\ny débiles?\nPon el VIDEO Cuando eres adolescente: ¿Quién soy\nen realidad? Luego pregunta:\n¿Qué hicieron Alex y Tainara para tener claro por qué\nservían a Jehová?\n8. Estudio bíblico de la congregación (30 mins.) lfb historia 3\nPalabras de conclusión (3 mins.) | Canción 12 y oración";
+  const [s] = L.leerGuia(texto, 2026, 12);
+  const p = L.programaVacio(2026, 12, "es");
+  L.aplicarGuia(p, [s]);
+  const w = p.semanas.find((x) => x.fecha === s.fecha);
+  assert.deepEqual(w.maestros.map((x) => x.perfil || ""), ["", "", "nombrados"]);
+  assert.match(w.maestros[2].tema, /ya no pertenecen/);
+  assert.equal(w.vida[0].perfil, "joven");
+});

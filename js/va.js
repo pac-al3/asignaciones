@@ -2657,4 +2657,6 @@ export const VA = {
   "Partes para padres, jóvenes o ancianos": "Parts per a pares, joves o ancians",
   "Al leer la Guía miro de qué trata cada parte. Si habla de hijos, al rellenar se la doy a padres o madres; si es un tema delicado, como la sangre, a ancianos o siervos ministeriales. Toca «Para…» para cambiarlo.": "En llegir la Guia mire de què tracta cada part. Si parla de fills, en omplir la done a pares o mares; si és un tema delicat, com la sang, a ancians o servents ministerials. Toca «Per a…» per a canviar-ho.",
   "Quién ha tenido partes y cuántas, de qué tipo, quién repite la misma parte o la misma pareja y quién se ha quedado sin nada. Elige 3, 6 o 12 meses.": "Qui ha tingut parts i quantes, de quin tipus, qui repetix la mateixa part o la mateixa parella i qui s'ha quedat sense res. Tria 3, 6 o 12 mesos.",
+  "Leo lo que dice cada parte": "Llig el que diu cada part",
+  "Para saber para quién es una parte, leo también lo que la Guía dice que hay que hacer, no solo el título. Debajo de la parte ves la palabra que lo decidió.": "Per a saber per a qui és una part, llig també el que la Guia diu que cal fer, no només el títol. Davall de la part veus la paraula que ho va decidir.",
 };

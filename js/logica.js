@@ -351,7 +351,7 @@ export function cumplePerfil(h, perfil) {
 }
 // palabras que dicen de qué trata la parte (castellano y valenciano), en orden: lo delicado primero
 const TEMAS = [
-  ["nombrados", /\b(sangre|transfusi\w*|hemoderivad\w*|fracciones de la sangre|comite judicial|expulsad\w*|desasociad\w*|inmoralidad|sexual\w*|pornografi\w*|abusos?|suicidi\w*|apostat\w*|espiritismo|ocultismo|sang|transfusio)\b/],
+  ["nombrados", /\b(sangre|transfusi\w*|hemoderivad\w*|fracciones de la sangre|comites? judicial\w*|comite de|expulsad\w*|expulsi\w*|desasociad\w*|desasociaci\w*|excomulga\w*|ya no pertenec\w*|ya no son testigos|dejado de ser testigos?|disciplina\w*|inmoralidad|sexual\w*|pornografi\w*|abusos?|suicidi\w*|apostat\w*|espiritismo|ocultismo|sang|transfusio)\b/],
   ["padres", /\b(hij[oa]s?|nin[oa]s?|bebes?|crianza|criar|madres?|padres|mama|papa|fills?|filles|xiquets?|xiquetes?|mare|pares)\b|\bpadre\b/],
   ["joven", /\b(joven|jovenes|adolescentes?|companer[oa]s? de clase|escuela|colegio|instituto|universidad|jove|joves|escola|institut|universitat)\b/],
   ["mayor", /\b(persona mayor|personas mayores|edad avanzada|tercera edad|jubilad[oa]s?|residencia|abuel[oa]s?|viud[oa]s?|gent gran|jubilat\w*|iaio|iaia)\b/],

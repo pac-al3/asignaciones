@@ -206,6 +206,8 @@ export const GUIA = [
     titulo: "Etiquetas: padre, madre, joven…", texto: "En la ficha de cada hermano, en «Datos › Etiquetas», marca si es padre o madre, casado, joven, mayor o precursor. Aquí arriba ves a los de cada etiqueta." },
   { desde: "1.0.88", pagina: "reunion", sel: [".perfil-parte.si", ".perfil-parte", ".barra"],
     titulo: "Partes para padres, jóvenes o ancianos", texto: "Al leer la Guía miro de qué trata cada parte. Si habla de hijos, al rellenar se la doy a padres o madres; si es un tema delicado, como la sangre, a ancianos o siervos ministeriales. Toca «Para…» para cambiarlo." },
+  { desde: "1.0.89", pagina: "reunion", sel: [".perfil-parte.si", ".perfil-parte", ".barra"],
+    titulo: "Leo lo que dice cada parte", texto: "Para saber para quién es una parte, leo también lo que la Guía dice que hay que hacer, no solo el título. Debajo de la parte ves la palabra que lo decidió." },
   { desde: "1.0.88", pagina: "estadisticas", sel: [".est-kpis"],
     titulo: "Estadísticas", texto: "Quién ha tenido partes y cuántas, de qué tipo, quién repite la misma parte o la misma pareja y quién se ha quedado sin nada. Elige 3, 6 o 12 meses." },
   { desde: "1.0.87", pagina: "reunion", sel: [".mas-movil", ".barra"],
