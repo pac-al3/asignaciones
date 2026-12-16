@@ -24,6 +24,10 @@ export function paginaMas(cont, sub) {
   const menu = el(`<div class="menu-mas"></div>`);
   const g1 = el(`<div class="carta"></div>`);
   g1.appendChild(opcion("nube", "#2b4f9e", t("En línea"), N.activo() ? textoEstado() : t("Trabaja con los demás de tu congregación sobre los mismos datos."), () => ir("enlinea")));
+  // 1.0.96 solo el creador de Atril y quien él autorice
+  N.soyAdminApp().then((si) => {
+    if (si) g1.appendChild(opcion("candado", "#1f2f55", t("Administración de Atril"), t("Todas las congregaciones y cuentas de Atril."), () => ir("admin")));
+  }).catch(() => {});
   // 1.0.68: lo que ya está en la barra de arriba (o abajo en el móvil) no se repite aquí
   // 1.0.85: según el modo, los apartados que no caben en el menú salen aquí («Todos los apartados»)
   const abajo = esMovil() ? pestanasMovil() : [];

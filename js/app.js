@@ -10,6 +10,7 @@ import { paginaEquilibrio } from "./equilibrio.js";
 import { paginaCoordinacion } from "./coordinacion.js";
 import { paginaEstadisticas } from "./estadisticas.js";
 import { paginaDiscursos } from "./discursos.js";
+import { paginaAdmin } from "./admin.js";
 import { paginaServicios } from "./servicios.js";
 import { paginaEventos } from "./eventos.js";
 import { paginaTerritorios } from "./territorios.js";
@@ -63,6 +64,7 @@ const PAGINAS = {
   discursos: { titulo: "Discursos", icono: "discurso", fn: paginaDiscursos, movil: false },
   mas: { titulo: "Más", icono: "mas", fn: paginaMas },
   enlinea: { titulo: "En línea", icono: "nube", fn: paginaEnLinea, movil: false },
+  admin: { titulo: "Administración de Atril", icono: "candado", fn: paginaAdmin, movil: false },   // 1.0.96 (solo se llega desde Más)
 };
 // ---------------------------------------------------------------- perfil: qué hace cada uno con la app
 // (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
@@ -246,7 +248,13 @@ function pantallaEsperando() {
 }
 // el responsable me ha cambiado lo que puedo hacer: la app se pone al día
 function aplicarPermisos() {
-  const perm = N.misPermisos();
+  let perm = N.misPermisos();
+  // 1.0.96: si soy responsable, lo que tengo puesto en línea (antes se quedaba lo de cuando no lo era: si te quitaban
+  // permisos y te los volvían a dar como responsable, seguías viendo solo uno)
+  if (!perm && N.soyResponsable() === true) {
+    const p = (N.info().conf || {}).perfil;
+    perm = !p || p === "todo" || p === "pendiente" ? [...TAREAS] : p.split("+");
+  }
   if (perm) {
     const l = TAREAS.filter((k) => perm.includes(k));
     S.datos.cfg.perfiles = l;
@@ -467,10 +475,12 @@ function pantallaAcceso() {
   return new Promise((ok) => {
     document.querySelector(".cabecera").classList.add("oculto");
     document.getElementById("pestanas").classList.add("oculto");
+    document.body.classList.add("en-acceso");   // 1.0.96: centrado
     const cont = document.getElementById("pagina");
     const hayDatos = S.datos.hermanos.lista.length || Object.keys(S.datos.programas).length || Object.keys(S.datos.servicios).length;
     const hecho = () => {
       localStorage.setItem("asig.acceso", ACCESO || "si");
+      document.body.classList.remove("en-acceso");
       document.querySelector(".cabecera").classList.remove("oculto");
       document.getElementById("pestanas").classList.remove("oculto");
       ok();
@@ -611,7 +621,6 @@ function pantallaAcceso() {
         <form class="acceso-form" novalidate>
           <input data-c="cong" type="text" autocomplete="off" placeholder="${esc(t("Nombre o número de la congregación"))}" class="normal" aria-label="${esc(t("Nombre o número de la congregación"))}">
           ${campoYo}${campoCorreo}${campoClave(true)}
-          ${hayDatos ? `<label class="check peq"><input type="checkbox" data-c="llevar"> ${esc(t("Llevar lo que ya tengo en este dispositivo (si no, empieza de cero)"))}</label>` : ""}
           <button class="btn acento" type="submit">${esc(t("Crear mi congregación"))}</button></form>
         <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "cong");
       $("[data-c=cong]", c).value = S.datos.cfg.congregacion || "";
@@ -625,7 +634,7 @@ function pantallaAcceso() {
         if (!N.correoValido(correo)) return error(c, t("Ese correo no está bien escrito."));
         if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
         ocupado(c, async () => {
-          const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo, llevar: !!valor(c, "llevar") });
+          const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo });
           creada(cong, r.codigo);
         });
       };

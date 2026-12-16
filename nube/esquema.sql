@@ -437,3 +437,107 @@ begin
 end $$;
 revoke all on function public.borrar_mi_cuenta() from public, anon;
 grant execute on function public.borrar_mi_cuenta() to authenticated;
+
+-- 1.0.96 Administración de Atril: solo el creador de Atril y quien él autorice. Ven todas las congregaciones, quién
+-- está en cada una (por su correo), y pueden quitar, cambiar permisos, borrar congregaciones y eliminar cuentas.
+-- El primero (el creador) se pone a mano UNA vez en el SQL Editor:
+--   insert into public.admins_app (correo, creador) values ('su-correo', true) on conflict (correo) do update set creador = true;
+create table if not exists public.admins_app (
+  correo  text primary key,
+  creador boolean not null default false,
+  desde   timestamptz not null default now()
+);
+alter table public.admins_app enable row level security;
+revoke all on public.admins_app from anon, authenticated;
+-- el nombre de la congregación CERRADO con la llave pública del creador de Atril (solo él lo puede leer)
+alter table public.congregaciones add column if not exists etiqueta text not null default '';
+
+create or replace function public.soy_admin_app() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.admins_app a where a.correo = public.mi_correo() and public.mi_correo() <> '');
+$$;
+create or replace function public.soy_creador_app() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.admins_app a where a.correo = public.mi_correo() and a.creador and public.mi_correo() <> '');
+$$;
+-- la llave pública del creador de Atril (para cerrarle el nombre de cada congregación nueva). Null si aún no hay.
+create or replace function public.clave_creador_app() returns text
+language sql stable security definer set search_path = '' as $$
+  select b.clave_publica from public.admins_app a join public.buzones b on b.correo = a.correo where a.creador order by a.desde limit 1;
+$$;
+-- quien crea la congregación deja su nombre cerrado para el creador de Atril
+create or replace function public.poner_etiqueta(p_cong uuid, p_etiqueta text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
+  if length(p_etiqueta) > 2000 then raise exception 'demasiado largo'; end if;
+  update public.congregaciones set etiqueta = p_etiqueta where id = p_cong;
+end $$;
+create or replace function public.admin_resumen() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.soy_admin_app() then raise exception 'solo el administrador de Atril'; end if;
+  return jsonb_build_object(
+    'soy_creador', public.soy_creador_app(),
+    'congregaciones', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'etiqueta', c.etiqueta, 'creada', c.creada,
+        'actualizado', (select max(d.actualizado) from public.docs d where d.cong = c.id),
+        'miembros', coalesce((select jsonb_agg(jsonb_build_object('usuario', m.usuario, 'correo', coalesce(u.email, ''), 'admin', m.admin,
+            'perfil', m.perfil, 'visto', m.visto) order by m.admin desc, m.desde)
+          from public.miembros m left join auth.users u on u.id = m.usuario where m.cong = c.id), '[]'::jsonb)) order by c.creada desc)
+      from public.congregaciones c), '[]'::jsonb),
+    'sueltas', coalesce((select jsonb_agg(jsonb_build_object('usuario', u.id, 'correo', u.email) order by u.email)
+      from auth.users u where coalesce(u.email, '') <> '' and not exists (select 1 from public.miembros m where m.usuario = u.id)), '[]'::jsonb),
+    'admins', coalesce((select jsonb_agg(jsonb_build_object('correo', a.correo, 'creador', a.creador) order by a.desde) from public.admins_app a), '[]'::jsonb));
+end $$;
+create or replace function public.admin_borrar_congregacion(p_cong uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.soy_admin_app() then raise exception 'solo el administrador de Atril'; end if;
+  delete from public.congregaciones where id = p_cong;
+end $$;
+create or replace function public.admin_quitar(p_cong uuid, p_usuario uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.soy_admin_app() then raise exception 'solo el administrador de Atril'; end if;
+  delete from public.miembros where cong = p_cong and usuario = p_usuario;
+end $$;
+create or replace function public.admin_permisos(p_cong uuid, p_usuario uuid, p_perfil text, p_admin boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.soy_admin_app() then raise exception 'solo el administrador de Atril'; end if;
+  if p_perfil !~ '^(todo|pendiente|(reunion|hojitas|servicios|territorios)(\+(reunion|hojitas|servicios|territorios))*)$' then
+    raise exception 'permisos no válidos';
+  end if;
+  update public.miembros set perfil = p_perfil, admin = p_admin where cong = p_cong and usuario = p_usuario;
+end $$;
+-- eliminar la cuenta de otro (y las congregaciones donde solo estaba él)
+create or replace function public.admin_borrar_cuenta(p_usuario uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare cor text;
+begin
+  if not public.soy_admin_app() then raise exception 'solo el administrador de Atril'; end if;
+  if p_usuario = auth.uid() then raise exception 'no a ti mismo'; end if;
+  select lower(email) into cor from auth.users where id = p_usuario;
+  delete from public.congregaciones c where exists (select 1 from public.miembros m where m.cong = c.id and m.usuario = p_usuario)
+    and not exists (select 1 from public.miembros o where o.cong = c.id and o.usuario <> p_usuario);
+  delete from public.miembros where usuario = p_usuario;
+  delete from public.llaveros where usuario = p_usuario;
+  delete from public.buzones where usuario = p_usuario;
+  if coalesce(cor, '') <> '' then delete from public.invitaciones where correo = cor; delete from public.admins_app where correo = cor and not creador; end if;
+  delete from auth.users where id = p_usuario;
+end $$;
+-- solo el creador: autorizar (o dejar de autorizar) a otros administradores de Atril
+create or replace function public.admin_autorizar(p_correo text, p_si boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.soy_creador_app() then raise exception 'solo el creador de Atril'; end if;
+  if p_correo !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'correo no válido'; end if;
+  if p_si then insert into public.admins_app (correo) values (lower(trim(p_correo))) on conflict (correo) do nothing;
+  else delete from public.admins_app where correo = lower(trim(p_correo)) and not creador; end if;
+end $$;
+revoke all on function public.soy_admin_app(), public.soy_creador_app(), public.clave_creador_app(), public.poner_etiqueta(uuid, text),
+  public.admin_resumen(), public.admin_borrar_congregacion(uuid), public.admin_quitar(uuid, uuid),
+  public.admin_permisos(uuid, uuid, text, boolean), public.admin_borrar_cuenta(uuid), public.admin_autorizar(text, boolean) from public, anon;
+grant execute on function public.soy_admin_app(), public.soy_creador_app(), public.clave_creador_app(), public.poner_etiqueta(uuid, text),
+  public.admin_resumen(), public.admin_borrar_congregacion(uuid), public.admin_quitar(uuid, uuid),
+  public.admin_permisos(uuid, uuid, text, boolean), public.admin_borrar_cuenta(uuid), public.admin_autorizar(text, boolean) to authenticated;

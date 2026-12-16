@@ -236,6 +236,9 @@ const textoError = (e) => {
   if (/solo el responsable/.test(m)) return "Eso solo lo puede hacer el responsable.";
   if (/tiene que quedar un responsable/.test(m)) return "Tiene que quedar al menos un responsable.";
   if (/sin permiso/.test(m)) return "El responsable no te ha dado permiso para cambiar eso.";
+  if (/solo el administrador de Atril/.test(m)) return "Eso solo lo puede hacer el administrador de Atril.";
+  if (/solo el creador de Atril/.test(m)) return "Eso solo lo puede hacer el creador de Atril.";
+  if (/no a ti mismo/.test(m)) return "Tu propia cuenta se elimina desde tu perfil.";
   if (/queda solo el responsable/.test(m)) return "Eres el único responsable de una congregación con más hermanos. Antes, haz responsable a otro en En línea › Permisos.";
   if (/código de acceso no válido/.test(m)) return "Ahora mismo no se puede crear la congregación: falta poner al día el servidor de Atril.";
   if (/cambiado entre medias/.test(m)) return "Alguien estaba guardando a la vez. Prueba otra vez.";
@@ -607,13 +610,16 @@ export async function pedirCongregacion({ correo, contrasena, congregacion, yo, 
   await guardarLlavero();
   return { codigo: await crearPedida(llevar) };   // 1.0.93: al momento, sin aprobación
 }
-/** 1.0.94 Lo de la congregación de este dispositivo se quita (queda una copia aparte por si acaso): para empezar de cero. */
-async function vaciarDispositivo({ copia = true } = {}) {
-  if (copia) try { localStorage.setItem("asig.antes_de_unirse", JSON.stringify(S.copia())); } catch {}
+/** 1.0.94 Lo de la congregación de este dispositivo se quita para empezar de cero. 1.0.96: para siempre (lo pidió el
+ *  dueño): sin copia aparte, y fuera también la papelera y las copias automáticas del dispositivo. */
+async function vaciarDispositivo() {
+  for (const k of ["asig.antes_de_unirse", "asig.papelera"]) localStorage.removeItem(k);
+  await import("./avisos.js").then((A) => A.borrarCopiasAutomaticas()).catch(() => {});
   S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
   S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = []; S.datos.archivos = {};
   S.datos.territorios = { lista: [], registros: [], mapas: {}, etiquetas: [] };
   for (const k of Object.keys(S.datos.cfg)) if (!CFG_PROPIA.has(k) && !k.startsWith("mig_")) delete S.datos.cfg[k];
+  for (const k of ["perfil", "perfiles", "soy", "nube"]) delete S.datos.cfg[k];   // 1.0.96: ni permisos ni «quién soy» de la anterior
   S.datos.cfg = { idioma: "es", dia_reunion: 2, sala_auxiliar: true, por_hoja: 2, ultima_copia: "", ...S.datos.cfg, congregacion: "" };
   for (const k of ["cfg", "hermanos", "programas", "servicios", "historial", "archivos", "territorios"]) S.guardar(k);
   S.guardarYa();
@@ -630,6 +636,40 @@ async function crearPedida(llevar = false) {
   await guardarLlavero();
   return codigo;
 }
+// ---------------------------------------------------------------- 1.0.96 administración de Atril (creador y quien él autorice)
+let adminApp = null;
+/** ¿Soy administrador de Atril? (se pregunta una vez por sesión) */
+export async function soyAdminApp() {
+  if (!conf || !conf.cuenta) return false;
+  if (adminApp === null) {
+    const c = await sesion();
+    const { data } = await c.rpc("soy_admin_app");
+    adminApp = !!data;
+  }
+  return adminApp;
+}
+async function rpcAdmin(nombre, args) {
+  const c = await sesion();
+  const { data, error: e } = await c.rpc(nombre, args);
+  if (e) throw new Error(textoError(e));
+  return data;
+}
+/** Todo Atril: {soy_creador, congregaciones: [{id, nombre, creada, actualizado, miembros: [...]}], sueltas, admins} */
+export async function adminResumen() {
+  const r = await rpcAdmin("admin_resumen");
+  for (const x of r.congregaciones || []) {
+    x.nombre = "";
+    if (x.etiqueta && conf && conf.priv) { try { x.nombre = await abrirCon(conf.priv, x.etiqueta); } catch {} }
+    if (conf && x.id === conf.cong && !x.nombre) x.nombre = conf.nombre || "";
+  }
+  return r;
+}
+export const adminBorrarCongregacion = (cong) => rpcAdmin("admin_borrar_congregacion", { p_cong: cong });
+export const adminQuitar = (cong, usuario) => rpcAdmin("admin_quitar", { p_cong: cong, p_usuario: usuario });
+export const adminPermisos = (cong, usuario, perfil, admin) => rpcAdmin("admin_permisos", { p_cong: cong, p_usuario: usuario, p_perfil: perfil, p_admin: !!admin });
+export const adminBorrarCuenta = (usuario) => rpcAdmin("admin_borrar_cuenta", { p_usuario: usuario });
+export const adminAutorizar = (correo, si) => rpcAdmin("admin_autorizar", { p_correo: limpiarCorreo(correo), p_si: !!si });
+
 /** Iniciar sesión. Devuelve {nombre} si entra en su congregación, o {falta: "aceptar", yo} si el responsable
  *  aún no la ha aceptado. */
 export async function iniciarSesion({ correo, contrasena }) {
@@ -710,8 +750,7 @@ export async function eliminarCuenta() {
   llaveCuenta = null;
   salirLocal();
   localStorage.removeItem("asig.acceso");
-  await vaciarDispositivo({ copia: false });
-  localStorage.removeItem("asig.antes_de_unirse");
+  await vaciarDispositivo();
 }
 export async function cerrarSesion({ borrarDatos = false } = {}) {
   try { const c = await cliente(); await c.auth.signOut({ scope: "local" }); } catch {}
@@ -788,10 +827,16 @@ export async function crear({ congregacion, yo, acceso = "" }) {
   const codigo = nuevoCodigo();
   const key = await claveDe(codigo);
   const c = await sesion();
+  // 1.0.96: quien crea la congregación es responsable y lo hace todo (antes se llevaba los permisos que tenía en otra)
+  S.datos.cfg.perfil = "todo"; S.datos.cfg.perfiles = ["reunion", "hojitas", "servicios", "territorios"]; S.guardar("cfg");
   const { data: cong, error: e } = await c.rpc("crear_congregacion", { p_hash: await huella(codigo), p_nombre: await cifrar(congregacion, key),
-    p_yo: await cifrar(yo, key), p_perfil: miPerfilTexto(), p_acceso: acceso });
+    p_yo: await cifrar(yo, key), p_perfil: "todo", p_acceso: acceso });
   if (e) throw new Error(textoError(e));
-  conf = { cong, codigo, yo, nombre: congregacion, perfil: miPerfilTexto(), admin: true, clave_ver: 1 };
+  conf = { cong, codigo, yo, nombre: congregacion, perfil: "todo", admin: true, clave_ver: 1 };
+  // 1.0.96: el nombre, cerrado para el creador de Atril (para la administración de Atril); si falla, no pasa nada
+  c.rpc("clave_creador_app").then(async ({ data: pub }) => {
+    if (pub) await c.rpc("poner_etiqueta", { p_cong: cong, p_etiqueta: await cerrarPara(pub, congregacion) });
+  }).catch(() => {});
   guardarConf();
   cifra = key;
   base = {}; guardarBase();
@@ -879,7 +924,7 @@ export async function ponerCodigoNuevo(codigo) {
 }
 function salirLocal() {
   if (canal && sb) sb.removeChannel(canal);
-  canal = null; conf = null; cifra = null; base = {}; desde = null; miembros = []; codigoViejo = false; invitados = [];
+  canal = null; conf = null; cifra = null; base = {}; desde = null; miembros = []; codigoViejo = false; invitados = []; adminApp = null;
   guardarConf(); localStorage.removeItem(K_BASE); localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend"); localStorage.removeItem("asig.nube.mapas.lig");
   clearInterval(tSondeo);
   ponerEstado("apagado");

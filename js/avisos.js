@@ -107,6 +107,11 @@ export async function copiasAutomaticas() {
   try { return (await tx("copias", "readonly", (st) => pedir(st.getAll()))).sort((a, b) => b.fecha.localeCompare(a.fecha)); } catch { return []; }
 }
 async function carpeta() { try { return await tx("ajustes", "readonly", (st) => pedir(st.get("carpeta"))); } catch { return null; } }
+/** 1.0.96 Al empezar de cero (congregación nueva o cuenta eliminada): fuera también las copias guardadas aquí. */
+export async function borrarCopiasAutomaticas() {
+  try { await tx("copias", "readwrite", (st) => st.clear()); } catch {}
+  localStorage.removeItem("asig.copia_auto");
+}
 export const ultimaAutomatica = () => localStorage.getItem("asig.copia_auto") || "";
 let faltaPermiso = false;
 export const carpetaPidePermiso = () => faltaPermiso;

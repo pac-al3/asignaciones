@@ -1033,6 +1033,20 @@
    "va": [
     "Mapes dels territoris més lleugers en En línia: es pugen en grandària reduïda (en el teu dispositiu es queda l'original), els que ja estaven es canvien sols per la versió lleugera i les imatges que lleves de «Mapes» s'esborren als pocs dies. Així la congregació ocupa molt menys."
    ]
+  },
+  "1.0.96": {
+   "es": [
+    "Permisos arreglados: si a un responsable le quitan permisos y luego se los vuelven a dar, ya ve todo otra vez; y quien crea su congregación entra como responsable con todo (antes se llevaba los permisos de la otra).",
+    "Congregación nueva: se borra para siempre lo que había en el dispositivo (también la papelera y las copias automáticas).",
+    "«Más › Administración de Atril», solo para el creador de Atril y quien él autorice: todas las congregaciones y quién está en cada una, permisos, quitar, borrar congregaciones y eliminar cuentas.",
+    "Las pantallas de entrar y crear cuenta salen centradas."
+   ],
+   "va": [
+    "Permisos arreglats: si a un responsable li lleven permisos i després li'ls tornen a donar, ja ho veu tot una altra vegada; i qui crea la seua congregació entra com a responsable amb tot (abans s'enduia els permisos de l'altra).",
+    "Congregació nova: s'esborra per sempre el que hi havia en el dispositiu (també la paperera i les còpies automàtiques).",
+    "«Més › Administració d'Atril», només per al creador d'Atril i qui ell autoritze: totes les congregacions i qui hi ha en cadascuna, permisos, llevar, esborrar congregacions i eliminar comptes.",
+    "Les pantalles d'entrar i crear compte ixen centrades."
+   ]
   }
  }
 }

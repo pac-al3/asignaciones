@@ -163,9 +163,12 @@ async def entrada_y_enlinea(b):
     comprobar(not await A.locator("[data-c=acceso]").count(), "ya no pide código de acceso")
     await A.fill("[data-c=cong]", "Ejemplo"); await A.fill("[data-c=yo]", "Persona A")
     await A.fill("[data-c=correo]", correo_nuevo("a")); await A.fill("[data-c=clave]", "clave-de-prueba")
-    await A.check("[data-c=llevar]")   # 1.0.94: si no lo marca, empieza de cero
     await A.click("button[type=submit]"); await A.wait_for_timeout(4000)
     codigo = (await A.inner_text(".velo .codigo-caja code")).strip()
+    n = await A.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.length})()")
+    comprobar(n == 0, f"la congregación nueva empieza de cero ({n})")
+    # (1.0.96) los datos de prueba se ponen ya dentro de la congregación nueva
+    await A.evaluate("async(t)=>{const S=await import('./js/store.js');S.restaurar(JSON.parse(t))}", DATOS); await A.wait_for_timeout(3000)
     comprobar(len(codigo.replace("-", "")) == 20, "crea su congregación al momento y le da el código")
     comprobar(await A.evaluate("(async()=>{const N=await import('./js/nube.js');return N.soyResponsable()})()"), "y es el responsable")
     await A.keyboard.press("Escape")
@@ -356,6 +359,78 @@ async def desde_cero(b):
     comprobar(m == 1, f"y en la primera congregación ya no está ({m})")
     comprobar(not (ea + eb), "sin errores" + (f": {(ea + eb)[:2]}" if ea + eb else ""))
     await ctxa.close(); await ctxb.close()
+
+
+async def admin_y_permisos(b):
+    if not mock_listo():
+        print("Administración de Atril: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
+        return
+    print("Permisos que se quedaban pegados y Administración de Atril (1.0.96)")
+    nube = "(async()=>{const N=await import('./js/nube.js');%s})()"
+    nav = "[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)"
+    sin_tuto = "(async()=>{const S=await import('./js/store.js');S.datos.cfg.tutorial_visto='9.9.9';S.guardar('cfg');S.guardarYa()})()"
+    # el creador de Atril ya tiene su cuenta (para que las congregaciones nuevas le dejen su nombre)
+    ctxm, M, em = await pagina(b, datos=False, espacio=False, mock=True)
+    await M.evaluate(nube % "return await N.crearCuentaYCongregacion({correo:'admin@atril.prueba',contrasena:'clave-admin-1',congregacion:'Central',yo:'Admin Atril'})")
+    ctxa, A, ea = await pagina(b, datos=True, espacio=False, perfil="todo", mock=True)
+    ca = correo_nuevo("a")
+    codigo = await A.evaluate(nube % f"return await N.crearCuentaYCongregacion({{correo:'{ca}',contrasena:'clave-de-a-1',congregacion:'Primera',yo:'Persona A'}})")
+    await A.evaluate("async(t)=>{const S=await import('./js/store.js');S.restaurar(JSON.parse(t))}", DATOS)
+    ctxb, B, eb = await pagina(b, datos=False, espacio=False, mock=True)
+    cb = correo_nuevo("b")
+    await B.evaluate(nube % f"await N.crearCuenta({{correo:'{cb}',contrasena:'clave-de-b-1',yo:'Persona B',codigo:'{codigo}'}})")
+    await B.evaluate(sin_tuto)
+    uid = await A.evaluate(nube % "await N.ahora();return N.info().miembros.find(x=>!x.admin).usuario")
+    async def poner(perfil, admin):
+        await A.evaluate(nube % f"await N.ponerPermisos('{uid}','{perfil}',{str(admin).lower()})")
+        await B.evaluate(nube % "await N.ahora()"); await B.wait_for_timeout(1500)
+        return await B.evaluate(nav)
+    v = await poner("todo", True)
+    comprobar("reunion" in v and "servicios" in v, f"responsable con todo: lo ve todo ({v})")
+    v = await poner("servicios", False)
+    comprobar("servicios" in v and "reunion" not in v, f"quitarle permisos: solo servicios ({v})")
+    v = await poner("todo", True)
+    comprobar("reunion" in v and "territorios" in v, f"volver a dárselos: lo ve todo otra vez ({v})")
+    v = await poner("servicios", False)
+    # con solo un permiso, sale y crea su congregación: es responsable con todo y empieza vacía
+    await B.evaluate(nube % "await N.cerrarSesion()"); await B.reload(); await B.wait_for_timeout(1500)
+    await B.click(".acceso-seg [data-v=cuenta]"); await B.click("[data-a=nueva]")
+    await B.fill("[data-c=cong]", "Segunda"); await B.fill("[data-c=yo]", "Persona B")
+    await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1")
+    await B.click("button[type=submit]"); await B.wait_for_timeout(4000)
+    await B.keyboard.press("Escape"); await B.wait_for_timeout(300)
+    v = await B.evaluate(nav)
+    comprobar("reunion" in v and "territorios" in v, f"en su congregación nueva es responsable con todo ({v})")
+    pf = await B.evaluate(nube % "return [N.info().conf.perfil, N.soyResponsable()]")
+    comprobar(pf == ["todo", True], f"y en línea también ({pf})")
+    # administración de Atril
+    comprobar(not await B.evaluate(nube % "return await N.soyAdminApp()"), "quien no está autorizado no es administrador de Atril")
+    r = await B.evaluate(nube % "try{await N.adminResumen();return 'sí'}catch(e){return e.message}")
+    comprobar("administrador" in r, f"y el servidor no le deja ver nada ({r})")
+    await M.evaluate(sin_tuto); await M.goto(M.url.split("#")[0] + "#mas"); await M.reload(); await M.wait_for_timeout(2500)
+    for _ in range(3):
+        await M.keyboard.press("Escape"); await M.wait_for_timeout(200)
+    comprobar(await M.is_visible("[data-op=candado]"), "el creador ve «Administración de Atril» en Más")
+    await M.click("[data-op=candado]"); await M.wait_for_timeout(2500)
+    txt = await M.inner_text(".admin-app")
+    comprobar("Central" in txt and "Segunda" in txt, "ve las congregaciones (con su nombre las nuevas)")
+    await M.click(".admin-cong:has-text('Segunda') summary"); await M.wait_for_timeout(300)
+    comprobar(cb in await M.inner_text(".admin-cong:has-text('Segunda')"), "y quién está en cada una (su correo)")
+    await M.fill(".admin-nuevo [data-c=correo]", ca); await M.click(".admin-nuevo button"); await M.wait_for_timeout(1500)
+    comprobar(ca in await M.inner_text(".admin-app"), "autoriza a otro administrador")
+    await A.evaluate(nube % "return 1"); await A.reload(); await A.wait_for_timeout(2000)
+    comprobar(await A.evaluate(nube % "return await N.soyAdminApp()"), "y ese ya es administrador")
+    r = await A.evaluate(nube % "try{await N.adminAutorizar('otro@prueba.es',true);return 'sí'}catch(e){return e.message}")
+    comprobar("creador" in r, f"pero solo el creador autoriza a otros ({r})")
+    await M.click(".admin-cong:has-text('Segunda') summary"); await M.wait_for_timeout(300)
+    await M.click(".admin-cong:has-text('Segunda') [data-a=borrar]"); await M.wait_for_timeout(300)
+    await M.fill(".velo [data-c=ok]", "BORRAR"); await M.click(".velo .pie .peligro"); await M.wait_for_timeout(2500)
+    comprobar("Segunda" not in await M.inner_text(".admin-app"), "borra una congregación")
+    r = await M.evaluate(nube % "const r=await N.adminResumen();return r.congregaciones.flatMap(c=>c.miembros.map(m=>m.correo)).concat(r.sueltas.map(x=>x.correo))")
+    comprobar(cb in r, "y su cuenta sigue existiendo")
+    err = ea + eb + em
+    comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+    await ctxa.close(); await ctxb.close(); await ctxm.close()
 
 
 async def movil(b):
@@ -1246,7 +1321,7 @@ async def main(que):
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("plantillas", plantillas), ("plano", plano)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

@@ -25,6 +25,9 @@ $P -f "$RAIZ/nube/esquema.sql" 2>&1 | grep -v NOTICE || true
 # código de acceso de pruebas (o el de verdad, si se pasa ATRIL_ACCESO): solo su huella, como en Supabase
 ACC="${ATRIL_ACCESO:-PRUEBA-ACCESO}"
 $P -c "insert into public.ajustes values ('acceso', encode(sha256(convert_to(upper(regexp_replace('$ACC', '\s', '', 'g')), 'UTF8')), 'hex')) on conflict (clave) do update set valor = excluded.valor" >/dev/null
+# administrador (creador) de Atril de pruebas: el de verdad se pone en Supabase con su correo
+$P -c "truncate public.admins_app" >/dev/null
+$P -c "insert into public.admins_app (correo, creador) values ('admin@atril.prueba', true) on conflict (correo) do update set creador = true" >/dev/null
 $P -c "truncate public.congregaciones, public.buzones, public.llaveros, auth.users cascade" 2>&1 | grep -v NOTICE || true
 cd "$AQUI" && [ -d node_modules/pg ] || npm install --silent >/dev/null 2>&1
 pkill -f "pruebas/nube/mock.mjs" 2>/dev/null || true
