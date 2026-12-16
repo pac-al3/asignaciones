@@ -356,6 +356,14 @@ export function ficha(h) {
         return b;
       };
       zona.appendChild(bloque(t("En la reunión"), L.ROLES_REUNION));
+      // 1.0.92 discursos públicos (ancianos y siervos): solo en la congregación o también fuera
+      if (["anciano", "siervo"].includes(x.privilegio || "")) {
+        const gd = grupoPildoras(t("Discursos públicos"), [["", t("No da discursos")], ["dentro", t("En la congregación")], ["fuera", t("También fuera")]],
+          x.discursos || "", (v) => { x.discursos = v; });
+        gd.classList.add("h-discursos");
+        gd.appendChild(el(`<p class="suave peq" style="margin:6px 0 0">${esc(t("Sale en Discursos › Oradores. Allí apuntas sus bosquejos."))}</p>`));
+        zona.appendChild(gd);
+      }
       zona.appendChild(bloque(t("Como estudiante"), L.ROLES_ESTUDIANTE));
       const bs = el(`<div style="margin-bottom:12px"><div style="font-weight:600;margin-bottom:4px">${esc(t("Servicios"))}</div><div class="pildoras"></div></div>`);
       for (const pu of L.CAPACIDADES) {

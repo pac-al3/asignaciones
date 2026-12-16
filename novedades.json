@@ -993,6 +993,18 @@
     "Congregació nova sense codi d'accés: en «La meua congregació no està en Atril» crees el teu compte i escrius el nom o el número de la teua congregació. L'administrador d'Atril l'aprova i entres ja com a responsable.",
     "En línia: «Llevar» i «Rebutjar» ja lleven de veritat el germà, i en tornar-li a donar permisos la llista es posa al dia."
    ]
+  },
+  "1.0.92": {
+   "es": [
+    "Discursos: en «Más opciones › Borrar bosquejos» puedes quitar todos los bosquejos o dejar Discursos como al principio (con Deshacer).",
+    "En la ficha de cada anciano o siervo ministerial (Qué puede hacer) marcas si da discursos solo en la congregación o también fuera.",
+    "«Añadir oradores»: primero los de tu congregación; los demás, escribiendo, pegando los nombres o desde un Excel, CSV, PDF o Word."
+   ],
+   "va": [
+    "Discursos: en «Més opcions › Esborrar esquemes» pots llevar tots els esquemes o deixar Discursos com al principi (amb Desfer).",
+    "En la fitxa de cada ancià o servent ministerial (Què pot fer) marques si dona discursos només en la congregació o també fora.",
+    "«Afegir oradors»: primer els de la teua congregació; els altres, escrivint, apegant els noms o des d'un Excel, CSV, PDF o Word."
+   ]
   }
  }
 }

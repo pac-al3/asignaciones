@@ -45,3 +45,11 @@ test("discursos: recomienda los que hace más tiempo que no se dan y avisa", () 
   assert.ok(D.avisos(d, { n: 4, o: "Pedro Prueba", f: "2026-12-20" }, "2026-12-16").some((a) => /no tiene apuntado/.test(a.k)));
   assert.deepEqual(D.quienLoTiene(d, 2, "2026-12-16").map((x) => x.o.nombre), ["Pedro Prueba", "Juan Prueba"]);
 });
+test("discursos: oradores pegados o de un PDF/Word", () => {
+  const a = D.oradoresDeTexto("Ana Prueba Uno: 3, 17, 40\nLuis Prueba Dos\nPedro Prueba Tres - 5");
+  assert.deepEqual(a.oradores.map((o) => o.nombre), ["Ana Prueba Uno", "Luis Prueba Dos", "Pedro Prueba Tres"]);
+  assert.deepEqual(a.oradores[0].nums, [3, 17, 40]);
+  const d = D.vacio();
+  D.sumarHermanos(d, [{ nombre: "Juan Prueba", discursos: "fuera" }, { nombre: "Otro Prueba", discursos: "" }]);
+  assert.deepEqual(d.oradores.map((o) => o.nombre), ["Juan Prueba"]);
+});

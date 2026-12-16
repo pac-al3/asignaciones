@@ -447,3 +447,33 @@ export function leerTabla(filas) {
   }
   return r;
 }
+
+// ---------------------------------------------------------------- 1.0.92 oradores desde texto (pegar nombres, PDF, Word…)
+/**
+ * Oradores de un texto: una línea por hermano, con o sin los números de sus bosquejos
+ * («Juan Pérez: 3, 17, 40» o «Juan Pérez	3	17»). Si el texto es una tabla, se lee como el Excel.
+ */
+export function oradoresDeTexto(txt) {
+  const lineas = String(txt || "").split(/\r?\n|\f/).map((l) => l.trim()).filter(Boolean);
+  const filas = lineas.map((l) => l.split(/\t|;|\s[-–—|]\s|:\s*|\s{3,}/).map((c) => c.trim()).filter(Boolean));
+  const r = leerTabla(filas);
+  if (r.oradores.length >= Math.max(1, lineas.filter((l) => /[a-záéíóúñ]{2}/i.test(l)).length * 0.5)) return r;
+  // si no, cada línea con letras es un nombre (y los números que lleve, sus bosquejos)
+  const oradores = [];
+  for (const l of lineas) {
+    const nombre = l.replace(/^\s*\d{1,3}[.)-]\s+/, "").replace(/[\d,;:–—()\-.]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!/[a-záéíóúñ]{2,}/i.test(nombre) || nombre.split(" ").length > 6) continue;
+    const nums = [...l.replace(/^\s*\d{1,3}[.)-]\s+/, "").matchAll(/\b(\d{1,3})\b/g)].map((m) => Number(m[1])).filter((n) => n > 0);
+    oradores.push({ nombre, cong: "", nums });
+  }
+  return { bosquejos: [], oradores, dados: [] };
+}
+/** Los oradores de la congregación según la ficha de cada hermano (h.discursos: "dentro" o "fuera"). */
+export function sumarHermanos(D, hermanos) {
+  for (const h of hermanos) {
+    if (!h.discursos || h.situacion) continue;
+    if (!oradorDe(D, h.nombre)) D.oradores.push({ id: "h-" + clave(h.nombre), nombre: h.nombre, cong: "", nums: [] });
+  }
+  D.oradores.sort((a, b) => a.nombre.localeCompare(b.nombre));
+  return D;
+}

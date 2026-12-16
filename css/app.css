@@ -2263,3 +2263,16 @@ html[data-tema="oscuro"] .disc-chip b { color: #e3a6d0; }
   .disc-chips { grid-template-columns: minmax(0, 1fr); }
 }
 .disc-ver input[type=date] { width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid var(--linea-2); border-radius: 11px; background: var(--carta); color: inherit; font: inherit; }
+/* 1.0.92 Discursos: oradores de la congregación */
+.disc-grupo { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--suave); padding: 14px 4px 6px; }
+.disc-tabla > .disc-grupo:first-child { padding-top: 2px; }
+.disc-onom .chip { font-size: 11.5px; padding: 1px 7px; margin-top: 2px; }
+.disc-cfila { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--linea); }
+.disc-cfila > span { display: flex; flex-direction: column; min-width: 0; }
+.disc-cfila .segmento button { white-space: nowrap; font-size: 13.5px; }
+.disc-da { margin-bottom: 10px; }
+@media (max-width: 860px) {
+  .disc-cfila { flex-direction: column; align-items: stretch; gap: 6px; }
+  .disc-cfila .segmento { width: 100%; }
+  .disc-cfila .segmento button { flex: 1; padding-left: 4px; padding-right: 4px; }
+}

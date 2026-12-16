@@ -1131,12 +1131,57 @@ async def discursos(b):
         await ctx.close()
 
 
+async def discursos_oradores(b):
+    print("Discursos: oradores de la congregación, pegar nombres y borrar (1.0.92)")
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        ev = lambda js: pg.evaluate("(async()=>{const S=await import('./js/store.js');" + js + "})()")
+        await ev("S.datos.cfg.discursos={lista:[1,2,3].map(n=>({n,t:'Tema '+n})),oradores:[],dados:[]};S.guardar('cfg');")
+        anc = await ev("return S.datos.hermanos.lista.find(h=>h.privilegio==='anciano').nombre")
+        await pg.goto(WEB + "index.html#hermanos"); await pg.wait_for_timeout(700)
+        await pg.locator(".h-tarj").filter(has_text=anc).first.click(); await pg.wait_for_timeout(300)
+        await pg.locator(".velo [data-p=partes]").click(); await pg.wait_for_timeout(200)
+        await pg.locator(".h-discursos .pildora").filter(has_text="También fuera").click(); await pg.wait_for_timeout(200)
+        comprobar(await ev(f"return S.datos.hermanos.lista.find(h=>h.nombre==={json.dumps(anc)}).discursos") == "fuera", "en la ficha del anciano: «También fuera»")
+        await pg.locator("#capas .velo .cerrar").first.dispatch_event("click"); await pg.wait_for_timeout(300)
+        await pg.goto(WEB + "index.html#discursos/oradores"); await pg.wait_for_timeout(700)
+        comprobar(await pg.locator(".disc-ofila").filter(has_text=anc).count() == 1, "y sale en Discursos › Oradores")
+        # de tu congregación
+        await pg.locator("[data-a=orador]").dispatch_event("click"); await pg.wait_for_timeout(300)
+        await pg.locator(".velo button").filter(has_text="De tu congregación").first.click(); await pg.wait_for_timeout(300)
+        n = await pg.locator(".disc-cfila").count()
+        comprobar(n >= 2, f"lista de ancianos y siervos ({n})")
+        await pg.locator(".disc-cfila").nth(1).locator("button[data-v=dentro]").click()
+        await pg.locator(".velo .pie button").filter(has_text="Guardar").click(); await pg.wait_for_timeout(500)
+        comprobar(await pg.locator(".disc-grupo").filter(has_text="De tu congregación").count() == 1, "grupo «De tu congregación»")
+        # pegar nombres de otra congregación
+        await pg.locator("[data-a=orador]").dispatch_event("click"); await pg.wait_for_timeout(300)
+        await pg.locator(".velo button").filter(has_text="Pegar nombres").first.click(); await pg.wait_for_timeout(300)
+        await pg.fill(".velo textarea", "Orador Pegado Uno: 1, 2\nOrador Pegado Dos")
+        await pg.locator(".velo .pie button").filter(has_text="Siguiente").click(); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".disc-rfila").count() == 2, "salen los 2 nombres pegados")
+        await pg.select_option(".velo [data-c=cong]", "otra"); await pg.fill(".velo [data-c=otra]", "Villa Prueba")
+        await pg.locator(".velo .pie button").filter(has_text="Guardar").click(); await pg.wait_for_timeout(500)
+        o = await ev("return S.datos.cfg.discursos.oradores.filter(o=>o.cong==='Villa Prueba').length")
+        comprobar(o == 2, f"guardados como de otra congregación ({o})")
+        # borrar todo y deshacer
+        await pg.locator("[data-a=borrar]").dispatch_event("click"); await pg.wait_for_timeout(300)
+        await pg.locator(".velo button").filter(has_text="Empezar de cero").first.click(); await pg.wait_for_timeout(300)
+        await pg.locator(".velo .pie button").filter(has_text="Borrar").click(); await pg.wait_for_timeout(500)
+        comprobar(await pg.locator(".disc-vacio").count() == 1, "«Empezar de cero» deja Discursos vacío")
+        await pg.locator(".toast button").filter(has_text="Deshacer").click(); await pg.wait_for_timeout(500)
+        l = await ev("return S.datos.cfg.discursos.lista.length")
+        comprobar(l == 3, f"y Deshacer lo devuelve ({l})")
+        comprobar(not err, f"sin errores ({err})")
+        await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()
