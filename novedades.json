@@ -983,6 +983,16 @@
     "Importa l'Excel de la congregació amb els germans que tenen preparat cada esquema (i, si les té, les dates en què es va donar).",
     "En posar un discurs a un germà et recomane els esquemes que fa més temps que no es donen i t'avise si ja està programat, si es va donar fa menys d'un any, si ell ja el va donar o si un altre germà també el té."
    ]
+  },
+  "1.0.91": {
+   "es": [
+    "Congregación nueva sin código de acceso: en «Mi congregación no está en Atril» creas tu cuenta y escribes el nombre o el número de tu congregación. El administrador de Atril la aprueba y entras ya como responsable.",
+    "En línea: «Quitar» y «Rechazar» ya quitan de verdad al hermano, y al volver a darle permisos la lista se pone al día."
+   ],
+   "va": [
+    "Congregació nova sense codi d'accés: en «La meua congregació no està en Atril» crees el teu compte i escrius el nom o el número de la teua congregació. L'administrador d'Atril l'aprova i entres ja com a responsable.",
+    "En línia: «Llevar» i «Rebutjar» ja lleven de veritat el germà, i en tornar-li a donar permisos la llista es posa al dia."
+   ]
   }
  }
 }

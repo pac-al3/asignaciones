@@ -136,10 +136,14 @@ returns uuid language plpgsql security definer set search_path = '' as $$
 declare c uuid;
 begin
   if auth.uid() is null then raise exception 'sin sesión'; end if;
-  -- el código de acceso de Atril (lo comprueba el servidor, no solo la app)
-  if not exists (select 1 from public.ajustes a where a.clave = 'acceso'
+  -- 1.0.91: sin código de acceso. Hace falta que el administrador de Atril haya aprobado la petición de esta cuenta
+  -- (o ser el administrador de Atril). El código de acceso antiguo sigue valiendo solo por compatibilidad.
+  if public.soy_admin_app() then null;
+  elsif exists (select 1 from public.solicitudes s where s.usuario = auth.uid() and s.estado = 'aprobada') then
+    update public.solicitudes set estado = 'usada' where usuario = auth.uid();
+  elsif not exists (select 1 from public.ajustes a where a.clave = 'acceso'
       and a.valor = encode(sha256(convert_to(upper(regexp_replace(coalesce(p_acceso, ''), '\s', '', 'g')), 'UTF8')), 'hex')) then
-    raise exception 'código de acceso no válido';
+    raise exception 'sin aprobar';
   end if;
   if length(p_hash) <> 64 then raise exception 'código no válido'; end if;
   if (select count(*) from public.congregaciones where creada_por = auth.uid()) >= 5 then
@@ -403,3 +407,55 @@ revoke all on function public.mi_correo(), public.poner_buzon(text), public.invi
 grant execute on function public.poner_buzon(text), public.invitar(uuid, text, text),
   public.quitar_invitacion(uuid, text), public.por_entregar(uuid), public.entregar(uuid, uuid, text, text),
   public.mis_entregas() to authenticated;
+
+-- 1.0.91 Congregaciones nuevas: quien no está en Atril crea su cuenta y pide su congregación; el administrador de Atril
+-- (su correo va en ajustes, clave «admin_app») la aprueba desde En línea y entonces la cuenta crea el espacio y entra.
+-- Lo que pide (congregación y nombre) va CERRADO con la llave pública del administrador: Supabase no lo puede leer.
+create table if not exists public.solicitudes (
+  usuario uuid primary key default auth.uid(),
+  datos   text not null,                     -- cerrado con la llave pública del administrador de Atril
+  estado  text not null default 'pendiente' check (estado in ('pendiente', 'aprobada', 'rechazada', 'usada')),
+  creada  timestamptz not null default now(),
+  constraint solicitudes_tamano check (length(datos) < 2000)
+);
+alter table public.solicitudes enable row level security;
+revoke all on public.solicitudes from anon, authenticated;
+create or replace function public.soy_admin_app() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.ajustes a, auth.users u where a.clave = 'admin_app' and u.id = auth.uid()
+    and lower(trim(a.valor)) = lower(u.email));
+$$;
+-- La llave pública del administrador de Atril (para cerrarle la petición). Null si aún no hay.
+create or replace function public.clave_admin_app() returns text
+language sql stable security definer set search_path = '' as $$
+  select b.clave_publica from public.buzones b, public.ajustes a where a.clave = 'admin_app' and b.correo = lower(trim(a.valor));
+$$;
+create or replace function public.pedir_congregacion(p_datos text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.mi_correo() = '' then raise exception 'sin cuenta'; end if;
+  insert into public.solicitudes (usuario, datos) values (auth.uid(), p_datos)
+    on conflict (usuario) do update set datos = excluded.datos, estado = 'pendiente', creada = now();
+end $$;
+create or replace function public.mi_solicitud() returns text
+language sql stable security definer set search_path = '' as $$
+  select estado from public.solicitudes where usuario = auth.uid();
+$$;
+create or replace function public.solicitudes_pendientes() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.soy_admin_app() then raise exception 'solo el administrador de Atril'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('usuario', s.usuario, 'correo', u.email, 'datos', s.datos, 'creada', s.creada) order by s.creada)
+    from public.solicitudes s join auth.users u on u.id = s.usuario where s.estado = 'pendiente'), '[]'::jsonb);
+end $$;
+create or replace function public.resolver_solicitud(p_usuario uuid, p_si boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.soy_admin_app() then raise exception 'solo el administrador de Atril'; end if;
+  update public.solicitudes set estado = case when p_si then 'aprobada' else 'rechazada' end
+    where usuario = p_usuario and estado = 'pendiente';
+end $$;
+revoke all on function public.soy_admin_app(), public.clave_admin_app(), public.pedir_congregacion(text), public.mi_solicitud(),
+  public.solicitudes_pendientes(), public.resolver_solicitud(uuid, boolean) from public, anon;
+grant execute on function public.soy_admin_app(), public.clave_admin_app(), public.pedir_congregacion(text), public.mi_solicitud(),
+  public.solicitudes_pendientes(), public.resolver_solicitud(uuid, boolean) to authenticated;

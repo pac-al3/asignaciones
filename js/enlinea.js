@@ -91,6 +91,12 @@ function conEspacio(cont) {
   $("[data-a=ya]", est).onclick = async (ev) => ocupado(ev.currentTarget, async () => { await N.ahora(); refrescar(); });
   cont.appendChild(est);
 
+  const pet = el(`<div class="carta pad peticiones oculto"><h2>${ico("hermanos")} ${esc(t("Congregaciones nuevas"))}</h2>
+    <p class="suave peq">${esc(t("Piden entrar en Atril. Al aprobar una, quien la pidió entra ya como responsable de su congregación."))}</p>
+    <div class="lista-pet"></div></div>`);
+  cont.appendChild(pet);
+  pintarPeticiones(pet);
+
   let pintaAcep = () => {};
   if (N.soyResponsable()) {
     const acep = cajaAceptar();
@@ -180,10 +186,39 @@ function conEspacio(cont) {
   };
   cont.appendChild(yo);
 
-  const quitar = N.alCambiar(() => {
-    if (!document.body.contains(est)) { quitar(); return; }
+  // (1.0.91: antes se llamaba «quitar», igual que la función de quitar a un hermano; por eso «Quitar» y «Rechazar» no hacían nada
+  // y además la pantalla dejaba de ponerse al día: al volver a dar permisos parecía que no se guardaban)
+  const dejarDeOir = N.alCambiar(() => {
+    if (!document.body.contains(est)) { dejarDeOir(); return; }
     pintaEst(); pintaMie(); pintaAcep();
   });
+}
+
+/** 1.0.91 Solo el administrador de Atril: aprobar o rechazar las congregaciones nuevas. */
+async function pintarPeticiones(caja) {
+  let l = [];
+  try { if (!(await N.soyAdminApp())) return; l = await N.peticiones(); } catch { return; }
+  const lista = $(".lista-pet", caja);
+  caja.classList.remove("oculto");
+  lista.innerHTML = "";
+  if (!l.length) { lista.appendChild(el(`<p class="suave peq" style="margin:0">${esc(t("Ahora no hay ninguna esperando."))}</p>`)); return; }
+  for (const x of l) {
+    const f = el(`<div class="miembro"><div style="flex:1;min-width:0"><b>${esc(x.congregacion)}</b>
+      <div class="suave peq">${esc(x.yo || "?")} · ${esc(x.correo)} · ${esc(hace(new Date(x.creada).getTime()))}</div></div>
+      <div class="botones"><button class="btn peq acento" data-a="si">${esc(t("Aprobar"))}</button>
+      <button class="btn peq peligro" data-a="no">${esc(t("Rechazar"))}</button></div></div>`);
+    $("[data-a=si]", f).onclick = (ev) => ocupado(ev.currentTarget, async () => {
+      await N.resolverPeticion(x.usuario, true);
+      toast(t("Aprobada. {n} ya puede entrar en su congregación.", { n: x.yo || x.correo }));
+      pintarPeticiones(caja);
+    });
+    $("[data-a=no]", f).onclick = async () => {
+      if (!(await confirmar(t("¿Rechazar {c}?", { c: x.congregacion }), t("No podrá crear su congregación en Atril."), { si: t("Rechazar"), peligro: true }))) return;
+      try { await N.resolverPeticion(x.usuario, false); toast(t("Rechazada.")); pintarPeticiones(caja); }
+      catch (e) { toast(t(e.message), { error: true }); }
+    };
+    lista.appendChild(f);
+  }
 }
 
 const TAREAS = ["reunion", "hojitas", "servicios", "territorios"];

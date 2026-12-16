@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pasa todas las pruebas de Atril. Uso: bash pruebas/correr.sh
-# (Para crear un espacio en la prueba de En línea: ATRIL_ACCESO=<código de acceso> bash pruebas/correr.sh)
+# (En línea: el administrador de Atril de pruebas es admin@atril.prueba; ya no hace falta el código de acceso)
 set -e
 cd "$(dirname "$0")/.."
 echo "== Lógica"; node --test pruebas/*.test.mjs 2>&1 | grep -E "^(not )?ok|# (pass|fail)"
