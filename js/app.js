@@ -461,8 +461,8 @@ async function tieneAcceso() {
   return localStorage.getItem("asig.acceso") === ACCESO;
 }
 /** La entrada: con tu cuenta (correo y contraseña). La primera vez, al crear la cuenta, se escribe el código de la
- *  congregación; después, al iniciar sesión, ya entras en ella. Una congregación nueva (1.0.91) ya no pide el código de
- *  acceso: la aprueba el administrador de Atril. */
+ *  congregación; después, al iniciar sesión, ya entras en ella. Una congregación nueva (1.0.93) se crea al momento con
+ *  tu cuenta, sin código de acceso ni aprobación. */
 function pantallaAcceso() {
   return new Promise((ok) => {
     document.querySelector(".cabecera").classList.add("oculto");
@@ -516,8 +516,7 @@ function pantallaAcceso() {
         if (!correo || !clave) return error(c, t("Escribe tu correo y tu contraseña."));
         ocupado(c, async () => {
           const r = await N.iniciarSesion({ correo, contrasena: clave });
-          if (r.codigo) return creada(r.nombre, r.codigo);                       // 1.0.91 su congregación ya está aprobada
-          if (r.falta === "aprobar") return esperarAprobacion(r.congregacion, r.rechazada);
+          if (r.codigo) return creada(r.nombre, r.codigo);                       // 1.0.93 se quedó a medias al crearla: ya está
           conNombre(() => (r.falta ? esperar(correo, N.nombreCuenta()) : dentro(r.nombre)));
         });
       };
@@ -606,13 +605,13 @@ function pantallaAcceso() {
         });
       };
     }
-    /** 1.0.91 Mi congregación no está en Atril: cuenta + congregación; el administrador de Atril la aprueba y entras. */
+    /** Mi congregación no está en Atril: cuenta + congregación y entras ya como responsable (1.0.93, sin aprobación). */
     function crear() {
-      const c = montar(`${cabeza(t("Mi congregación no está en Atril"), t("Crea tu cuenta y escribe el nombre o el número de tu congregación. El administrador de Atril lo aprueba y entras ya en tu congregación, sin ningún código."))}
+      const c = montar(`${cabeza(t("Mi congregación no está en Atril"), t("Crea tu cuenta y escribe el nombre o el número de tu congregación. Entras al momento como responsable, sin ningún código."))}
         <form class="acceso-form" novalidate>
           <input data-c="cong" type="text" autocomplete="off" placeholder="${esc(t("Nombre o número de la congregación"))}" class="normal" aria-label="${esc(t("Nombre o número de la congregación"))}">
           ${campoYo}${campoCorreo}${campoClave(true)}
-          <button class="btn acento" type="submit">${esc(t("Pedir mi congregación"))}</button></form>
+          <button class="btn acento" type="submit">${esc(t("Crear mi congregación"))}</button></form>
         <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "cong");
       $("[data-c=cong]", c).value = S.datos.cfg.congregacion || "";
       $("[data-a=volver]", c).onclick = cuenta;
@@ -626,8 +625,7 @@ function pantallaAcceso() {
         if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
         ocupado(c, async () => {
           const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo });
-          if (r.codigo) return creada(cong, r.codigo);
-          esperarAprobacion(cong);
+          creada(cong, r.codigo);
         });
       };
     }
@@ -636,37 +634,6 @@ function pantallaAcceso() {
       hecho();
       const { verCodigo } = await import("./enlinea.js");
       verCodigo(codigo, true);
-    }
-    /** Pedida la congregación: espera a que el administrador de Atril la apruebe (se mira sola cada poco). */
-    function esperarAprobacion(cong, rechazada = false) {
-      const c = montar(`${cabeza(rechazada ? t("No se ha aprobado") : t("Ya está pedida"), rechazada
-          ? t("El administrador de Atril no ha aprobado la congregación «{c}». Si crees que es un error, avísale.", { c: cong })
-          : t("El administrador de Atril tiene que aprobar la congregación «{c}». En cuanto lo haga, entrarás solo y serás el responsable.", { c: cong }))}
-        <p class="suave peq">${esc(t("Si cierras la app, la próxima vez entra con tu correo y tu contraseña."))}</p>
-        ${rechazada ? "" : `<form class="acceso-form" novalidate><button class="btn acento" type="submit">${esc(t("Comprobar ahora"))}</button></form>`}
-        <button class="enlace peq" data-a="existe">${esc(t("Mi congregación ya está en Atril"))}</button>
-        <button class="enlace peq" data-a="salir">${esc(t("Cerrar sesión"))}</button>`);
-      c.classList.add("acceso-espera");
-      let parar = rechazada;
-      const mirar = async () => {
-        const r = await N.comprobarAprobada();
-        if (r && r.codigo) { parar = true; creada(cong, r.codigo); }
-        else if (r && r.rechazada) { parar = true; esperarAprobacion(cong, true); }
-        return r;
-      };
-      const vuelta = async () => {
-        if (parar || !document.body.contains(c)) return;
-        if (document.visibilityState === "visible") await mirar().catch(() => {});
-        if (!parar) setTimeout(vuelta, 10000);
-      };
-      setTimeout(vuelta, 10000);
-      const f = $("form", c);
-      if (f) f.onsubmit = (e) => {
-        e.preventDefault();
-        ocupado(c, async () => { if ((await mirar()) === null) error(c, t("Todavía no está aprobada. Te avisaremos aquí en cuanto lo esté.")); });
-      };
-      $("[data-a=existe]", c).onclick = async () => { parar = true; await N.olvidarPeticion(); esperar(N.correoCuenta(), N.nombreCuenta()); };
-      $("[data-a=salir]", c).onclick = async () => { parar = true; await N.cerrarSesion(); entrar(); };
     }
     entrar();
   });
@@ -692,11 +659,6 @@ registrarSW();
   import("./atajos.js").then((A) => A.montarAtajos()).catch((e) => S.registrarError(e, "atajos"));   // 1.0.84
   import("./avisos.js").then((A) => A.montarAvisos()).catch((e) => S.registrarError(e, "avisos"));   // 1.0.81
   N.arrancar();
-  // 1.0.91 al administrador de Atril: si hay congregaciones nuevas esperando, se lo dice
-  N.soyAdminApp().then((si) => si && N.peticiones()).then((l) => {
-    if (l && l.length) toast(l.length === 1 ? t("Hay una congregación nueva esperando. Míralo en En línea.")
-      : t("Hay {n} congregaciones nuevas esperando. Míralo en En línea.", { n: l.length }));
-  }).catch(() => {});
   // la primera vez, el tutorial; después de una actualización, solo lo nuevo
   // 1.0.85: quien empieza elige primero el modo (quien ya usaba Atril sigue en «avanzado», como estaba)
   if (!S.datos.cfg.perfil && !hayModo() && !S.enEjemplo()) await elegirModo({ primeraVez: true });

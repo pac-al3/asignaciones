@@ -236,8 +236,7 @@ const textoError = (e) => {
   if (/solo el responsable/.test(m)) return "Eso solo lo puede hacer el responsable.";
   if (/tiene que quedar un responsable/.test(m)) return "Tiene que quedar al menos un responsable.";
   if (/sin permiso/.test(m)) return "El responsable no te ha dado permiso para cambiar eso.";
-  if (/código de acceso no válido|sin aprobar/.test(m)) return "El administrador de Atril aún no ha aprobado tu congregación.";
-  if (/solo el administrador de Atril/.test(m)) return "Eso solo lo puede hacer el administrador de Atril.";
+  if (/código de acceso no válido/.test(m)) return "Ahora mismo no se puede crear la congregación: falta poner al día el servidor de Atril.";
   if (/cambiado entre medias/.test(m)) return "Alguien estaba guardando a la vez. Prueba otra vez.";
   if (/Invalid login credentials/i.test(m)) return "El correo o la contraseña no son correctos.";
   if (/already (been )?registered|already exists/i.test(m)) return "Ya hay una cuenta con ese correo. Entra en «Iniciar sesión».";
@@ -594,30 +593,16 @@ export async function crearCuentaYCongregacion({ correo, contrasena, congregacio
   return codigo;
 }
 // ---------------------------------------------------------------- 1.0.91 congregaciones nuevas (sin código de acceso)
-// Quien no está en Atril crea su cuenta y pide su congregación. El administrador de Atril la aprueba (En línea) y,
-// en cuanto lo hace, la cuenta crea el espacio y entra. Lo que pide va cerrado con la llave pública del administrador.
-/** Crear cuenta y pedir la congregación. Devuelve {codigo} si ya se pudo crear (administrador) o {falta: "aprobar"}. */
+// Quien no está en Atril crea su cuenta y su congregación y entra ya como responsable (1.0.93: sin aprobación).
+// El nombre de la congregación se apunta antes en el llavero (cifrado): si algo falla a medias, se termina al iniciar sesión.
+/** Crear cuenta y congregación. Devuelve {codigo} (el de invitación). */
 export async function pedirCongregacion({ correo, contrasena, congregacion, yo }) {
   congregacion = String(congregacion || "").trim();
   if (!congregacion) throw new Error("Escribe el nombre o el número de tu congregación.");
   await abrirCuentaNueva(correo, contrasena);
   llaveCuenta.d.yo = yo; llaveCuenta.d.pide = congregacion;
   await guardarLlavero();
-  return seguirPeticion(true);
-}
-/** Si es el administrador o ya está aprobada, crea el espacio ({codigo}); si no, manda (o deja) la petición. */
-async function seguirPeticion(nueva = false) {
-  const c = await sesion();
-  const d = llaveCuenta.d;
-  const [{ data: admin }, { data: estado }] = await Promise.all([c.rpc("soy_admin_app"), c.rpc("mi_solicitud")]);
-  if (admin || estado === "aprobada") return { codigo: await crearPedida() };
-  if (estado === "pendiente") return { falta: "aprobar", congregacion: d.pide };
-  if (estado === "rechazada" && !nueva) return { falta: "aprobar", congregacion: d.pide, rechazada: true };
-  const pub = (await c.rpc("clave_admin_app")).data;
-  if (!pub) throw new Error("Ahora mismo no se pueden pedir congregaciones nuevas. Avisa al responsable de Atril.");
-  const { error: e } = await c.rpc("pedir_congregacion", { p_datos: await cerrarPara(pub, JSON.stringify({ c: d.pide, yo: d.yo || "" })) });
-  if (e) throw new Error(textoError(e));
-  return { falta: "aprobar", congregacion: d.pide };
+  return { codigo: await crearPedida() };   // 1.0.93: al momento, sin aprobación
 }
 async function crearPedida() {
   const d = llaveCuenta.d;
@@ -627,49 +612,6 @@ async function crearPedida() {
   await guardarLlavero();
   return codigo;
 }
-/** Mientras espera la aprobación: {codigo} si ya está aprobada (y creada), {rechazada: true}, o null si sigue esperando. */
-export async function comprobarAprobada() {
-  if (!llaveCuenta || !llaveCuenta.d || !llaveCuenta.d.pide) throw new Error("Tu sesión se ha cerrado. Vuelve a entrar con tu correo y contraseña.");
-  const c = await sesion();
-  const { data: estado, error: e } = await c.rpc("mi_solicitud");
-  if (e) throw new Error(textoError(e));
-  if (estado === "aprobada") return { codigo: await crearPedida() };
-  if (estado === "rechazada") return { rechazada: true };
-  return null;
-}
-/** Lo que está pidiendo esta cuenta (nombre de la congregación) o "". */
-export const congregacionPedida = () => (llaveCuenta && llaveCuenta.d && llaveCuenta.d.pide) || "";
-/** Dejar de pedirla (para entrar en una que ya existe). */
-export async function olvidarPeticion() {
-  if (llaveCuenta && llaveCuenta.d) { delete llaveCuenta.d.pide; await guardarLlavero().catch(() => {}); }
-}
-/** Solo el administrador de Atril: ¿lo soy? */
-export async function soyAdminApp() {
-  if (!conf || !conf.cuenta) return false;
-  const c = await sesion();
-  const { data } = await c.rpc("soy_admin_app");
-  return !!data;
-}
-/** Solo el administrador de Atril: las congregaciones que piden entrar [{usuario, correo, congregacion, yo, creada}]. */
-export async function peticiones() {
-  const c = await sesion();
-  const { data, error: e } = await c.rpc("solicitudes_pendientes");
-  if (e) throw new Error(textoError(e));
-  const priv = conf && conf.priv;
-  const r = [];
-  for (const x of data || []) {
-    let d = {};
-    try { d = JSON.parse(await abrirCon(priv, x.datos)); } catch {}
-    r.push({ usuario: x.usuario, correo: x.correo, creada: x.creada, congregacion: d.c || "?", yo: d.yo || "" });
-  }
-  return r;
-}
-export async function resolverPeticion(usuario, si) {
-  const c = await sesion();
-  const { error: e } = await c.rpc("resolver_solicitud", { p_usuario: usuario, p_si: !!si });
-  if (e) throw new Error(textoError(e));
-}
-
 /** Iniciar sesión. Devuelve {nombre} si entra en su congregación, o {falta: "aceptar", yo} si el responsable
  *  aún no la ha aceptado. */
 export async function iniciarSesion({ correo, contrasena }) {
@@ -687,10 +629,9 @@ export async function iniciarSesion({ correo, contrasena }) {
   if (nuevas) await guardarLlavero();
   const nombre = await entrarConLoQueTengo(correo);
   if (nombre !== null) return { nombre };
-  if (llaveCuenta.d.pide) {   // 1.0.91 pidió su congregación: si ya está aprobada, se crea ahora
-    const r = await seguirPeticion();
-    if (r.codigo) return { nombre: llaveCuenta.d.pide || conf.nombre, codigo: r.codigo };
-    return r;
+  if (llaveCuenta.d.pide) {   // 1.0.91 pidió su congregación (antes había que esperar la aprobación): se crea ahora
+    const codigo = await crearPedida();
+    return { nombre: conf.nombre, codigo };
   }
   return { falta: "aceptar", yo: llaveCuenta.d.yo || "" };
 }

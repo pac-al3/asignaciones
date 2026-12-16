@@ -2830,4 +2830,9 @@ export const VA = {
   "Sale en Discursos › Oradores. Allí apuntas sus bosquejos.": "Ix en Discursos › Oradors. Allí apuntes els seus esquemes.",
   "Primero los de tu congregación: marca qué ancianos y siervos dan discursos aquí y quiénes también fuera (también en la ficha de cada uno). Los de otras congregaciones los puedes escribir, pegar o traer de un Excel, PDF o Word.": "Primer els de la teua congregació: marca quins ancians i servents donen discursos ací i quins també fora (també en la fitxa de cadascun). Els d'altres congregacions els pots escriure, apegar o portar d'un Excel, PDF o Word.",
   "En «Más opciones › Borrar bosquejos» puedes quitar todos los bosquejos o empezar de cero. Justo después puedes deshacerlo.": "En «Més opcions › Esborrar esquemes» pots llevar tots els esquemes o començar de zero. Just després pots desfer-ho.",
+  "Crea tu cuenta y escribe el nombre o el número de tu congregación. Entras al momento como responsable, sin ningún código.": "Crea el teu compte i escriu el nom o el número de la teua congregació. Entres al moment com a responsable, sense cap codi.",
+  "Crear mi congregación": "Crear la meua congregació",
+  "Congregación nueva al momento": "Congregació nova al moment",
+  "En «Mi congregación no está en Atril» cualquiera crea su cuenta, escribe el nombre o el número de su congregación y entra ya como responsable. No hace falta ningún código ni esperar a nadie.": "En «La meua congregació no està en Atril» qualsevol crea el seu compte, escriu el nom o el número de la seua congregació i entra ja com a responsable. No cal cap codi ni esperar ningú.",
+  "Ahora mismo no se puede crear la congregación: falta poner al día el servidor de Atril.": "Ara mateix no es pot crear la congregació: cal posar al dia el servidor d'Atril.",
 };

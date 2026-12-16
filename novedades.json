@@ -1005,6 +1005,14 @@
     "En la fitxa de cada ancià o servent ministerial (Què pot fer) marques si dona discursos només en la congregació o també fora.",
     "«Afegir oradors»: primer els de la teua congregació; els altres, escrivint, apegant els noms o des d'un Excel, CSV, PDF o Word."
    ]
+  },
+  "1.0.93": {
+   "es": [
+    "Congregación nueva al momento: en «Mi congregación no está en Atril» creas tu cuenta, escribes el nombre o el número de tu congregación y entras ya como responsable, sin código ni esperar a que nadie lo apruebe."
+   ],
+   "va": [
+    "Congregació nova al moment: en «La meua congregació no està en Atril» crees el teu compte, escrius el nom o el número de la teua congregació i entres ja com a responsable, sense codi ni esperar que ningú ho aprove."
+   ]
   }
  }
 }

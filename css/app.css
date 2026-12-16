@@ -1239,11 +1239,6 @@ input[type=password]:focus { outline: 2px solid rgba(44, 90, 160, .35); outline-
 .aceptar .permisos { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .aceptar .permisos .check { padding: 2px 0; }
 .aceptar .btn.acento { justify-self: start; }
-/* 1.0.91 administrador de Atril: congregaciones nuevas que piden entrar */
-.peticiones { margin-top: 14px; display: grid; gap: 10px; }
-.peticiones h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.05rem; }
-.peticiones h2 svg { width: 20px; height: 20px; }
-.peticiones p { margin: 0; }
 .invitados h3 { margin: 6px 0 4px; font-size: .95rem; }
 .acceso-espera .codigo-caja { margin: 12px 0 6px; }
 .acceso-espera .codigo-caja code { font-size: 1rem; letter-spacing: normal; word-break: break-all; }
