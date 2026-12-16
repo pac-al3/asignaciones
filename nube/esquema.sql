@@ -43,9 +43,13 @@ create table if not exists public.mapas (
   por         uuid not null default auth.uid(),
   actualizado timestamptz not null default now(),
   primary key (cong, id),
-  constraint mapas_tamano check (length(datos) < 16000000),
+  constraint mapas_tamano check (length(datos) < 3000000),
   constraint mapas_id check (id ~ '^[a-f0-9]{64}$')
 );
+-- 1.0.95: los mapas se suben ligeros (unos cientos de KB). Tope más bajo para que nadie llene la base de datos con una imagen enorme
+-- («not valid»: no se queja de los que ya están; los cambia por ligeros el primer dispositivo con la versión nueva).
+alter table public.mapas drop constraint if exists mapas_tamano;
+alter table public.mapas add constraint mapas_tamano check (length(datos) < 3000000) not valid;
 
 -- Ajustes privados del servidor (nadie los puede leer desde la app). Aquí va la huella del código de acceso de Atril,
 -- que hace falta para crear el espacio de una congregación nueva. La huella NO va en este archivo: se pega aparte.

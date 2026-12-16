@@ -1025,6 +1025,14 @@
     "En entrar amb el teu compte vas a l'última congregació en què estaves (abans podia tornar a la primera).",
     "En el teu perfil, «Eliminar el meu compte»: esborra el teu compte i tot el del dispositiu per a començar de nou."
    ]
+  },
+  "1.0.95": {
+   "es": [
+    "Mapas de los territorios más ligeros en En línea: se suben en tamaño reducido (en tu dispositivo se queda la original), los que ya estaban se cambian solos por la versión ligera y las imágenes que quitas de «Mapas» se borran a los pocos días. Así la congregación ocupa mucho menos."
+   ],
+   "va": [
+    "Mapes dels territoris més lleugers en En línia: es pugen en grandària reduïda (en el teu dispositiu es queda l'original), els que ja estaven es canvien sols per la versió lleugera i les imatges que lleves de «Mapes» s'esborren als pocs dies. Així la congregació ocupa molt menys."
+   ]
   }
  }
 }

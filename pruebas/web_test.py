@@ -234,6 +234,24 @@ async def permisos(b):
     await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora();await N.sincronizarMapas()})()"); await B.wait_for_timeout(2500)
     await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.sincronizarMapas()})()"); await B.wait_for_timeout(1000)
     comprobar(await B.evaluate(tiene), "con permiso de territorios le llegan los mapas")
+    # 1.0.95: los mapas se suben ligeros, los pesados de antes se cambian y los que ya no se usan se borran
+    lig = await A.evaluate("""(async()=>{const N=await import('./js/nube.js');const M=await import('./js/mapas.js');
+      const c=document.createElement('canvas');c.width=3200;c.height=1800;const g=c.getContext('2d');
+      const d=g.createImageData(3200,1800);for(let i=0;i<d.data.length;i+=4){const x=(i/4)%3200;d.data[i]=200+(x%7)*5;d.data[i+1]=180+((i*7919)%40);d.data[i+2]=150+((i*104729)%60);d.data[i+3]=255}g.putImageData(d,0,0)
+      const b=await new Promise(o=>c.toBlob(o,'image/png'));const l=await N.aligerar(b);const im=await M.imagen(l);
+      return {antes:b.size,despues:l.size,tipo:l.type,ancho:im.naturalWidth}})()""")
+    comprobar(lig["despues"] < lig["antes"] / 3 and lig["ancho"] <= 2000 and lig["tipo"] in ("image/webp", "image/jpeg"), f"el mapa se sube ligero ({lig})")
+    psql = ["psql", "-h", "/tmp/atril-pg", "-p", "5499", "-U", "postgres", "-tAc"]
+    subprocess.run(psql + ["update public.mapas set meta = 'viejo', actualizado = now() - interval '10 days'"], check=True)
+    antes = subprocess.run(psql + ["select count(*) from public.mapas"], capture_output=True, text=True).stdout.strip()
+    await A.evaluate("(async()=>{localStorage.removeItem('asig.nube.mapas.lig');const N=await import('./js/nube.js');await N.ahora();await N.sincronizarMapas()})()"); await A.wait_for_timeout(1500)
+    m = subprocess.run(psql + ["select count(*), count(*) filter (where meta <> 'viejo') from public.mapas"], capture_output=True, text=True).stdout.strip()
+    comprobar(antes == "1" and m == "1|1", f"el mapa pesado de antes se vuelve a subir ligero ({antes} → {m})")
+    await A.evaluate("(async()=>{const S=await import('./js/store.js');delete S.datos.territorios.mapas['7,8-1.png'];S.guardar('territorios')})()"); await A.wait_for_timeout(2500)
+    subprocess.run(psql + ["update public.mapas set actualizado = now() - interval '10 days'"], check=True)
+    await A.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora();await N.sincronizarMapas()})()"); await A.wait_for_timeout(1500)
+    m = subprocess.run(psql + ["select count(*) from public.mapas"], capture_output=True, text=True).stdout.strip()
+    comprobar(m == "0", f"la imagen que ya no se usa se borra de En línea ({m})")
     # cambiar el código: el antiguo deja de valer; B escribe el nuevo y sigue como estaba
     nuevo = await A.evaluate("(async()=>{const N=await import('./js/nube.js');return await N.cambiarCodigo()})()")
     mal = await A.evaluate("(async()=>{const N=await import('./js/nube.js');try{await N.crear({congregacion:'Otra',yo:'X'});return 'creada'}catch(e){return e.message}})()")

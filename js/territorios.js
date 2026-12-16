@@ -683,7 +683,7 @@ async function abrirMapas() {
     <div class="fila-botones" style="justify-content:flex-start"><button class="btn acento" data-a="anadir">${ico("subir")}<span>${esc(t("Añadir imágenes o .zip"))}</span></button>
       <button class="btn" data-a="recortar">${ico("recortar")}<span>${esc(t("Recortar todos otra vez"))}</span></button>
       <button class="btn" data-a="bajar">${ico("descargar")}<span>${esc(t("Descargar todas"))}</span></button></div>
-    <p class="suave peq">${esc(N.activo() ? t("Con En línea, las imágenes se comparten (cifradas) con el responsable y con quien lleva los territorios: basta con que uno las añada.")
+    <p class="suave peq">${esc(N.activo() ? t("Con En línea, las imágenes se comparten (cifradas) con el responsable y con quien lleva los territorios: basta con que uno las añada. Se suben en tamaño reducido para que ocupen poco; en este dispositivo se queda la original.")
       : t("Las imágenes se guardan solo en este dispositivo (en cada móvil u ordenador hay que añadirlas una vez). Qué territorios hay en cada una sí se comparte con En línea."))}</p>
     <div class="terr-mapas-lista"></div></div>`);
   const lista = $(".terr-mapas-lista", cuerpo);

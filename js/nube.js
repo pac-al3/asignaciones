@@ -852,7 +852,7 @@ export async function cambiarCodigo({ quitarATodos = false } = {}) {
     conf.codigo = nuevo; conf.clave_ver = v; guardarConf();
     cifra = key; codigoViejo = false;
     guardarLlavero().catch(() => {});
-    localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend");
+    localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend"); localStorage.removeItem("asig.nube.mapas.lig");
     await cargarMiembros().catch(() => {});
     avisar();
     sincronizarMapas();
@@ -872,7 +872,7 @@ export async function ponerCodigoNuevo(codigo) {
   cifra = await claveDe(conf.codigo);
   guardarLlavero().catch(() => {});
   codigoViejo = false;
-  localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend");
+  localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend"); localStorage.removeItem("asig.nube.mapas.lig");
   desde = null;
   await traer(true); await subir();
   window.dispatchEvent(new CustomEvent("nube-codigo"));
@@ -880,7 +880,7 @@ export async function ponerCodigoNuevo(codigo) {
 function salirLocal() {
   if (canal && sb) sb.removeChannel(canal);
   canal = null; conf = null; cifra = null; base = {}; desde = null; miembros = []; codigoViejo = false; invitados = [];
-  guardarConf(); localStorage.removeItem(K_BASE); localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend");
+  guardarConf(); localStorage.removeItem(K_BASE); localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend"); localStorage.removeItem("asig.nube.mapas.lig");
   clearInterval(tSondeo);
   ponerEstado("apagado");
 }
@@ -950,16 +950,28 @@ async function descifrarBytes(txt, key = cifra) {
   const todo = deB64(txt.slice(3));
   return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: todo.subarray(0, 12) }, key, todo.subarray(12)));
 }
-/** Las imágenes muy grandes se mandan más ligeras (los demás no necesitan el original; el recorte no cambia). */
-async function aligerar(blob) {
-  if (!blob || blob.size < 1_500_000) return blob;
+// 1.0.95: lo que más ocupaba en la base de datos eran los mapas. Ahora todos se suben ligeros (WebP o JPEG, como mucho
+// LADO_MAPA px por el lado largo y por debajo de MAX_MAPA). Aquí se queda el original; los demás reciben el ligero.
+const LADO_MAPA = 2000, MAX_MAPA = 700_000, MAPA_V = 2;
+async function lienzoA(img, lado, tipo, calidad) {
+  const k = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob(ok, tipo, calidad));
+}
+/** La imagen lista para subir: más pequeña y comprimida (el recorte no cambia: va en fracciones). */
+export async function aligerar(blob) {
+  if (!blob) return blob;
   try {
     const img = await Mapas.imagen(blob);
-    const k = Math.min(1, 2600 / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement("canvas");
-    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-    const b = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9));
+    let lado = LADO_MAPA, calidad = 0.8, b = null;
+    for (let i = 0; i < 5; i++) {
+      b = await lienzoA(img, lado, "image/webp", calidad);
+      if (!b || b.type !== "image/webp") b = await lienzoA(img, lado, "image/jpeg", calidad + 0.02);   // Safari antiguo: sin WebP
+      if (!b || b.size <= MAX_MAPA) break;
+      lado = Math.round(lado * 0.8); calidad = Math.max(0.6, calidad - 0.05);
+    }
     return b && b.size < blob.size ? b : blob;
   } catch { return blob; }
 }
@@ -969,10 +981,19 @@ async function subirMapa(nombre) {
   const c = await sesion();
   const id = await idMapa(nombre);
   const { data: cu, error: e } = await c.rpc("guardar_mapa", { p_cong: conf.cong, p_id: id,
-    p_meta: await cifrar({ n: nombre, t: blob.type || "image/png" }), p_datos: await cifrarBytes(new Uint8Array(await blob.arrayBuffer())) });
+    p_meta: await cifrar({ n: nombre, t: blob.type || "image/png", v: MAPA_V }), p_datos: await cifrarBytes(new Uint8Array(await blob.arrayBuffer())) });
   if (e) throw e;
   const hechos = leerJ(K_MAPAS, {}); hechos[id] = cu; localStorage.setItem(K_MAPAS, JSON.stringify(hechos));
+  const lig = leerJ(K_MAPAS_LIG, {}); lig[id] = cu; localStorage.setItem(K_MAPAS_LIG, JSON.stringify(lig));
 }
+const K_MAPAS_LIG = "asig.nube.mapas.lig";   // {id: actualizado} de los que ya sé que están ligeros en línea
+/** ¿Está ya ligero en línea? (solo mira su «meta», que es pequeña; lo recuerda para no volver a mirarlo) */
+async function yaLigero(id, f, lig) {
+  if (lig[id] === f.actualizado) return true;
+  try { if ((await descifrar(f.meta)).v >= MAPA_V) { lig[id] = f.actualizado; return true; } } catch { /* meta que no se entiende: se vuelve a subir */ }
+  return false;
+}
+const DIAS_HUERFANO = 3;
 let mapasEnMarcha = null;
 /** Sube los mapas pendientes y baja los que faltan aquí o que otro cambió. */
 export function sincronizarMapas() {
@@ -985,20 +1006,34 @@ export function sincronizarMapas() {
       const pend = leerJ(K_MAPAS_PEND, []);
       for (const n of [...pend]) { await subirMapa(n); pend.splice(pend.indexOf(n), 1); localStorage.setItem(K_MAPAS_PEND, JSON.stringify(pend)); }
       // 2. qué hay en línea (sin las imágenes)
-      const { data, error: e } = await c.from("mapas").select("id,actualizado").eq("cong", conf.cong);
+      const { data, error: e } = await c.from("mapas").select("id,actualizado,meta").eq("cong", conf.cong);
       if (e) throw e;
       const remoto = new Map(data.map((f) => [f.id, f.actualizado]));
-      const hechos = leerJ(K_MAPAS, {});
+      const filas = new Map(data.map((f) => [f.id, f]));
+      const hechos = leerJ(K_MAPAS, {}), lig = leerJ(K_MAPAS_LIG, {});
       const aqui = new Set(await Mapas.nombres().catch(() => []));
       const usados = Object.keys((S.datos.territorios || {}).mapas || {});
-      const tareas = [];
+      const tareas = [], ids = new Set();
       for (const nombre of new Set([...usados, ...aqui])) {
         const id = await idMapa(nombre), cu = remoto.get(id);
-        if (cu && aqui.has(nombre) && !hechos[id]) hechos[id] = cu;     // ya lo tenía de antes: no hace falta subirlo ni bajarlo
+        if (usados.includes(nombre)) ids.add(id);
+        // 1.0.95: si en línea está el pesado de antes y yo tengo la imagen, lo cambio por el ligero
+        if (cu && aqui.has(nombre) && usados.includes(nombre) && !(await yaLigero(id, filas.get(id), lig))) tareas.push(["subir", nombre, id]);
+        else if (cu && aqui.has(nombre) && !hechos[id]) hechos[id] = cu;     // ya lo tenía de antes: no hace falta subirlo ni bajarlo
         else if (cu && hechos[id] !== cu) tareas.push(["bajar", nombre, id]);
         else if (!cu && aqui.has(nombre) && usados.includes(nombre)) tareas.push(["subir", nombre, id]);
       }
-      localStorage.setItem(K_MAPAS, JSON.stringify(hechos));
+      localStorage.setItem(K_MAPAS, JSON.stringify(hechos)); localStorage.setItem(K_MAPAS_LIG, JSON.stringify(lig));
+      // 1.0.95: las imágenes que ya no usa ningún territorio (quitadas en «Mapas») se borran de En línea. Solo si acabo de
+      // ponerme al día (así sé qué imágenes usa la congregación) y si llevan días sin tocarse (por si alguien la está añadiendo).
+      if (estado === "al-dia" && Date.now() - ultimaVez < 60000) {
+        const viejo = new Date(Date.now() - DIAS_HUERFANO * 864e5).toISOString();
+        for (const f of data) if (!ids.has(f.id) && f.actualizado < viejo) {
+          const { error: e3 } = await c.from("mapas").delete().eq("cong", conf.cong).eq("id", f.id);
+          if (!e3) { delete hechos[f.id]; delete lig[f.id]; }
+        }
+        localStorage.setItem(K_MAPAS, JSON.stringify(hechos)); localStorage.setItem(K_MAPAS_LIG, JSON.stringify(lig));
+      }
       let bajados = 0, hechas = 0;
       if (tareas.length) { progresoMapas = { hechos: 0, total: tareas.length }; avisar(); }
       const una = async ([que, nombre, id]) => {

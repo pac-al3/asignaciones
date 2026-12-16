@@ -206,6 +206,8 @@ export const GUIA = [
     titulo: "Etiquetas: padre, madre, joven…", texto: "En la ficha de cada hermano, en «Datos › Etiquetas», marca si es padre o madre, casado, joven, mayor o precursor. Aquí arriba ves a los de cada etiqueta." },
   { desde: "1.0.88", pagina: "reunion", sel: [".perfil-parte.si", ".perfil-parte", ".barra"],
     titulo: "Partes para padres, jóvenes o ancianos", texto: "Al leer la Guía miro de qué trata cada parte. Si habla de hijos, al rellenar se la doy a padres o madres; si es un tema delicado, como la sangre, a ancianos o siervos ministeriales. Toca «Para…» para cambiarlo." },
+  { desde: "1.0.95", pagina: "territorios", sel: ["[data-a=mapas]", "[data-b=mapas]", "[data-a=mas-op]"],
+    titulo: "Mapas que ocupan poco", texto: "Con En línea, los mapas se suben en tamaño reducido para que ocupen poco en la congregación (en tu dispositivo se queda la original). Las imágenes que quitas de «Mapas» se borran también de En línea a los pocos días." },
   { desde: "1.0.94", pagina: "enlinea", sel: ["#perfil-btn", ".enlinea-estado"],
     titulo: "Empezar de cero y eliminar la cuenta", texto: "Una congregación nueva empieza vacía: no se lleva nada de la que había en el dispositivo. Al entrar con tu cuenta vas a tu última congregación. Y en tu perfil (arriba a la derecha) puedes «Eliminar mi cuenta» para borrarlo todo y empezar de nuevo." },
   { desde: "1.0.93", pagina: "enlinea", sel: [".enlinea-estado"],
