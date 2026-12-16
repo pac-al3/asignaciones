@@ -971,6 +971,18 @@
    "va": [
     "En llegir la Guia, per a saber per a qui és cada part llig també el que ha de fer l'estudiant o el germà, no només el títol. Per exemple, «Com tracten els testimonis de Jehovà els qui ja no pertanyen a la seua religió?» és per a ancians o servents, i «Jove, sent-te orgullós…» per a joves."
    ]
+  },
+  "1.0.90": {
+   "es": [
+    "Nuevo apartado «Discursos» (en Congregación): añade los bosquejos en jwpub, PDF, Word, RTF o braille y se saca el número y el título de cada uno. También se puede escribir o pegar la lista.",
+    "Importa el Excel de la congregación con los hermanos que tienen cada bosquejo preparado (y, si las tiene, las fechas en que se dio).",
+    "Al poner un discurso a un hermano te recomiendo los bosquejos que hace más tiempo que no se dan y te aviso si ya está programado, si se dio hace menos de un año, si él ya lo dio o si otro hermano también lo tiene."
+   ],
+   "va": [
+    "Nou apartat «Discursos» (en Congregació): afig els esquemes en jwpub, PDF, Word, RTF o braille i se'n trau el número i el títol de cadascun. També es pot escriure o apegar la llista.",
+    "Importa l'Excel de la congregació amb els germans que tenen preparat cada esquema (i, si les té, les dates en què es va donar).",
+    "En posar un discurs a un germà et recomane els esquemes que fa més temps que no es donen i t'avise si ja està programat, si es va donar fa menys d'un any, si ell ja el va donar o si un altre germà també el té."
+   ]
   }
  }
 }

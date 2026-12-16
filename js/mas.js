@@ -38,6 +38,7 @@ export function paginaMas(cont, sub) {
     ["equilibrio", "balanza", "#8b3a2b", t("Equilibrio"), t("Cuánto sale cada hermano y ajustarlo.")],
     ["coordinacion", "grafica", "#0f766e", t("Coordinación"), t("Revisión del mes, resumen, asistencia y cambios.")],
     ["estadisticas", "barras", "#4f6b2a", t("Estadísticas"), t("Quién ha tenido partes, cuántas y quién repite.")],
+    ["discursos", "discurso", "#6d2e5b", t("Discursos"), t("Bosquejos, quién los tiene preparados y cuándo se dio cada uno.")],
   ].filter(([k]) => veo(k) && !yaEnMenu(k) && !(esMovil() && k === "equilibrio"));
   if (APARTADOS.length) {
     const g0 = el(`<div class="carta todos-apartados"><div class="ta-tit">${esc(t("Todos los apartados"))}</div></div>`);

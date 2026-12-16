@@ -1050,12 +1050,65 @@ async def bloques_y_estadisticas(b):
         await ctx.close()
 
 
+async def discursos(b):
+    print("Discursos: bosquejos, oradores y qué conviene (1.0.90)")
+    fx = os.environ.get("ATRIL_FX", "/tmp/fx")
+    hay = os.path.exists(os.path.join(fx, "lista.docx"))
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.goto(WEB + "index.html#discursos"); await pg.wait_for_timeout(800)
+        comprobar(await pg.locator(".disc-vacio").count() == 1, f"{ancho}px: sin bosquejos sale cómo empezar")
+        if ancho == 1300:
+            comprobar(await pg.locator(".nav [data-pag=discursos]").count() == 1, "Discursos está en el menú")
+        if hay:
+            await pg.click(".disc-vacio [data-a=b]"); await pg.wait_for_timeout(300)
+            async with pg.expect_file_chooser() as fc:
+                await pg.locator(".velo .opcion, .velo button").filter(has_text="Desde archivos").first.click()
+            ch = await fc.value
+            await ch.set_files([os.path.join(fx, f) for f in ("lista.docx", "S-34_S_031.rtf", "032.brl", "s34.jwpub", "S-34_S_041.pdf")])
+            await pg.wait_for_timeout(2500)
+            n = await pg.locator(".disc-rfila").count()
+            comprobar(n == 41, f"de docx, rtf, brl, jwpub y pdf salen los 41 bosquejos ({n})")
+            await pg.locator(".velo .pie button").filter(has_text="Guardar").click(); await pg.wait_for_timeout(600)
+            async with pg.expect_file_chooser() as fc:
+                await pg.locator("[data-a=excel]").dispatch_event("click")
+            ch = await fc.value
+            await ch.set_files(os.path.join(fx, "congre.xlsx")); await pg.wait_for_timeout(800)
+            await pg.locator(".velo .pie button").filter(has_text="Importar").click(); await pg.wait_for_timeout(600)
+            d = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.cfg.discursos})()")
+            comprobar(len(d["oradores"]) == 3 and len(d["dados"]) == 2, f"del Excel: 3 oradores y 2 fechas ({len(d['oradores'])}, {len(d['dados'])})")
+            comprobar(next(x for x in d["lista"] if x["n"] == 31)["t"].startswith("TÍTULO INVENTADO"), "el título del rtf con acentos")
+        else:
+            print("  (sin archivos de prueba en", fx, "se salta la lectura de archivos)")
+            await pg.evaluate("""(async()=>{const S=await import('./js/store.js');S.datos.cfg.discursos={lista:[1,2,3,4,5,12].map(n=>({n,t:'Tema '+n})),
+              oradores:[{id:'a',nombre:'Orador Uno Prueba',cong:'',nums:[1,5,12]},{id:'b',nombre:'Orador Dos Prueba',cong:'',nums:[5]}],
+              dados:[{id:'x',f:'2026-03-08',n:5,o:'Orador Dos Prueba'},{id:'y',f:'2025-01-19',n:12,o:'Orador Uno Prueba'}]};S.guardar('cfg');})()""")
+        await pg.goto(WEB + "index.html#discursos/oradores"); await pg.wait_for_timeout(600)
+        comprobar(await pg.locator(".disc-ofila").count() >= 2, "la lista de oradores")
+        await pg.goto(WEB + "index.html#discursos/programa"); await pg.wait_for_timeout(600)
+        await pg.click("[data-a=programar]"); await pg.wait_for_timeout(300)
+        await pg.fill(".disc-prog [data-c=o]", "Orador Uno Prueba"); await pg.dispatch_event(".disc-prog [data-c=o]", "change"); await pg.wait_for_timeout(300)
+        rec = await pg.locator(".disc-prog .disc-recs .disc-chip b").all_inner_texts()
+        comprobar(len(rec) >= 2 and rec[-1] == "5", f"recomienda primero el que hace más que no se da; el 5, que se dio hace poco, al final ({rec})")
+        await pg.fill(".disc-prog [data-c=n]", "5"); await pg.wait_for_timeout(300)
+        av = await pg.locator(".disc-prog .disc-aviso.rojo").count()
+        comprobar(av >= 1, "avisa si se dio hace menos de un año")
+        comprobar(await pg.locator(".disc-otros .pildora").count() >= 1, "dice quién más lo tiene")
+        await pg.locator(".disc-prog .disc-recs .disc-chip").first.click(); await pg.wait_for_timeout(200)
+        await pg.locator(".velo .pie button").filter(has_text="Guardar").click(); await pg.wait_for_timeout(600)
+        comprobar(await pg.locator(".disc-prox .disc-fila").count() == 1, "el discurso sale en Próximos")
+        await pg.goto(WEB + "index.html#discursos/bosquejos"); await pg.wait_for_timeout(600)
+        comprobar(await pg.locator(".disc-bfila:not(.cab)").count() >= 6, "la lista de bosquejos")
+        comprobar(not err, f"sin errores ({err})")
+        await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

@@ -1,0 +1,47 @@
+// 1.0.90 Discursos: leer bosquejos y oradores, y qué bosquejo conviene. node --test pruebas/
+import "./entorno.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+const D = await import("../js/discursos-datos.js");
+
+test("discursos: una lista de bosquejos en texto", () => {
+  const txt = "Lista de bosquejos\n1. Primer tema de prueba\n2 Segundo tema de prueba\nNº 3 – Tercer tema\n4) Cuarto tema\n";
+  assert.deepEqual(D.bosquejosDeTexto(txt).map((x) => x.n), [1, 2, 3, 4]);
+  assert.equal(D.bosquejosDeTexto(txt)[2].t, "Tercer tema");
+});
+test("discursos: un solo bosquejo toma el número del archivo y el título de la primera línea", () => {
+  const txt = "TEMA INVENTADO PARA LA PRUEBA\nI. Introducción\nA. Punto uno\n1. Algo\n2. Otra cosa\nmás texto del bosquejo largo para que no parezca lista\nmás texto\nmás texto\n";
+  assert.deepEqual(D.bosquejosDeTexto(txt, "S-34_S_012_r24.pdf"), [{ n: 12, t: "TEMA INVENTADO PARA LA PRUEBA" }]);
+  assert.equal(D.numeroDeNombre("045 Tema.docx"), 45);
+});
+test("discursos: rtf, docx y braille pasan a texto", () => {
+  assert.match(D.textoRtf("{\\rtf1{\\fonttbl{\\f0 Arial;}}\\f0 7. T\\'edtulo de prueba\\par 8. Otro\\par}"), /7\. Título de prueba\n8\. Otro/);
+  assert.equal(D.textoDocx("<w:p><w:r><w:t>9. Uno</w:t></w:r></w:p><w:p><w:r><w:t>10. Dos &amp; tres</w:t></w:r></w:p>").trim(), "9. Uno\n10. Dos & tres");
+  assert.equal(D.textoBrl("#ab .tema"), "12 Tema");
+});
+test("discursos: tablas de la congregación (tres formas)", () => {
+  const a = D.leerTabla([["Nº", "Título", "Hermanos", "Última vez"], ["5", "Tema cinco", "Ana Prueba, Luis Prueba", "14/03/2025"], ["6", "Tema seis", "Luis Prueba", ""]]);
+  assert.deepEqual(a.bosquejos, [{ n: 5, t: "Tema cinco" }, { n: 6, t: "Tema seis" }]);
+  assert.deepEqual(a.oradores.find((o) => o.nombre === "Luis Prueba").nums, [5, 6]);
+  assert.deepEqual(a.dados, [{ f: "2025-03-14", n: 5, o: "" }]);
+  const b = D.leerTabla([["Nombre", "Teléfono", "Bosquejos"], ["Pedro Prueba", "600 11 22 33", "3, 17, 120"]]);
+  assert.deepEqual(b.oradores, [{ nombre: "Pedro Prueba", cong: "", nums: [3, 17, 120] }]);
+  const c = D.leerTabla([["", "1", "2", "3", "4", "5"], ["Juan Prueba", "x", "", "x", "", "01/02/2024"]]);
+  assert.deepEqual(c.oradores[0].nums, [1, 3, 5]);
+  assert.deepEqual(c.dados, [{ f: "2024-02-01", n: 5, o: "Juan Prueba" }]);
+});
+test("discursos: recomienda los que hace más tiempo que no se dan y avisa", () => {
+  const d = D.vacio();
+  D.anadirBosquejos(d, [1, 2, 3, 4].map((n) => ({ n, t: "Tema " + n })));
+  D.anadirOradores(d, [{ nombre: "Juan Prueba", nums: [1, 2, 3] }, { nombre: "Pedro Prueba", nums: [2] }]);
+  D.anadirDados(d, [{ f: "2026-06-01", n: 1, o: "Pedro Prueba" }, { f: "2024-01-01", n: 2, o: "Juan Prueba" }, { f: "2027-01-10", n: 3, o: "Pedro Prueba" }]);
+  const r = D.recomendar(d, "Juan Prueba", { hoy: "2026-12-16" });
+  assert.deepEqual(r.map((x) => x.n), [2, 1]);       // el 3 ya está programado; el 2 hace más que no se da
+  assert.equal(r[0].yaLoDio, true);
+  const av = D.avisos(d, { n: 1, o: "Juan Prueba", f: "2026-12-20" }, "2026-12-16");
+  assert.ok(av.some((a) => a.nivel === "rojo" && /hace \{m\} meses/.test(a.k)));
+  const av3 = D.avisos(d, { n: 3, o: "Juan Prueba", f: "2026-12-20" }, "2026-12-16");
+  assert.ok(av3.some((a) => /Ya está programado/.test(a.k)));
+  assert.ok(D.avisos(d, { n: 4, o: "Pedro Prueba", f: "2026-12-20" }, "2026-12-16").some((a) => /no tiene apuntado/.test(a.k)));
+  assert.deepEqual(D.quienLoTiene(d, 2, "2026-12-16").map((x) => x.o.nombre), ["Pedro Prueba", "Juan Prueba"]);
+});
