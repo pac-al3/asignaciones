@@ -1013,6 +1013,18 @@
    "va": [
     "Congregació nova al moment: en «La meua congregació no està en Atril» crees el teu compte, escrius el nom o el número de la teua congregació i entres ja com a responsable, sense codi ni esperar que ningú ho aprove."
    ]
+  },
+  "1.0.94": {
+   "es": [
+    "Congregación nueva desde cero: al crearla no se lleva nada de lo que había en el dispositivo (ni hermanos, ni programas, ni territorios, ni mapas), salvo que marques «Llevar lo que ya tengo».",
+    "Al entrar con tu cuenta vas a la última congregación en la que estabas (antes podía volver a la primera).",
+    "En tu perfil, «Eliminar mi cuenta»: borra tu cuenta y todo lo del dispositivo para empezar de nuevo."
+   ],
+   "va": [
+    "Congregació nova des de zero: en crear-la no s'endú res del que hi havia en el dispositiu (ni germans, ni programes, ni territoris, ni mapes), llevat que marques «Endur-me el que ja tinc».",
+    "En entrar amb el teu compte vas a l'última congregació en què estaves (abans podia tornar a la primera).",
+    "En el teu perfil, «Eliminar el meu compte»: esborra el teu compte i tot el del dispositiu per a començar de nou."
+   ]
   }
  }
 }

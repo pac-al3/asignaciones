@@ -611,6 +611,7 @@ function pantallaAcceso() {
         <form class="acceso-form" novalidate>
           <input data-c="cong" type="text" autocomplete="off" placeholder="${esc(t("Nombre o número de la congregación"))}" class="normal" aria-label="${esc(t("Nombre o número de la congregación"))}">
           ${campoYo}${campoCorreo}${campoClave(true)}
+          ${hayDatos ? `<label class="check peq"><input type="checkbox" data-c="llevar"> ${esc(t("Llevar lo que ya tengo en este dispositivo (si no, empieza de cero)"))}</label>` : ""}
           <button class="btn acento" type="submit">${esc(t("Crear mi congregación"))}</button></form>
         <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "cong");
       $("[data-c=cong]", c).value = S.datos.cfg.congregacion || "";
@@ -624,7 +625,7 @@ function pantallaAcceso() {
         if (!N.correoValido(correo)) return error(c, t("Ese correo no está bien escrito."));
         if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
         ocupado(c, async () => {
-          const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo });
+          const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo, llevar: !!valor(c, "llevar") });
           creada(cong, r.codigo);
         });
       };

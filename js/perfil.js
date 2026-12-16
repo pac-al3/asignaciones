@@ -78,6 +78,7 @@ function abrirMenu(b) {
   if (N.conCuenta()) {
     op("hermanos", t("Cambiar de cuenta"), async () => { const E = await import("./enlinea.js"); E.pedirCerrarSesion({ cambiar: true }); });
     op("salir", t("Cerrar sesión"), async () => { const E = await import("./enlinea.js"); E.pedirCerrarSesion(); }, "peligro");
+    op("papelera", t("Eliminar mi cuenta"), async () => { const E = await import("./enlinea.js"); E.pedirEliminarCuenta(); }, "peligro");
   } else if (N.activo()) {
     op("candado", t("Crear mi cuenta"), () => { ir("enlinea"); setTimeout(() => { const c = document.querySelector(".cuenta"); if (c) { c.scrollIntoView({ behavior: "smooth", block: "center" }); const i = c.querySelector("input"); if (i) i.focus(); } }, 400); });
   }

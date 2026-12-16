@@ -163,6 +163,7 @@ async def entrada_y_enlinea(b):
     comprobar(not await A.locator("[data-c=acceso]").count(), "ya no pide código de acceso")
     await A.fill("[data-c=cong]", "Ejemplo"); await A.fill("[data-c=yo]", "Persona A")
     await A.fill("[data-c=correo]", correo_nuevo("a")); await A.fill("[data-c=clave]", "clave-de-prueba")
+    await A.check("[data-c=llevar]")   # 1.0.94: si no lo marca, empieza de cero
     await A.click("button[type=submit]"); await A.wait_for_timeout(4000)
     codigo = (await A.inner_text(".velo .codigo-caja code")).strip()
     comprobar(len(codigo.replace("-", "")) == 20, "crea su congregación al momento y le da el código")
@@ -275,6 +276,66 @@ async def permisos(b):
     await A.click(".velo .pie .peligro"); await A.wait_for_timeout(1500)
     comprobar(len(await A.evaluate("(async()=>{const N=await import('./js/nube.js');return N.info().miembros})()")) == 1, "el responsable puede quitar a alguien")
     comprobar("Persona B" not in await A.inner_text(".miembros"), "y desaparece de la lista")
+    comprobar(not (ea + eb), "sin errores" + (f": {(ea + eb)[:2]}" if ea + eb else ""))
+    await ctxa.close(); await ctxb.close()
+
+
+async def desde_cero(b):
+    if not mock_listo():
+        print("Congregación desde cero: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
+        return
+    print("Congregación nueva desde cero, volver a la última y eliminar la cuenta (1.0.94)")
+    nube = "(async()=>{const N=await import('./js/nube.js');%s})()"
+    cuantos = "(async()=>{const S=await import('./js/store.js');return [S.datos.hermanos.lista.length,Object.keys(S.datos.programas).length,S.datos.territorios.lista.length]})()"
+    # A (responsable con datos) y B, que entra en la congregación de A con su cuenta
+    ctxa, A, ea = await pagina(b, datos=True, espacio=False, perfil="todo", mock=True)
+    ca = correo_nuevo("a")
+    codigo = await A.evaluate(nube % f"return await N.crearCuentaYCongregacion({{correo:'{ca}',contrasena:'clave-de-a-1',congregacion:'Primera',yo:'Persona A'}})")
+    ctxb, B, eb = await pagina(b, datos=False, espacio=False, mock=True)
+    cb = correo_nuevo("b")
+    await B.evaluate(nube % f"await N.crearCuenta({{correo:'{cb}',contrasena:'clave-de-b-1',yo:'Persona B',codigo:'{codigo}'}})")
+    await A.evaluate(nube % "await N.ahora();const m=N.info().miembros.find(x=>!x.admin);await N.ponerPermisos(m.usuario,'todo',false);await N.entregarPendientes()")
+    await B.evaluate(nube % "await N.ahora()"); await B.wait_for_timeout(2500)
+    n = await B.evaluate(cuantos)
+    comprobar(n[0] == 50, f"B tiene los datos de la primera congregación ({n})")
+    # B cierra sesión (sin quitar los datos) y crea otra congregación: empieza de cero
+    await B.evaluate(nube % "await N.cerrarSesion()")
+    await B.reload(); await B.wait_for_timeout(1500)
+    await B.click(".acceso-seg [data-v=cuenta]"); await B.click("[data-a=nueva]")
+    await B.fill("[data-c=cong]", "Segunda"); await B.fill("[data-c=yo]", "Persona B")
+    await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1")
+    await B.click("button[type=submit]"); await B.wait_for_timeout(4000)
+    comprobar(await B.is_visible(".velo .codigo-caja code"), "crea la segunda congregación")
+    n = await B.evaluate(cuantos)
+    comprobar(n == [0, 0, 0], f"y empieza vacía, sin nada de la primera ({n})")
+    await B.wait_for_timeout(2500)
+    # en otro dispositivo, con su cuenta, entra en la última (la segunda), no en la primera
+    ctxc, C, ec = await pagina(b, datos=False, espacio=False, mock=True)
+    await C.fill("[data-c=correo]", cb); await C.fill("[data-c=clave]", "clave-de-b-1"); await C.click("button[type=submit]"); await C.wait_for_timeout(4000)
+    nombre = await C.evaluate(nube % "return N.info().conf && N.info().conf.nombre")
+    comprobar(nombre == "Segunda", f"al entrar con su cuenta va a la última congregación ({nombre})")
+    n = await C.evaluate(cuantos)
+    comprobar(n[0] == 0, f"y no recibe los hermanos de la primera ({n})")
+    await ctxc.close()
+    # eliminar la cuenta desde el perfil
+    await B.keyboard.press("Escape")
+    await B.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.cfg.tutorial_visto='9.9.9';S.datos.cfg.perfil='todo';S.guardar('cfg');S.guardarYa()})()")
+    await B.goto(B.url.split("#")[0] + "#inicio"); await B.reload(); await B.wait_for_timeout(2500)
+    for _ in range(3):
+        await B.keyboard.press("Escape"); await B.wait_for_timeout(200)
+    await B.click("#perfil-btn"); await B.wait_for_timeout(300)
+    await B.click(".pm-op.peligro:has-text('Eliminar mi cuenta')"); await B.wait_for_timeout(300)
+    await B.click(".velo .pie .peligro"); await B.wait_for_timeout(300)
+    comprobar(await B.locator(".velo").count() >= 1, "sin escribir BORRAR no se elimina")
+    await B.fill(".velo [data-c=ok]", "borrar"); await B.click(".velo .pie .peligro"); await B.wait_for_timeout(4000)
+    comprobar(await B.is_visible(".acceso [data-c=correo]"), "al eliminar la cuenta vuelve a la pantalla de entrada")
+    n = await B.evaluate(cuantos)
+    comprobar(n == [0, 0, 0], f"y en el dispositivo no queda nada ({n})")
+    await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1"); await B.click("button[type=submit]"); await B.wait_for_timeout(2500)
+    comprobar(await B.is_visible(".acceso"), "esa cuenta ya no entra en ninguna congregación")
+    await A.evaluate(nube % "await N.ahora()"); await A.wait_for_timeout(500)
+    m = await A.evaluate(nube % "return N.info().miembros.length")
+    comprobar(m == 1, f"y en la primera congregación ya no está ({m})")
     comprobar(not (ea + eb), "sin errores" + (f": {(ea + eb)[:2]}" if ea + eb else ""))
     await ctxa.close(); await ctxb.close()
 
@@ -1167,7 +1228,7 @@ async def main(que):
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("plantillas", plantillas), ("plano", plano)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("plantillas", plantillas), ("plano", plano)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

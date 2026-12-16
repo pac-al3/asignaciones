@@ -248,6 +248,19 @@ export function pedirCerrarSesion({ cambiar = false } = {}) {
       location.reload();
     } });
 }
+/** 1.0.94 Eliminar la cuenta: se borra en línea y en este dispositivo. Luego se puede empezar de cero. */
+export function pedirEliminarCuenta() {
+  const cuerpo = el(`<div><p style="margin-top:0">${esc(t("Se borra tu cuenta y todo lo de este dispositivo: hermanos, programas, servicios, territorios y mapas. Si en tu congregación solo estabas tú, también se borra en línea."))}</p>
+    <p class="suave">${esc(t("Después podrás crear una cuenta nueva y empezar de cero. Esto no se puede deshacer."))}</p>
+    <label>${esc(t("Para confirmar, escribe BORRAR"))}<input data-c="ok" autocomplete="off" autocapitalize="characters"></label></div>`);
+  dialogo({ titulo: t("¿Eliminar tu cuenta?"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Eliminar mi cuenta"), clase: "acento peligro", accion: async (d) => {
+    if ($("[data-c=ok]", cuerpo).value.trim().toUpperCase() !== t("BORRAR")) { toast(t("Escribe BORRAR para confirmar.")); return; }
+    d.cerrar();
+    const fin = cargando(t("Eliminando tu cuenta…"));
+    try { await N.eliminarCuenta(); fin(); location.reload(); }
+    catch (e) { fin(); toast(t(e.message || String(e)), { error: true }); }
+  } }] });
+}
 function cajaCrearCuenta() {
   const c = el(`<div class="carta pad enlinea-op cuenta"><h2>${esc(t("Crea tu cuenta"))}</h2>
     <p class="suave peq">${esc(t("Con tu cuenta entras desde cualquier móvil u ordenador con tu correo y tu contraseña, ya dentro de tu congregación, sin escribir el código. Aquí no se pierde nada."))}</p>

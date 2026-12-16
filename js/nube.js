@@ -236,6 +236,7 @@ const textoError = (e) => {
   if (/solo el responsable/.test(m)) return "Eso solo lo puede hacer el responsable.";
   if (/tiene que quedar un responsable/.test(m)) return "Tiene que quedar al menos un responsable.";
   if (/sin permiso/.test(m)) return "El responsable no te ha dado permiso para cambiar eso.";
+  if (/queda solo el responsable/.test(m)) return "Eres el único responsable de una congregación con más hermanos. Antes, haz responsable a otro en En línea › Permisos.";
   if (/código de acceso no válido/.test(m)) return "Ahora mismo no se puede crear la congregación: falta poner al día el servidor de Atril.";
   if (/cambiado entre medias/.test(m)) return "Alguien estaba guardando a la vez. Prueba otra vez.";
   if (/Invalid login credentials/i.test(m)) return "El correo o la contraseña no son correctos.";
@@ -548,9 +549,11 @@ async function abrirCuentaNueva(correo, contrasena) {
 /** Prueba a entrar con los códigos que tiene (el del llavero y los que le hayan mandado). Devuelve el nombre o null. */
 async function entrarConLoQueTengo(correo, yo) {
   const d = (llaveCuenta && llaveCuenta.d) || {};
+  // 1.0.94: primero la última congregación en la que estuvo (la del llavero); antes iban primero las que le mandaron,
+  // y quien había creado otra congregación volvía a entrar en la primera
   const codigos = [];
-  for (const x of await misEntregas(d.priv)) codigos.push(x.codigo);
   if (d.codigo && codigoValido(d.codigo)) codigos.push(d.codigo);
+  for (const x of await misEntregas(d.priv)) if (!codigos.includes(x.codigo)) codigos.push(x.codigo);
   for (const codigo of codigos) {
     try {
       const quiero = yo || d.yo || "";
@@ -596,16 +599,31 @@ export async function crearCuentaYCongregacion({ correo, contrasena, congregacio
 // Quien no está en Atril crea su cuenta y su congregación y entra ya como responsable (1.0.93: sin aprobación).
 // El nombre de la congregación se apunta antes en el llavero (cifrado): si algo falla a medias, se termina al iniciar sesión.
 /** Crear cuenta y congregación. Devuelve {codigo} (el de invitación). */
-export async function pedirCongregacion({ correo, contrasena, congregacion, yo }) {
+export async function pedirCongregacion({ correo, contrasena, congregacion, yo, llevar = false }) {
   congregacion = String(congregacion || "").trim();
   if (!congregacion) throw new Error("Escribe el nombre o el número de tu congregación.");
   await abrirCuentaNueva(correo, contrasena);
   llaveCuenta.d.yo = yo; llaveCuenta.d.pide = congregacion;
   await guardarLlavero();
-  return { codigo: await crearPedida() };   // 1.0.93: al momento, sin aprobación
+  return { codigo: await crearPedida(llevar) };   // 1.0.93: al momento, sin aprobación
 }
-async function crearPedida() {
+/** 1.0.94 Lo de la congregación de este dispositivo se quita (queda una copia aparte por si acaso): para empezar de cero. */
+async function vaciarDispositivo({ copia = true } = {}) {
+  if (copia) try { localStorage.setItem("asig.antes_de_unirse", JSON.stringify(S.copia())); } catch {}
+  S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
+  S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = []; S.datos.archivos = {};
+  S.datos.territorios = { lista: [], registros: [], mapas: {}, etiquetas: [] };
+  for (const k of Object.keys(S.datos.cfg)) if (!CFG_PROPIA.has(k) && !k.startsWith("mig_")) delete S.datos.cfg[k];
+  S.datos.cfg = { idioma: "es", dia_reunion: 2, sala_auxiliar: true, por_hoja: 2, ultima_copia: "", ...S.datos.cfg, congregacion: "" };
+  for (const k of ["cfg", "hermanos", "programas", "servicios", "historial", "archivos", "territorios"]) S.guardar(k);
+  S.guardarYa();
+  await Mapas.borrarTodos().catch(() => {});
+  localStorage.removeItem(K_BASE); base = {};
+}
+async function crearPedida(llevar = false) {
   const d = llaveCuenta.d;
+  if (!llevar) await vaciarDispositivo();   // 1.0.94: la congregación nueva empieza de cero (salvo que marque llevarse lo suyo)
+  S.datos.cfg.congregacion = d.pide; S.guardar("cfg"); S.guardarYa();
   const codigo = await crear({ congregacion: d.pide, yo: d.yo || "" });
   conf.cuenta = llaveCuenta.correo; conf.priv = d.priv; guardarConf();
   delete d.pide;
@@ -683,6 +701,18 @@ export async function pasarACuenta({ correo, contrasena }) {
 }
 /** Cerrar sesión en este dispositivo: sigues en tu congregación (entras otra vez con tu correo y contraseña).
  *  Lo de la congregación se quita de este dispositivo si borrarDatos. */
+/** 1.0.94 Eliminar mi cuenta: se borra en línea (y las congregaciones donde solo estaba yo) y todo lo de este dispositivo. */
+export async function eliminarCuenta() {
+  const c = await sesion();
+  const { error: e } = await c.rpc("borrar_mi_cuenta");
+  if (e) throw new Error(textoError(e));
+  try { await c.auth.signOut({ scope: "local" }); } catch {}
+  llaveCuenta = null;
+  salirLocal();
+  localStorage.removeItem("asig.acceso");
+  await vaciarDispositivo({ copia: false });
+  localStorage.removeItem("asig.antes_de_unirse");
+}
 export async function cerrarSesion({ borrarDatos = false } = {}) {
   try { const c = await cliente(); await c.auth.signOut({ scope: "local" }); } catch {}
   llaveCuenta = null;

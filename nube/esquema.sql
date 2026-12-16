@@ -410,3 +410,26 @@ drop function if exists public.soy_admin_app(), public.clave_admin_app(), public
   public.solicitudes_pendientes(), public.resolver_solicitud(uuid, boolean);
 drop table if exists public.solicitudes;
 delete from public.ajustes where clave = 'admin_app';
+
+-- 1.0.94 Eliminar mi cuenta: las congregaciones donde solo estoy yo se borran enteras; de las demás, salgo
+-- (si soy el único responsable y hay más hermanos, antes tengo que hacer responsable a otro). Luego se borra la cuenta.
+create or replace function public.borrar_mi_cuenta()
+returns void language plpgsql security definer set search_path = '' as $$
+declare u uuid := auth.uid(); cor text := public.mi_correo();
+begin
+  if u is null then raise exception 'sin sesión'; end if;
+  if exists (select 1 from public.miembros m where m.usuario = u and m.admin
+      and exists (select 1 from public.miembros o where o.cong = m.cong and o.usuario <> u)
+      and not exists (select 1 from public.miembros o where o.cong = m.cong and o.usuario <> u and o.admin)) then
+    raise exception 'queda solo el responsable';
+  end if;
+  delete from public.congregaciones c where exists (select 1 from public.miembros m where m.cong = c.id and m.usuario = u)
+    and not exists (select 1 from public.miembros o where o.cong = c.id and o.usuario <> u);
+  delete from public.miembros where usuario = u;
+  delete from public.llaveros where usuario = u;
+  delete from public.buzones where usuario = u;
+  if cor <> '' then delete from public.invitaciones where correo = cor; end if;
+  delete from auth.users where id = u;
+end $$;
+revoke all on function public.borrar_mi_cuenta() from public, anon;
+grant execute on function public.borrar_mi_cuenta() to authenticated;
