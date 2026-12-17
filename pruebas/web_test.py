@@ -1176,6 +1176,15 @@ async def flujos_servicios(b):
             await deshacer.click()
             assert await leer_servicios() == antes
 
+            await pg.goto(WEB + "index.html#inicio")
+            await pg.get_by_role("button", name="Hacer lo que falta", exact=True).click()
+            await expect(paso).to_contain_text("Todos puestos", timeout=15000)
+            comprobar_hueco_completado(antes, await leer_servicios())
+            await pg.locator(".toast").get_by_role("button", name="Deshacer", exact=True).click()
+            await expect(paso).to_contain_text("1 sin nadie")
+            assert await leer_servicios() == antes
+            await pg.goto(WEB + "index.html#servicios")
+
             async def cambiar_turnos():
                 await pg.locator(".barra :is(.mas-movil, [data-a=opciones]):visible").first.click()
                 await pg.locator(".opcion[data-v=cada]").click()

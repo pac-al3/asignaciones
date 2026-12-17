@@ -6,7 +6,7 @@ import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, toast, cargando } from "./ui.js";
 import { ir, refrescar, veo } from "./app.js";
 import { hojitaHecha } from "./hojitas.js";
-import { huecosServicios } from "./servicios.js";
+import { huecosServicios, rellenarServiciosDe } from "./servicios.js";
 
 const cfg = () => S.datos.cfg;
 const yo = () => { try { return JSON.parse(localStorage.getItem("asig.nube") || "{}").yo || ""; } catch { return ""; } };
@@ -45,12 +45,23 @@ async function hacerPaso(k, a, m) {
   const p = S.programa(a, m);
   if (k === "guia") { const R = await import("./reunion.js"); return R.abrirImportar(); }
   if (k === "partes" && p) { const R = await import("./reunion.js"); const n = R.rellenarMesEntero(p); toast(t("He puesto {n} nombres.", { n }), deshacer()); }
-  if (k === "servicios") { const V = await import("./servicios.js"); const n = V.rellenarServiciosDe(a, m); toast(t("He puesto {n} servicios sin chocar con la reunión.", { n }), deshacer()); }
+  if (k === "servicios") {
+    const reparto = rellenarServiciosDe(a, m);
+    if (!reparto) return;
+    toast(t("He puesto {n} servicios sin chocar con la reunión.", { n: reparto.puestos }),
+      reparto.deshacer ? deshacer(reparto.deshacer) : undefined);
+  }
   if (k === "revision" && p) { p.revision = { estado: "revisar", por: yo(), fecha: L.hoyIso(), nota: "" }; S.guardar("programas"); toast(t("Pedida la revisión. Otro anciano la verá en Coordinación.")); }
   if (k === "hojitas") return ir("hojitas");
   refrescar();
 }
-const deshacer = () => ({ accion: { texto: t("Deshacer"), fn: () => { if (S.deshacer()) refrescar(); } }, ms: 7000 });
+const deshacer = (reponer = S.deshacer) => ({
+  accion: { texto: t("Deshacer"), fn: () => {
+    if (reponer() !== false) refrescar();
+    else if (reponer !== S.deshacer) toast(t("El reparto ya cambió."));
+  } },
+  ms: 7000,
+});
 /** Hace seguido todo lo que se puede hacer solo: partes, servicios y pedir la revisión. */
 export async function prepararTodo(a, m) {
   const ps = pasos(a, m);
@@ -63,7 +74,11 @@ export async function prepararTodo(a, m) {
     const R = await import("./reunion.js");
     const np = R.rellenarMesEntero(p);
     if (np) hechos.push(t("{n} partes", { n: np }));
-    if (veo("servicios")) { const V = await import("./servicios.js"); const ns = V.rellenarServiciosDe(a, m); if (ns) hechos.push(t("{n} servicios", { n: ns })); }
+    if (veo("servicios")) {
+      const reparto = rellenarServiciosDe(a, m);
+      if (!reparto) { refrescar(); return; }
+      if (reparto.puestos) hechos.push(t("{n} servicios", { n: reparto.puestos }));
+    }
     if (!(p.revision && ["revisar", "aprobado"].includes(p.revision.estado))) { p.revision = { estado: "revisar", por: yo(), fecha: L.hoyIso(), nota: "" }; S.guardar("programas"); hechos.push(t("revisión pedida")); }
   } finally { fin(); }
   refrescar();

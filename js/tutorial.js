@@ -222,6 +222,8 @@ export const GUIA = [
     titulo: "Acomodador de entrada y de auditorio", texto: "En «⋯ › Diseño de la tabla», junto a Acomodador, marca «Poner dónde va cada uno»: encima de cada nombre sale en pequeño «Entrada» o «Auditorio», también en el PDF. Se adapta a cuántos acomodadores haya y puedes tocar cada uno para cambiarlo." },
   { desde: "1.0.102", pagina: "servicios", sel: [".barra .mas-movil", ".barra [data-a=opciones]"],
     titulo: "Plazas de los servicios", texto: "Al quitar «Cada reunión, otros hermanos», se respetan las plazas que elegiste en «Diseño de la tabla». En Preparar también se cuentan los huecos de sonido y vídeo." },
+  { desde: "1.0.103", pagina: "servicios", sel: [".barra [data-a=rellenar]"],
+    titulo: "Rellenar y deshacer los servicios", texto: "Preparar y Servicios rellenan los huecos de la misma manera. Con «Deshacer» recuperas los turnos y las oraciones que cambió el reparto." },
   { desde: "1.0.100", pagina: "equilibrio", sel: [".equi-grupos"],
     titulo: "Presidente entre semana", texto: "En «Por grupos», la fila «Presidente (miércoles)» ya se puede cambiar también para los siervos y los demás: si en vuestra congregación también presiden, elige «Normal»; y cualquier grupo puede estar en «No hace»." },
   { desde: "1.0.99", pagina: "equilibrio", sel: [".equi-grupos", ".equi-pers"],
