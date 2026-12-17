@@ -71,7 +71,7 @@ Para revisar o pulir pantallas, la skill **impeccable** (comandos como /audit o 
 
 Las entradas de `.agents/skills/` permiten que Codex use las mismas instrucciones. Después de añadir una skill o cambiar su descripción, ejecuta `node herramientas/sincronizar-skills.mjs`.
 
-- Nuestras: **publicar-version**, **probar-atril**.
+- Nuestras: **publicar-version**, **probar-atril**, **typescript-atril**.
 - **Superpowers** (de terceros): úsalas para trabajar con orden — *brainstorming* antes de algo grande,
   *writing-plans* para planificar, *systematic-debugging* para fallos, *verification-before-completion* antes de decir
   que algo está hecho. **Pero aquí manda este archivo**: se trabaja directamente en `main` (GitHub Pages publica desde
