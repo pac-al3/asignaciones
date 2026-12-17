@@ -79,13 +79,17 @@ export function loQueMeToca(nombre = quienSoy(), semanas = 8) {
       if (igual(os[1], nombre)) res.push({ fecha: f, que: t("Oración de conclusión"), detalle: "" });
     }
     const PUESTO = { acomodador: t("Acomodador"), micros: t("Micros"), plataforma: t("Plataforma"), atalaya: t("Lector de La Atalaya") };
+    // 1.0.100: con «Cada reunión, otros hermanos», el sábado va aparte (sv.finde)
+    const aparte = (pu) => L.PUESTOS_DIVIDIBLES.includes(pu) && Array.isArray((sv.finde || {})[pu]);
     for (const pu of L.PUESTOS_SEMANA) {
       if (pu === "atalaya" && sv.sin_atalaya) continue;
+      const que = (j) => (pu === "audio" ? (j === 1 ? t("Vídeo") : t("Sonido")) : PUESTO[pu]);
       (sv[pu] || []).forEach((n, j) => {
         if (!igual(n, nombre)) return;
-        const que = pu === "audio" ? (j === 1 ? t("Vídeo") : t("Sonido")) : PUESTO[pu];
-        res.push({ fecha: pu === "atalaya" ? fF : (fE >= hoy ? fE : fF), que, detalle: pu === "atalaya" ? "" : (fE >= hoy ? t("Las dos reuniones de esa semana") : "") });
+        if (aparte(pu)) { if (fE >= hoy) res.push({ fecha: fE, que: que(j), detalle: "" }); return; }
+        res.push({ fecha: pu === "atalaya" ? fF : (fE >= hoy ? fE : fF), que: que(j), detalle: pu === "atalaya" ? "" : (fE >= hoy ? t("Las dos reuniones de esa semana") : "") });
       });
+      if (aparte(pu)) sv.finde[pu].forEach((n, j) => { if (igual(n, nombre)) res.push({ fecha: fF, que: que(j), detalle: "" }); });
     }
   }
   const vistos = new Set();

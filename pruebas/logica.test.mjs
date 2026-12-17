@@ -226,3 +226,61 @@ test("Guía de verdad (1.0.89): lee lo que tiene que hacer cada uno, no solo el 
   assert.match(w.maestros[2].tema, /ya no pertenecen/);
   assert.equal(w.vida[0].perfil, "joven");
 });
+
+test("1.0.100 cada reunión, otros hermanos: el sábado van otros y nadie repite en la reunión siguiente", () => {
+  const d = datosPrueba();
+  const cfg = { serv_cada_reunion: true };
+  const { serv, mier } = rellenarAnio(d, cfg);
+  const sem = semanasDe(d);
+  const de = (r) => L.PUESTOS_DIVIDIBLES.flatMap((p) => ((r || {})[p] || []).filter(Boolean));
+  let repes = 0, total = 0;
+  mier.forEach((m, k) => {
+    const sv = serv[m];
+    const entre = de(sv), finde = [...de(sv.finde), ...(sv.atalaya || []).filter(Boolean)];
+    assert.ok(entre.length && de(sv.finde).length, `sin servicios el sábado ${m}`);
+    assert.equal(new Set(entre).size, entre.length, `repetido el miércoles ${m}`);
+    assert.equal(new Set(finde).size, finde.length, `repetido el sábado ${m}`);
+    const s = sem.find((x) => x.fecha === m);
+    for (const p of L.PUESTOS_DIVIDIBLES) for (const n of (sv[p] || []).filter(Boolean)) {
+      const c = L.choqueConReunion(n, s, p);
+      assert.ok(!(c && c.duro), `${n} en ${p} choca con la reunión el ${m}`);
+    }
+    // miércoles → sábado y sábado → miércoles siguiente
+    total += finde.length;
+    repes += finde.filter((n) => entre.includes(n)).length;
+    const sig = serv[mier[k + 1]];
+    if (sig) { total += de(sig).length; repes += de(sig).filter((n) => finde.includes(n)).length; }
+  });
+  // casi nadie repite: solo cuando no queda nadie más (en los datos de prueba, vídeo y sonido lo hacen pocos)
+  assert.ok(repes / total < 0.05, `repiten en la reunión siguiente ${repes} de ${total}`);
+});
+
+test("1.0.100 sin la opción, el sábado no se guarda aparte", () => {
+  const d = datosPrueba();
+  const { serv, mier } = rellenarAnio(d);
+  for (const m of mier) for (const p of L.PUESTOS_DIVIDIBLES) assert.ok(!(serv[m].finde || {})[p], `${p} aparte el ${m}`);
+});
+
+test("1.0.100 sitio de los acomodadores: se adapta a cuántos hay", () => {
+  assert.equal(L.sitiosAcomodador({}), null);
+  assert.deepEqual(L.sitiosAcomodador({ acom_sitios: true }), ["entrada", "auditorio"]);
+  assert.deepEqual(L.sitiosAcomodador({ acom_sitios: true, puestos2: { acomodador: 3 } }), ["entrada", "auditorio", "auditorio"]);
+  assert.deepEqual(L.sitiosAcomodador({ acom_sitios: true, puestos2: { acomodador: 4 } }), ["entrada", "entrada", "auditorio", "auditorio"]);
+  assert.deepEqual(L.sitiosAcomodador({ acom_sitios: ["auditorio", "entrada"], puestos2: { acomodador: 3 } }), ["auditorio", "entrada", "auditorio"]);
+});
+
+test("1.0.100 Equilibrio: los siervos pueden presidir entre semana si se elige, y los ancianos pueden estar en «No hace»", () => {
+  const d = datosPrueba();
+  const siervo = d.hermanos.lista.find((h) => h.privilegio === "siervo" && h.sexo === "H");
+  const anciano = d.hermanos.lista.find((h) => h.privilegio === "anciano");
+  let reglas = {};
+  L.usarReglasGrupos(() => reglas);
+  try {
+    assert.equal(L.puede(siervo, "presidente"), false);
+    assert.equal(L.puede(anciano, "presidente"), true);
+    reglas = { presidente_entre: { siervo: true, anciano: false } };
+    assert.equal(L.puede(siervo, "presidente"), true);
+    assert.equal(L.puedePresidir(siervo, "entre"), true);
+    assert.equal(L.puede(anciano, "presidente"), false);
+  } finally { L.usarReglasGrupos(() => null); }
+});

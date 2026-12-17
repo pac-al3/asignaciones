@@ -88,8 +88,10 @@ function porHacerYa(hoy) {
     const sv = S.datos.servicios[mier] || {};
     for (const pu of L.PUESTOS_SEMANA) {
       if (pu === "atalaya" && sv.sin_atalaya) continue;
-      const ns = sv[pu] || [];
-      for (let j = 0; j < (L.cuantos(cfg())[pu] ?? 1); j++) if (!(ns[j] || "").trim()) serv++;
+      for (const cual of L.cualesPuesto(pu, cfg())) {          // 1.0.100: o cada reunión por separado
+        const ns = (cual === "finde" ? sv.finde || {} : sv)[pu] || [];
+        for (let j = 0; j < (L.cuantos(cfg())[pu] ?? 1); j++) if (!(ns[j] || "").trim()) serv++;
+      }
     }
   }
   if (partes && veo("reunion") && perfil() !== "hojitas") items.push({ paso: "programa", n: partes, corto: t("{n} sin nadie", { n: partes }), boton: t("Rellenar la reunión"), pag: "reunion", ico: "varita", color: "#a8770f", tit: t("Faltan {n} partes por asignar", { n: partes }), txt: t("En las próximas semanas. «Rellenar» lo hace por ti."), fn: () => ir("reunion") });

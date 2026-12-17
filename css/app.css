@@ -2325,3 +2325,12 @@ html[data-tema="oscuro"] .disc-chip b { color: #e3a6d0; }
   .disc-cfila .segmento { width: 100%; }
   .disc-cfila .segmento button { flex: 1; padding-left: 4px; padding-right: 4px; }
 }
+/* 1.0.100: «Cada reunión, otros hermanos» y el sitio de cada acomodador */
+.tabla-serv td.nombre-c .n.vecina { color: #a8770f; text-decoration: underline dotted; }
+html[data-tema="oscuro"] .tabla-serv td.nombre-c .n.vecina { color: #8a5d00; }
+.sm-quien .vecina { color: #a8770f; text-decoration: underline dotted; }
+.sd-cada { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; cursor: pointer; }
+.sd-cada input { margin-top: 3px; flex: none; }
+.sd-cada > span { display: flex; flex-direction: column; gap: 2px; }
+.sd-sitios { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.sd-chips { display: flex; flex-wrap: wrap; gap: 6px; }

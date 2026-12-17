@@ -260,7 +260,14 @@ export const ROLES_ESTUDIANTE = ["lectura", "demostracion", "discurso", "diria",
 
 export function permitido(h, rol) {
   const hombre = h.sexo === "H", p = h.privilegio || "";
-  if (["presidente", "consejero", "necesidades"].includes(rol)) return hombre && p === "anciano";
+  // 1.0.100: en «Equilibrio» se puede decir que los siervos o los demás (bautizados) también presiden entre semana,
+  // o que algún grupo no lo hace
+  if (rol === "presidente") {
+    const r = reglaGrupo(h, "presidente_entre");
+    if (r === false) return false;
+    return hombre && (p === "anciano" || (r === true && ["siervo", "bautizado"].includes(p)));
+  }
+  if (["consejero", "necesidades"].includes(rol)) return hombre && p === "anciano";
   if (["tesoros", "perlas", "vida", "conductor"].includes(rol)) return hombre && ["anciano", "siervo"].includes(p);
   if (rol === "oracion" || rol === "lector") return hombre && ["anciano", "siervo", "bautizado"].includes(p);
   // los ancianos pueden hacer «¿Qué dirías?» y demostraciones (también de ayudante en ellas)
@@ -285,6 +292,7 @@ export function porDefecto(h, rol) {
 export function marcado(h, rol) {
   if (!permitido(h, rol)) return false;
   const v = (h.puede || {})[rol];
+  if ((v === undefined || v === null) && rol === "presidente" && reglaGrupo(h, "presidente_entre") === true) return true;
   return v === undefined || v === null ? porDefecto(h, rol) : !!v;
 }
 /** «Estará fuera» (vacaciones, viaje…): h.fuera = [[desde, hasta], …]. ¿Coincide con esos días? */
@@ -835,8 +843,41 @@ export const ORDEN_PUESTOS = ["oracion", "acomodador", "micros", "audio", "plata
 // La oración es de cada reunión; lo demás lo hacen los mismos hermanos el miércoles y el sábado.
 export const PUESTOS_REUNION = { entre: ["oracion"], finde: ["oracion"] };
 export const PUESTOS_SEMANA = ["acomodador", "micros", "audio", "plataforma", "atalaya"];
-/** Pasa los servicios guardados por reunión (antes) a servicios de toda la semana. Devuelve si cambió algo. */
-export function migrarServicios(servicios) {
+// ---------------------------------------------------------------- 1.0.100 «Cada reunión, otros hermanos»
+// Con cfg.serv_cada_reunion, acomodadores, micros, vídeo/sonido y plataforma van aparte el miércoles (sv[pu]) y el
+// sábado (sv.finde[pu]), y quien sirve en una reunión no repite en la siguiente (miércoles → sábado → miércoles…).
+export const PUESTOS_DIVIDIBLES = ["acomodador", "micros", "audio", "plataforma"];
+export const cadaReunion = (cfg = {}) => !!(cfg && cfg.serv_cada_reunion);
+/** Dónde va un puesto: ["semana"] (los mismos las dos reuniones) o ["entre", "finde"]. */
+export function cualesPuesto(pu, cfg = {}) {
+  if (pu === "oracion") return ["entre", "finde"];
+  return cadaReunion(cfg) && PUESTOS_DIVIDIBLES.includes(pu) ? ["entre", "finde"] : ["semana"];
+}
+/** Los nombres de los servicios (sin la oración) de una semana: de una reunión ("entre"/"finde") o de las dos ("semana"). */
+export function nombresServicio(sv, cual = "semana") {
+  sv = sv || {};
+  const fin = sv.finde || {};
+  const de = (r, pus) => pus.flatMap((x) => (r[x] || []).filter(Boolean));
+  if (cual === "semana") return [...de(sv, PUESTOS_SEMANA), ...de(fin, PUESTOS_DIVIDIBLES)];
+  if (cual === "entre") return de(sv, PUESTOS_DIVIDIBLES);
+  return [...de(fin, PUESTOS_DIVIDIBLES), ...de(sv, ["atalaya"])];
+}
+/** Las reuniones de al lado (la de antes y la de después): [[miércoles, "entre"|"finde"], …]. */
+export function reunionesVecinas(mier, cual) {
+  return cual === "finde" ? [[mier, "entre"], [masDias(mier, 7), "entre"]] : [[masDias(mier, -7), "finde"], [mier, "finde"]];
+}
+/** ¿Sirve (o hace la oración) en la reunión de antes o en la de después? Devuelve esa reunión o null.
+ *  `uso` es la lista de usoServicios; lo de toda la semana cuenta en las dos reuniones (La Atalaya, el sábado). */
+export function enReunionVecina(uso, kk, mier, cual, soloAntes = false) {
+  for (const [m, c] of reunionesVecinas(mier, cual).slice(0, soloAntes ? 1 : 2)) {
+    if (uso.some((u) => u[2] === kk && u[3] === m && (u[4] === c || (u[4] === "semana" && (u[1] !== "atalaya" || c === "finde"))))) return [m, c];
+  }
+  return null;
+}
+/** Pasa los servicios guardados por reunión (antes) a servicios de toda la semana. Devuelve si cambió algo.
+ *  Con «Cada reunión, otros hermanos» (1.0.100) no se toca: el sábado va aparte. */
+export function migrarServicios(servicios, cfg = {}) {
+  if (cadaReunion(cfg)) return false;
   let cambio = false;
   for (const sv of Object.values(servicios || {})) {
     if (!sv || !sv.finde) continue;
@@ -867,6 +908,15 @@ export function cuantos(cfg = {}) {
   const p = cfg.puestos2 || {};
   const audio = Math.max(0, Math.min(2, Number(p.audio ?? 2)));   // 1.0.99: 0 (sin vídeo ni sonido), 1 (solo sonido) o 2
   return { ...CUANTOS, ...p, oracion: 2, audio: Number.isFinite(audio) ? audio : 2 };
+}
+/** 1.0.100: dónde va cada acomodador («entrada» o «auditorio»), si se ha pedido (cfg.acom_sitios: true o la lista).
+ *  Se adapta a cuántos haya: la mitad (al menos uno) a la entrada y el resto al auditorio, salvo que se elija otra cosa. */
+export function sitiosAcomodador(cfg = {}) {
+  if (!cfg || !cfg.acom_sitios) return null;
+  const n = cuantos(cfg).acomodador || 0;
+  const elegidos = Array.isArray(cfg.acom_sitios) ? cfg.acom_sitios : [];
+  const entradas = Math.max(1, Math.floor(n / 2));
+  return [...Array(n).keys()].map((i) => (["entrada", "auditorio"].includes(elegidos[i]) ? elegidos[i] : i < entradas ? "entrada" : "auditorio"));
 }
 /** 1.0.99 «Diseño de la tabla»: cuántos puede haber de cada puesto como mucho. */
 export const MAX_PUESTOS = { acomodador: 6, micros: 6, audio: 2, plataforma: 3, atalaya: 1 };
@@ -926,7 +976,7 @@ export function aprenderPuestos(hs, servicios) {
       ns.forEach((nom, i) => marcar(nom, capacidad(pu, i)));
     } };
     ver(sv, [...PUESTOS_REUNION.entre, ...PUESTOS_SEMANA]);
-    ver(sv.finde, PUESTOS_REUNION.finde);
+    ver(sv.finde, [...PUESTOS_REUNION.finde, ...PUESTOS_DIVIDIBLES]);
   }
   return n;
 }
@@ -1006,11 +1056,12 @@ export function puedePresidir(h, dia = "finde", conReglas = true) {
   if (!h || h.sexo !== "H" || h.activo === false || h.situacion) return false;
   const r = conReglas ? reglaGrupo(h, "presidente_" + dia) : undefined;
   if (r === false) return false;
+  if (dia === "entre") return h.privilegio === "anciano" || (r === true && ["siervo", "bautizado"].includes(h.privilegio || ""));
   if (r === true && esVaronPublicador(h)) return true;
-  return dia === "entre" ? h.privilegio === "anciano" : ["anciano", "siervo"].includes(h.privilegio || "");
+  return ["anciano", "siervo"].includes(h.privilegio || "");
 }
 // Lista de [fecha real, puesto, clave, miércoles, reunión] con todos los servicios guardados.
-export function usoServicios(servicios, diaF = 5, diaE = 2) {
+export function usoServicios(servicios, diaF = 5, diaE = 2, cada = false) {
   const res = [];
   for (const [mier, sv] of Object.entries(servicios || {})) {
     if (!sv || sv.asamblea) continue;
@@ -1019,7 +1070,15 @@ export function usoServicios(servicios, diaF = 5, diaE = 2) {
       const f = cual === "entre" ? masDias(mier, diaE - 2) : diaFinde(mier, diaF);
       for (const pu of PUESTOS_REUNION[cual]) (r[pu] || []).forEach((n, i) => { if (n) res.push([f, esPresidente(cual, pu, i) ? "presidente_finde" : capacidad(pu, i), clave(n), mier, cual]); });
     }
-    for (const pu of PUESTOS_SEMANA) (sv[pu] || []).forEach((n, i) => { if (n) res.push([mier, capacidad(pu, i), clave(n), mier, "semana"]); });
+    for (const pu of PUESTOS_SEMANA) {
+      // 1.0.100: el miércoles y el sábado por separado
+      if (PUESTOS_DIVIDIBLES.includes(pu) && (cada || Array.isArray((sv.finde || {})[pu]))) {
+        (sv[pu] || []).forEach((n, i) => { if (n) res.push([masDias(mier, diaE - 2), capacidad(pu, i), clave(n), mier, "entre"]); });
+        ((sv.finde || {})[pu] || []).forEach((n, i) => { if (n) res.push([diaFinde(mier, diaF), capacidad(pu, i), clave(n), mier, "finde"]); });
+        continue;
+      }
+      (sv[pu] || []).forEach((n, i) => { if (n) res.push([mier, capacidad(pu, i), clave(n), mier, "semana"]); });
+    }
   }
   return res;
 }
@@ -1032,7 +1091,8 @@ export function usoServicios(servicios, diaF = 5, diaE = 2) {
 export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, azar = Math.random) {
   const n = cuantos(cfg);
   const diaF = Number(cfg.dia_finde ?? 5), diaE = Number(cfg.dia_reunion ?? 2);
-  const uso = usoServicios(servicios, diaF, diaE);
+  const cada = cadaReunion(cfg);
+  const uso = usoServicios(servicios, diaF, diaE, cada);
   // «Equilibrio» por grupos (ancianos, siervos, los demás): qué parte de cada puesto le toca a cada grupo,
   // para que cada mes haya de todos (más del que está en «Más», pero no solo de ese)
   const grupoDe = new Map(hs.lista.map((h) => [clave(h.nombre), grupoFrec(h)]));
@@ -1052,7 +1112,14 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
     }
     const tareas = [];
     // primero la lectura de La Atalaya (la pueden hacer menos: ancianos y siervos) y luego lo demás
-    for (const pu of ["atalaya", ...PUESTOS_SEMANA.filter((x) => x !== "atalaya")]) tareas.push(["semana", pu, sv, mier]);
+    // con «Cada reunión, otros hermanos», primero vídeo/sonido (lo pueden hacer pocos) y luego lo demás
+    const ordenT = cada ? ["atalaya", "audio", "plataforma", "micros", "acomodador"] : ["atalaya", ...PUESTOS_SEMANA.filter((x) => x !== "atalaya")];
+    for (const pu of ordenT) {
+      if (cada && PUESTOS_DIVIDIBLES.includes(pu)) {                // 1.0.100: cada reunión, otros hermanos
+        if (!sv.sin_entre) tareas.push(["entre", pu, sv, masDias(mier, diaE - 2)]);
+        if (!sv.sin_finde) tareas.push(["finde", pu, (sv.finde ||= {}), diaFinde(mier, diaF)]);
+      } else tareas.push(["semana", pu, sv, mier]);
+    }
     for (const cual of ["entre", "finde"]) {
       const r = reunionServicio(sv, cual);
       const fecha = cual === "entre" ? masDias(mier, diaE - 2) : diaFinde(mier, diaF);
@@ -1070,7 +1137,7 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
           .flatMap((x) => (reunionServicio(sv, c)[x] || []).filter(Boolean).map(clave)));
         // nadie con dos puestos la misma semana (la oración aparte)
         const yaAqui = new Set(pu === "oracion" ? (r.oracion || []).filter(Boolean).map(clave)
-          : PUESTOS_SEMANA.flatMap((x) => (sv[x] || []).filter(Boolean).map(clave)));
+          : nombresServicio(sv, cual).map(clave));
         let mejor = null, mejorP = null;
         const cap = capacidad(pu, i);
         for (const h of hs.lista) {
@@ -1090,6 +1157,11 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
           // el lector de La Atalaya no hace nada más esa semana (ni los que ya sirven, leen)
           if (pu === "atalaya" && suyos.some((u) => u[3] === mier)) continue;
           if (pu !== "atalaya" && suyos.some((u) => u[3] === mier && u[1] === "atalaya")) continue;
+          // 1.0.100: quien sirve (u ora) en una reunión no repite en la siguiente (salvo que no haya nadie más)
+          if (cada) {
+            const cualR = cual === "semana" ? (pu === "atalaya" ? "finde" : null) : cual;
+            if (cualR && enReunionVecina(suyos, kk, mier, cualR)) p -= 5e7;
+          }
           // la rueda: primero quien hace más tiempo que no hace ESTE puesto (y quien menos lo ha hecho),
           // sin pasarse de servicios y sin servir semanas seguidas (salvo la lectura de La Atalaya)
           const otros = suyos.filter((u) => !esOracionCap(u[1]));
@@ -1177,7 +1249,7 @@ function azarSemilla(a) {
 export function notaReparto(miercoles, servicios, cfg = {}, hs = null) {
   const diaF = Number(cfg.dia_finde ?? 5), diaE = Number(cfg.dia_reunion ?? 2);
   const desde = masDias(miercoles[0], -120), hasta = masDias(miercoles.at(-1), 7);
-  const uso = usoServicios(servicios, diaF, diaE).filter((u) => !esOracionCap(u[1]) && u[0] >= desde && u[0] <= hasta);
+  const uso = usoServicios(servicios, diaF, diaE, cadaReunion(cfg)).filter((u) => !esOracionCap(u[1]) && u[0] >= desde && u[0] <= hasta);
   const porP = {};
   for (const u of uso) (porP[u[2]] ||= []).push(u);
   let nota = 0;
@@ -1203,7 +1275,8 @@ export function notaReparto(miercoles, servicios, cfg = {}, hs = null) {
 /** Prueba muchos repartos y se queda con el más variado. */
 export function rellenarServiciosVariado(miercoles, servicios, semanaDe, hs, cfg = {}, intentos = 12) {
   let mejor = null, mejorNota = Infinity;
-  const huecosQuedan = (sv) => miercoles.reduce((n, m) => n + PUESTOS_SEMANA.reduce((k, pu) => k + ((sv[m] || {})[pu] || []).filter((x) => !(x || "").trim()).length, 0), 0);
+  const vacios = (r, pus) => pus.reduce((k, pu) => k + ((r || {})[pu] || []).filter((x) => !(x || "").trim()).length, 0);
+  const huecosQuedan = (sv) => miercoles.reduce((n, m) => n + vacios(sv[m], PUESTOS_SEMANA) + vacios((sv[m] || {}).finde, PUESTOS_DIVIDIBLES), 0);
   for (let i = 0; i < intentos; i++) {
     const semilla = 1000 + i * 7919;
     const copia = JSON.parse(JSON.stringify(servicios));

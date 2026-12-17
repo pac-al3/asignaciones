@@ -41,8 +41,9 @@ function selectNivel(valor, alCambiar, conNo = false) {
   return s;
 }
 // 1.0.99: en los servicios y la presidencia del sábado, cada grupo puede estar en «No hace» o hacerlo aunque
-// de serie no le toque (cfg.puede_grupos). Las partes de la reunión y la presidencia de entre semana siguen sus reglas.
-const CON_NO = new Set([...["atalaya", "acomodador", "micros", "plataforma", "video", "sonido", "oracion"], "presidente_finde"]);
+// de serie no le toque (cfg.puede_grupos). Las partes de la reunión siguen sus reglas.
+// 1.0.100: también la presidencia de entre semana (en algunas congregaciones presiden también siervos).
+const CON_NO = new Set([...["atalaya", "acomodador", "micros", "plataforma", "video", "sonido", "oracion"], "presidente_finde", "presidente_entre"]);
 const PUBS = ["anciano", "siervo", "bautizado", "no_bautizado"];
 const reglas = () => (S.datos.cfg.puede_grupos ||= {});
 function ponerRegla(a, k, v) {
@@ -53,12 +54,12 @@ function ponerRegla(a, k, v) {
 /** ¿Puede esa persona hacer algo de esa área? */
 function puedeArea(h, area, conReglas = true) {
   if (area === "reunion") return h.activo !== false;
-  if (area === "presidente_entre") return L.puedePresidir(h, "entre") && L.marcado(h, "presidente");
+  if (area === "presidente_entre") return L.puedePresidir(h, "entre", conReglas) && (conReglas ? L.marcado(h, "presidente") : h.privilegio === "anciano");
   if (area === "presidente_finde") return L.puedePresidir(h, "finde", conReglas);
   return L.puedePuesto(h, area, conReglas);
 }
 /** Quien podría hacerlo si su grupo lo hace (varones publicadores; acomodador, solo bautizados). */
-const podria = (h, a) => CON_NO.has(a) && h.sexo === "H" && PUBS.includes(h.privilegio || "") && L.puedeSerPuesto(h, a);
+const podria = (h, a) => CON_NO.has(a) && h.sexo === "H" && (a === "presidente_entre" ? ["anciano", "siervo", "bautizado"] : PUBS).includes(h.privilegio || "") && L.puedeSerPuesto(h, a);
 const grupos = () => (S.datos.cfg.frec_grupos ||= JSON.parse(JSON.stringify(L.FREC_DEFECTO)));
 
 export function paginaEquilibrio(cont) {
@@ -202,13 +203,15 @@ function porPuesto(h, areas, alAcabar) {
   const cuerpo = el(`<div class="equi-puestos"></div>`);
   // 1.0.99: en los servicios, también «No hace» (o que sí lo haga aunque no le toque de serie)
   const SERV_P = new Set(SERV);
-  for (const a of areas.filter((x) => puedeArea(h, x) || (SERV_P.has(x) && podria(h, x)))) {
+  const conNo = (a) => SERV_P.has(a) || a === "presidente_entre";
+  for (const a of areas.filter((x) => puedeArea(h, x) || (conNo(x) && podria(h, x)))) {
     const f = el(`<label class="equi-fila"><span class="n">${esc(t(NOMBRE_AREA[a]))}</span><span class="c"></span></label>`);
-    const grupoNo = SERV_P.has(a) && L.reglaGrupo(h, a) === false;
+    const grupoNo = conNo(a) && L.reglaGrupo(h, a) === false;
     const s = selectNivel(puedeArea(h, a) ? (h.frec || {})[a] ?? 1 : "no", (v) => {
       if (SERV_P.has(a)) L.ponerPuesto(h, a, v !== "no");
+      if (a === "presidente_entre") h.puede = { ...(h.puede || {}), presidente: v !== "no" };   // como en su ficha
       ponerFrec(h, a, v === "no" ? 1 : v);
-    }, SERV_P.has(a));
+    }, conNo(a));
     if (grupoNo) { s.disabled = true; s.title = t("Su grupo está en «No hace» (arriba, en «Por grupos»)."); }
     $(".c", f).appendChild(s);
     cuerpo.appendChild(f);

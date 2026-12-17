@@ -81,7 +81,12 @@ export function personasSemana(mier, { ayudantes = !!cfg().rec_ayudantes, servic
           ns.forEach((n, i) => { if (n) anotar(n, L.esPresidente(cual, pu, i) ? "presidente" : L.capacidad(pu, i), [fecha]); });
         }
       }
-      for (const n of (sv.plataforma || []).filter(Boolean)) anotar(n, "plataforma", [fE, fF]);
+      // 1.0.100: con «Cada reunión, otros hermanos», la plataforma del sábado va aparte
+      const plaFinde = (sv.finde || {}).plataforma;
+      if (Array.isArray(plaFinde)) {
+        for (const n of (sv.plataforma || []).filter(Boolean)) anotar(n, "plataforma", [fE]);
+        for (const n of plaFinde.filter(Boolean)) anotar(n, "plataforma", [fF]);
+      } else for (const n of (sv.plataforma || []).filter(Boolean)) anotar(n, "plataforma", [fE, fF]);
     }
     const y = va ? " i " : " y ";
     for (const [k, x] of porPersona) {

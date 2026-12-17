@@ -112,7 +112,7 @@ function migrarEventos() {
 /** Pasa los eventos y la limpieza al programa y a los servicios. Se llama al pintar. */
 export function sincronizar() {
   const id = S.datos.cfg.idioma || "es";
-  if (L.migrarServicios(S.datos.servicios)) S.guardar("servicios");
+  if (L.migrarServicios(S.datos.servicios, S.datos.cfg)) S.guardar("servicios");
   // 1.0.22: la lectura de La Atalaya también la hacen los siervos ministeriales (antes solo se marcaba a mano)
   if (!S.datos.cfg.mig_atalaya_siervos) {
     for (const h of S.datos.hermanos.lista) if (h.privilegio === "siervo" && h.servicios && h.servicios.atalaya === false) delete h.servicios.atalaya;

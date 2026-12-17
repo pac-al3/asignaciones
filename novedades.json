@@ -1079,6 +1079,20 @@
     "Serveis › ⋯ › «Disseny de la taula»: tria quants acomodadors (fins a 6), micros (fins a 6), plataformes i vídeo/so en fan falta, l'orde de les columnes i el seu nom. Es veu igual en la taula, en el mòbil, en omplir i en el PDF; si feu servir plantilla pròpia, ixen les seues caselles noves (Acomodador 4, Micros 3…).",
     "Equilibri: cada grup pot estar en «No ho fa» (per exemple, ancians que no són acomodadors), i on eixia una ratlla ara pots triar que eixe grup sí que ho faça. En «Per lloc», el mateix per a una persona."
    ]
+  },
+  "1.0.100": {
+   "es": [
+    "Servicios › «Cada reunión, otros hermanos» (en «⋯» o en «Diseño de la tabla», no es obligatorio): acomodadores, micros, vídeo y plataforma van aparte el miércoles y el sábado, y quien sirve en una reunión (también la oración o la lectura) no repite en la siguiente. «Rellenar» ya lo hace así y, al elegir a mano, quien está en la reunión de al lado sale al final.",
+    "Acomodadores con su sitio: en «Diseño de la tabla» marca «Poner dónde va cada uno» y sale en pequeño «Entrada» o «Auditorio» encima de cada nombre, en la tabla, en el móvil y en el PDF. Se adapta a cuántos acomodadores haya.",
+    "Equilibrio: en «Presidente (miércoles)» ya puedes elegir que los siervos o los demás también presidan, o poner «No hace» a cualquier grupo.",
+    "Servicios: fuera el botón «Cómo va el reparto»."
+   ],
+   "va": [
+    "Serveis › «Cada reunió, altres germans» (en «⋯» o en «Disseny de la taula», no és obligatori): acomodadors, micros, vídeo i plataforma van a banda el dimecres i el dissabte, i qui servix en una reunió (també l'oració o la lectura) no repetix en la següent. «Omplir» ja ho fa així i, en triar a mà, qui està en la reunió del costat ix al final.",
+    "Acomodadors amb el seu lloc: en «Disseny de la taula» marca «Posar on va cadascú» i ix en xicotet «Entrada» o «Auditori» damunt de cada nom, en la taula, en el mòbil i en el PDF. S'adapta a quants acomodadors hi haja.",
+    "Equilibri: en «President (dimecres)» ja pots triar que els servents o els altres també presidisquen, o posar «No ho fa» a qualsevol grup.",
+    "Serveis: fora el botó «Com va el repartiment»."
+   ]
   }
  }
 }

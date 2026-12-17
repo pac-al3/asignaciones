@@ -111,7 +111,13 @@ async def equilibrio(b):
     filas = await pg.locator(".equi-grupos tbody th").all_inner_texts()
     comprobar("Presidente (miércoles)" in filas and "Presidente (sábado)" in filas, "en «Equilibrio» salen los presidentes")
     fila_mi = pg.locator(".equi-grupos tbody tr", has_text="Presidente (miércoles)")
-    comprobar(await fila_mi.locator("select").count() == 1, "presidente del miércoles: solo los ancianos")
+    # 1.0.100: de serie solo los ancianos, pero los siervos y los demás también se pueden cambiar («No hace» o sí)
+    vals = await fila_mi.locator("select").evaluate_all("e=>e.map(x=>x.value)")
+    comprobar(vals == ["1", "no", "no"], f"presidente del miércoles: de serie solo los ancianos; siervos y demás, «No hace» ({vals})")
+    await fila_mi.locator("select >> nth=1").select_option("1"); await pg.wait_for_timeout(200)
+    pres = await pg.evaluate("(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');return S.datos.hermanos.lista.filter(h=>h.privilegio==='siervo'&&L.puede(h,'presidente')).length})()")
+    comprobar(pres > 0, f"al elegirlo, los siervos también presiden entre semana ({pres})")
+    await fila_mi.locator("select >> nth=1").select_option("no"); await pg.wait_for_timeout(200)
     fila_sa = pg.locator(".equi-grupos tbody tr", has_text="Presidente (sábado)")
     # 1.0.99: «Los demás» sale en «No hace» (y se puede cambiar)
     vals = await fila_sa.locator("select").evaluate_all("e=>e.map(x=>x.value)")
@@ -1451,12 +1457,93 @@ async def diseno_servicios(b):
         await ctx.close()
 
 
+async def cada_reunion(b):
+    """1.0.100: «Cada reunión, otros hermanos», acomodadores con «Entrada»/«Auditorio» y sin «Cómo va el reparto»."""
+    print("Cada reunión, otros hermanos y sitio de los acomodadores")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(900)
+        await pg.click(".barra .mas-movil"); await pg.wait_for_timeout(300)
+        textos = await pg.locator(".menu-opciones, .dialogo").last.inner_text()
+        comprobar("Cómo va el reparto" not in textos and "Cada reunión, otros hermanos" in textos, f"{ancho}px: en «⋯» ya no está «Cómo va el reparto» y sí la opción nueva")
+        await pg.click("text=Diseño de la tabla"); await pg.wait_for_timeout(300)
+        await pg.check(".sd-sitios input"); await pg.wait_for_timeout(200)
+        chips = await pg.locator(".sd-chips button").all_inner_texts()
+        comprobar(chips == ["1. Entrada", "2. Auditorio"], f"{ancho}px: 2 acomodadores, uno a la entrada y otro al auditorio ({chips})")
+        await pg.click(".sd-fila[data-pu=acomodador] [data-a=mas]"); await pg.wait_for_timeout(200)
+        chips = await pg.locator(".sd-chips button").all_inner_texts()
+        comprobar(len(chips) == 3, f"{ancho}px: con 3 acomodadores se adapta ({chips})")
+        await pg.click(".sd-fila[data-pu=acomodador] [data-a=menos]"); await pg.wait_for_timeout(200)
+        await pg.check(".sd-cada input"); await pg.wait_for_timeout(400)
+        if cap: await pg.screenshot(path=f"{cap}/1-diseno-{'pc' if ancho > 600 else 'movil'}.png")
+        await pg.click(".dlg-serv-diseno .pie .acento"); await pg.wait_for_timeout(500)
+        await pg.click("[data-a=rellenar]"); await pg.wait_for_timeout(400)
+        if await pg.locator("text=Repartir todo de nuevo").count():
+            await pg.click("text=Repartir todo de nuevo")
+        await pg.wait_for_timeout(2500)
+        r = await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');
+          const hoy=L.hoyIso(); let ent=0, fin=0, rep=0, tot=0;
+          const ms=Object.keys(S.datos.servicios).filter(m=>L.diaFinde(m,5)>=hoy).sort();
+          ms.forEach((m,k)=>{const sv=S.datos.servicios[m]; if(sv.asamblea) return;
+            const e=L.nombresServicio(sv,'entre'), f=L.nombresServicio(sv,'finde'); ent+=e.length; fin+=f.length;
+            tot+=f.length; rep+=f.filter(n=>e.includes(n)).length;});
+          return {ent, fin, rep, tot}})()""")
+        comprobar(r["fin"] > 0 and r["ent"] > 0, f"{ancho}px: al rellenar, el miércoles y el sábado van aparte ({r})")
+        comprobar(r["rep"] <= r["tot"] * 0.05, f"{ancho}px: el sábado casi nadie repite del miércoles ({r['rep']} de {r['tot']})")
+        if ancho > 600:
+            etq = await pg.locator(".tabla-serv td.nombre-c .n small", has_text="Entrada").count()
+            comprobar(etq > 0, "en la tabla sale «Entrada» en pequeño")
+            fin = await pg.locator(".tabla-serv tr.fin-semana td.nombre-c[style*='93b6e0']").count()
+            comprobar(fin > 0, "los acomodadores del sábado en su propia fila")
+            if cap:
+                await pg.evaluate("document.querySelectorAll('.toast').forEach(e=>e.remove())")
+                await pg.locator(".tabla-serv tr.semana-ini:not(.pasada)").first.scroll_into_view_if_needed()
+                await pg.screenshot(path=f"{cap}/2-tabla-pc.png")
+        else:
+            etq = await pg.locator(".sm-semana .sm-etq", has_text="Entrada").count()
+            comprobar(etq > 0, "en el móvil sale «Entrada» en pequeño")
+        # al elegir a mano el acomodador del sábado, quien está el miércoles sale al final
+        info = await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');
+          const hoy=L.hoyIso(); const m=Object.keys(S.datos.servicios).filter(x=>L.diaFinde(x,5)>=hoy&&!S.datos.servicios[x].asamblea).sort()[0];
+          return {m, e:L.nombresServicio(S.datos.servicios[m],'entre')}})()""")
+        if ancho > 600:
+            fila = pg.locator(".tabla-serv tr.fin-semana:not(.pasada)").nth(0)
+            await fila.locator("td.nombre-c[style*='93b6e0'] button.n").first.click()
+        else:
+            k = await pg.evaluate("(async([m])=>{const L=await import('./js/logica.js');const [a,mm]=m.split('-').map(Number);return L.miercolesServicios(a,mm).indexOf(m)})(%s)" % json.dumps([info["m"]]))
+            if cap:
+                await pg.evaluate("document.querySelectorAll('.toast').forEach(e=>e.remove())")
+                await pg.locator(".sm-semana").nth(k).locator(".sm-fila[style*='93b6e0']").scroll_into_view_if_needed()
+                await pg.screenshot(path=f"{cap}/2-tabla-movil.png")
+            await pg.locator(".sm-semana").nth(k).locator(".sm-fila[style*='93b6e0'] button").nth(2).click()
+        await pg.wait_for_timeout(400)
+        await pg.eval_on_selector(".es-todos", "e=>e.open=true"); await pg.wait_for_timeout(200)
+        txt = await pg.locator(".es-todos .res").inner_text()
+        comprobar("Ya está en la reunión del" in txt, f"{ancho}px: al elegir, avisa de quien ya está en la reunión de al lado")
+        recom = await pg.locator(".es-recom .es-boton b").all_inner_texts()
+        comprobar(not any(n in info["e"] for n in recom), f"{ancho}px: no recomienda a los del miércoles ({recom})")
+        if cap:
+            await pg.evaluate("document.querySelectorAll('.toast').forEach(e=>e.remove())")
+            await pg.locator(".es-todos .res .persona .s", has_text="Ya está en la reunión del").first.scroll_into_view_if_needed()
+            await pg.screenshot(path=f"{cap}/3-elegir-{'pc' if ancho > 600 else 'movil'}.png")
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+        nb = await pg.evaluate("(async()=>{const m=await import('./js/servicios.js');return (await m.pdfServicios()).length})()")
+        comprobar(nb > 1000, f"{ancho}px: PDF con cada reunión aparte")
+        if cap and ancho > 600:
+            import base64
+            b64 = await pg.evaluate("(async()=>{const m=await import('./js/servicios.js');const u=await m.pdfServicios();let s='';for(const x of u)s+=String.fromCharCode(x);return btoa(s)})()")
+            open(f"{cap}/servicios.pdf", "wb").write(base64.b64decode(b64))
+        comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
+        await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("importar", importar)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

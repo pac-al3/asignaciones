@@ -182,7 +182,7 @@ export function tablon(p) {
       const ay = { p: dic.p2 }[k];
       return `<tr><td>${esc(tit)}</td><td>${esc(dic[k])}${ay ? " · " + esc(ay) : ""}</td></tr>`;
     }).join("");
-    const serv = L.PUESTOS_SEMANA.map((pu) => (sv[pu] || []).filter(Boolean).length ? `<span><b>${esc(L.puestoTxt(pu, id))}:</b> ${esc((sv[pu] || []).filter(Boolean).join(", "))}</span>` : "").filter(Boolean).join(" ");
+    const serv = L.PUESTOS_SEMANA.map((pu) => (sv[pu] || []).filter(Boolean).length ? `<span><b>${esc(L.puestoTxt(pu, id))}:</b> ${esc((sv[pu] || []).filter(Boolean).join(", "))}</span>` : "").filter(Boolean).join(" ");   // la reunión de entre semana
     return `<section><h2>${esc(L.textoDia(s.fecha, s.visita, { idioma: id, mayuscula: true, diaNormal: Number(cfg().dia_reunion ?? 2) }))}${s.lectura_semanal ? ` · <small>${esc(s.lectura_semanal)}</small>` : ""}</h2>
       <table>${lin}</table>${serv ? `<p class="sv">${serv}</p>` : ""}${s.limpieza ? `<p class="sv"><b>${esc(t("Limpieza"))}:</b> ${esc(s.limpieza)}</p>` : ""}</section>`;
   }).join("");
