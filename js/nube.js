@@ -627,9 +627,14 @@ async function huellaNumero(n) {
   const b = await crypto.subtle.digest("SHA-256", enc.encode("atril-congregacion:" + limpiarNumero(n)));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
+/** ¿El error es que esa función aún no está en Supabase? */
+function sinFuncion(e) {
+  return e.code === "PGRST202" || e.code === "42883" || /could not find the function|does not exist/i.test(e.message || "");
+}
 async function numeroLibre(n) {
   const c = await sesion();
   const { data, error: e } = await c.rpc("numero_libre", { p_hash: await huellaNumero(n) });
+  if (e && sinFuncion(e)) return true; // el servidor aún no tiene el paso de 1.0.97
   if (e) throw new Error(textoError(e));
   return data !== false;
 }
@@ -645,6 +650,7 @@ export async function ponerNumero(numero, cong = conf && conf.cong) {
   if (!numeroValido(numero)) throw new Error("El número de la congregación son solo cifras.");
   const c = await sesion();
   const { error: e } = await c.rpc("poner_numero", { p_cong: cong, p_hash: await huellaNumero(numero) });
+  if (e && sinFuncion(e)) return; // el servidor aún no tiene el paso de 1.0.97
   if (e) throw new Error(textoError(e));
   if (cong === (conf && conf.cong)) { S.datos.cfg.numero = limpiarNumero(numero); S.guardar("cfg"); ponerEtiqueta(c, cong, conf.nombre, limpiarNumero(numero)); }
 }
