@@ -298,6 +298,8 @@ export const GUIA = [
     titulo: "Papelera", texto: "Si borras un mes, un hermano o un territorio, se queda 30 días en la papelera por si te equivocas." },
   { desde: "1.0.80", pagina: "mas", sel: ["[data-op=candado]"],
     titulo: "Bloqueo con PIN", texto: "Atril tiene nombres y teléfonos de los hermanos. Pon un PIN para que nadie más pueda abrirla en tu móvil." },
+  { desde: "1.0.101", pagina: "mas", sel: ["[data-op=candado]"],
+    titulo: "Bloqueo con PIN", texto: "La comprobación del PIN está reforzada. Si ya tenías uno, se actualiza al introducirlo correctamente." },
   { desde: "1.0.80", pagina: "mas", sel: ["[data-op=info]"],
     titulo: "Sin internet", texto: "En «Acerca de» ves si Atril está lista para usarla sin internet, por ejemplo en el Salón sin cobertura." },
   { desde: "1.0.78", pagina: "coordinacion", sel: [".coord-rev"],

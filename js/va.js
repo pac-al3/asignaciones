@@ -1,5 +1,7 @@
 // Textos de la app en valencià.
 export const VA = {
+  "La comprobación del PIN está reforzada. Si ya tenías uno, se actualiza al introducirlo correctamente.":
+    "La comprovació del PIN està reforçada. Si ja en tenies un, s'actualitza quan l'introduïxes correctament.",
   "Ejemplo del tutorial · tus datos no se tocan": "Exemple del tutorial · les teues dades no es toquen",
   "Así es una ficha": "Així és una fitxa",
   "Arriba eliges si es hermano o hermana, su privilegio, si de momento no quiere asignaciones y su situación. En «Qué puede hacer» marcas sus partes y en «Contacto», su teléfono.":

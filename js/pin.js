@@ -1,21 +1,24 @@
-// 1.0.80 Bloqueo con PIN: Atril tiene nombres y teléfonos de hermanos. El PIN se guarda cifrado y solo en este dispositivo.
+// Bloqueo con PIN: solo se guarda el verificador del PIN en este dispositivo.
 import { t } from "./i18n.js";
 import { el, esc, ico, $, dialogo, toast, confirmar } from "./ui.js";
+import { crearVerificador, comprobarPin } from "./pin-hash.js";
 
 const CLAVE = "asig.pin", MINUTOS = 5;
 const leer = () => { try { return JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch { return null; } };
 export const tienePin = () => !!leer();
-async function resumen(pin, sal) {
-  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sal + "|" + pin));
-  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-}
 async function correcto(pin) {
   const p = leer();
-  return !!p && (await resumen(pin, p.sal)) === p.hash;
+  if (!(await comprobarPin(pin, p))) return false;
+  if (JSON.stringify(leer()) !== JSON.stringify(p)) return false;
+  if (p.version === undefined) {
+    const nuevo = await crearVerificador(pin);
+    if (JSON.stringify(leer()) !== JSON.stringify(p)) return false;
+    try { localStorage.setItem(CLAVE, JSON.stringify(nuevo)); } catch { /* el PIN anterior sigue siendo válido */ }
+  }
+  return true;
 }
 async function guardarPin(pin) {
-  const sal = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, "0")).join("");
-  localStorage.setItem(CLAVE, JSON.stringify({ sal, hash: await resumen(pin, sal) }));
+  localStorage.setItem(CLAVE, JSON.stringify(await crearVerificador(pin)));
 }
 
 let abierto = false, oculta = 0;

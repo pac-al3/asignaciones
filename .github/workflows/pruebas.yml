@@ -1,0 +1,31 @@
+name: Pruebas de Atril
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Lógica y caché
+        run: node --test pruebas/*.test.mjs
+      - name: Traducciones
+        run: node pruebas/faltan.mjs
+      - name: Preparar navegador
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Seguridad y recursos en el navegador
+        run: python pruebas/seguridad_web.py
