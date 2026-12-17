@@ -29,7 +29,8 @@ $P -c "insert into public.ajustes values ('acceso', encode(sha256(convert_to(upp
 $P -c "truncate public.admins_app" >/dev/null
 $P -c "insert into public.admins_app (correo, creador) values ('admin@atril.prueba', true) on conflict (correo) do update set creador = true" >/dev/null
 $P -c "truncate public.congregaciones, public.buzones, public.llaveros, auth.users cascade" 2>&1 | grep -v NOTICE || true
-cd "$AQUI" && [ -d node_modules/pg ] || npm install --silent >/dev/null 2>&1
+cd "$AQUI"
+pnpm install --frozen-lockfile
 pkill -f "pruebas/nube/mock.mjs" 2>/dev/null || true
 (node "$AQUI/mock.mjs" > $D/mock.log 2>&1 &)
 sleep 1

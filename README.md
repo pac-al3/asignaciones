@@ -9,4 +9,19 @@ plataforma, oración, lectura de La Atalaya) y Equilibrio (cuánto sale cada uno
   dispositivo con una clave que sale del código de invitación: el servidor no puede leerlos.
 - Las actualizaciones llegan solas.
 
-Para trabajar en el código, ver `CLAUDE.md`.
+## Desarrollo local
+
+Con Node.js 22 y pnpm 10.33.4, instala las dependencias y arranca el servidor desde la raíz del proyecto.
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Abre [Atril en local](http://127.0.0.1:5173/). Para probar la instalación y la caché sin conexión, usa
+`pnpm dev:pwa` y abre [Atril en modo PWA](http://127.0.0.1:5174/).
+
+- `pnpm test` ejecuta las pruebas de Node, incluidas las de la caché.
+- `pnpm check` comprueba los tipos, ejecuta las pruebas y verifica las traducciones.
+
+Las pruebas de navegador y de En línea se describen en [CLAUDE.md](CLAUDE.md).
