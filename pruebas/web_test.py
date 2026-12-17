@@ -1538,12 +1538,92 @@ async def cada_reunion(b):
         await ctx.close()
 
 
+async def ppoc(b):
+    print("Predicación pública: turnos, zonas, grupos, quién sale, rellenar el mes y PDF (1.0.101)")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 390):
+        tag = "pc" if ancho == 1300 else "movil"
+        ctx, pg, err = await pagina(b, ancho)
+        if ancho == 390:
+            await pg.set_viewport_size({"width": 390, "height": 844})
+        await pg.goto(WEB + "index.html#ppoc"); await pg.wait_for_timeout(700)
+        comprobar(await pg.locator(".ppoc-vacio").count() == 1, f"{ancho}px: sin turnos sale cómo empezar")
+        if ancho == 1300:
+            comprobar(await pg.locator(".nav [data-pag=ppoc]").count() == 1, "Predicación pública está en el menú")
+        # grupos en Hermanos
+        await pg.goto(WEB + "index.html#hermanos/grupos"); await pg.wait_for_timeout(600)
+        await pg.fill(".h-gr-n input", "4"); await pg.dispatch_event(".h-gr-n input", "change"); await pg.wait_for_timeout(500)
+        comprobar(await pg.locator(".h-gr").count() == 5, f"{ancho}px: 4 grupos y «Sin grupo»")
+        await pg.evaluate("""(async()=>{const S=await import('./js/store.js');S.datos.hermanos.lista.filter(h=>!h.situacion).forEach((h,i)=>{h.grupo_campo=(i%4)+1;});S.guardar('hermanos');})()""")
+        await pg.goto(WEB + "index.html#hermanos"); await pg.goto(WEB + "index.html#hermanos/grupos"); await pg.wait_for_timeout(600)
+        comprobar(await pg.locator(".h-gr.sin").count() == 0, "todos con grupo")
+        if cap:
+            await pg.screenshot(path=f"{cap}/4-grupos-{tag}.png")
+        # turnos y zonas
+        await pg.goto(WEB + "index.html#ppoc/turnos"); await pg.wait_for_timeout(500)
+        for z in ("Plaza Mayor", "Mercado", "Estación"):
+            await pg.fill(".ppoc-nueva input", z); await pg.click(".ppoc-nueva button"); await pg.wait_for_timeout(250)
+        comprobar(await pg.locator(".ppoc-zonas .pildora").count() == 3, "3 zonas")
+        for _ in range(5):
+            await pg.click(".ppoc-turnos [data-a=nuevo]"); await pg.wait_for_timeout(250)
+        await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const P=S.datos.cfg.ppoc;
+          const t=[[1,'10:00','12:30','Plaza Mayor',2],[1,'18:00','20:00','Mercado',3],[3,'10:00','12:30','Estación',2],[4,'10:00','12:30','Mercado',2],[5,'10:00','12:30','Plaza Mayor',0]];
+          P.turnos.forEach((x,i)=>{[x.dia,x.ini,x.fin,x.zona,x.plazas]=t[i];x.grupo=t[i][0]===5;});
+          P.notas='Los turnos son orientativos y pueden cambiar.';S.guardar('cfg');})()""")
+        await pg.goto(WEB + "index.html#ppoc/mes"); await pg.goto(WEB + "index.html#ppoc/turnos"); await pg.wait_for_timeout(500)
+        comprobar(await pg.locator(".ppoc-turno").count() == 5, "5 turnos")
+        if cap:
+            await pg.screenshot(path=f"{cap}/2-turnos-{tag}.png", full_page=ancho == 1300)
+        # quién sale: todos los martes por la mañana; la mitad también los demás
+        await pg.evaluate("""(async()=>{const S=await import('./js/store.js');S.datos.hermanos.lista.filter(h=>!h.situacion).forEach((h,i)=>{h.ppoc=i%2?['1m','1t','3m']:['1m','4m','1t'];});S.guardar('hermanos');})()""")
+        await pg.goto(WEB + "index.html#ppoc/hermanos"); await pg.wait_for_timeout(500)
+        n = await pg.locator(".ppoc-qfila").count()
+        comprobar(n > 5, f"la lista de quién sale ({n})")
+        if cap:
+            await pg.screenshot(path=f"{cap}/3-quien-sale-{tag}.png")
+        # rellenar
+        await pg.evaluate("(()=>{})()")
+        await pg.goto(WEB + "index.html#ppoc/mes"); await pg.wait_for_timeout(500)
+        await pg.click("[data-a=rellenar]"); await pg.wait_for_timeout(700)
+        P = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.cfg.ppoc})()")
+        k = sorted(P["meses"].keys())[0]
+        sal = P["meses"][k]["salidas"]
+        comprobar(len(sal) >= 15, f"salidas del mes ({len(sal)})")
+        comprobar(all(s["enc"] for s in sal if not s.get("grupo")), "todas las salidas con encargado")
+        dias = {}
+        for s in sal:
+            for nn in [s["enc"], *s["hs"]]:
+                if nn:
+                    dias.setdefault(s["f"], []).append(nn)
+        comprobar(all(len(v) == len(set(v)) for v in dias.values()), "nadie dos veces el mismo día")
+        comprobar(all(s["n_grupo"] for s in sal if s.get("grupo")), "los sábados, el grupo al que le toca")
+        comprobar(await pg.locator(".ppoc-sal").count() == len(sal), "se ven todas las salidas")
+        if cap:
+            await pg.evaluate("window.scrollTo(0,0); document.getElementById('avisos').innerHTML=''")
+            await pg.screenshot(path=f"{cap}/1-programa-mes-{tag}.png", full_page=ancho == 1300)
+        # editar una salida
+        await pg.locator(".ppoc-sal").first.click(); await pg.wait_for_timeout(400)
+        comprobar(await pg.locator(".velo .ppoc-editar").count() == 1, "se abre la salida")
+        if cap:
+            await pg.screenshot(path=f"{cap}/5-editar-salida-{tag}.png")
+        await pg.locator(".velo .pie button").filter(has_text="Guardar").click(); await pg.wait_for_timeout(300)
+        # PDF
+        b64 = await pg.evaluate(f"""(async()=>{{const m=await import('./js/ppoc.js');const S=await import('./js/store.js');const u=await m.pdfPpoc(m.datos(),{int(k[:4])},{int(k[5:])});let s='';for(const x of u)s+=String.fromCharCode(x);return btoa(s)}})()""")
+        comprobar(len(b64) > 1000, "el PDF del mes")
+        if cap and ancho == 1300:
+            import base64
+            open(f"{cap}/ppoc.pdf", "wb").write(base64.b64decode(b64))
+        # ficha: grupo y días
+        await pg.goto(WEB + "index.html#hermanos"); await pg.wait_for_timeout(500)
+        comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
+        await ctx.close()
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

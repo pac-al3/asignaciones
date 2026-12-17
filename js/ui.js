@@ -36,6 +36,8 @@ const P = {
   copia: '<path d="M4 7a3 3 0 0 1 3-3h7l6 6v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/><path d="M8 13l3 3 5-6"/>',
   reloj: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
   // 1.0.90 Discursos: un bocadillo de diálogo con las líneas del bosquejo
+  // 1.0.101 Predicación pública: un expositor con ruedas
+  carrito: '<path d="M7 3h10v12H7z"/><path d="M9.5 6.5h5M9.5 9.5h5"/><path d="M8 15l-1.5 4M16 15l1.5 4"/><circle cx="6.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/>',
   discurso: '<path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 4v-4H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 8h8M8 11.5h5"/>',
   barras: '<path d="M4 20h16"/><path d="M6 20V10M10 20V5M14 20v-8M18 20v-12"/>',
   grafica: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',

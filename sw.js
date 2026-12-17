@@ -1,10 +1,10 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
-const VERSION = "1.0.100";
+const VERSION = "1.0.101";
 const CACHE = "asignaciones-" + VERSION;
 const ARCHIVOS = [
   "./", "index.html", "manifest.webmanifest", "css/app.css",
   "js/app.js", "js/config.js", "js/i18n.js", "js/va.js", "js/ui.js", "js/store.js", "js/logica.js", "js/pdfs.js",
-  "js/reunion.js", "js/tutorial.js", "js/ejemplo.js", "js/hecho.js", "js/servicios.js", "js/semanas.js", "js/eventos.js", "js/tema.js", "js/recordatorios.js", "js/hojitas.js", "js/hermanos.js", "js/mas.js", "js/ocr.js", "js/inicio.js", "js/buscar.js", "js/modo-reunion.js", "js/coordinacion.js", "js/estadisticas.js", "js/discursos.js", "js/discursos-datos.js", "js/tablas.js", "js/leer-archivo.js", "js/asistencia.js", "js/revisar-datos.js", "js/papelera.js", "js/pin.js", "js/preparar.js", "js/calendario.js", "js/avisos.js", "js/reparto.js", "js/coordinar.js", "js/atajos.js", "js/yo.js", "js/perfil.js", "js/plantillas.js", "js/editor-plantilla.js",
+  "js/reunion.js", "js/tutorial.js", "js/ejemplo.js", "js/hecho.js", "js/servicios.js", "js/semanas.js", "js/eventos.js", "js/tema.js", "js/recordatorios.js", "js/hojitas.js", "js/hermanos.js", "js/mas.js", "js/ocr.js", "js/inicio.js", "js/buscar.js", "js/modo-reunion.js", "js/coordinacion.js", "js/estadisticas.js", "js/discursos.js", "js/discursos-datos.js", "js/ppoc.js", "js/ppoc-logica.js", "js/tablas.js", "js/leer-archivo.js", "js/asistencia.js", "js/revisar-datos.js", "js/papelera.js", "js/pin.js", "js/preparar.js", "js/calendario.js", "js/avisos.js", "js/reparto.js", "js/coordinar.js", "js/atajos.js", "js/yo.js", "js/perfil.js", "js/plantillas.js", "js/editor-plantilla.js",
   "js/terr-plano.js", "js/terr-zona.js", "js/zona-imagen.js", "js/sustituciones.js", "js/comprobar.js", "js/equilibrio.js", "js/terr.js", "js/mapas.js", "js/territorios.js", "js/editor-mapa.js", "js/s13word.js", "js/terr-deshacer.js", "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "vendor/qrcode.js", "vendor/jsQR.js", "js/nube.js", "js/enlinea.js", "js/admin.js", "vendor/supabase.mjs",
   "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs", "vendor/pdf-lib.min.js", "vendor/fontkit.umd.min.js",
   "fuentes/AsignacionesSans-Regular.ttf", "fuentes/AsignacionesSans-Semibold.ttf", "fuentes/AsignacionesSans-Bold.ttf",
