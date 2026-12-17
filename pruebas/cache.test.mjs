@@ -5,13 +5,23 @@ import { readFile, readdir, access } from "node:fs/promises";
 
 const raiz = new URL("../", import.meta.url);
 
+async function modulosEn(carpeta, prefijo = "js/") {
+  const entradas = await readdir(carpeta, { withFileTypes: true });
+  const encontrados = await Promise.all(entradas.map(async (entrada) => {
+    const ruta = prefijo + entrada.name;
+    if (entrada.isDirectory()) return modulosEn(new URL(entrada.name + "/", carpeta), ruta + "/");
+    return entrada.isFile() && entrada.name.endsWith(".js") ? [ruta] : [];
+  }));
+  return encontrados.flat();
+}
+
 test("la caché sin conexión incluye los módulos y todos sus archivos existen", async () => {
   const sw = await readFile(new URL("sw.js", raiz), "utf8");
   const lista = sw.match(/const ARCHIVOS = \[([\s\S]*?)\];/);
   assert.ok(lista, "Falta la lista de archivos del service worker");
   const archivos = Array.from(lista[1].matchAll(/"([^"]+)"/g), (m) => m[1]);
-  const modulos = (await readdir(new URL("js/", raiz))).filter((nombre) => nombre.endsWith(".js"));
-  for (const modulo of modulos) assert.ok(archivos.includes("js/" + modulo), `Falta js/${modulo} en la caché`);
+  const modulos = await modulosEn(new URL("js/", raiz));
+  for (const modulo of modulos) assert.ok(archivos.includes(modulo), `Falta ${modulo} en la caché`);
   for (const archivo of archivos) await access(new URL(archivo, raiz));
 });
 
