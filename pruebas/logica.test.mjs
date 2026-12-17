@@ -6,14 +6,21 @@ import { datosPrueba } from "./datos.mjs";
 const L = await import("../js/logica.js");
 const { fusion } = await import("../js/nube.js");
 
+test("en línea: conserva cambios distintos en una misma ficha y una baja independiente", () => {
+  const base = [{ id: 1, nombre: "Ana", telefono: "111" }, { id: 2, nombre: "Berta" }];
+  const local = [{ id: 1, nombre: "Ana", telefono: "222" }, base[1]];
+  const remoto = [{ id: 1, nombre: "Ana María", telefono: "111" }];
+  assert.deepEqual(fusion(base, local, remoto), [{ id: 1, nombre: "Ana María", telefono: "222" }]);
+});
+
 const semanasDe = (d) => Object.values(d.programas).flatMap((p) => p.semanas);
-function rellenarAnio(d, cfg = {}) {
+function rellenarAnio(d, cfg = {}, azar = Math.random) {
   const sem = semanasDe(d), mier = sem.map((s) => s.fecha).sort();
   const serv = {};
-  L.rellenarServicios(mier, serv, (f) => sem.find((s) => s.fecha === f) || null, d.hermanos, cfg);
+  L.rellenarServicios(mier, serv, (f) => sem.find((s) => s.fecha === f) || null, d.hermanos, cfg, azar);
   const mas = [];
   for (let k = 1; k <= 2; k++) for (const m of mier) mas.push(L.masDias(m, 7 * mier.length * k));
-  L.rellenarServicios(mas, serv, () => null, d.hermanos, cfg);
+  L.rellenarServicios(mas, serv, () => null, d.hermanos, cfg, azar);
   return { serv, mier, todas: [...mier, ...mas] };
 }
 
@@ -228,9 +235,11 @@ test("Guía de verdad (1.0.89): lee lo que tiene que hacer cada uno, no solo el 
 });
 
 test("1.0.100 cada reunión, otros hermanos: el sábado van otros y nadie repite en la reunión siguiente", () => {
-  const d = datosPrueba();
+  let semilla = 1;
+  const azar = () => { semilla = (Math.imul(1664525, semilla) + 1013904223) >>> 0; return semilla / 4294967296; };
+  const d = datosPrueba(azar, "2026-12-17");
   const cfg = { serv_cada_reunion: true };
-  const { serv, mier } = rellenarAnio(d, cfg);
+  const { serv, mier } = rellenarAnio(d, cfg, azar);
   const sem = semanasDe(d);
   const de = (r) => L.PUESTOS_DIVIDIBLES.flatMap((p) => ((r || {})[p] || []).filter(Boolean));
   let repes = 0, total = 0;

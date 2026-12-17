@@ -3,7 +3,7 @@ Uso:  python3 pruebas/web_test.py            (todo)
       python3 pruebas/web_test.py tutorial   (una parte: tutorial, equilibrio, tareas, entrada, enlinea, permisos)
 Para «entrada» y «enlinea» hace falta la imitación de Supabase: bash pruebas/nube/preparar.sh
 Necesita: pip install playwright && playwright install chromium"""
-import asyncio, json, os, socket, subprocess, sys, time
+import asyncio, json, os, socket, subprocess, sys, time, tempfile
 from playwright.async_api import async_playwright
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -130,7 +130,7 @@ async def equilibrio(b):
     await fila_ac.locator("select").nth(0).select_option("1"); await pg.wait_for_timeout(200)
     # Servicios: «Rellenar» no pone al presidente del sábado; se elige aparte, solo ancianos o siervos
     await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(900)
-    await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.serv_ver=['2027-1'];S.datos.cfg.serv_lista=['2027-1'];S.guardar('cfg')}""")
+    await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.serv_ver=['2027-1'];S.datos.cfg.serv_lista=['2027-1'];S.guardar('cfg');S.guardarYa()}""")
     await pg.reload(); await pg.wait_for_timeout(900)
     await pg.click("[data-a=rellenar]"); await pg.wait_for_timeout(300)
     if await pg.locator(".opcion[data-v=todo]").count(): await pg.click(".opcion[data-v=todo]")
@@ -145,7 +145,6 @@ async def equilibrio(b):
     comprobar("Presidente" in titulo and privs and all(p in ("anciano", "siervo") for p in privs) and "siervo" in privs, f"al tocarlo, solo ancianos y siervos ({len(privs)})")
     await pg.locator(".velo .es-boton, .velo .persona").first.click(); await pg.wait_for_timeout(500)
     comprobar(await pg.locator(".tabla-serv .n.presi:not(.vacia)").count() == 1, "se pone el presidente elegido")
-    await pg.screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/serv-presi.png")
     comprobar(not err, "sin errores")
     await ctx.close()
 
@@ -847,9 +846,7 @@ async def plano(b):
     await pg.click("[data-m=campana]"); await pg.wait_for_timeout(1200)
     await pg.click("[data-a=imprimir]"); await pg.wait_for_selector(".velo img", timeout=20000)
     comprobar(await pg.locator(".velo img").count() == 1, "«Imprimir» prepara la imagen del plano")
-    await pg.locator(".velo img").screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/plano-imprimir.png")
     await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
-    await pg.screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/plano.png")
     # descargar todas las imágenes: una carpeta con cada territorio en orden
     await pg.goto(WEB + "index.html#territorios"); await pg.wait_for_timeout(700)
     await pg.click(".barra .mas-movil"); await pg.wait_for_timeout(300)                     # 1.0.86: «Mapas» está en «Más opciones»
@@ -898,7 +895,6 @@ async def plano(b):
     comprobar(await pg.locator("[data-a=zonas]").count() == 1, "propone sacar las zonas de los que salen como un círculo")
     await pg.click("[data-a=zonas]"); await pg.wait_for_selector(".zi-capa polygon.si", timeout=10000); await pg.wait_for_timeout(500)
     comprobar(await pg.locator(".zi-capa polygon").count() == 1, "encuentra el contorno rojo en el mapa del 01")
-    await pg.screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/zona-encajar.png")
     await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(2500)
     zona = await pg.evaluate("""async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');const x=T.territorio(S.datos.territorios,1);
       return x.zona ? {n:x.zona.length, c:T.centroDe(x.zona), p:x.punto, dentro:T.dentroDe(T.puntoEtiqueta(x.zona),x.zona)} : null}""")
@@ -946,7 +942,7 @@ async def plantillas(b):
         datos = zlib.compress(fila * h)
         c = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
         return b"\x89PNG\r\n\x1a\n" + c(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + c(b"IDAT", datos) + c(b"IEND", b"")
-    ruta = "/tmp/atril-hoja-prueba.png"
+    ruta = os.path.join(tempfile.gettempdir(), "atril-hoja-prueba.png")
     open(ruta, "wb").write(png(620, 877))
     await P.goto(WEB + "#hojitas"); await P.wait_for_timeout(700)
     await P.evaluate("()=>import('./js/editor-plantilla.js').then(E=>{E.elegirPlantilla('hojitas')})"); await P.wait_for_timeout(300)
@@ -1245,7 +1241,7 @@ async def bloques_y_estadisticas(b):
 
 async def discursos(b):
     print("Discursos: bosquejos, oradores y qué conviene (1.0.90)")
-    fx = os.environ.get("ATRIL_FX", "/tmp/fx")
+    fx = os.environ.get("ATRIL_FX", os.path.join(tempfile.gettempdir(), "fx"))
     hay = os.path.exists(os.path.join(fx, "lista.docx"))
     for ancho in (1300, 390):
         ctx, pg, err = await pagina(b, ancho)
@@ -1343,7 +1339,7 @@ async def discursos_oradores(b):
 
 async def importar(b):
     print("Importar oradores y hermanos desde archivos (1.0.98)")
-    fx = os.path.join(os.environ.get("TMPDIR", "/tmp"), "atril-importar")
+    fx = os.path.join(tempfile.gettempdir(), "atril-importar")
     os.makedirs(fx, exist_ok=True)
     cap = os.environ.get("ATRIL_CAPTURAS")
     # archivos inventados: un CSV de Excel (Windows-1252, «;»), y si hay openpyxl/reportlab, un .xlsx y un PDF

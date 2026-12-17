@@ -2,8 +2,9 @@
 // Sale con error si falta alguno, y los lista para añadirlos a js/va.js.
 import fs from "fs";
 import path from "path";
-const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const { VA } = await import(path.join(RAIZ, "js/va.js"));
+import { fileURLToPath, pathToFileURL } from "url";
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const { VA } = await import(pathToFileURL(path.join(RAIZ, "js/va.js")).href);
 const falt = new Set();
 const lee = (f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
 for (const f of fs.readdirSync(path.join(RAIZ, "js")).filter((x) => x.endsWith(".js") && !["va.js", "config.js", "logica.js", "ejemplo.js", "pdfs.js"].includes(x))) {
