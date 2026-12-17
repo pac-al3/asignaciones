@@ -5,6 +5,7 @@ import * as L from "./logica.js";
 import * as S from "./store.js";
 import * as X from "./discursos-datos.js";
 import { leerZip } from "./terr.js";
+import { leerLista, ACEPTA } from "./leer-archivo.js";
 import { t, idiomaActual } from "./i18n.js";
 import { el, esc, ico, $, $$, toast, dialogo, confirmar, mensaje, menuOpciones, elegirArchivo, leerBytes, cargando, esMovil } from "./ui.js";
 import { refrescar, ir } from "./app.js";
@@ -494,39 +495,56 @@ function revisarBosquejos(lista, fallos) {
 }
 
 // ---------------------------------------------------------------- Excel de la congregación
-async function importarExcel(yaElegido) {
-  const a = yaElegido instanceof Blob ? yaElegido : await elegirArchivo(".xlsx,.csv,.txt");
-  if (!a) return;
-  let filas = [];
-  try {
-    const u8 = await leerBytes(a);
-    if (/\.xlsx$/i.test(a.name)) {
-      const z = leerZip(u8);
-      const leer = async (re) => { const f = z.find((x) => re.test(x.nombre)); return f ? new TextDecoder().decode(await f.bytes()) : ""; };
-      filas = X.filasXlsx(await leer(/^xl\/worksheets\/sheet1\.xml$/) || await leer(/^xl\/worksheets\/sheet\d+\.xml$/), await leer(/^xl\/sharedStrings\.xml$/));
-    } else filas = X.filasCsv(new TextDecoder().decode(u8));
-  } catch (e) {
+/** Oradores de un archivo (Excel, CSV, LibreOffice, Word, PDF, foto…): las tablas que tenga y, si no, el texto. */
+async function oradoresDeLista(a) {
+  const fin = cargando(t("Leyendo el archivo…"));
+  let l;
+  try { l = await leerLista(a); } catch (e) {
+    fin();
     console.warn(e);
-    mensaje(t("No he podido leer el archivo"), t("Guárdalo como Excel (.xlsx) o CSV y prueba otra vez."));
-    return;
+    mensaje(t("No he podido leer el archivo"), e.motivo === "xls" ? t("Es un Excel antiguo (.xls). Ábrelo y guárdalo como «Libro de Excel (.xlsx)» y prueba otra vez.")
+      : e.motivo === "doc" ? t("Es un Word antiguo (.doc). Ábrelo y guárdalo como «Documento de Word (.docx)» y prueba otra vez.")
+      : t("Guárdalo como Excel (.xlsx) o CSV y prueba otra vez."));
+    return null;
   }
-  const r = X.leerTabla(filas);
+  fin();
+  const r = { bosquejos: [], oradores: [], dados: [] };
+  for (const h of l.hojas) { const x = X.leerTabla(h); r.bosquejos.push(...x.bosquejos); r.oradores.push(...x.oradores); r.dados.push(...x.dados); }
+  if (!r.oradores.length && !r.bosquejos.length && l.texto.trim()) return X.oradoresDeTexto(l.texto);
+  // el mismo orador en dos filas u hojas: uno solo, con todos sus bosquejos
+  const junto = new Map();
+  for (const o of r.oradores) { const k = L.clave(o.nombre); const y = junto.get(k); if (y) { y.nums = [...new Set([...y.nums, ...o.nums])]; y.cong ||= o.cong; } else junto.set(k, { ...o }); }
+  r.oradores = [...junto.values()];
+  return r;
+}
+async function importarExcel(yaElegido) {
+  let r = yaElegido && Array.isArray(yaElegido.oradores) ? yaElegido : null;
+  if (!r) {
+    const a = yaElegido instanceof Blob ? yaElegido : await elegirArchivo(ACEPTA);
+    if (!a) return;
+    r = await oradoresDeLista(a);
+    if (!r) return;
+  }
   if (!r.oradores.length && !r.bosquejos.length) {
     mensaje(t("No he entendido la tabla"), t("Necesito una columna con el nombre de cada hermano y otra con los números de los bosquejos que tiene (o una fila por bosquejo con su número, el título y los hermanos)."));
     return;
   }
   const cuerpo = el(`<div class="disc-ver"><p style="margin-top:0">${esc(t("He encontrado {o} oradores, {b} títulos de bosquejos y {f} fechas.", { o: r.oradores.length, b: r.bosquejos.length, f: r.dados.length }))}</p>
-    <div class="disc-rev"></div><p class="suave peq">${esc(t("Si un orador ya está, se le suman los bosquejos nuevos. No se borra nada."))}</p></div>`);
+    <div class="disc-rev"></div><p class="suave peq">${esc(t("Quita los que no sean oradores. Si un orador ya está, se le suman los bosquejos nuevos. No se borra nada."))}</p></div>`);
   const z = $(".disc-rev", cuerpo);
-  for (const o of r.oradores.slice(0, 40)) z.appendChild(el(`<div class="bus-fila"><b>${esc(o.nombre)}</b><span class="suave">${esc(o.nums.join(", ") || "—")}</span></div>`));
-  if (r.oradores.length > 40) z.appendChild(el(`<p class="suave">${esc(t("Y {n} más.", { n: r.oradores.length - 40 }))}</p>`));
+  // 1.0.98: se ve cada orador con su congregación y sus bosquejos, y se quitan los que sobren
+  r.oradores.forEach((o, i) => z.appendChild(el(`<label class="disc-rfila disc-imp"><input type="checkbox" checked data-i="${i}">
+    <span><b>${esc(o.nombre)}</b><span class="suave peq">${esc([o.cong || t("De tu congregación"), o.nums.length ? t("Bosquejos: {l}", { l: o.nums.join(", ") }) : t("sin bosquejos")].join(" · "))}</span></span></label>`)));
   dialogo({ titulo: t("Importar Excel"), cuerpo, ancho: true, clase: "disc-dlg", pie: [{ texto: t("Cancelar"), valor: null }, { texto: t("Importar"), clase: "acento", accion: (d) => {
     const E = datos();
     X.anadirBosquejos(E, r.bosquejos);
     const nums = new Set(E.lista.map((b) => b.n));
-    X.anadirBosquejos(E, r.oradores.flatMap((o) => o.nums).filter((n) => !nums.has(n)).map((n) => ({ n, t: "" })));
-    const no = X.anadirOradores(E, r.oradores);
+    const sel = $$("[data-i]", cuerpo).filter((c) => c.checked).map((c) => r.oradores[c.dataset.i]);
+    X.anadirBosquejos(E, sel.flatMap((o) => o.nums).filter((n) => !nums.has(n)).map((n) => ({ n, t: "" })));
+    const no = X.anadirOradores(E, sel);
     const nd = X.anadirDados(E, r.dados);
+    for (const o of sel) { const h = !o.cong && hermanoDe(o.nombre); if (h && !h.discursos) h.discursos = "dentro"; }
+    S.guardar("hermanos");
     guardar(E);
     d.cerrar();
     toast(t("Importado: {o} oradores nuevos y {f} fechas.", { o: no, f: nd }));
@@ -570,7 +588,7 @@ async function anadirOradores() {
     { valor: "congre", icono: "hermanos", color: COLOR, titulo: t("De tu congregación"), texto: t("Ancianos y siervos ministeriales: marca quién da discursos aquí y quién también fuera.") },
     { valor: "otra", icono: "persona", color: "#5c6b73", titulo: t("De otra congregación"), texto: t("Escribe su nombre, su congregación y sus bosquejos.") },
     { valor: "pegar", icono: "texto", color: "#5c6b73", titulo: t("Pegar nombres"), texto: t("Una línea por hermano. Si quieres, detrás los números de sus bosquejos.") },
-    { valor: "archivo", icono: "subir", color: "#2c7a4b", titulo: t("Desde un archivo"), texto: t("Excel, CSV, PDF, Word, RTF o texto.") },
+    { valor: "archivo", icono: "subir", color: "#2c7a4b", titulo: t("Desde un archivo"), texto: t("Excel, CSV, LibreOffice, PDF, Word, texto o una foto de la lista.") },
   ]);
   if (v === "congre") deMiCongregacion();
   else if (v === "otra") editarOrador(null);
@@ -616,20 +634,13 @@ function pegarOradores() {
   } }] });
 }
 async function oradoresDeArchivo() {
-  const a = await elegirArchivo(".xlsx,.csv,.pdf,.docx,.rtf,.txt");
+  const a = await elegirArchivo(ACEPTA);
   if (!a) return;
-  const ext = (a.name.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || "";
-  if (ext === "xlsx" || ext === "csv") return importarExcel(a);
-  let r;
-  try {
-    const u8 = await leerBytes(a);
-    let txt = "";
-    if (ext === "pdf") txt = await textoPdf(u8);
-    else if (ext === "docx") { const f = leerZip(u8).find((x) => x.nombre === "word/document.xml"); txt = f ? X.textoDocx(new TextDecoder().decode(await f.bytes())) : ""; }
-    else { const s = new TextDecoder().decode(u8); txt = ext === "rtf" || s.startsWith("{\\rtf") ? X.textoRtf(s) : s; }
-    r = X.oradoresDeTexto(txt);
-  } catch (e) { console.warn(e); }
-  if (!r || !r.oradores.length) { mensaje(t("No he encontrado nombres"), t("Necesito una línea por hermano (y, si quieres, los números de sus bosquejos). Prueba a pegar los nombres.")); return; }
+  const r = await oradoresDeLista(a);
+  if (!r) return;
+  if (!r.oradores.length) { mensaje(t("No he encontrado nombres"), t("Necesito una línea por hermano (y, si quieres, los números de sus bosquejos). Prueba a pegar los nombres.")); return; }
+  // una tabla con bosquejos, congregaciones o fechas se importa tal cual; una lista de nombres se revisa antes
+  if (r.bosquejos.length || r.dados.length || r.oradores.some((o) => o.cong)) return importarExcel(r);
   revisarOradores(r);
 }
 /** Antes de guardar: qué oradores salen, de qué congregación son, y quitar los que sobren. */

@@ -2,7 +2,9 @@
 import * as L from "./logica.js";
 import * as S from "./store.js";
 import { t, idiomaActual } from "./i18n.js";
-import { el, esc, ico, $, $$, dialogo, confirmar, toast, menuOpciones, descargar, compartir, elegirArchivo, esMovil } from "./ui.js";
+import { el, esc, ico, $, $$, dialogo, confirmar, toast, mensaje, cargando, menuOpciones, descargar, compartir, elegirArchivo, esMovil } from "./ui.js";
+import * as T from "./tablas.js";
+import { leerLista, ACEPTA } from "./leer-archivo.js";
 import * as PDF from "./pdfs.js";
 import { verPdf } from "./hojitas.js";
 import { refrescar } from "./app.js";
@@ -57,15 +59,27 @@ export function paginaHermanos(cont) {
     <div class="esp"></div>
     <button class="btn acento" data-a="nuevo">${ico("mas1")}<span>${esc(t("Añadir"))}</span></button>
     <button class="btn icono-solo" data-a="mas-op" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
-  $("[data-a=nuevo]", barra).onclick = () => ficha(null);
+  // 1.0.98: al añadir se elige: uno, varios pegando la lista o desde un archivo (Excel, Word, PDF, foto…)
+  $("[data-a=nuevo]", barra).onclick = async () => {
+    const v = await menuOpciones(t("Añadir hermanos"), [
+      { valor: "uno", icono: "persona", color: "#2b4f9e", titulo: t("Un hermano o hermana"), texto: t("Escribe su nombre y elige qué es.") },
+      { valor: "archivo", icono: "subir", color: "#2c7a4b", titulo: t("Desde un archivo"), texto: t("Excel, CSV, LibreOffice, Word, PDF, texto o una foto de la lista. Antes de guardar ves a quién he encontrado.") },
+      { valor: "varios", icono: "lista", color: "#5c6b73", titulo: t("Pegar una lista"), texto: t("Pega los nombres, uno por línea.") },
+    ]);
+    if (v === "uno") ficha(null);
+    else if (v === "archivo") hermanosDeArchivo();
+    else if (v === "varios") anadirVarios();
+  };
   // 1.0.68: lo que se usa menos, en «⋯»; Equilibrio ya está arriba (en el móvil, aquí)
   $("[data-a=mas-op]", barra).onclick = async () => {
     const v = await menuOpciones(t("Más opciones"), [
       { valor: "varios", icono: "lista", color: "#2c7a4b", titulo: t("Añadir varios"), texto: t("Pega una lista de nombres, uno por línea.") },
+      { valor: "archivo", icono: "subir", color: "#2c7a4b", titulo: t("Añadir desde un archivo"), texto: t("Excel, CSV, Word, PDF o una foto de la lista.") },
       { valor: "pasar", icono: "compartir", color: "#2e6b78", titulo: t("Pasar o imprimir"), texto: t("La lista en un archivo para otro dispositivo, o en PDF.") },
       ...(esMovil() ? [{ valor: "equi", icono: "balanza", color: "#c0532f", titulo: t("Equilibrio"), texto: t("Cuánto sale cada uno al rellenar") }] : []),
     ]);
     if (v === "varios") anadirVarios();
+    else if (v === "archivo") hermanosDeArchivo();
     else if (v === "pasar") pasarHermanos();
     else if (v === "equi") location.hash = "#equilibrio";
   };
@@ -474,6 +488,106 @@ function anadirVarios() {
     d.cerrar();
     refrescar();
     toast(t("{a} añadidos y {b} actualizados.", { a: nuevos, b: act }));
+  } }] });
+}
+
+// ---------------------------------------------------------------- 1.0.98 añadir hermanos desde un archivo
+const PRIVS = [["anciano", "Anciano"], ["siervo", "Siervo ministerial"], ["bautizado", "Bautizado"], ["no_bautizado", "No bautizado"], ["estudiante", "Estudiante de la Biblia"], ["", "Sin clasificar"]];
+async function hermanosDeArchivo() {
+  const a = await elegirArchivo(ACEPTA);
+  if (!a) return;
+  const fin = cargando(t("Leyendo el archivo…"));
+  let lista = [];
+  try {
+    const l = await leerLista(a, null);
+    for (const h of l.hojas) lista.push(...T.hermanosDeTabla(h));
+    if (!lista.length && l.texto.trim()) lista = T.hermanosDeTexto(l.texto);
+  } catch (e) {
+    fin();
+    console.warn(e);
+    mensaje(t("No he podido leer el archivo"), e.motivo === "xls" ? t("Es un Excel antiguo (.xls). Ábrelo y guárdalo como «Libro de Excel (.xlsx)» y prueba otra vez.")
+      : e.motivo === "doc" ? t("Es un Word antiguo (.doc). Ábrelo y guárdalo como «Documento de Word (.docx)» y prueba otra vez.")
+      : t("Prueba con otro archivo (Excel, CSV, Word o PDF) o pega los nombres."));
+    return;
+  }
+  fin();
+  // los repetidos entre hojas, una sola vez
+  const vistos = new Set();
+  lista = lista.filter((h) => { const k = L.clave(h.nombre); if (vistos.has(k)) return false; vistos.add(k); return true; });
+  if (!lista.length) { mensaje(t("No he encontrado nombres"), t("Necesito una línea (o una fila) por hermano. Prueba a pegar los nombres con «Pegar una lista».")); return; }
+  revisarHermanos(lista);
+}
+/** Antes de guardar: quién sale, si es hermano o hermana y su privilegio. Los que ya están, desmarcados. */
+function revisarHermanos(lista) {
+  const filas = lista.map((x) => {
+    const ya = L.buscarHermano(S.datos.hermanos, x.nombre);
+    const sexo = x.sexo || (ya && ya.sexo) || T.sexoPorNombre(x.nombre) || "H";
+    let priv = x.privilegio || (ya ? ya.privilegio || "" : "bautizado");
+    if (sexo === "M" && ["anciano", "siervo"].includes(priv)) priv = "bautizado";
+    return { ...x, ya, sexo, priv, adivinado: !x.sexo };
+  });
+  const nuevos = filas.filter((f) => !f.ya).length;
+  const cuerpo = el(`<div class="disc-ver imp-h">
+    <p style="margin-top:0">${esc(t("He encontrado {n} personas ({m} nuevas). Revisa si es hermano o hermana y su privilegio, y quita a quien sobre.", { n: filas.length, m: nuevos }))}</p>
+    <div class="imp-todos"><span class="suave peq">${esc(t("Poner a todos los marcados:"))}</span>
+      <select data-c="todos-priv"><option value="">${esc(t("Privilegio…"))}</option>${PRIVS.map(([v, x]) => `<option value="${v || "-"}">${esc(t(x))}</option>`).join("")}</select></div>
+    <div class="disc-rev imp-lista"></div>
+    <p class="suave peq">${esc(t("«¿?» quiere decir que lo he supuesto por el nombre: compruébalo. Los que ya están en Hermanos salen desmarcados; si los marcas, se les cambia lo que elijas aquí."))}</p></div>`);
+  const z = $(".imp-lista", cuerpo);
+  filas.forEach((f, i) => {
+    const fila = el(`<div class="imp-fila${f.ya ? " imp-ya" : ""}">
+      <input type="checkbox" ${f.ya ? "" : "checked"} data-i="${i}" aria-label="${esc(t("Añadir"))}">
+      <div class="imp-nom"><input type="text" value="${esc(f.nombre)}" data-nom="${i}" aria-label="${esc(t("Nombre"))}">${f.ya ? `<span class="suave peq">${esc(t("Ya está en Hermanos"))}</span>` : ""}${f.telefono ? `<span class="suave peq">${esc(f.telefono)}</span>` : ""}</div>
+      <select data-sexo="${i}" aria-label="${esc(t("Hermano o hermana"))}"><option value="H">${esc(t("Hermano"))}${f.adivinado && f.sexo === "H" ? " ¿?" : ""}</option><option value="M">${esc(t("Hermana"))}${f.adivinado && f.sexo === "M" ? " ¿?" : ""}</option></select>
+      <select data-priv="${i}" aria-label="${esc(t("Privilegio"))}">${PRIVS.map(([v, x]) => `<option value="${v}">${esc(t(x))}</option>`).join("")}</select></div>`);
+    $(`[data-sexo="${i}"]`, fila).value = f.sexo;
+    $(`[data-priv="${i}"]`, fila).value = f.priv;
+    // una hermana no puede ser anciano ni siervo
+    const ajusta = () => {
+      const m = $(`[data-sexo="${i}"]`, fila).value === "M";
+      $$(`[data-priv="${i}"] option`, fila).forEach((o) => { o.disabled = m && ["anciano", "siervo"].includes(o.value); });
+      if (m && ["anciano", "siervo"].includes($(`[data-priv="${i}"]`, fila).value)) $(`[data-priv="${i}"]`, fila).value = "bautizado";
+    };
+    $(`[data-sexo="${i}"]`, fila).onchange = ajusta;
+    ajusta();
+    z.appendChild(fila);
+  });
+  $("[data-c=todos-priv]", cuerpo).onchange = (e) => {
+    const v = e.target.value === "-" ? "" : e.target.value;
+    if (!e.target.value) return;
+    $$("[data-i]", cuerpo).filter((c) => c.checked).forEach((c) => {
+      const i = c.dataset.i;
+      if (["anciano", "siervo"].includes(v)) $(`[data-sexo="${i}"]`, cuerpo).value = "H";
+      $(`[data-priv="${i}"]`, cuerpo).value = v;
+      $(`[data-sexo="${i}"]`, cuerpo).onchange();
+    });
+    e.target.value = "";
+  };
+  dialogo({ titulo: t("Añadir desde un archivo"), cuerpo, ancho: true, clase: "disc-dlg", pie: [{ texto: t("Cancelar"), valor: null }, { texto: t("Guardar"), clase: "acento", accion: (d) => {
+    const antes = JSON.stringify(S.datos.hermanos.lista);
+    let n = 0, m = 0;
+    for (const c of $$("[data-i]", cuerpo).filter((x) => x.checked)) {
+      const i = c.dataset.i, f = filas[i];
+      const nombre = L.capitalizar($(`[data-nom="${i}"]`, cuerpo).value);
+      if (!nombre) continue;
+      const sexo = $(`[data-sexo="${i}"]`, cuerpo).value, priv = $(`[data-priv="${i}"]`, cuerpo).value;
+      let h = L.buscarHermano(S.datos.hermanos, nombre);
+      if (h) m++;
+      else { h = L.nuevoHermano(nombre, { sexo }); S.datos.hermanos.lista.push(h); n++; }
+      h.sexo = sexo;
+      h.situacion = "";
+      if ((h.privilegio || "") !== priv) L.cambiarPrivilegio(h, priv);
+      if (sexo === "H" && !f.ya) { h.lectura = true; h.discurso = true; }
+      if (f.telefono && !h.telefono) h.telefono = f.telefono;
+    }
+    S.guardar("hermanos");
+    d.cerrar();
+    refrescar();
+    toast(t("{a} añadidos y {b} actualizados.", { a: n, b: m }), { ms: 9000, accion: { texto: t("Deshacer"), fn: () => {
+      S.datos.hermanos.lista = JSON.parse(antes);
+      S.guardar("hermanos");
+      refrescar();
+    } } });
   } }] });
 }
 

@@ -5,6 +5,7 @@
 //   oradores: [{ id, nombre, cong, nums: [n] }]   quién tiene preparado cada bosquejo
 //   dados:    [{ id, f, n, o }]                   fecha (AAAA-MM-DD), bosquejo y orador (dados y programados)
 import { clave, diasEntre, hoyIso } from "./logica.js";
+import { filaCabecera, rolCab, limpiarNombre, pareceNombre } from "./tablas.js";
 
 export const MESES_AVISO = 12;          // si se dio hace menos de un año, se avisa
 export const vacio = () => ({ lista: [], oradores: [], dados: [] });
@@ -322,43 +323,8 @@ export function bosquejosDeJwpub(db) {
 }
 
 // ---------------------------------------------------------------- tablas (Excel / CSV): oradores y fechas
-/** Filas de un .csv (separado por ; , o tabulador). */
-export function filasCsv(txt) {
-  const l = String(txt).replace(/^﻿/, "").split(/\r?\n/);
-  const sep = [";", "\t", ","].map((s) => [s, (l[0] || "").split(s).length]).sort((a, b) => b[1] - a[1])[0][0];
-  return l.filter((x) => x.trim()).map((x) => {
-    const r = [];
-    let cur = "", q = false;
-    for (let i = 0; i < x.length; i++) {
-      const c = x[i];
-      if (c === '"') { if (q && x[i + 1] === '"') { cur += '"'; i++; } else q = !q; } else if (c === sep && !q) { r.push(cur); cur = ""; } else cur += c;
-    }
-    r.push(cur);
-    return r.map((s) => s.trim());
-  });
-}
-/** Filas de la primera hoja de un .xlsx (con los archivos de dentro ya leídos: sharedStrings y la hoja). */
-export function filasXlsx(hojaXml, compartidasXml = "") {
-  const compartidas = [...String(compartidasXml).matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => desXml([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join("")));
-  const filas = [];
-  for (const fm of String(hojaXml).matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
-    const fila = [];
-    for (const cm of fm[1].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const at = cm[1], dentro = cm[2] || "";
-      const ref = (at.match(/r="([A-Z]+)\d+"/) || [])[1];
-      const col = ref ? [...ref].reduce((s, c) => s * 26 + c.charCodeAt(0) - 64, 0) - 1 : fila.length;
-      const tipo = (at.match(/t="(\w+)"/) || [])[1];
-      const v = (dentro.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
-      let x = "";
-      if (tipo === "s") x = compartidas[Number(v)] ?? "";
-      else if (tipo === "inlineStr") x = desXml([...dentro.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((y) => y[1]).join(""));
-      else x = v != null ? desXml(v) : "";
-      fila[col] = String(x).trim();
-    }
-    filas.push(Array.from(fila, (x) => x ?? ""));
-  }
-  return filas;
-}
+// 1.0.98: leer los archivos está en tablas.js (también lo usa Hermanos)
+export { filasCsv, filasXlsx } from "./tablas.js";
 /** «14/03/2025», «2025-03-14», «14-3-25» o un número de fecha de Excel → AAAA-MM-DD (o ""). */
 export function fechaDe(x) {
   const s = String(x || "").trim();
@@ -377,23 +343,27 @@ export function fechaDe(x) {
   return "";
 }
 const esNum = (s) => /^\s*\d{1,3}\s*$/.test(String(s || "")) && Number(s) > 0;
-const numsDe = (s) => (/\d{6,}|\d[\d\s]{8,}\d/.test(String(s)) ? [] : [...String(s).matchAll(/(?:^|[^\d/.-])(\d{1,3})(?=$|[^\d/.])/g)].map((m) => Number(m[1])).filter((n) => n > 0 && n < 1000));
+const numsDe = (s) => {
+  s = String(s || "").replace(/(\d)\.0+(?!\d)/g, "$1");
+  if (/@/.test(s) || /\d{6,}|\d[\d\s]{8,}\d/.test(s) || fechaDe(s)) return [];
+  return [...s.matchAll(/(?:^|[^\d/.-])(\d{1,3})(?=$|[^\d/.])/g)].map((m) => Number(m[1])).filter((n) => n > 0 && n < 1000);
+};
 const esNombre = (s) => /[a-záéíóúñ]{2,}/i.test(String(s || "")) && !/^\d/.test(String(s));
 /**
  * Lee la tabla de la congregación. Entiende tres formas:
  *  1) una fila por bosquejo: número | título | hermanos (separados por comas) | última vez
- *  2) una fila por hermano: nombre | (congregación) | números de bosquejo (en una celda o en varias)
+ *  2) una fila por hermano: nombre (o nombre y apellidos) | (congregación) | números de bosquejo (en una celda o en varias)
  *  3) un cuadro: arriba los números de bosquejo y una marca (x, sí, una fecha…) en la fila de cada hermano
+ * Las cabeceras pueden ir debajo de un título, en castellano, valenciano o inglés, y se saltan teléfonos, correos,
+ * números de orden y fechas. Una fila suelta «Congregación X» pone esa congregación a los que vienen debajo.
  * Devuelve { bosquejos: [{n,t}], oradores: [{nombre, cong, nums}], dados: [{f, n, o}] }.
  */
 export function leerTabla(filas) {
-  filas = filas.filter((f) => f.some((c) => String(c).trim()));
+  filas = filas.map((f) => Array.from(f, (c) => String(c ?? "").trim())).filter((f) => f.some(Boolean));
   const r = { bosquejos: [], oradores: [], dados: [] };
   if (!filas.length) return r;
-  // fila de cabecera: la primera de las 5 primeras que tenga palabras de cabecera, o muchos números de bosquejo
-  const CAB = /^(n[ºo°.]*|n[uú]m(ero)?\.?|bosquejo|discurso|t[ií]tulo|tema|nombre|hermano|orador|congregaci[oó]n|fecha|[uú]ltima.*|tel[eé]fono|bosquejos|discursos|preparados?)$/i;
-  let ci = filas.slice(0, 5).findIndex((f) => f.filter((c) => CAB.test(String(c).trim())).length >= 2);
-  const ciNums = filas.slice(0, 5).findIndex((f) => f.filter(esNum).length >= 5);
+  const ci = filaCabecera(filas);
+  const ciNums = filas.slice(0, 10).findIndex((f) => f.filter(esNum).length >= 5);
   // 3) cuadro de marcas
   if (ciNums >= 0 && (ci < 0 || ciNums <= ci)) {
     const cab = filas[ciNums];
@@ -406,30 +376,33 @@ export function leerTabla(filas) {
         if (!esNum(c) || !String(f[i] || "").trim() || /^(no|-|0)$/i.test(String(f[i]).trim())) return;
         nums.push(Number(c));
         const fe = fechaDe(f[i]);
-        if (fe) r.dados.push({ f: fe, n: Number(c), o: nombre });
+        if (fe) r.dados.push({ f: fe, n: Number(c), o: limpiarNombre(nombre) });
       });
-      r.oradores.push({ nombre, cong: "", nums });
+      r.oradores.push({ nombre: limpiarNombre(nombre), cong: "", nums });
     }
     return r;
   }
-  const cab = ci >= 0 ? filas[ci].map((c) => String(c).trim().toLowerCase()) : [];
-  const col = (re) => cab.findIndex((c) => re.test(c));
-  const cuerpo = filas.slice(ci + 1);
-  let cN = col(/^(n[ºo°.]*|n[uú]m(ero)?\.?|bosquejo|discurso)$/), cT = col(/t[ií]tulo|tema/), cH = col(/hermano|orador|nombre|preparad/),
-    cC = col(/congreg/), cF = col(/fecha|[uú]ltima|cu[aá]ndo/), cTel = col(/tel[eé]f|m[oó]vil/);
-  // 1) una fila por bosquejo (la primera columna son números)
+  const roles = ci >= 0 ? filas[ci].map(rolCab) : [];
+  const col = (x) => roles.indexOf(x);
+  const cuerpo = filas.slice(ci + 1).filter((f) => !(ci >= 0 && f.every((c, i) => !c || rolCab(c) === roles[i])));   // cabecera repetida
+  let cT = col("titulo"), cH = col("nombre"), cC = col("cong"), cF = col("fecha");
+  let cN = col("bosq1");
+  if (cN < 0 && cT >= 0) cN = col("num") >= 0 ? col("num") : col("bosq");
+  // sin cabecera: la primera columna son números → una fila por bosquejo
   if (ci < 0) {
     const pri = cuerpo.filter((f) => esNum(f[0])).length;
     if (pri >= cuerpo.length * 0.6) { cN = 0; cT = cuerpo.some((f) => esNombre(f[1])) ? 1 : -1; cH = cT === 1 ? 2 : 1; const fr = cuerpo.find((f) => f.some((c) => fechaDe(c))); cF = fr ? fr.findIndex((c) => fechaDe(c)) : -1; }
   }
-  if (cN >= 0) {
+  // 1) una fila por bosquejo: un solo número en cada fila (o hay una columna de títulos)
+  const llenasN = cN >= 0 ? cuerpo.filter((f) => f[cN]) : [];
+  if (cN >= 0 && (cT >= 0 || llenasN.filter((f) => numsDe(f[cN]).length === 1).length >= llenasN.length * 0.8)) {
     const porNombre = {};
     for (const f of cuerpo) {
       const n = Number(String(f[cN] || "").match(/\d{1,3}/)?.[0] || 0);
       if (!(n > 0)) continue;
       if (cT >= 0 && esNombre(f[cT])) r.bosquejos.push({ n, t: String(f[cT]).trim() });
-      const nombres = cH >= 0 ? String(f[cH] || "").split(/[,;/\n]| y /).map((s) => s.trim()).filter(esNombre) : [];
-      for (const nom of nombres) (porNombre[nom] ||= { nombre: nom, cong: "", nums: [] }).nums.push(n);
+      const nombres = cH >= 0 ? String(f[cH] || "").split(/[,;/\n]| y /).map((s) => limpiarNombre(s)).filter(esNombre) : [];
+      for (const nom of nombres) (porNombre[nom] ||= { nombre: nom, cong: cC >= 0 ? f[cC] || "" : "", nums: [] }).nums.push(n);
       const fe = cF >= 0 ? fechaDe(f[cF]) : "";
       if (fe) r.dados.push({ f: fe, n, o: nombres.length === 1 ? nombres[0] : "" });
     }
@@ -437,13 +410,33 @@ export function leerTabla(filas) {
     return r;
   }
   // 2) una fila por hermano
-  if (cH < 0) cH = (cuerpo[0] || []).findIndex(esNombre);
+  if (cH < 0) {
+    const n = Math.max(...cuerpo.map((f) => f.length));
+    let cuantas = 0;
+    for (let i = 0; i < n; i++) { if (roles[i] && roles[i] !== "nombre") continue; const k = cuerpo.filter((f) => pareceNombre(f[i]) && esNombre(f[i])).length; if (k > cuantas) { cuantas = k; cH = i; } }
+  }
+  if (cH < 0) return r;
+  const cApe = roles.map((x, i) => (x === "apellidos" ? i : -1)).filter((i) => i >= 0);
+  const deBosq = roles.map((x, i) => (x === "bosq" || x === "bosq1" ? i : -1)).filter((i) => i >= 0);
+  let cong = "";
   for (const f of cuerpo) {
-    const nombre = String(f[cH] || "").trim();
-    if (!esNombre(nombre)) continue;
+    const llenas = f.filter(Boolean);
+    const mc = llenas.length === 1 && llenas[0].match(/^congregaci[oó]n\s*:?\s+(.+)$/i);
+    if (mc) { cong = mc[1].trim(); continue; }
+    let bruto = f[cH] || "";
+    const ape = cApe.map((i) => f[i]).filter(Boolean).join(" ");
+    if (ape) bruto = `${bruto} ${ape}`;
+    if (!esNombre(bruto) || !pareceNombre(bruto)) continue;
     const nums = [];
-    f.forEach((c, i) => { if (i !== cH && i !== cC && i !== cTel && i !== cF && !fechaDe(c)) nums.push(...numsDe(c)); });
-    r.oradores.push({ nombre, cong: cC >= 0 ? String(f[cC] || "").trim() : "", nums: [...new Set(nums)] });
+    f.forEach((c, i) => {
+      if (i === cH || cApe.includes(i)) return;
+      if (deBosq.length ? deBosq.includes(i) : !roles[i]) nums.push(...numsDe(c));
+    });
+    const nombre = limpiarNombre(bruto);
+    const u = [...new Set(nums)];
+    r.oradores.push({ nombre, cong: (cC >= 0 ? f[cC] : "") || cong, nums: u });
+    const fe = cF >= 0 ? fechaDe(f[cF]) : "";
+    if (fe && u.length === 1) r.dados.push({ f: fe, n: u[0], o: nombre });
   }
   return r;
 }

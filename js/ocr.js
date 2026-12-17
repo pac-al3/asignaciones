@@ -340,3 +340,14 @@ export async function imagenPequena(archivo) {
   const cv = lienzo(img, Math.min(1400, img.naturalWidth));
   return cv.toDataURL("image/jpeg", 0.72);
 }
+
+// ---------------------------------------------------------------- 1.0.98 texto de una foto o de un PDF escaneado (listas de hermanos)
+/** Texto de una imagen o de un lienzo, línea a línea. */
+export async function textoDeImagen(fuente, progreso) {
+  let cv = fuente;
+  if (!(fuente instanceof HTMLCanvasElement)) { const img = await imagenDe(fuente); cv = lienzo(img, Math.min(2400, Math.max(1400, img.naturalWidth))); }
+  const w = await lector(progreso);
+  await w.setParameters({ tessedit_pageseg_mode: "4" });
+  try { const { data } = await w.recognize(cv); return data.text || ""; }
+  finally { await w.setParameters({ tessedit_pageseg_mode: "11" }); }
+}

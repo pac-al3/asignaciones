@@ -1057,6 +1057,18 @@
     "En crear una congregació s'escriu el seu número oficial (amb un enllaç a JW Hub per si no el saps). Si eixa congregació ja està en Atril, no se'n crea una altra: el teu compte queda fet i el seu responsable t'accepta.",
     "Si la teua congregació es va crear abans, el responsable hi posa el número una vegada en «En línia»."
    ]
+  },
+  "1.0.98": {
+   "es": [
+    "Discursos: el Excel o CSV de oradores se lee bien: nombre y apellidos en columnas separadas, un título encima de la tabla, tildes y eñes de los CSV de Excel, columnas «Bosquejo 1, 2, 3…», varias hojas y filas «Congregación …». Ya no toma teléfonos, correos ni el número de orden como bosquejos.",
+    "Discursos: antes de importar ves cada orador con su congregación y sus bosquejos, y quitas a quien sobre. También lee LibreOffice (.ods), tablas de Word, PDF y fotos de la lista.",
+    "Hermanos › Añadir › Desde un archivo: sube un Excel, CSV, Word, PDF o una foto de la lista y se añaden los hermanos. Antes de guardar revisas si es hermano o hermana y su privilegio (lo saco de las columnas o de apartados como «Ancianos» o «Hermanas»). Con Deshacer."
+   ],
+   "va": [
+    "Discursos: l'Excel o CSV d'oradors es llig bé: nom i cognoms en columnes separades, un títol damunt de la taula, accents i eñes dels CSV d'Excel, columnes «Esquema 1, 2, 3…», diverses fulles i files «Congregació …». Ja no pren telèfons, correus ni el número d'orde com a esquemes.",
+    "Discursos: abans d'importar veus cada orador amb la seua congregació i els seus esquemes, i lleves qui sobre. També llig LibreOffice (.ods), taules de Word, PDF i fotos de la llista.",
+    "Germans › Afegir › Des d'un arxiu: puja un Excel, CSV, Word, PDF o una foto de la llista i s'afigen els germans. Abans de guardar revises si és germà o germana i el seu privilegi (ho trac de les columnes o d'apartats com «Ancians» o «Germanes»). Amb Desfer."
+   ]
   }
  }
 }

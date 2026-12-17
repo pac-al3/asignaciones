@@ -1327,12 +1327,101 @@ async def discursos_oradores(b):
         await ctx.close()
 
 
+async def importar(b):
+    print("Importar oradores y hermanos desde archivos (1.0.98)")
+    fx = os.path.join(os.environ.get("TMPDIR", "/tmp"), "atril-importar")
+    os.makedirs(fx, exist_ok=True)
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    # archivos inventados: un CSV de Excel (Windows-1252, «;»), y si hay openpyxl/reportlab, un .xlsx y un PDF
+    with open(os.path.join(fx, "hermanos.csv"), "wb") as f:
+        f.write("Lista de publicadores\r\nNombre;Apellidos;Sexo;Privilegio;Teléfono\r\nJuan;PEÑA PRUEBA;H;Anciano;600 11 22 33\r\n"
+                "Lucía;Muñoz Prueba;M;Publicadora bautizada;\r\nTomás;Prueba Nueve;H;Siervo ministerial;\r\nIsabel;Prueba Diez;;No bautizada;\r\n".encode("cp1252"))
+    try:
+        import openpyxl
+        wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Centro"
+        for fila in [["Oradores de la congregación (inventados)"], ["Nº", "Nombre", "Apellidos", "Teléfono", "Correo electrónico", "Bosquejos preparados"],
+                     [1, "Andrés", "Prueba Uno", "600111222", "andres12@ejemplo.es", "3, 17, 40"], [2, "Bruno", "Prueba Dos", "611 22 33 44", "", "12"],
+                     [3, "Ciro", "PRUEBA TRES", "", "", "5 - 8"]]:
+            ws.append(fila)
+        ws2 = wb.create_sheet("Otras")
+        for fila in [["Orador", "Congregación", "Bosquejo 1", "Bosquejo 2"], ["Dario Prueba Cuatro", "Villa Prueba", 21, 22]]:
+            ws2.append(fila)
+        wb.save(os.path.join(fx, "oradores.xlsx"))
+    except ImportError:
+        pass
+    try:
+        from reportlab.pdfgen import canvas
+        c = canvas.Canvas(os.path.join(fx, "lista.pdf"))
+        y = 800
+        for l in ["Congregación Prueba", "Ancianos", "Elías Prueba Once", "Fabio Prueba Doce", "Siervos ministeriales", "Gael Prueba Trece",
+                  "Hermanas", "Helena Prueba Catorce", "Inés Prueba Quince", "Publicadores no bautizados", "Jaime Prueba Dieciséis"]:
+            c.drawString(60, y, l); y -= 22
+        c.save()
+    except ImportError:
+        pass
+    for ancho in (1300, 390):
+        sufijo = "pc" if ancho == 1300 else "movil"
+        ctx, pg, err = await pagina(b, ancho)
+        ev = lambda js: pg.evaluate("(async()=>{const S=await import('./js/store.js');" + js + "})()")
+        foto = lambda nombre: pg.screenshot(path=os.path.join(cap, f"{nombre}-{sufijo}.png")) if cap else asyncio.sleep(0)
+        # Discursos: oradores desde un Excel
+        if os.path.exists(os.path.join(fx, "oradores.xlsx")):
+            await ev("S.datos.cfg.discursos={lista:[],oradores:[],dados:[]};S.guardar('cfg');")
+            await pg.goto(WEB + "index.html#discursos/oradores"); await pg.wait_for_timeout(700)
+            await pg.locator("[data-a=orador]").dispatch_event("click"); await pg.wait_for_timeout(300)
+            await foto("1-anadir-oradores")
+            async with pg.expect_file_chooser() as fc:
+                await pg.locator(".velo button").filter(has_text="Desde un archivo").first.click()
+            await (await fc.value).set_files(os.path.join(fx, "oradores.xlsx")); await pg.wait_for_timeout(1200)
+            n = await pg.locator(".disc-imp").count()
+            comprobar(n == 4, f"{ancho}px: del Excel salen 4 oradores de 2 hojas ({n})")
+            await foto("2-oradores-del-excel")
+            await pg.locator(".velo .pie button").filter(has_text="Importar").click(); await pg.wait_for_timeout(600)
+            d = await ev("return S.datos.cfg.discursos.oradores.map(o=>[o.nombre,o.cong,o.nums.join(',')])")
+            comprobar(["Andrés Prueba Uno", "", "3,17,40"] in d and ["Ciro Prueba Tres", "", "5,8"] in d and ["Dario Prueba Cuatro", "Villa Prueba", "21,22"] in d,
+                      f"nombre y apellidos juntos, sin teléfonos ni correos como bosquejos ({d})")
+            await pg.wait_for_timeout(300)
+            await foto("3-oradores-importados")
+        # Hermanos: desde un CSV de Excel
+        antes = await ev("return S.datos.hermanos.lista.length")
+        await pg.goto(WEB + "index.html#hermanos"); await pg.wait_for_timeout(700)
+        await pg.locator("[data-a=nuevo]").click(); await pg.wait_for_timeout(300)
+        await foto("4-anadir-hermanos")
+        async with pg.expect_file_chooser() as fc:
+            await pg.locator(".velo button").filter(has_text="Desde un archivo").first.click()
+        await (await fc.value).set_files(os.path.join(fx, "hermanos.csv")); await pg.wait_for_timeout(1000)
+        n = await pg.locator(".imp-fila").count()
+        comprobar(n == 4, f"{ancho}px: del CSV salen 4 personas ({n})")
+        nombres = await pg.locator(".imp-fila [data-nom]").evaluate_all("l=>l.map(x=>x.value)")
+        comprobar("Juan Peña Prueba" in nombres and "Lucía Muñoz Prueba" in nombres, f"las eñes y tildes del CSV de Excel se leen bien ({nombres})")
+        await foto("5-hermanos-del-csv")
+        await pg.locator(".velo .pie button").filter(has_text="Guardar").click(); await pg.wait_for_timeout(600)
+        h = await ev("const h=S.datos.hermanos.lista.find(x=>x.nombre==='Juan Peña Prueba');const i=S.datos.hermanos.lista.find(x=>x.nombre==='Isabel Prueba Diez');return [S.datos.hermanos.lista.length,h&&h.privilegio,h&&h.telefono,i&&i.sexo,i&&i.privilegio]")
+        comprobar(h == [antes + 4, "anciano", "600112233", "M", "no_bautizado"], f"guardados con su privilegio, sexo y teléfono ({h})")
+        await pg.locator(".toast button").filter(has_text="Deshacer").click(); await pg.wait_for_timeout(500)
+        comprobar(await ev("return S.datos.hermanos.lista.length") == antes, "y Deshacer los quita")
+        # Hermanos: desde un PDF con apartados
+        if os.path.exists(os.path.join(fx, "lista.pdf")):
+            await pg.locator("[data-a=nuevo]").click(); await pg.wait_for_timeout(300)
+            async with pg.expect_file_chooser() as fc:
+                await pg.locator(".velo button").filter(has_text="Desde un archivo").first.click()
+            await (await fc.value).set_files(os.path.join(fx, "lista.pdf")); await pg.wait_for_timeout(2500)
+            privs = await pg.locator(".imp-fila [data-priv]").evaluate_all("l=>l.map(x=>x.value)")
+            sexos = await pg.locator(".imp-fila [data-sexo]").evaluate_all("l=>l.map(x=>x.value)")
+            comprobar(privs == ["anciano", "anciano", "siervo", "bautizado", "bautizado", "no_bautizado"] and sexos[3:5] == ["M", "M"],
+                      f"del PDF: los apartados dan el privilegio y si son hermanas ({privs}, {sexos})")
+            await foto("6-hermanos-del-pdf")
+            await pg.locator(".velo .pie button").filter(has_text="Cancelar").click(); await pg.wait_for_timeout(300)
+        comprobar(not err, f"sin errores ({err})")
+        await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("importar", importar), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()
