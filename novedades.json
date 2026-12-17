@@ -1069,6 +1069,16 @@
     "Discursos: abans d'importar veus cada orador amb la seua congregació i els seus esquemes, i lleves qui sobre. També llig LibreOffice (.ods), taules de Word, PDF i fotos de la llista.",
     "Germans › Afegir › Des d'un arxiu: puja un Excel, CSV, Word, PDF o una foto de la llista i s'afigen els germans. Abans de guardar revises si és germà o germana i el seu privilegi (ho trac de les columnes o d'apartats com «Ancians» o «Germanes»). Amb Desfer."
    ]
+  },
+  "1.0.99": {
+   "es": [
+    "Servicios › ⋯ › «Diseño de la tabla»: elige cuántos acomodadores (hasta 6), micros (hasta 6), plataformas y vídeo/sonido hacen falta, el orden de las columnas y su nombre. Se ve igual en la tabla, en el móvil, al rellenar y en el PDF; si usáis plantilla propia, salen sus casillas nuevas (Acomodador 4, Micros 3…).",
+    "Equilibrio: cada grupo puede estar en «No hace» (por ejemplo, ancianos que no son acomodadores), y donde salía una raya ahora puedes elegir que ese grupo sí lo haga. En «Por puesto», lo mismo para una persona."
+   ],
+   "va": [
+    "Serveis › ⋯ › «Disseny de la taula»: tria quants acomodadors (fins a 6), micros (fins a 6), plataformes i vídeo/so en fan falta, l'orde de les columnes i el seu nom. Es veu igual en la taula, en el mòbil, en omplir i en el PDF; si feu servir plantilla pròpia, ixen les seues caselles noves (Acomodador 4, Micros 3…).",
+    "Equilibri: cada grup pot estar en «No ho fa» (per exemple, ancians que no són acomodadors), i on eixia una ratlla ara pots triar que eixe grup sí que ho faça. En «Per lloc», el mateix per a una persona."
+   ]
   }
  }
 }

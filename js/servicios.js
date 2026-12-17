@@ -20,7 +20,8 @@ const cfg = () => S.datos.cfg;
 const diaE = () => Number(cfg().dia_reunion ?? 2);
 const diaF = () => Number(cfg().dia_finde ?? 5);
 const va = () => idiomaActual() === "va";
-const PT = (k, largo = false) => L.puestoTxt(k, idiomaActual(), largo);
+// 1.0.99: cada congregación puede llamar a las columnas a su manera (cfg.serv_nombres)
+const PT = (k, largo = false) => ((cfg().serv_nombres || {})[k] || "").trim() || L.puestoTxt(k, idiomaActual(), largo);
 export const COLORES = { oracion: "#e39a9a", acomodador: "#93b6e0", micros: "#b9d9a6", audio: "#b7a9d8", plataforma: "#f6bb8c", atalaya: "#d9d9d9", limpieza: "#a9dede" };
 const conLimpieza = () => false;   // la limpieza va en la Reunión, no en Servicios
 
@@ -642,13 +643,14 @@ function semanasMovil(a, m) {
       c.appendChild(f);
     };
     const dE = textoFecha(mier, "entre", m).split(" ")[0], dF = textoFecha(mier, "finde", m).split(" ")[0];
-    fila(PT("oracion"), "oracion", [["entre", 0, `${dE} · ${t("inicio")}`], ["entre", 1, `${dE} · ${t("conclusión")}`], ["finde", 0, `${dF} · ${t("presidente")}`], ["finde", 1, `${dF} · ${t("conclusión")}`]]);
-    fila(PT("acomodador"), "acomodador", [...Array(n.acomodador ?? 2).keys()].map((i) => ["semana", i, ""]));
-    fila(PT("micros"), "micros", [...Array(n.micros ?? 2).keys()].map((i) => ["semana", i, ""]));
-    fila(PT("audio"), "audio", [["semana", 1, PT("video")], ["semana", 0, PT("sonido")]]);
-    fila(PT("plataforma"), "plataforma", [...Array(n.plataforma ?? 1).keys()].map((i) => ["semana", i, ""]));
-    if ((S.datos.servicios[mier] || {}).sin_atalaya) c.appendChild(el(`<div class="sm-fila" style="--c:${COLORES.atalaya}"><div class="sm-que">${esc(PT("atalaya"))}</div><div class="sm-quien"><button disabled><span class="vacio-n">${esc(t("Sin lectura (visita)"))}</span></button></div></div>`));
-    else fila(PT("atalaya"), "atalaya", [["semana", 0, ""]]);
+    // 1.0.99: en el orden y con los que se hayan elegido en «Diseño de la tabla»
+    const huecosN = (pu) => [...Array(Math.max(n[pu] ?? 1, nombres(mier, "semana", pu).filter(Boolean).length)).keys()];
+    for (const pu of L.ordenPuestos(cfg())) {
+      if (pu === "oracion") fila(PT("oracion"), "oracion", [["entre", 0, `${dE} · ${t("inicio")}`], ["entre", 1, `${dE} · ${t("conclusión")}`], ["finde", 0, `${dF} · ${t("presidente")}`], ["finde", 1, `${dF} · ${t("conclusión")}`]]);
+      else if (pu === "audio") fila(PT("audio"), "audio", huecosN("audio").reverse().map((i) => ["semana", i, PT(L.capacidad("audio", i))]));
+      else if (pu === "atalaya" && (S.datos.servicios[mier] || {}).sin_atalaya) c.appendChild(el(`<div class="sm-fila" style="--c:${COLORES.atalaya}"><div class="sm-que">${esc(PT("atalaya"))}</div><div class="sm-quien"><button disabled><span class="vacio-n">${esc(t("Sin lectura (visita)"))}</span></button></div></div>`));
+      else fila(PT(pu), pu, huecosN(pu).map((i) => ["semana", i, ""]));
+    }
     if (conLimpieza()) { const g = Sem.limpiezaDe(mier); if (g) c.appendChild(el(`<div class="sm-fila" style="--c:${COLORES.limpieza}"><div class="sm-que">${esc(t("Limpieza"))}</div><div class="sm-quien"><button disabled><span>${esc(t("Grupos"))} ${g[0]} ${esc(t("y"))} ${g[1]}</span></button></div></div>`)); }
     caja.appendChild(c);
   }
@@ -656,7 +658,7 @@ function semanasMovil(a, m) {
 }
 function tablaMes(a, m) {
   const n = L.cuantos(cfg());
-  const columnas = [...L.ORDEN_PUESTOS, ...(conLimpieza() ? ["limpieza"] : [])];
+  const columnas = [...L.ordenPuestos(cfg()), ...(conLimpieza() ? ["limpieza"] : [])];
   const env = el(`<div class="tabla-serv-env"><table class="tabla-serv"><thead><tr>
     <th class="mes">${esc(L.mesTxt(m, idiomaActual()).toUpperCase())}</th>
     ${columnas.map((pu) => `<th style="--c:${COLORES[pu]}">${esc((pu === "limpieza" ? t("Limpieza") : PT(pu)).toUpperCase())}</th>`).join("")}</tr></thead><tbody></tbody></table></div>`);
@@ -710,11 +712,13 @@ function tablaMes(a, m) {
         const sin = Sem.sinReunion(mier, cual);
         return sin ? el(`<td class="nombre-c sin-reunion" style="--c:${COLORES.oracion}"><b>${esc(sin)}</b></td>`) : celda(mier, cual, "oracion");
       };
-      filas[0].appendChild(oracionO("entre"));
-      for (const pu of ["acomodador", "micros", "audio", "plataforma"]) filas[0].appendChild(celda(mier, "semana", pu, 'rowspan="2"'));
       const sinAt = (S.datos.servicios[mier] || {}).sin_atalaya;
-      filas[0].appendChild(sinAt ? el(`<td class="nombre-c sin-reunion" style="--c:${COLORES.atalaya}" rowspan="2"><span class="peq">${esc(t("Sin lectura (visita)"))}</span></td>`)
-        : celda(mier, "semana", "atalaya", 'rowspan="2"'));
+      for (const pu of columnas) {        // 1.0.99: en el orden de «Diseño de la tabla»
+        if (pu === "limpieza") continue;
+        if (pu === "oracion") filas[0].appendChild(oracionO("entre"));
+        else if (pu === "atalaya" && sinAt) filas[0].appendChild(el(`<td class="nombre-c sin-reunion" style="--c:${COLORES.atalaya}" rowspan="2"><span class="peq">${esc(t("Sin lectura (visita)"))}</span></td>`));
+        else filas[0].appendChild(celda(mier, "semana", pu, 'rowspan="2"'));
+      }
       if (conLimpieza()) {
         const g = Sem.limpiezaDe(mier);
         const td = el(`<td class="nombre-c limpieza-c" style="--c:${COLORES.limpieza}" rowspan="2"><button type="button" class="n">${g ? esc(t("Grupos")) + `<b>${g[0]} ${esc(t("y"))} ${g[1]}</b>` : "+"}</button></td>`);
@@ -746,13 +750,15 @@ async function menuSemana(mier) {
 /** Lo que no se usa a diario, en un solo menú. */
 async function opcionesServicios() {
   const v = await menuOpciones(t("Más opciones"), [
+    { valor: "diseno", icono: "tabla", color: "#a8770f", titulo: t("Diseño de la tabla"), texto: t("Cuántos acomodadores, micros…, el orden y el nombre de cada columna.") },
     { valor: "quien", icono: "persona", color: "#2e6b78", titulo: t("Quién puede"), texto: t("Quién lleva el sonido, el vídeo, lee La Atalaya…") },
     { valor: "reparto", icono: "tabla", color: "#2c7a4b", titulo: t("Cómo va el reparto"), texto: t("Cuántas veces ha hecho cada uno cada puesto.") },
     { valor: "foto", icono: "subir", color: "#2c5aa0", titulo: t("Añadir tabla hecha"), texto: t("Una foto o captura de una tabla de servicios ya hecha.") },
     { valor: "cero", icono: "papelera", color: "#b3261e", titulo: t("Borrar todo"), texto: t("Empezar de cero. Los hermanos y los programas no se tocan.") },
     { valor: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("La de ejemplo o la vuestra.") },
   ]);
-  if (v === "quien") quienPuede();
+  if (v === "diseno") disenoTabla();
+  else if (v === "quien") quienPuede();
   else if (v === "plantilla") import("./editor-plantilla.js").then((E) => E.elegirPlantilla("servicios", { datos: datosServicios }));
   else if (v === "reparto") verReparto();
   else if (v === "foto") anadirTablaHecha();
@@ -994,21 +1000,68 @@ async function limpiarMes() {
   refrescar();
 }
 
-// ---------------------------------------------------------------- quién puede (y cuántos hacen falta)
+// ---------------------------------------------------------------- 1.0.99 diseño de la tabla
+// Cuántos hay de cada puesto (cfg.puestos2), en qué orden van las columnas (cfg.serv_orden) y cómo se llaman
+// (cfg.serv_nombres). Se ve igual en la tabla, en el móvil, al rellenar y en el PDF.
+export function disenoTabla() {
+  const cuerpo = el(`<div class="serv-diseno">
+    <p class="suave" style="margin-top:0">${esc(t("Elige cuántos hacen falta de cada cosa, en qué orden van las columnas y cómo se llaman. Se ve igual en la tabla, al rellenar y en el PDF."))}</p>
+    <div class="sd-lista"></div><div class="sd-aviso"></div></div>`);
+  const lista = $(".sd-lista", cuerpo);
+  const orden = () => { const e = (cfg().serv_orden || []).filter((x) => L.ORDEN_PUESTOS.includes(x)); return [...new Set([...e, ...L.ORDEN_PUESTOS])]; };
+  const ponerN = (pu, v) => { cfg().puestos2 = { ...(cfg().puestos2 || {}), [pu]: Math.max(0, Math.min(L.MAX_PUESTOS[pu], v)) }; };
+  const pinta = () => {
+    lista.innerHTML = "";
+    const n = L.cuantos(cfg()), o = orden();
+    o.forEach((pu, k) => {
+      const fijo = pu === "oracion";
+      const nota = fijo ? t("2 en cada reunión (inicio y conclusión)") : pu === "audio" ? (n.audio === 2 ? t("Uno al vídeo y otro al sonido") : n.audio === 1 ? t("Solo sonido") : t("No sale en la tabla"))
+        : n[pu] ? "" : t("No sale en la tabla");
+      const f = el(`<div class="sd-fila ${!fijo && !n[pu] ? "oculta" : ""}" style="--c:${COLORES[pu]}" data-pu="${pu}">
+        <span class="sd-color"></span>
+        <div class="sd-nombre"><input type="text" maxlength="24" value="${esc((cfg().serv_nombres || {})[pu] || "")}" placeholder="${esc(L.puestoTxt(pu, idiomaActual()))}" aria-label="${esc(t("Nombre de la columna"))}">
+          <span class="suave peq">${esc(nota)}</span></div>
+        <div class="sd-n">${fijo ? `<b>2</b>` : `<button class="btn peq icono-solo" data-a="menos" aria-label="${esc(t("Uno menos"))}">−</button><b>${n[pu]}</b><button class="btn peq icono-solo" data-a="mas" aria-label="${esc(t("Uno más"))}">+</button>`}</div>
+        <div class="sd-mover"><button class="btn peq icono-solo" data-a="sube" ${k === 0 ? "disabled" : ""} aria-label="${esc(t("Subir"))}">${ico("arriba")}</button><button class="btn peq icono-solo" data-a="baja" ${k === o.length - 1 ? "disabled" : ""} aria-label="${esc(t("Bajar"))}">${ico("abajo")}</button></div></div>`);
+      $("input", f).onchange = (e) => {
+        const v = e.target.value.trim();
+        const nn = { ...(cfg().serv_nombres || {}) };
+        if (v && v !== L.puestoTxt(pu, idiomaActual())) nn[pu] = v; else delete nn[pu];
+        cfg().serv_nombres = nn; S.guardar("cfg");
+      };
+      if (!fijo) {
+        $("[data-a=menos]", f).onclick = () => { ponerN(pu, n[pu] - 1); S.guardar("cfg"); pinta(); };
+        $("[data-a=mas]", f).onclick = () => { ponerN(pu, n[pu] + 1); S.guardar("cfg"); pinta(); };
+        $("[data-a=menos]", f).disabled = n[pu] <= 0;
+        $("[data-a=mas]", f).disabled = n[pu] >= L.MAX_PUESTOS[pu];
+      }
+      const mover = (d) => { const oo = orden(); [oo[k], oo[k + d]] = [oo[k + d], oo[k]]; cfg().serv_orden = oo; S.guardar("cfg"); pinta(); };
+      $("[data-a=sube]", f).onclick = () => mover(-1);
+      $("[data-a=baja]", f).onclick = () => mover(1);
+      lista.appendChild(f);
+    });
+  };
+  pinta();
+  // con plantilla propia del PDF: que sepa que tiene que poner las casillas nuevas
+  import("./plantillas.js").then((P) => {
+    if (!P.propia("servicios")) return;
+    const av = el(`<div class="carta pad sd-propia"><p class="peq" style="margin:0 0 8px">${esc(t("Usáis vuestra propia plantilla del PDF. Si añades más acomodadores o micros, pon también sus casillas en la plantilla (Acomodador 4, Micros 3…)."))}</p>
+      <button class="btn peq">${ico("pdf")}<span>${esc(t("Abrir la plantilla"))}</span></button></div>`);
+    $("button", av).onclick = () => { d.cerrar(true); import("./editor-plantilla.js").then((E) => E.elegirPlantilla("servicios", { datos: datosServicios })); };
+    $(".sd-aviso", cuerpo).appendChild(av);
+  });
+  const d = dialogo({ titulo: t("Diseño de la tabla"), cuerpo, clase: "dlg-serv-diseno", pie: [
+    { texto: t("Como venía"), accion: () => { delete cfg().puestos2; delete cfg().serv_orden; delete cfg().serv_nombres; S.guardar("cfg"); pinta(); toast(t("Vuelve a estar como venía.")); } },
+    { texto: t("Listo"), clase: "acento", valor: true }], alCerrar: () => refrescar() });
+}
+
+// ---------------------------------------------------------------- quién puede
 function quienPuede() {
-  const n = L.cuantos(cfg());
   const cuerpo = el(`<div>
-    <div style="font-weight:600;margin-bottom:6px">${esc(t("Cuántos en cada reunión"))}</div>
-    <div class="rejilla serv-cuantos"></div>
-    <p class="suave peq" style="margin:4px 0 0">${esc(t("Oración: 2. Vídeo/sonido: 2 (uno al vídeo y otro al sonido)."))}</p>
+    <p class="suave peq" style="margin:0 0 4px">${esc(t("Cuántos hacen falta de cada cosa se elige en «Diseño de la tabla»."))} <button class="btn enlace peq" data-a="diseno">${esc(t("Abrir"))}</button></p>
     <p class="suave peq" style="margin:0 0 8px">${esc(t("Toca una casilla para marcarla o quitarla. Acomodador: solo varones bautizados, siervos ministeriales y ancianos."))}</p>
     <div class="carta tabla-resp"><table><thead><tr><th>${esc(t("Nombre"))}</th>${L.CAPACIDADES.map((pu) => `<th>${esc(PT(pu, true))}</th>`).join("")}</tr></thead><tbody></tbody></table></div></div>`);
-  const zc = $(".serv-cuantos", cuerpo);
-  for (const pu of ["acomodador", "micros", "plataforma", "atalaya"]) {
-    const c = el(`<label class="campo"><span>${esc(PT(pu, true))}</span><input type="number" min="0" max="4" value="${n[pu]}"></label>`);
-    $("input", c).onchange = (e) => { cfg().puestos2 = { ...(cfg().puestos2 || {}), [pu]: Math.max(0, Math.min(4, Number(e.target.value) || 0)) }; S.guardar("cfg"); };
-    zc.appendChild(c);
-  }
+  $("[data-a=diseno]", cuerpo).onclick = () => { dq.cerrar(); disenoTabla(); };
   const tb = $("tbody", cuerpo);
   const hs = S.datos.hermanos.lista.filter((h) => !h.situacion && (h.sexo === "H" || Object.values(h.servicios || {}).some(Boolean)))
     .sort((x, y) => x.nombre.localeCompare(y.nombre));
@@ -1025,7 +1078,7 @@ function quienPuede() {
     tb.appendChild(tr);
   }
   if (!hs.length) tb.appendChild(el(`<tr><td colspan="8" class="suave">${esc(t("Aún no hay hermanos en la lista."))}</td></tr>`));
-  dialogo({ titulo: t("Quién puede"), cuerpo, ancho: true, pie: [{ texto: t("Listo"), clase: "acento" }], alCerrar: () => refrescar() });
+  const dq = dialogo({ titulo: t("Quién puede"), cuerpo, ancho: true, pie: [{ texto: t("Listo"), clase: "acento" }], alCerrar: () => refrescar() });
 }
 
 // ---------------------------------------------------------------- compartir (PDF como la tabla, o texto)
@@ -1112,9 +1165,11 @@ export function datosServicios() {
         d.nota = sin || evs.join(" · ");
         if (!sin) {
           const sem = (pu) => nombres(mier, "semana", pu);
-          const [a1, a2, a3] = sem("acomodador"), [m1, m2] = sem("micros"), au = sem("audio");
-          Object.assign(d, { acom1: a1 || "", acom2: a2 || "", acom3: a3 || "", micro1: m1 || "", micro2: m2 || "",
-            sonido: au[0] || "", video: au[1] || "", plataforma: sem("plataforma")[0] || "" });
+          const au = sem("audio");
+          Object.assign(d, { sonido: au[0] || "", video: au[1] || "", plataforma: sem("plataforma")[0] || "" });
+          // 1.0.99: tantos como se hayan elegido (acom1…acom6, micro1…micro6, plataforma2…)
+          for (let i = 0; i < 6; i++) { d[`acom${i + 1}`] = sem("acomodador")[i] || ""; d[`micro${i + 1}`] = sem("micros")[i] || ""; }
+          for (let i = 1; i < 3; i++) d[`plataforma${i + 1}`] = sem("plataforma")[i] || "";
           const or = nombres(mier, cual, "oracion");
           d.oracion1 = or[0] || ""; d.oracion2 = or[1] || "";
           if (cual === "finde" && !(S.datos.servicios[mier] || {}).sin_atalaya) d.atalaya = sem("atalaya")[0] || "";
@@ -1132,7 +1187,7 @@ export async function pdfServicios() {
   const meses = mesesVisibles();
   const { lib, doc, F } = await PDF.prepararDoc(`${t("Servicios")} ${nombreMeses()}`);
   const W = 595, H = 842, M = 22;                     // en vertical, como la hoja del tablón
-  const cols = [...L.ORDEN_PUESTOS, ...(conLimpieza() ? ["limpieza"] : [])];
+  const cols = [...L.ordenPuestos(cfg()), ...(conLimpieza() ? ["limpieza"] : [])];
   const anchoF = 84, pesos = { oracion: 1.25, acomodador: 1, micros: 1, audio: 1.05, plataforma: 0.95, atalaya: 0.95, limpieza: 0.7 };
   const base = (W - 2 * M - anchoF) / cols.reduce((x, c) => x + pesos[c], 0);
   const ancho = Object.fromEntries(cols.map((pu) => [pu, base * pesos[pu]]));
@@ -1232,21 +1287,26 @@ export async function pdfServicios() {
         else nombresEn(pg, nombres(mier, cual, "oracion"), xDe.oracion, yy, ancho.oracion, filaH, { separar: false, detras: [cual === "finde" ? t("presidente") : t("inicio"), t("conclusión")] });
       });
       if (asam) {
-        const wt = W - M - xDe.oracion;
-        texto(pg, asam, F.B, 13, xDe.oracion, yTop - filaH + 1, wt);
-        texto(pg, t("No hay reuniones esta semana"), F.N, 10.5, xDe.oracion, yTop - filaH - 15, wt, gris);
-        for (const x of [M, xDe.oracion, W - M]) linea(pg, x, yTop, x, yBase, x === M || x === W - M ? 2 : 1);
+        const x0 = M + anchoF, wt = W - M - x0;
+        texto(pg, asam, F.B, 13, x0, yTop - filaH + 1, wt);
+        texto(pg, t("No hay reuniones esta semana"), F.N, 10.5, x0, yTop - filaH - 15, wt, gris);
+        for (const x of [M, x0, W - M]) linea(pg, x, yTop, x, yBase, x === M || x === W - M ? 2 : 1);
       } else {
-        linea(pg, M, yTop - filaH, xDe.acomodador, yTop - filaH, 0.9, negro, true);
-        for (const pu of ["acomodador", "micros", "plataforma", "atalaya"]) nombresEn(pg, nombres(mier, "semana", pu), xDe[pu], yBase, ancho[pu], 2 * filaH);
-        if ((S.datos.servicios[mier] || {}).sin_atalaya) {
+        // la raya entre las dos reuniones: en la fecha y en la oración (que es de cada reunión)
+        linea(pg, M, yTop - filaH, M + anchoF, yTop - filaH, 0.9, negro, true);
+        linea(pg, xDe.oracion, yTop - filaH, xDe.oracion + ancho.oracion, yTop - filaH, 0.9, negro, true);
+        for (const pu of ["acomodador", "micros", "plataforma", "atalaya"].filter((x) => cols.includes(x))) nombresEn(pg, nombres(mier, "semana", pu), xDe[pu], yBase, ancho[pu], 2 * filaH);
+        if (cols.includes("atalaya") && (S.datos.servicios[mier] || {}).sin_atalaya) {
           const tx = t("Sin lectura (visita)");
           let ts = 9;
           while (ts > 5.5 && anchoTxt(tx, F.N, ts) > ancho.atalaya - 6) ts -= 0.25;
           texto(pg, tx, F.N, ts, xDe.atalaya, yTop - filaH - 3, ancho.atalaya, gris);
         }
         const au = nombres(mier, "semana", "audio");
-        nombresEn(pg, [au[1] || "", au[0] || ""], xDe.audio, yBase, ancho.audio, 2 * filaH, { etiquetas: [PT("video"), PT("sonido")] });
+        if (cols.includes("audio")) {
+          if (L.cuantos(cfg()).audio === 1 && !au[1]) nombresEn(pg, [au[0] || ""], xDe.audio, yBase, ancho.audio, 2 * filaH, { etiquetas: [PT("sonido")] });
+          else nombresEn(pg, [au[1] || "", au[0] || ""], xDe.audio, yBase, ancho.audio, 2 * filaH, { etiquetas: [PT("video"), PT("sonido")] });
+        }
         if (conLimpieza()) {
           const g = Sem.limpiezaDe(mier);
           if (g) {

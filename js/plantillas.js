@@ -9,6 +9,7 @@
 // x, y, w, h van de 0 a 1 (fracción de la hoja, desde arriba a la izquierda). «rep»: el elemento se repite
 // en cada bloque (cada semana, cada hojita, cada reunión o cada fila del S-13).
 import * as S from "./store.js";
+import * as L from "./logica.js";
 import * as PDF from "./pdfs.js";
 import { t } from "./i18n.js";
 import { b64 } from "./ui.js";
@@ -61,24 +62,28 @@ export const TIPOS = {
   servicios: {
     titulo: "Servicios", para: "los servicios", bloque: "reunión", bloques: "reuniones", icono: "servicios", color: "#a8770f",
     ejemplo: "La tabla de colores de la app (dos meses por hoja).",
-    campos: [
-      { k: "meses", t: "Meses", hoja: true, ej: "Diciembre y enero" },
-      { k: "cong", t: "Congregación", hoja: true, ej: "Congregación" },
-      { k: "fecha", t: "Día", ej: "Miércoles 9" },
-      { k: "nota", t: "Aviso (asamblea, sin reunión…)", ej: "" },
-      { k: "acom1", t: "Acomodador 1", ej: "Nombre Apellido" },
-      { k: "acom2", t: "Acomodador 2", ej: "Nombre Apellido" },
-      { k: "acom3", t: "Acomodador 3", ej: "" },
-      { k: "micro1", t: "Micros 1", ej: "Nombre Apellido" },
-      { k: "micro2", t: "Micros 2", ej: "Nombre Apellido" },
-      { k: "sonido", t: "Sonido", ej: "Nombre Apellido" },
-      { k: "video", t: "Vídeo", ej: "Nombre Apellido" },
-      { k: "plataforma", t: "Plataforma", ej: "Nombre Apellido" },
-      { k: "oracion1", t: "Oración del principio", ej: "Nombre Apellido" },
-      { k: "oracion2", t: "Oración del final", ej: "Nombre Apellido" },
-      { k: "atalaya", t: "Lector de La Atalaya", ej: "Nombre Apellido" },
-      { k: "limpieza", t: "Grupos de limpieza", ej: "3 y 4" },
-    ],
+    // 1.0.99: tantos acomodadores, micros y plataformas como se hayan elegido en «Diseño de la tabla»
+    get campos() {
+      const n = L.cuantos(S.datos.cfg || {});
+      const varios = (k, txt, cuantos, min) => [...Array(Math.max(min, Math.min(6, cuantos || 0))).keys()]
+        .map((i) => ({ k: `${k}${i + 1}`, t: `${txt} ${i + 1}`, ej: i < (cuantos || 0) ? "Nombre Apellido" : "" }));
+      return [
+        { k: "meses", t: "Meses", hoja: true, ej: "Diciembre y enero" },
+        { k: "cong", t: "Congregación", hoja: true, ej: "Congregación" },
+        { k: "fecha", t: "Día", ej: "Miércoles 9" },
+        { k: "nota", t: "Aviso (asamblea, sin reunión…)", ej: "" },
+        ...varios("acom", "Acomodador", n.acomodador, 3),
+        ...varios("micro", "Micros", n.micros, 2),
+        { k: "sonido", t: "Sonido", ej: "Nombre Apellido" },
+        { k: "video", t: "Vídeo", ej: "Nombre Apellido" },
+        { k: "plataforma", t: "Plataforma", ej: "Nombre Apellido" },
+        ...varios("plataforma", "Plataforma", n.plataforma, 1).slice(1),
+        { k: "oracion1", t: "Oración del principio", ej: "Nombre Apellido" },
+        { k: "oracion2", t: "Oración del final", ej: "Nombre Apellido" },
+        { k: "atalaya", t: "Lector de La Atalaya", ej: "Nombre Apellido" },
+        { k: "limpieza", t: "Grupos de limpieza", ej: "3 y 4" },
+      ];
+    },
   },
   territorios: {
     titulo: "S-13 de territorios", para: "el S-13", bloque: "fila", bloques: "filas", icono: "mapa", color: "#8a5a2b",
@@ -278,8 +283,12 @@ export function nueva(tipo) {
       els.push(T(tit, x + 0.005, y0 + 0.008, w - 0.01, 8.5, { rep: false, b: true, al: "c" }));
       const y = y0 + 0.04;
       if (k === "fecha") els.push(C("fecha", x + 0.006, y + 0.012, w - 0.012, 10, { b: true }), C("nota", x + 0.006, y + 0.038, w - 0.012, 7, { col: "#a86b00", b: true }));
-      else if (k === "acom1") els.push(C("acom1", x + 0.005, y + 0.008, w - 0.01, 9.5, { al: "c" }), C("acom2", x + 0.005, y + 0.03, w - 0.01, 9.5, { al: "c" }), C("acom3", x + 0.005, y + 0.052, w - 0.01, 9, { al: "c" }));
-      else if (k === "micro1") els.push(C("micro1", x + 0.005, y + 0.015, w - 0.01, 9.5, { al: "c" }), C("micro2", x + 0.005, y + 0.04, w - 0.01, 9.5, { al: "c" }));
+      else if (k === "acom1" || k === "micro1") {
+        // 1.0.99: un hueco por cada uno de los elegidos (como mínimo 3 acomodadores y 2 micros, como antes)
+        const pre = k.slice(0, -1), cuantos = Math.max(k === "acom1" ? 3 : 2, Math.min(6, L.cuantos(S.datos.cfg || {})[k === "acom1" ? "acomodador" : "micros"] || 0));
+        const paso = (alto - 0.012) / cuantos, tam = Math.min(9.5, 9.5 * 3 / cuantos + 2);
+        for (let i = 0; i < cuantos; i++) els.push(C(`${pre}${i + 1}`, x + 0.005, y + 0.006 + i * paso, w - 0.01, tam, { al: "c" }));
+      }
       else if (k === "sonido") els.push(C("sonido", x + 0.005, y + 0.015, w - 0.01, 9.5, { al: "c" }), C("video", x + 0.005, y + 0.04, w - 0.01, 9.5, { al: "c" }));
       else if (k === "oracion1") els.push(C("oracion1", x + 0.005, y + 0.015, w - 0.01, 9.5, { al: "c" }), C("oracion2", x + 0.005, y + 0.04, w - 0.01, 9.5, { al: "c" }));
       else els.push(C(k, x + 0.005, y + 0.027, w - 0.01, 9.5, { al: "c" }));

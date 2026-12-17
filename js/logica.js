@@ -864,7 +864,18 @@ export function puestoTxt(k, idioma = "es", largo = false) {
   return (largo ? (idioma === "va" ? PUESTOS_LARGO_VA : PUESTOS_LARGO) : (idioma === "va" ? PUESTOS_VA : PUESTOS))[k] || k;
 }
 export function cuantos(cfg = {}) {
-  return { ...CUANTOS, ...(cfg.puestos2 || {}), oracion: 2, audio: 2 };
+  const p = cfg.puestos2 || {};
+  const audio = Math.max(0, Math.min(2, Number(p.audio ?? 2)));   // 1.0.99: 0 (sin vídeo ni sonido), 1 (solo sonido) o 2
+  return { ...CUANTOS, ...p, oracion: 2, audio: Number.isFinite(audio) ? audio : 2 };
+}
+/** 1.0.99 «Diseño de la tabla»: cuántos puede haber de cada puesto como mucho. */
+export const MAX_PUESTOS = { acomodador: 6, micros: 6, audio: 2, plataforma: 3, atalaya: 1 };
+/** Las columnas de Servicios en el orden elegido (cfg.serv_orden), sin las que están a 0. La oración siempre está. */
+export function ordenPuestos(cfg = {}) {
+  const n = cuantos(cfg);
+  const elegido = (Array.isArray(cfg.serv_orden) ? cfg.serv_orden : []).filter((x) => ORDEN_PUESTOS.includes(x));
+  const orden = [...new Set([...elegido, ...ORDEN_PUESTOS])];
+  return orden.filter((pu) => pu === "oracion" || (n[pu] ?? 1) > 0);
 }
 export function puestoPorDefecto(h, puesto) {
   if (h.sexo !== "H" || h.activo === false || h.situacion) return false;
@@ -879,16 +890,26 @@ export function puedeSerPuesto(h, puesto) {
   if (puesto === "acomodador") return h.sexo === "H" && ["anciano", "siervo", "bautizado"].includes(h.privilegio || "");
   return true;
 }
-export function puedePuesto(h, puesto) {
+export function puedePuesto(h, puesto, conReglas = true) {
   if (h.activo === false || h.situacion) return false;
-  if (puesto === "presidente_finde" || puesto === "presidente_entre") return puedePresidir(h, puesto.slice(11));
-  if (puesto === "audio") return puedePuesto(h, "sonido") || puedePuesto(h, "video");
+  if (puesto === "presidente_finde" || puesto === "presidente_entre") return puedePresidir(h, puesto.slice(11), conReglas);
+  if (puesto === "audio") return puedePuesto(h, "sonido", conReglas) || puedePuesto(h, "video", conReglas);
   if (!puedeSerPuesto(h, puesto)) return false;
+  const r = conReglas ? reglaGrupo(h, puesto) : undefined;
+  if (r === false) return false;                       // «Equilibrio»: ese grupo no lo hace
   const sv = h.servicios || {};
   let v = sv[puesto];
   if ((v === undefined || v === null) && (puesto === "sonido" || puesto === "video")) v = sv.audio;   // antes era uno solo
-  return v === undefined || v === null ? puestoPorDefecto(h, puesto) : !!v;
+  if (v !== undefined && v !== null) return !!v;
+  return puestoPorDefecto(h, puesto) || (r === true && esVaronPublicador(h));
 }
+// ---------------------------------------------------------------- 1.0.99 «Equilibrio»: qué hace cada grupo
+// cfg.puede_grupos = { area: { anciano|siervo|otros: true (sí lo hace) | false (no lo hace) } }.
+// Lo lee de donde diga store.js (así las pruebas de lógica funcionan sin datos).
+let fuenteReglas = () => null;
+export function usarReglasGrupos(f) { fuenteReglas = f; }
+export const reglaGrupo = (h, area) => ((fuenteReglas() || {})[area] || {})[grupoFrec(h)];
+const esVaronPublicador = (h) => h.sexo === "H" && ["anciano", "siervo", "bautizado", "no_bautizado"].includes(h.privilegio || "");
 /** Quien ya aparece haciendo un puesto en los servicios guardados, queda marcado como que puede (si no se había decidido). */
 export function aprenderPuestos(hs, servicios) {
   let n = 0;
@@ -981,8 +1002,11 @@ export function choqueConReunion(nombre, s, puesto) {
 export const esOracionCap = (c) => c === "oracion" || c === "presidente_finde";
 export const esPresidente = (cual, pu, i) => cual === "finde" && pu === "oracion" && i === 0;
 /** Quién puede presidir: el miércoles, solo ancianos; el sábado, ancianos y siervos ministeriales. */
-export function puedePresidir(h, dia = "finde") {
+export function puedePresidir(h, dia = "finde", conReglas = true) {
   if (!h || h.sexo !== "H" || h.activo === false || h.situacion) return false;
+  const r = conReglas ? reglaGrupo(h, "presidente_" + dia) : undefined;
+  if (r === false) return false;
+  if (r === true && esVaronPublicador(h)) return true;
   return dia === "entre" ? h.privilegio === "anciano" : ["anciano", "siervo"].includes(h.privilegio || "");
 }
 // Lista de [fecha real, puesto, clave, miércoles, reunión] con todos los servicios guardados.

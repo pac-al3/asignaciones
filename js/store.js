@@ -14,6 +14,8 @@ export const datos = {
   archivos: {},           // plantilla_es, plantilla_va, logo: {nombre, b64}
   territorios: T.vacio(), // lista, registros (S-13) y qué territorios hay en cada mapa (js/terr.js)
 };
+// 1.0.99 «Equilibrio»: qué grupos hacen (o no) cada servicio
+L.usarReglasGrupos(() => datos.cfg.puede_grupos);
 
 function leer(clave) {
   try {

@@ -31,21 +31,34 @@ function areasVisibles() {
   return a;
 }
 const nivelTxt = (v) => t((L.NIVELES_FREC.find(([n]) => n === Number(v)) || [1, "Normal"])[1]);
-function selectNivel(valor, alCambiar) {
-  const s = el(`<select class="nivel">${L.NIVELES_FREC.map(([n, txt]) => `<option value="${n}">${esc(t(txt))}</option>`).join("")}</select>`);
-  s.value = String(Number(valor) > 0 ? Number(valor) : 1);
-  const pinta = () => s.classList.toggle("cambiado", s.value !== "1");
+/** El nivel de cada uno. Con `conNo`, la primera opción es «No hace» (valor "no"). */
+function selectNivel(valor, alCambiar, conNo = false) {
+  const s = el(`<select class="nivel">${conNo ? `<option value="no">${esc(t("No hace"))}</option>` : ""}${L.NIVELES_FREC.map(([n, txt]) => `<option value="${n}">${esc(t(txt))}</option>`).join("")}</select>`);
+  s.value = valor === "no" && conNo ? "no" : String(Number(valor) > 0 ? Number(valor) : 1);
+  const pinta = () => { s.classList.toggle("cambiado", s.value !== "1" && s.value !== "no"); s.classList.toggle("no-hace", s.value === "no"); };
   pinta();
-  s.onchange = () => { pinta(); alCambiar(Number(s.value)); };
+  s.onchange = () => { pinta(); alCambiar(s.value === "no" ? "no" : Number(s.value)); };
   return s;
 }
+// 1.0.99: en los servicios y la presidencia del sábado, cada grupo puede estar en «No hace» o hacerlo aunque
+// de serie no le toque (cfg.puede_grupos). Las partes de la reunión y la presidencia de entre semana siguen sus reglas.
+const CON_NO = new Set([...["atalaya", "acomodador", "micros", "plataforma", "video", "sonido", "oracion"], "presidente_finde"]);
+const PUBS = ["anciano", "siervo", "bautizado", "no_bautizado"];
+const reglas = () => (S.datos.cfg.puede_grupos ||= {});
+function ponerRegla(a, k, v) {
+  const r = reglas();
+  if (v === undefined) { if (r[a]) delete r[a][k]; if (r[a] && !Object.keys(r[a]).length) delete r[a]; }
+  else (r[a] ||= {})[k] = v;
+}
 /** ¿Puede esa persona hacer algo de esa área? */
-function puedeArea(h, area) {
+function puedeArea(h, area, conReglas = true) {
   if (area === "reunion") return h.activo !== false;
   if (area === "presidente_entre") return L.puedePresidir(h, "entre") && L.marcado(h, "presidente");
-  if (area === "presidente_finde") return L.puedePresidir(h, "finde");
-  return L.puedePuesto(h, area === "video" || area === "sonido" ? area : area);
+  if (area === "presidente_finde") return L.puedePresidir(h, "finde", conReglas);
+  return L.puedePuesto(h, area, conReglas);
 }
+/** Quien podría hacerlo si su grupo lo hace (varones publicadores; acomodador, solo bautizados). */
+const podria = (h, a) => CON_NO.has(a) && h.sexo === "H" && PUBS.includes(h.privilegio || "") && L.puedeSerPuesto(h, a);
 const grupos = () => (S.datos.cfg.frec_grupos ||= JSON.parse(JSON.stringify(L.FREC_DEFECTO)));
 
 export function paginaEquilibrio(cont) {
@@ -63,14 +76,22 @@ export function paginaEquilibrio(cont) {
     const tr = el(`<tr><th>${esc(t(NOMBRE_AREA[a]))}</th></tr>`);
     for (const [k] of GRUPOS) {
       const td = el(`<td></td>`);
-      const nadie = !S.datos.hermanos.lista.some((h) => h.activo !== false && !h.situacion && L.grupoFrec(h) === k && puedeArea(h, a));
-      if (nadie) td.appendChild(el(`<span class="suave peq">—</span>`));
-      else td.appendChild(selectNivel((g[a] || {})[k] ?? 1, (v) => {
-        g[a] ||= {};
-        if (v === 1) delete g[a][k]; else g[a][k] = v;
-        S.guardar("cfg");
-        pintaComoVa(); pintaPrevision();
-      }));
+      const gente = S.datos.hermanos.lista.filter((h) => h.activo !== false && !h.situacion && L.grupoFrec(h) === k);
+      const deSerie = gente.some((h) => puedeArea(h, a, false));        // sin contar lo elegido aquí
+      const posible = deSerie || gente.some((h) => podria(h, a));
+      if (!posible) td.appendChild(el(`<span class="suave peq" title="${esc(t("Nadie de este grupo puede hacerlo"))}">${gente.length ? esc(t("No hace")) : "—"}</span>`));
+      else if (!CON_NO.has(a) && !gente.some((h) => puedeArea(h, a))) td.appendChild(el(`<span class="suave peq">${esc(t("No hace"))}</span>`));
+      else {
+        const r = (reglas()[a] || {})[k];
+        const hace = CON_NO.has(a) ? (r === false ? false : r === true || deSerie) : true;
+        td.appendChild(selectNivel(hace ? (g[a] || {})[k] ?? 1 : "no", (v) => {
+          if (CON_NO.has(a)) ponerRegla(a, k, v === "no" ? (deSerie ? false : undefined) : deSerie ? undefined : true);
+          g[a] ||= {};
+          if (v === 1 || v === "no") delete g[a][k]; else g[a][k] = v;
+          S.guardar("cfg", "hermanos");
+          pintaComoVa(); pintaPrevision(); pintaFiltros(); pintaLista();
+        }, CON_NO.has(a)));
+      }
       tr.appendChild(td);
     }
     tb.appendChild(tr);
@@ -179,9 +200,17 @@ function ponerFrec(h, area, v) {
 }
 function porPuesto(h, areas, alAcabar) {
   const cuerpo = el(`<div class="equi-puestos"></div>`);
-  for (const a of areas.filter((x) => puedeArea(h, x))) {
+  // 1.0.99: en los servicios, también «No hace» (o que sí lo haga aunque no le toque de serie)
+  const SERV_P = new Set(SERV);
+  for (const a of areas.filter((x) => puedeArea(h, x) || (SERV_P.has(x) && podria(h, x)))) {
     const f = el(`<label class="equi-fila"><span class="n">${esc(t(NOMBRE_AREA[a]))}</span><span class="c"></span></label>`);
-    $(".c", f).appendChild(selectNivel((h.frec || {})[a] ?? 1, (v) => ponerFrec(h, a, v)));
+    const grupoNo = SERV_P.has(a) && L.reglaGrupo(h, a) === false;
+    const s = selectNivel(puedeArea(h, a) ? (h.frec || {})[a] ?? 1 : "no", (v) => {
+      if (SERV_P.has(a)) L.ponerPuesto(h, a, v !== "no");
+      ponerFrec(h, a, v === "no" ? 1 : v);
+    }, SERV_P.has(a));
+    if (grupoNo) { s.disabled = true; s.title = t("Su grupo está en «No hace» (arriba, en «Por grupos»)."); }
+    $(".c", f).appendChild(s);
     cuerpo.appendChild(f);
   }
   dialogo({ titulo: h.nombre, cuerpo, pie: [{ texto: t("Hecho"), clase: "acento", valor: true }], alCerrar: () => { alAcabar(); toast(t("Guardado. Se aplica al pulsar «Rellenar».")); } });

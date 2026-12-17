@@ -113,7 +113,15 @@ async def equilibrio(b):
     fila_mi = pg.locator(".equi-grupos tbody tr", has_text="Presidente (miércoles)")
     comprobar(await fila_mi.locator("select").count() == 1, "presidente del miércoles: solo los ancianos")
     fila_sa = pg.locator(".equi-grupos tbody tr", has_text="Presidente (sábado)")
-    comprobar(await fila_sa.locator("select").count() == 2, "presidente del sábado: ancianos y siervos")
+    # 1.0.99: «Los demás» sale en «No hace» (y se puede cambiar)
+    vals = await fila_sa.locator("select").evaluate_all("e=>e.map(x=>x.value)")
+    comprobar(len(vals) == 3 and vals[2] == "no" and "no" not in vals[:2], "presidente del sábado: ancianos y siervos (los demás, «No hace»)")
+    # 1.0.99: un grupo en «No hace» deja de poder hacerlo
+    fila_ac = pg.locator(".equi-grupos tbody tr", has_text="Acomodador")
+    await fila_ac.locator("select").nth(0).select_option("no"); await pg.wait_for_timeout(200)
+    anc = await pg.evaluate("(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');return S.datos.hermanos.lista.filter(h=>h.privilegio==='anciano').some(h=>L.puedePuesto(h,'acomodador'))})()")
+    comprobar(not anc, "ancianos en «No hace» de acomodador: ya no salen")
+    await fila_ac.locator("select").nth(0).select_option("1"); await pg.wait_for_timeout(200)
     # Servicios: «Rellenar» no pone al presidente del sábado; se elige aparte, solo ancianos o siervos
     await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(900)
     await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.serv_ver=['2027-1'];S.datos.cfg.serv_lista=['2027-1'];S.guardar('cfg')}""")
@@ -1413,6 +1421,33 @@ async def importar(b):
             await foto("6-hermanos-del-pdf")
             await pg.locator(".velo .pie button").filter(has_text="Cancelar").click(); await pg.wait_for_timeout(300)
         comprobar(not err, f"sin errores ({err})")
+async def diseno_servicios(b):
+    """1.0.99: «Diseño de la tabla» de Servicios: cuántos, orden y nombre; igual en la tabla, al rellenar y en el PDF."""
+    print("Diseño de la tabla de servicios")
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(900)
+        await pg.click(".barra .mas-movil"); await pg.wait_for_timeout(300)
+        await pg.click("text=Diseño de la tabla"); await pg.wait_for_timeout(300)
+        for _ in range(2): await pg.click(".sd-fila[data-pu=acomodador] [data-a=mas]")
+        await pg.click(".sd-fila[data-pu=micros] [data-a=sube]")
+        await pg.fill(".sd-fila[data-pu=plataforma] input", "Escenario"); await pg.press(".sd-fila[data-pu=plataforma] input", "Tab")
+        await pg.click(".dlg-serv-diseno .pie .acento"); await pg.wait_for_timeout(600)
+        r = await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');
+          const mier=L.miercolesServicios(2027,1)[0]; const n=L.rellenarServicios([mier],S.datos.servicios,()=>null,S.datos.hermanos,S.datos.cfg,()=>0.5);
+          return {n:L.cuantos(S.datos.cfg).acomodador, orden:L.ordenPuestos(S.datos.cfg), ac:(S.datos.servicios[mier].acomodador||[]).filter(Boolean).length}})()""")
+        comprobar(r["n"] == 4 and r["orden"][1] == "micros" and r["ac"] == 4, f"{ancho}px: 4 acomodadores y micros delante (al rellenar)")
+        if ancho > 600:
+            cab = await pg.eval_on_selector_all(".tabla-serv thead th", "e=>e.map(x=>x.textContent.trim())")
+            comprobar("ESCENARIO" in cab and cab.index("MICROS") < cab.index("ACOMODADOR"), "la tabla sigue el diseño")
+        else:
+            k = await pg.eval_on_selector(".sm-semana .sm-fila[style*='93b6e0']", "e=>e.querySelectorAll('button').length")
+            comprobar(k == 4, "en el móvil, 4 acomodadores")
+        nb = await pg.evaluate("(async()=>{const m=await import('./js/servicios.js');return (await m.pdfServicios()).length})()")
+        comprobar(nb > 1000, f"{ancho}px: PDF con el diseño")
+        campos = await pg.evaluate("(async()=>{const P=await import('./js/plantillas.js');return P.TIPOS.servicios.campos.map(c=>c.k)})()")
+        comprobar("acom4" in campos and "micro3" not in campos, "la plantilla propia tiene «Acomodador 4»")
+        comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
         await ctx.close()
 
 
@@ -1421,7 +1456,7 @@ async def main(que):
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("importar", importar), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("importar", importar)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()
