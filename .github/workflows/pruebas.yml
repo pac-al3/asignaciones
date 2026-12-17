@@ -30,3 +30,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Seguridad y recursos en el navegador
         run: python pruebas/seguridad_web.py
+      - name: Obtener la versión anterior de la PWA
+        run: git fetch --no-tags --depth=1 origin "$(cat pruebas/revision-pwa-anterior.txt)"
+      - name: Preparar, Servicios y actualización sin conexión
+        run: python pruebas/web_test.py flujos_servicios pwa

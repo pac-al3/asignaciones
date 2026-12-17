@@ -42,11 +42,15 @@ pnpm install                      # instala las herramientas de desarrollo
 pnpm test                         # lógica y caché
 pnpm check                        # tipos, lógica, caché y traducciones
 bash pruebas/correr.sh            # añade navegador y En línea
+python3 pruebas/web_test.py flujos_servicios pwa   # los flujos de navegador que comprueba GitHub Actions
 python3 pruebas/web_test.py tutorial   # una parte del navegador
 ```
 
 Necesitan Node, Python con Playwright (`pip install playwright && playwright install chromium`) y, para En línea,
 PostgreSQL (`sudo apt-get install -y postgresql`). Pásalas siempre antes de publicar (skill **probar-atril**).
+
+La prueba `pwa` arranca con la revisión de `pruebas/revision-pwa-anterior.txt`. Si tu copia de Git tiene un
+historial superficial, tráela con `git fetch --no-tags --depth=1 origin "$(cat pruebas/revision-pwa-anterior.txt)"`.
 
 ## Publicar
 

@@ -1,10 +1,11 @@
 """Pruebas en el navegador (Playwright). Usa SOLO datos inventados (pruebas/datos.mjs).
-Uso:  python3 pruebas/web_test.py            (todo)
-      python3 pruebas/web_test.py tutorial   (una parte: tutorial, equilibrio, tareas, entrada, enlinea, permisos)
+Uso:  python3 pruebas/web_test.py                        (todo)
+      python3 pruebas/web_test.py flujos_servicios pwa   (Servicios, Preparar y actualización)
 Para «entrada» y «enlinea» hace falta la imitación de Supabase: bash pruebas/nube/preparar.sh
 Necesita: pip install playwright && playwright install chromium"""
 import asyncio, json, os, socket, subprocess, sys, time, tempfile
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright, expect
+from actualizacion_web import actualizacion_pwa
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = "http://localhost:8124/"
@@ -41,14 +42,16 @@ async def ruta_mock(route):
     await route.fulfill(response=resp)
 
 
-async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False, modo="avanzado"):
+async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False, modo="avanzado", web=WEB, aislada=False):
     ctx = await b.new_context(viewport={"width": ancho, "height": 900})
     if mock:
         await ctx.route(SUPABASE + "/**", ruta_mock)
+    if aislada:
+        await ctx.route(SUPABASE + "/**", lambda ruta: ruta.abort())
     pg = await ctx.new_page()
     errores = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
-    await pg.goto(WEB + "index.html"); await pg.wait_for_timeout(400)
+    await pg.goto(web + "index.html"); await pg.wait_for_timeout(400)
     if datos:
         await pg.evaluate("""async([t,p])=>{const S=await import('./js/store.js'); S.restaurar(JSON.parse(t));
           S.datos.cfg.tutorial_visto='9.9.9'; if(p){S.datos.cfg.perfil=p;} S.guardar(); S.guardarYa();}""", [DATOS, perfil])
@@ -1118,6 +1121,97 @@ async def preparar(b):
         await ctx.close()
 
 
+async def flujos_servicios(b):
+    print("Preparar y Servicios: completar, deshacer y cambiar los turnos")
+    for ancho in (1300, 390):
+        ctx, pg, errores = await pagina(b, ancho, aislada=True)
+        try:
+            miercoles = await pg.evaluate("""async () => {
+                const S = await import('./js/store.js');
+                const L = await import('./js/logica.js');
+                const { mesAPreparar } = await import('./js/preparar.js');
+                const [a, m] = mesAPreparar();
+                const programa = L.programaVacio(a, m);
+                programa.semanas[0].tesoros[0].titulo = 'Parte de prueba';
+                S.guardarPrograma(programa);
+                const hoy = L.hoyIso();
+                const semanas = L.miercolesServicios(a, m).filter(f => L.diaFinde(f) >= hoy);
+                const [sonido, video] = S.datos.hermanos.lista.map(h => h.nombre);
+                S.datos.servicios = Object.fromEntries(semanas.map(f => [f, { audio: [sonido, video] }]));
+                S.datos.servicios[semanas[0]].audio[1] = '';
+                Object.assign(S.datos.cfg, {
+                    puestos2: { acomodador: 0, micros: 0, audio: 2, plataforma: 0, atalaya: 0 },
+                    serv_lista: [`${a}-${m}`], serv_ver: [`${a}-${m}`], serv_cada_reunion: false,
+                });
+                S.guardar('servicios', 'cfg');
+                S.guardarYa();
+                return semanas[0];
+            }""")
+
+            async def leer_servicios():
+                return await pg.evaluate("""async () => (await import('./js/store.js')).datos.servicios""")
+
+            def comprobar_hueco_completado(antes, despues):
+                sonido, video = despues[miercoles]["audio"]
+                assert sonido == antes[miercoles]["audio"][0] and video, despues[miercoles]["audio"]
+                assert all(despues[f]["audio"] == sv["audio"] for f, sv in antes.items() if f != miercoles)
+
+            antes = await leer_servicios()
+            await pg.reload()
+            paso = pg.locator(".prep-paso").filter(has_text="Los servicios")
+            await expect(paso).to_contain_text("1 sin nadie")
+            await paso.get_by_role("button", name="Rellenar", exact=True).click()
+            await expect(paso).to_contain_text("Todos puestos", timeout=15000)
+            comprobar_hueco_completado(antes, await leer_servicios())
+            await pg.locator(".toast").get_by_role("button", name="Deshacer", exact=True).click()
+            await expect(paso).to_contain_text("1 sin nadie")
+            assert await leer_servicios() == antes
+
+            await pg.goto(WEB + "index.html#servicios")
+            await pg.locator(".barra [data-a=rellenar]").click()
+            await pg.get_by_role("button", name="Solo los huecos", exact=False).click()
+            deshacer = pg.locator(".barra [data-a=deshacer]")
+            await expect(deshacer).to_be_visible(timeout=15000)
+            comprobar_hueco_completado(antes, await leer_servicios())
+            await deshacer.click()
+            assert await leer_servicios() == antes
+
+            async def cambiar_turnos():
+                await pg.locator(".barra :is(.mas-movil, [data-a=opciones]):visible").first.click()
+                await pg.locator(".opcion[data-v=cada]").click()
+
+            await cambiar_turnos()
+            await expect(pg.locator(".toast").filter(has_text="Pulsa «Rellenar»")).to_be_visible()
+            esperados = await pg.evaluate("""async mier => {
+                const S = await import('./js/store.js');
+                if (!S.datos.cfg.serv_cada_reunion) throw Error('No se activaron los turnos separados');
+                const [primero, tercero, cuarto, otro] = S.datos.hermanos.lista.map(h => h.nombre);
+                S.datos.cfg.puestos2.acomodador = 4;
+                S.datos.servicios[mier].acomodador = [primero, '', tercero, cuarto];
+                S.datos.servicios[mier].finde = { acomodador: [tercero, otro] };
+                S.guardar('cfg', 'servicios');
+                S.guardarYa();
+                return [primero, otro, tercero, cuarto];
+            }""", miercoles)
+            await cambiar_turnos()
+            await pg.get_by_role("button", name="Volver a los mismos", exact=True).click()
+            await expect(pg.get_by_role("button", name="Volver a los mismos", exact=True)).to_have_count(0)
+            guardado = await pg.evaluate("""async mier => {
+                const S = await import('./js/store.js');
+                return [S.datos.cfg.serv_cada_reunion, S.datos.servicios[mier].acomodador,
+                    !!S.datos.servicios[mier].finde?.acomodador];
+            }""", miercoles)
+            assert guardado == [False, esperados, False], guardado
+            assert not errores, errores
+            print(f"  ✓ {ancho}px: Preparar y Servicios completan y deshacen; la migración conserva cuatro plazas")
+        finally:
+            await ctx.close()
+
+
+async def pwa(b):
+    await actualizacion_pwa(b, pagina)
+
+
 async def reparto(b):
     print("Reparto justo: ausencias, turnos, nuevos, semanas que puede y tiempo (1.0.82)")
     J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const Sem=await import('./js/semanas.js');" + c + "})()"
@@ -1539,7 +1633,7 @@ async def main(que):
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()
