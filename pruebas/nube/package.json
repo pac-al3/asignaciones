@@ -1,1 +1,9 @@
-{ "name": "atril-pruebas-nube", "private": true, "type": "module", "dependencies": { "pg": "^8.13.0" } }
+{
+  "name": "atril-pruebas-nube",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.4",
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}

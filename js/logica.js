@@ -2,6 +2,10 @@
 // lectura de la Guía de actividades, reparto automático y avisos.
 // Funciona en el navegador y en Node (para las pruebas).
 
+import { PUESTOS_SEMANA, PUESTOS_DIVIDIBLES, cadaReunion, cuantos, unirTurnosServicios } from "./turnos-servicios.js";
+
+export { CUANTOS, PUESTOS_SEMANA, PUESTOS_DIVIDIBLES, cadaReunion, cualesPuesto, cuantos } from "./turnos-servicios.js";
+
 // ---------------------------------------------------------------- textos base
 export const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
   "octubre", "noviembre", "diciembre"];
@@ -842,17 +846,9 @@ export const capacidad = (pu, i) => (pu === "audio" ? (i === 0 ? "sonido" : "vid
 export const ORDEN_PUESTOS = ["oracion", "acomodador", "micros", "audio", "plataforma", "atalaya"];
 // La oración es de cada reunión; lo demás lo hacen los mismos hermanos el miércoles y el sábado.
 export const PUESTOS_REUNION = { entre: ["oracion"], finde: ["oracion"] };
-export const PUESTOS_SEMANA = ["acomodador", "micros", "audio", "plataforma", "atalaya"];
 // ---------------------------------------------------------------- 1.0.100 «Cada reunión, otros hermanos»
 // Con cfg.serv_cada_reunion, acomodadores, micros, vídeo/sonido y plataforma van aparte el miércoles (sv[pu]) y el
 // sábado (sv.finde[pu]), y quien sirve en una reunión no repite en la siguiente (miércoles → sábado → miércoles…).
-export const PUESTOS_DIVIDIBLES = ["acomodador", "micros", "audio", "plataforma"];
-export const cadaReunion = (cfg = {}) => !!(cfg && cfg.serv_cada_reunion);
-/** Dónde va un puesto: ["semana"] (los mismos las dos reuniones) o ["entre", "finde"]. */
-export function cualesPuesto(pu, cfg = {}) {
-  if (pu === "oracion") return ["entre", "finde"];
-  return cadaReunion(cfg) && PUESTOS_DIVIDIBLES.includes(pu) ? ["entre", "finde"] : ["semana"];
-}
 /** Los nombres de los servicios (sin la oración) de una semana: de una reunión ("entre"/"finde") o de las dos ("semana"). */
 export function nombresServicio(sv, cual = "semana") {
   sv = sv || {};
@@ -877,37 +873,10 @@ export function enReunionVecina(uso, kk, mier, cual, soloAntes = false) {
 /** Pasa los servicios guardados por reunión (antes) a servicios de toda la semana. Devuelve si cambió algo.
  *  Con «Cada reunión, otros hermanos» (1.0.100) no se toca: el sábado va aparte. */
 export function migrarServicios(servicios, cfg = {}) {
-  if (cadaReunion(cfg)) return false;
-  let cambio = false;
-  for (const sv of Object.values(servicios || {})) {
-    if (!sv || !sv.finde) continue;
-    for (const pu of PUESTOS_SEMANA) {
-      const deFinde = sv.finde[pu];
-      if (!deFinde) continue;
-      // se respeta el sitio de cada uno (p. ej., sonido arriba y vídeo abajo); los huecos se llenan con los del sábado
-      const n = CUANTOS[pu];
-      const res = [...(sv[pu] || [])].slice(0, n);
-      while (res.length < n) res.push("");
-      for (const x of deFinde.filter(Boolean)) {
-        if (res.some((y) => y && clave(y) === clave(x))) continue;
-        const i = res.findIndex((y) => !y);
-        if (i >= 0) res[i] = x;
-      }
-      sv[pu] = res;
-      delete sv.finde[pu];
-      cambio = true;
-    }
-  }
-  return cambio;
+  return unirTurnosServicios(servicios, cfg, clave);
 }
-export const CUANTOS = { oracion: 2, acomodador: 2, micros: 2, audio: 2, plataforma: 1, atalaya: 1 };
 export function puestoTxt(k, idioma = "es", largo = false) {
   return (largo ? (idioma === "va" ? PUESTOS_LARGO_VA : PUESTOS_LARGO) : (idioma === "va" ? PUESTOS_VA : PUESTOS))[k] || k;
-}
-export function cuantos(cfg = {}) {
-  const p = cfg.puestos2 || {};
-  const audio = Math.max(0, Math.min(2, Number(p.audio ?? 2)));   // 1.0.99: 0 (sin vídeo ni sonido), 1 (solo sonido) o 2
-  return { ...CUANTOS, ...p, oracion: 2, audio: Number.isFinite(audio) ? audio : 2 };
 }
 /** 1.0.100: dónde va cada acomodador («entrada» o «auditorio»), si se ha pedido (cfg.acom_sitios: true o la lista).
  *  Se adapta a cuántos haya: la mitad (al menos uno) a la entrada y el resto al auditorio, salvo que se elija otra cosa. */

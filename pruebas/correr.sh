@@ -3,7 +3,6 @@
 # (En línea: crear congregación ya no necesita código de acceso: basta con la cuenta)
 set -e
 cd "$(dirname "$0")/.."
-echo "== Lógica"; node --test pruebas/*.test.mjs 2>&1 | grep -E "^(not )?ok|# (pass|fail)"
-echo "== Traducciones al valenciano"; node pruebas/faltan.mjs
+echo "== Tipos, lógica, caché y traducciones"; pnpm check
 echo "== Supabase de imitación"; bash pruebas/nube/preparar.sh || echo "(sin PostgreSQL: se salta En línea)"
 echo "== Navegador"; python3 pruebas/web_test.py

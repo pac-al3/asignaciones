@@ -2,6 +2,8 @@
 // Una tabla por mes como la de siempre (miércoles y sábado, la plataforma para toda la semana).
 // Se planifican sin chocar con el programa de la reunión y sin repetir siempre los mismos.
 import * as L from "./logica.js";
+import { huecosServiciosSemana } from "./turnos-servicios.js";
+import { aplicarRepartoServicios, mesesInicialesServicios, semanasPendientesServicios, vaciarTurnos } from "./reparto-servicios.js";
 import * as S from "./store.js";
 import * as PDF from "./pdfs.js";
 import { t, idiomaActual } from "./i18n.js";
@@ -45,15 +47,7 @@ const programaDe = Sem.programaDe, semanaDe = Sem.semanaDe;
 /** Los meses de Servicios: los que elige el usuario (al principio, los que ya tienen datos, este y el siguiente). */
 function mesesPosibles() {
   if (!Array.isArray(cfg().serv_lista)) {
-    const set = new Set(S.meses().map(([a, m]) => `${a}-${m}`));
-    for (const f of Object.keys(S.datos.servicios || {})) {
-      const sv = S.datos.servicios[f];
-      if (sv && L.ORDEN_PUESTOS.some((pu) => (sv[pu] || []).some(Boolean))) { const d = L.partes(f); set.add(`${d.a}-${d.m}`); }
-    }
-    const hoy = L.partes(L.hoyIso());
-    set.add(`${hoy.a}-${hoy.m}`);
-    set.add(hoy.m === 12 ? `${hoy.a + 1}-1` : `${hoy.a}-${hoy.m + 1}`);
-    cfg().serv_lista = [...set];
+    cfg().serv_lista = mesesInicialesServicios(S.datos);
     S.guardar("cfg");
   }
   return cfg().serv_lista.map((k) => k.split("-").map(Number)).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
@@ -230,17 +224,8 @@ function textoFecha(mier, cual, mesTabla) {
 }
 function guardar() { S.guardar("servicios"); }
 /** Vacía los servicios de una semana, también la oración del miércoles (que está en el programa de la reunión). */
-function vaciarSemana(mier, { presidente = false } = {}) {
-  const sv = S.datos.servicios[mier];
-  if (sv) {
-    for (const pu of L.ORDEN_PUESTOS) delete sv[pu];
-    // al repartir de nuevo, el presidente del sábado (oración de inicio) se queda: se elige aparte
-    const pres = presidente ? (((sv.finde || {}).oracion || [])[0] || "") : "";
-    delete sv.finde;
-    if (pres) sv.finde = { oracion: [pres, ""] };
-  }
-  const p = programaDe(mier), s = semanaDe(mier);
-  if (p && s && (s.oracion_inicial || s.oracion_final)) { s.oracion_inicial = ""; s.oracion_final = ""; S.guardarPrograma(p); }
+function vaciarSemana(mier) {
+  if (vaciarTurnos(S.datos.servicios[mier], semanaDe(mier))) S.guardarPrograma(programaDe(mier));
 }
 /** En pantalla, los nombres largos se acortan («S. Guillem»), sin cambiar el nombre guardado. */
 function corto(nombre, max = 15) {
@@ -308,13 +293,7 @@ export function paginaServicios(cont) {
   if (!mesesElegidos().length && !meses.some((x) => !esPasado(x))) {
     const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Servicios"))}</h1></div><div class="esp"></div>
       ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}</div>`);
-    if (deshacer) $("[data-a=deshacer]", b).onclick = () => {
-      S.datos.servicios = deshacer.servicios;
-      if (deshacer.lista) cfg().serv_lista = deshacer.lista;
-      if (deshacer.ver) cfg().serv_ver = deshacer.ver;
-      for (const p of deshacer.programas) S.guardarPrograma(p);
-      deshacer = null; guardar(); S.guardar("cfg"); refrescar(); toast(t("Deshecho."));
-    };
+    if (deshacer) $("[data-a=deshacer]", b).onclick = deshacerServicios;
     cont.appendChild(b);
     inicioServicios(cont);
     return;
@@ -334,11 +313,7 @@ export function paginaServicios(cont) {
   $("[data-a=pdf]", barra).onclick = verServicios;
   $("[data-a=rellenar]", barra).onclick = rellenarMes;
 
-  if (deshacer) $("[data-a=deshacer]", barra).onclick = () => {
-    S.datos.servicios = deshacer.servicios;
-    for (const p of deshacer.programas) S.guardarPrograma(p);
-    deshacer = null; guardar(); refrescar(); toast(t("Deshecho."));
-  };
+  if (deshacer) $("[data-a=deshacer]", barra).onclick = deshacerServicios;
   cont.appendChild(barra);
   if (!Object.keys(S.datos.servicios).length) { const av = avisoPlantilla("servicios"); if (av) cont.appendChild(av); }
   cont.appendChild(estadoPrograma());
@@ -809,9 +784,7 @@ async function opcionesServicios() {
 async function empezarDeCero() {
   if (!(await confirmar(t("Empezar de cero"), t("¿Borrar todos los servicios de todos los meses (también las oraciones)?\nLos hermanos, las demás partes de la reunión y los eventos no se tocan."), { si: t("Borrar todo"), peligro: true }))) return;
   const todas = Object.keys(S.datos.servicios);
-  deshacer = copiaParaDeshacer(todas);
-  deshacer.lista = [...(cfg().serv_lista || [])];
-  deshacer.ver = [...(cfg().serv_ver || [])];
+  deshacer = copiaParaDeshacer(todas, { recuperarMeses: true });
   for (const mier of todas) vaciarSemana(mier);
   cfg().serv_lista = [];            // sin meses: sale la pantalla de inicio
   cfg().serv_ver = [];
@@ -981,12 +954,37 @@ function elegir(mier, cual, pu, i) {
 }
 
 // ---------------------------------------------------------------- rellenar / limpiar
-function copiaParaDeshacer(mierc) {
-  const progs = [...new Set(mierc.map(programaDe).filter(Boolean))];
-  return { servicios: JSON.parse(JSON.stringify(S.datos.servicios)), programas: JSON.parse(JSON.stringify(progs)) };
+function copiaParaDeshacer(mierc, { recuperarMeses = false } = {}) {
+  const servicios = JSON.parse(JSON.stringify(S.datos.servicios));
+  const programas = JSON.parse(JSON.stringify([...new Set(mierc.map(programaDe).filter(Boolean))]));
+  const lista = [...(cfg().serv_lista || [])], ver = [...(cfg().serv_ver || [])];
+  return () => {
+    S.datos.servicios = servicios;
+    for (const p of programas) S.guardarPrograma(p);
+    if (recuperarMeses) {
+      cfg().serv_lista = lista;
+      cfg().serv_ver = ver;
+      S.guardar("cfg");
+    }
+    guardar();
+  };
+}
+function deshacerServicios() {
+  const cambiado = deshacer();
+  deshacer = null;
+  refrescar();
+  toast(t(cambiado === false ? "El reparto ya cambió." : "Deshecho."));
+}
+function intentarRepartir(mierc, opciones) {
+  try { return aplicarRepartoServicios(mierc, opciones); }
+  catch (e) {
+    S.registrarError(e, "repartir servicios");
+    toast(t("No se pudieron rellenar los servicios."), { error: true });
+    return null;
+  }
 }
 async function rellenarMes() {
-  const mierc = mesesVisibles().flatMap(([a, m]) => L.miercolesServicios(a, m)).filter((f) => L.diaFinde(f, diaF()) >= L.hoyIso());
+  const mierc = semanasPendientesServicios(mesesVisibles());
   if (!mierc.length) { toast(t("Este mes ya ha pasado.")); return; }
   // si ya hay nombres puestos: ¿solo los huecos, o repartir todo otra vez (más variado)?
   const puestos = mierc.reduce((k, mier) => k + L.nombresServicio(S.datos.servicios[mier]).length, 0);
@@ -999,45 +997,27 @@ async function rellenarMes() {
     if (!v) return;
     deNuevo = v === "todo";
   }
-  deshacer = copiaParaDeshacer(mierc);
-  if (deNuevo) for (const mier of mierc) vaciarSemana(mier, { presidente: true });
-  Sem.sincronizar();
-  // solo hermanos guardados en la app; quien ya hace un puesto en la tabla queda como que puede hacerlo
-  if (L.aprenderPuestos(S.datos.hermanos, S.datos.servicios)) S.guardar("hermanos");
   const fin = cargando(t("Buscando el reparto más variado…"));
   await new Promise((ok) => setTimeout(ok, 50));
-  let n;
-  try { n = L.rellenarServiciosVariado(mierc, S.datos.servicios, semanaDe, S.datos.hermanos, cfg(), mierc.length > 6 ? 25 : 40); }
+  let reparto;
+  try { reparto = intentarRepartir(mierc, { deNuevo }); }
   finally { fin(); }
-  for (const p of new Set(mierc.map(programaDe).filter(Boolean))) S.guardarPrograma(p);
-  guardar();
+  if (!reparto) return;
+  if (reparto.deshacer) deshacer = reparto.deshacer;
   refrescar();
-  toast(n ? t("He puesto {n} servicios sin chocar con la reunión.", { n }) : t("No había huecos que rellenar (o nadie puede hacerlos)."));
+  toast(reparto.puestos ? t("He puesto {n} servicios sin chocar con la reunión.", { n: reparto.puestos }) : t("No había huecos que rellenar (o nadie puede hacerlos)."));
 }
-/** 1.0.81 (preparar el mes): rellena solo los huecos de servicios de un mes. Devuelve cuántos ha puesto. */
+/** Preparar rellena solo los huecos del mes. */
 export function rellenarServiciosDe(a, m) {
-  mesesPosibles();
-  if (!cfg().serv_lista.includes(`${a}-${m}`)) cfg().serv_lista.push(`${a}-${m}`);
-  const mierc = L.miercolesServicios(a, m).filter((f) => L.diaFinde(f, diaF()) >= L.hoyIso());
-  if (!mierc.length) return 0;
-  Sem.sincronizar();
-  if (L.aprenderPuestos(S.datos.hermanos, S.datos.servicios)) S.guardar("hermanos");
-  const n = L.rellenarServiciosVariado(mierc, S.datos.servicios, semanaDe, S.datos.hermanos, cfg(), mierc.length > 6 ? 25 : 40);
-  for (const p of new Set(mierc.map(programaDe).filter(Boolean))) S.guardarPrograma(p);
-  S.guardar("servicios", "cfg");
-  return n;
+  return intentarRepartir(semanasPendientesServicios([[a, m]]), { mes: `${a}-${m}` });
 }
 /** Huecos de servicios que quedan en un mes (de hoy en adelante). */
 export function huecosServicios(a, m) {
-  const n = L.cuantos(cfg());
+  const hoy = L.hoyIso();
   let k = 0;
   for (const mier of L.miercolesServicios(a, m)) {
-    if (L.diaFinde(mier, diaF()) < L.hoyIso()) continue;
-    const sv = S.datos.servicios[mier] || {};
-    if (sv.asamblea || Sem.asamblea(mier)) continue;
-    for (const pu of ["acomodador", "micros", "plataforma", "atalaya"]) {
-      for (const cual of L.cualesPuesto(pu, cfg())) k += Math.max(0, (n[pu] || 0) - nombres(mier, cual, pu).filter(Boolean).length);
-    }
+    if (L.diaFinde(mier, diaF()) < hoy || Sem.asamblea(mier)) continue;
+    k += huecosServiciosSemana(S.datos.servicios[mier] || {}, cfg());
   }
   return k;
 }

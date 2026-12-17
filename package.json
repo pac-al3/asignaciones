@@ -1,0 +1,18 @@
+{
+  "name": "atril",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.4",
+  "scripts": {
+    "dev": "node herramientas/servidor-local.mjs",
+    "dev:pwa": "node herramientas/servidor-local.mjs --pwa",
+    "test": "node --test \"pruebas/*.test.mjs\"",
+    "check": "pnpm comprobar:tipos && pnpm test && pnpm comprobar:traducciones",
+    "comprobar:tipos": "tsc -p tsconfig.json",
+    "comprobar:traducciones": "node pruebas/faltan.mjs"
+  },
+  "devDependencies": {
+    "sirv": "3.0.2",
+    "typescript": "5.9.3"
+  }
+}

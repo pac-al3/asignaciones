@@ -3,8 +3,46 @@ import "./entorno.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { datosPrueba } from "./datos.mjs";
+import { huecosServiciosSemana } from "../js/turnos-servicios.js";
 const L = await import("../js/logica.js");
 const { fusion } = await import("../js/nube.js");
+
+test("al unir los turnos se conservan las cuatro plazas de acomodador y se completa el hueco", () => {
+  const semana = {
+    acomodador: ["Ana", "", "Carla", "David"],
+    finde: { acomodador: ["Carla", "Eva", "Félix", "Gabriel"], oracion: ["Hugo", "Iván"] },
+  };
+  const servicios = { "2027-01-06": semana };
+  const cfg = { puestos2: { acomodador: 4 } };
+
+  assert.equal(L.migrarServicios(servicios, { ...cfg, serv_cada_reunion: true }), false);
+  assert.deepEqual(semana.acomodador, ["Ana", "", "Carla", "David"]);
+  assert.equal(L.migrarServicios(servicios, cfg), true);
+  assert.deepEqual(semana.acomodador, ["Ana", "Eva", "Carla", "David"]);
+  assert.deepEqual(semana.finde, { oracion: ["Hugo", "Iván"] });
+  assert.equal(L.migrarServicios(servicios, cfg), false);
+});
+
+test("Preparar cuenta sonido y vídeo en las plazas configuradas de cada reunión", () => {
+  const cfg = { puestos2: { acomodador: 0, micros: 0, audio: 2, plataforma: 0, atalaya: 0 } };
+  const semana = { audio: [" ", "", "Ana"], finde: { audio: ["Berta", ""] } };
+
+  assert.equal(huecosServiciosSemana(semana, cfg), 2);
+  assert.equal(huecosServiciosSemana(semana, { ...cfg, serv_cada_reunion: true }), 3);
+  assert.equal(huecosServiciosSemana(
+    { ...semana, sin_entre: "Conmemoración" },
+    { ...cfg, serv_cada_reunion: true },
+  ), 1);
+});
+
+test("Preparar omite las asambleas y la lectura de La Atalaya cuando se suspende", () => {
+  const cfg = { puestos2: { acomodador: 0, micros: 0, audio: 0, plataforma: 0 } };
+
+  assert.equal(huecosServiciosSemana({}, cfg), 1);
+  assert.equal(huecosServiciosSemana({ sin_atalaya: "Visita" }, cfg), 0);
+  assert.equal(huecosServiciosSemana({ asamblea: "Circuito" }, cfg), 0);
+  assert.equal(huecosServiciosSemana({ sin_finde: "Conmemoración" }, cfg), 0);
+});
 
 test("en línea: conserva cambios distintos en una misma ficha y una baja independiente", () => {
   const base = [{ id: 1, nombre: "Ana", telefono: "111" }, { id: 2, nombre: "Berta" }];
