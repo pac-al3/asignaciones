@@ -1,11 +1,23 @@
 {
   "compilerOptions": {
-    "allowJs": true,
     "target": "ES2022",
+    "newLine": "lf",
     "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "strict": true,
-    "noEmit": true,
-    "types": []
+    "skipLibCheck": true,
+    "types": [],
+    "rootDir": "src",
+    "outDir": "js",
+    "noEmitOnError": true
   },
-  "files": ["js/turnos-servicios.js"]
+  "include": [
+    "src/**/*.ts",
+    "tipos/**/*.d.ts"
+  ]
 }

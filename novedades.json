@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.104": {
+   "es": ["Actualización interna de Atril. Tus programas, servicios y opciones siguen disponibles como siempre."],
+   "va": ["Actualització interna d'Atril. Els teus programes, serveis i opcions continuen disponibles com sempre."]
+  },
   "1.0.13": {
    "es": [
     "Asambleas: esa semana no se pone nada y se ve «Asamblea» en Reunión y en Servicios.",

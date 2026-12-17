@@ -1,3 +1,4 @@
+// @ts-check
 // Pruebas de la lógica (sin navegador). node --test pruebas/
 import "./entorno.mjs";
 import test from "node:test";

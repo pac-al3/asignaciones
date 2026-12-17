@@ -1,3 +1,4 @@
+// @ts-check
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import sirv from "sirv";

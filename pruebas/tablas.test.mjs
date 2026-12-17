@@ -1,3 +1,4 @@
+// @ts-check
 // 1.0.98 Leer listas de oradores y hermanos de archivos (Excel, CSV, ODS, texto). node --test pruebas/
 import "./entorno.mjs";
 import test from "node:test";
