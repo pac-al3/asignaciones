@@ -1246,6 +1246,10 @@ input[type=password]:focus { outline: 2px solid rgba(44, 90, 160, .35); outline-
 body.en-acceso #app { padding-left: 0 !important; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 body.en-acceso #pagina { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 16px; max-width: none; margin: 0; width: 100%; box-sizing: border-box; }
 body.en-acceso .acceso { margin: 0 auto; width: 100%; box-sizing: border-box; }
+/* 1.0.97 número de la congregación */
+.acceso-form a.enlace { margin: -2px 0 2px; justify-self: center; }
+.cong-numero form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.cong-numero input { flex: 1; min-width: 160px; }
 /* 1.0.96 administración de Atril */
 .admin-app { display: grid; gap: 14px; }
 .admin-app h2 { margin: 0 0 6px; font-size: 1.05rem; }

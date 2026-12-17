@@ -541,3 +541,28 @@ revoke all on function public.soy_admin_app(), public.soy_creador_app(), public.
 grant execute on function public.soy_admin_app(), public.soy_creador_app(), public.clave_creador_app(), public.poner_etiqueta(uuid, text),
   public.admin_resumen(), public.admin_borrar_congregacion(uuid), public.admin_quitar(uuid, uuid),
   public.admin_permisos(uuid, uuid, text, boolean), public.admin_borrar_cuenta(uuid), public.admin_autorizar(text, boolean) to authenticated;
+
+-- 1.0.97 Número de la congregación (el oficial): para que no se cree dos veces la misma. Solo se guarda su huella.
+alter table public.congregaciones add column if not exists numero_hash text;
+create unique index if not exists congregaciones_numero on public.congregaciones (numero_hash) where numero_hash is not null;
+-- ¿Está libre ese número? (antes de crear)
+create or replace function public.numero_libre(p_hash text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select not exists (select 1 from public.congregaciones where numero_hash = p_hash);
+$$;
+-- ¿Tiene ya número mi congregación?
+create or replace function public.tiene_numero(p_cong uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.congregaciones c where c.id = p_cong and c.numero_hash is not null and public.soy_miembro(p_cong));
+$$;
+-- Solo el responsable: poner el número de su congregación
+create or replace function public.poner_numero(p_cong uuid, p_hash text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
+  if length(p_hash) <> 64 then raise exception 'número no válido'; end if;
+  if exists (select 1 from public.congregaciones where numero_hash = p_hash and id <> p_cong) then raise exception 'congregación ya en Atril'; end if;
+  update public.congregaciones set numero_hash = p_hash where id = p_cong;
+end $$;
+revoke all on function public.numero_libre(text), public.tiene_numero(uuid), public.poner_numero(uuid, text) from public, anon;
+grant execute on function public.numero_libre(text), public.tiene_numero(uuid), public.poner_numero(uuid, text) to authenticated;

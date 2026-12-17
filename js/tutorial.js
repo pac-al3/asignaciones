@@ -208,6 +208,8 @@ export const GUIA = [
     titulo: "Partes para padres, jóvenes o ancianos", texto: "Al leer la Guía miro de qué trata cada parte. Si habla de hijos, al rellenar se la doy a padres o madres; si es un tema delicado, como la sangre, a ancianos o siervos ministeriales. Toca «Para…» para cambiarlo." },
   { desde: "1.0.95", pagina: "territorios", sel: ["[data-a=mapas]", "[data-b=mapas]", "[data-a=mas-op]"],
     titulo: "Mapas que ocupan poco", texto: "Con En línea, los mapas se suben en tamaño reducido para que ocupen poco en la congregación (en tu dispositivo se queda la original). Las imágenes que quitas de «Mapas» se borran también de En línea a los pocos días." },
+  { desde: "1.0.97", pagina: "enlinea", sel: [".cong-numero", ".enlinea-estado"],
+    titulo: "Sin congregaciones repetidas", texto: "Al crear una congregación se escribe su número. Si ya está en Atril, no se crea otra: tu cuenta queda hecha y el responsable te acepta. Si tu congregación es de antes, el responsable pone el número aquí una vez." },
   { desde: "1.0.96", pagina: "enlinea", sel: [".miembros", ".enlinea-estado"],
     titulo: "Permisos, administración y entrada", texto: "Si te quitan permisos y luego te los vuelven a dar, ya se ponen bien; y al crear tu congregación eres responsable con todo. Al crear una congregación nueva se borra para siempre lo que había en el dispositivo. El creador de Atril tiene «Más › Administración de Atril» para ver y gestionar todas las congregaciones y cuentas." },
   { desde: "1.0.94", pagina: "enlinea", sel: ["#perfil-btn", ".enlinea-estado"],

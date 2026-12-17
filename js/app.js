@@ -452,6 +452,8 @@ export function abrirFeedback(porError = false) {
 }
 
 // ---------------------------------------------------------------- acceso (app privada: solo con el código o el enlace)
+// 1.0.97 JW Hub (de jw.org) para buscar el número de la congregación: solo un enlace, Atril no lee sus datos
+const HUB_JW = "https://hub.jw.org/meetings/es?q=%7B%22meetingType%22:%22meetings%22,%22location%22:%22%22%7D";
 const normalizar = (c) => String(c || "").toUpperCase().replace(/\s+/g, "");
 async function huella(c) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalizar(c)));
@@ -570,8 +572,10 @@ function pantallaAcceso() {
       };
     }
     /** Cuenta hecha, esperando a que el responsable la acepte: se mira sola cada poco. */
-    function esperar(correo, yo) {
-      const c = montar(`${cabeza(t("Ya tienes cuenta"), t("Ahora dile al responsable de tu congregación que te acepte en Atril con este correo:"))}
+    function esperar(correo, yo, yaExiste = false) {
+      const c = montar(`${cabeza(yaExiste ? t("Tu congregación ya está en Atril") : t("Ya tienes cuenta"), yaExiste
+          ? t("Ya la creó otro hermano, así que no hace falta crearla otra vez. Tu cuenta ya está hecha: dile al responsable que te acepte en Atril con este correo:")
+          : t("Ahora dile al responsable de tu congregación que te acepte en Atril con este correo:"))}
         <div class="codigo-caja"><code>${esc(String(correo).trim().toLowerCase())}</code></div>
         <p class="suave peq">${esc(t("En cuanto lo haga, entrarás solo. Si cierras la app, la próxima vez entra con tu correo y tu contraseña."))}</p>
         <form class="acceso-form" novalidate><button class="btn acento" type="submit">${esc(t("Comprobar ahora"))}</button></form>
@@ -616,25 +620,34 @@ function pantallaAcceso() {
       };
     }
     /** Mi congregación no está en Atril: cuenta + congregación y entras ya como responsable (1.0.93, sin aprobación). */
+    /** Mi congregación no está en Atril: cuenta + congregación y entras ya como responsable (1.0.93, sin aprobación).
+     *  1.0.97: con el número oficial de la congregación; si ya está en Atril, no se crea otra. */
     function crear() {
-      const c = montar(`${cabeza(t("Mi congregación no está en Atril"), t("Crea tu cuenta y escribe el nombre o el número de tu congregación. Entras al momento como responsable, sin ningún código."))}
+      const c = montar(`${cabeza(t("Mi congregación no está en Atril"), t("Escribe el número y el nombre de tu congregación y crea tu cuenta. Entras al momento como responsable, sin ningún código."))}
         <form class="acceso-form" novalidate>
-          <input data-c="cong" type="text" autocomplete="off" placeholder="${esc(t("Nombre o número de la congregación"))}" class="normal" aria-label="${esc(t("Nombre o número de la congregación"))}">
+          <input data-c="num" type="text" inputmode="numeric" autocomplete="off" placeholder="${esc(t("Número de la congregación"))}" class="normal" aria-label="${esc(t("Número de la congregación"))}">
+          <input data-c="cong" type="text" autocomplete="off" placeholder="${esc(t("Nombre de la congregación"))}" class="normal" aria-label="${esc(t("Nombre de la congregación"))}">
+          <a class="enlace peq" href="${HUB_JW}" target="_blank" rel="noopener">${esc(t("¿No sabes el número? Búscala en JW Hub"))}</a>
           ${campoYo}${campoCorreo}${campoClave(true)}
           <button class="btn acento" type="submit">${esc(t("Crear mi congregación"))}</button></form>
-        <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "cong");
+        <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "num");
       $("[data-c=cong]", c).value = S.datos.cfg.congregacion || "";
       $("[data-a=volver]", c).onclick = cuenta;
       $("form", c).onsubmit = (e) => {
         e.preventDefault();
-        const cong = valor(c, "cong"), yo = valor(c, "yo"), correo = valor(c, "correo"), clave = $("[data-c=clave]", c).value;
-        if (!cong) return error(c, t("Escribe el nombre o el número de tu congregación."));
+        const num = valor(c, "num"), cong = valor(c, "cong"), yo = valor(c, "yo"), correo = valor(c, "correo"), clave = $("[data-c=clave]", c).value;
+        if (!N.numeroValido(num)) return error(c, t("Escribe el número de tu congregación (solo cifras)."));
+        if (!cong) return error(c, t("Escribe el nombre de tu congregación."));
         if (!completo(yo)) return error(c, t("Escribe tu nombre y tus apellidos."));
         if (!correo) return error(c, t("Escribe tu correo."));
         if (!N.correoValido(correo)) return error(c, t("Ese correo no está bien escrito."));
         if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
         ocupado(c, async () => {
-          const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo });
+          const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo, numero: num });
+          if (r.yaExiste) {
+            toast(t("La congregación nº {n} ya está en Atril.", { n: N.limpiarNumero(num) }));
+            return esperar(correo, yo, true);
+          }
           creada(cong, r.codigo);
         });
       };

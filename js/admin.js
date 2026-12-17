@@ -40,7 +40,7 @@ async function pintar(caja) {
   if (!l.length) cg.appendChild(el(`<p class="suave">${esc(t("Aún no hay ninguna."))}</p>`));
   for (const c of l) {
     const resp = c.miembros.filter((m) => m.admin).map((m) => m.correo || "?").join(", ");
-    const d = el(`<details class="admin-cong"><summary><div style="flex:1;min-width:0"><b>${esc(c.nombre || t("Congregación sin nombre"))}</b>
+    const d = el(`<details class="admin-cong"><summary><div style="flex:1;min-width:0"><b>${esc(c.nombre || t("Congregación sin nombre"))}</b>${c.numero ? ` <span class="suave peq">nº ${esc(c.numero)}</span>` : ""}
       <div class="suave peq">${esc(t("{n} con cuenta", { n: c.miembros.length }))} · ${esc(t("creada el {f}", { f: fecha(c.creada) }))}${c.actualizado ? " · " + esc(t("último cambio el {f}", { f: fecha(c.actualizado) })) : ""}</div>
       <div class="suave peq">${esc(t("Responsable: {r}", { r: resp || "—" }))}</div></div></summary>
       <div class="admin-miembros"></div>

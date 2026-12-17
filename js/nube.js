@@ -239,6 +239,8 @@ const textoError = (e) => {
   if (/solo el administrador de Atril/.test(m)) return "Eso solo lo puede hacer el administrador de Atril.";
   if (/solo el creador de Atril/.test(m)) return "Eso solo lo puede hacer el creador de Atril.";
   if (/no a ti mismo/.test(m)) return "Tu propia cuenta se elimina desde tu perfil.";
+  if (/congregación ya en Atril/.test(m)) return "Esa congregación ya está en Atril. Pide a su responsable que te acepte con tu correo.";
+  if (/número no válido/.test(m)) return "El número de la congregación son solo cifras.";
   if (/queda solo el responsable/.test(m)) return "Eres el único responsable de una congregación con más hermanos. Antes, haz responsable a otro en En línea › Permisos.";
   if (/código de acceso no válido/.test(m)) return "Ahora mismo no se puede crear la congregación: falta poner al día el servidor de Atril.";
   if (/cambiado entre medias/.test(m)) return "Alguien estaba guardando a la vez. Prueba otra vez.";
@@ -602,13 +604,55 @@ export async function crearCuentaYCongregacion({ correo, contrasena, congregacio
 // Quien no está en Atril crea su cuenta y su congregación y entra ya como responsable (1.0.93: sin aprobación).
 // El nombre de la congregación se apunta antes en el llavero (cifrado): si algo falla a medias, se termina al iniciar sesión.
 /** Crear cuenta y congregación. Devuelve {codigo} (el de invitación). */
-export async function pedirCongregacion({ correo, contrasena, congregacion, yo, llevar = false }) {
+export async function pedirCongregacion({ correo, contrasena, congregacion, yo, numero = "", llevar = false }) {
   congregacion = String(congregacion || "").trim();
   if (!congregacion) throw new Error("Escribe el nombre o el número de tu congregación.");
+  numero = limpiarNumero(numero);
+  if (numero && !numeroValido(numero)) throw new Error("El número de la congregación son solo cifras.");
   await abrirCuentaNueva(correo, contrasena);
-  llaveCuenta.d.yo = yo; llaveCuenta.d.pide = congregacion;
+  llaveCuenta.d.yo = yo; llaveCuenta.d.pide = congregacion; llaveCuenta.d.pideNum = numero;
+  // 1.0.97: si esa congregación ya está en Atril, no se crea otra: hay que pedir al responsable que te acepte
+  if (numero && !(await numeroLibre(numero))) {
+    delete llaveCuenta.d.pide; delete llaveCuenta.d.pideNum;
+    await guardarLlavero();
+    return { yaExiste: true, numero };
+  }
   await guardarLlavero();
   return { codigo: await crearPedida(llevar) };   // 1.0.93: al momento, sin aprobación
+}
+// ---------------------------------------------------------------- 1.0.97 número de la congregación (para no repetirla)
+export const limpiarNumero = (n) => String(n || "").replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+export const numeroValido = (n) => /^\d{1,9}$/.test(limpiarNumero(n));
+async function huellaNumero(n) {
+  const b = await crypto.subtle.digest("SHA-256", enc.encode("atril-congregacion:" + limpiarNumero(n)));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function numeroLibre(n) {
+  const c = await sesion();
+  const { data, error: e } = await c.rpc("numero_libre", { p_hash: await huellaNumero(n) });
+  if (e) throw new Error(textoError(e));
+  return data !== false;
+}
+/** ¿Tiene ya número mi congregación? (null si no se sabe) */
+export async function tieneNumero() {
+  if (!conf) return null;
+  const c = await sesion();
+  const { data, error: e } = await c.rpc("tiene_numero", { p_cong: conf.cong });
+  return e ? null : !!data;
+}
+/** Solo el responsable: poner el número de su congregación (si otra ya lo tiene, avisa). */
+export async function ponerNumero(numero, cong = conf && conf.cong) {
+  if (!numeroValido(numero)) throw new Error("El número de la congregación son solo cifras.");
+  const c = await sesion();
+  const { error: e } = await c.rpc("poner_numero", { p_cong: cong, p_hash: await huellaNumero(numero) });
+  if (e) throw new Error(textoError(e));
+  if (cong === (conf && conf.cong)) { S.datos.cfg.numero = limpiarNumero(numero); S.guardar("cfg"); ponerEtiqueta(c, cong, conf.nombre, limpiarNumero(numero)); }
+}
+/** El nombre (y número) cerrado para el creador de Atril; si falla, no pasa nada. */
+function ponerEtiqueta(c, cong, nombre, numero = "") {
+  c.rpc("clave_creador_app").then(async ({ data: pub }) => {
+    if (pub) await c.rpc("poner_etiqueta", { p_cong: cong, p_etiqueta: await cerrarPara(pub, JSON.stringify({ n: nombre, num: numero })) });
+  }).catch(() => {});
 }
 /** 1.0.94 Lo de la congregación de este dispositivo se quita para empezar de cero. 1.0.96: para siempre (lo pidió el
  *  dueño): sin copia aparte, y fuera también la papelera y las copias automáticas del dispositivo. */
@@ -630,9 +674,17 @@ async function crearPedida(llevar = false) {
   const d = llaveCuenta.d;
   if (!llevar) await vaciarDispositivo();   // 1.0.94: la congregación nueva empieza de cero (salvo que marque llevarse lo suyo)
   S.datos.cfg.congregacion = d.pide; S.guardar("cfg"); S.guardarYa();
-  const codigo = await crear({ congregacion: d.pide, yo: d.yo || "" });
+  const codigo = await crear({ congregacion: d.pide, yo: d.yo || "", numero: d.pideNum || "" });
   conf.cuenta = llaveCuenta.correo; conf.priv = d.priv; guardarConf();
-  delete d.pide;
+  if (d.pideNum) {
+    try { await ponerNumero(d.pideNum); }
+    catch (err) {   // otro la creó justo a la vez: se deshace
+      await borrarEspacio().catch(() => {});
+      delete d.pide; delete d.pideNum; await guardarLlavero().catch(() => {});
+      throw err;
+    }
+  }
+  delete d.pide; delete d.pideNum;
   await guardarLlavero();
   return codigo;
 }
@@ -659,7 +711,12 @@ export async function adminResumen() {
   const r = await rpcAdmin("admin_resumen");
   for (const x of r.congregaciones || []) {
     x.nombre = "";
-    if (x.etiqueta && conf && conf.priv) { try { x.nombre = await abrirCon(conf.priv, x.etiqueta); } catch {} }
+    if (x.etiqueta && conf && conf.priv) {
+      try {
+        const txt = await abrirCon(conf.priv, x.etiqueta);
+        if (txt.startsWith("{")) { const o = JSON.parse(txt); x.nombre = o.n || ""; x.numero = o.num || ""; } else x.nombre = txt;
+      } catch {}
+    }
     if (conf && x.id === conf.cong && !x.nombre) x.nombre = conf.nombre || "";
   }
   return r;
@@ -823,7 +880,7 @@ function miPerfilTexto() {
   return p && p !== "varios" ? p : "todo";
 }
 /** Crea el espacio de una congregación con los datos de este dispositivo. Devuelve el código de invitación. */
-export async function crear({ congregacion, yo, acceso = "" }) {
+export async function crear({ congregacion, yo, acceso = "", numero = "" }) {
   const codigo = nuevoCodigo();
   const key = await claveDe(codigo);
   const c = await sesion();
@@ -833,10 +890,8 @@ export async function crear({ congregacion, yo, acceso = "" }) {
     p_yo: await cifrar(yo, key), p_perfil: "todo", p_acceso: acceso });
   if (e) throw new Error(textoError(e));
   conf = { cong, codigo, yo, nombre: congregacion, perfil: "todo", admin: true, clave_ver: 1 };
-  // 1.0.96: el nombre, cerrado para el creador de Atril (para la administración de Atril); si falla, no pasa nada
-  c.rpc("clave_creador_app").then(async ({ data: pub }) => {
-    if (pub) await c.rpc("poner_etiqueta", { p_cong: cong, p_etiqueta: await cerrarPara(pub, congregacion) });
-  }).catch(() => {});
+  // 1.0.96: el nombre (1.0.97: y el número), cerrado para el creador de Atril (para la administración de Atril)
+  ponerEtiqueta(c, cong, congregacion, limpiarNumero(numero));
   guardarConf();
   cifra = key;
   base = {}; guardarBase();

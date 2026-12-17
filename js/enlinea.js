@@ -91,6 +91,20 @@ function conEspacio(cont) {
   $("[data-a=ya]", est).onclick = async (ev) => ocupado(ev.currentTarget, async () => { await N.ahora(); refrescar(); });
   cont.appendChild(est);
 
+  // 1.0.97 congregaciones de antes: el responsable pone su número (así nadie la crea otra vez)
+  if (N.soyResponsable()) N.tieneNumero().then((si) => {
+    if (si !== false) return;
+    const cn = el(`<div class="carta pad cong-numero"><h2>${esc(t("Número de tu congregación"))}</h2>
+      <p class="suave peq" style="margin:0">${esc(t("Escríbelo una vez: así nadie podrá crear tu congregación otra vez en Atril."))}</p>
+      <form><input data-c="num" inputmode="numeric" autocomplete="off" placeholder="${esc(t("Número de la congregación"))}">
+      <button class="btn acento" type="submit">${esc(t("Guardar"))}</button></form></div>`);
+    $("form", cn).onsubmit = (e) => {
+      e.preventDefault();
+      ocupado($("button", cn), async () => { await N.ponerNumero($("[data-c=num]", cn).value); toast(t("Número guardado.")); cn.remove(); });
+    };
+    est.after(cn);
+  }).catch(() => {});
+
   let pintaAcep = () => {};
   if (N.soyResponsable()) {
     const acep = cajaAceptar();

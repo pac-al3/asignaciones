@@ -1047,6 +1047,16 @@
     "«Més › Administració d'Atril», només per al creador d'Atril i qui ell autoritze: totes les congregacions i qui hi ha en cadascuna, permisos, llevar, esborrar congregacions i eliminar comptes.",
     "Les pantalles d'entrar i crear compte ixen centrades."
    ]
+  },
+  "1.0.97": {
+   "es": [
+    "Al crear una congregación se escribe su número oficial (con un enlace a JW Hub por si no lo sabes). Si esa congregación ya está en Atril, no se crea otra: tu cuenta queda hecha y su responsable te acepta.",
+    "Si tu congregación se creó antes, el responsable pone su número una vez en «En línea»."
+   ],
+   "va": [
+    "En crear una congregació s'escriu el seu número oficial (amb un enllaç a JW Hub per si no el saps). Si eixa congregació ja està en Atril, no se'n crea una altra: el teu compte queda fet i el seu responsable t'accepta.",
+    "Si la teua congregació es va crear abans, el responsable hi posa el número una vegada en «En línia»."
+   ]
   }
  }
 }
