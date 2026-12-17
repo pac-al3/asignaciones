@@ -40,6 +40,7 @@ archivos salvo que haga falta. En su congregación la usan varios: uno prepara l
 ```bash
 bash pruebas/correr.sh            # todo
 node --test pruebas/*.test.mjs    # solo la lógica
+npm ci && npm run comprobar:tipos # comprueba los tipos de Servicios sin compilar la app
 python3 pruebas/web_test.py tutorial   # una parte del navegador
 ```
 

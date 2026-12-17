@@ -19,6 +19,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Tipos de Servicios
+        run: |
+          npm ci
+          npm run comprobar:tipos
       - name: Lógica y caché
         run: node --test pruebas/*.test.mjs
       - name: Traducciones

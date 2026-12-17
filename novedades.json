@@ -1080,6 +1080,10 @@
     "Equilibri: cada grup pot estar en «No ho fa» (per exemple, ancians que no són acomodadors), i on eixia una ratlla ara pots triar que eixe grup sí que ho faça. En «Per lloc», el mateix per a una persona."
    ]
   },
+  "1.0.102": {
+   "es": ["Al volver a usar los mismos hermanos en las dos reuniones, Servicios respeta el número de plazas que elegiste. En Preparar, los servicios pendientes incluyen el sonido y el vídeo."],
+   "va": ["En tornar a posar els mateixos germans en les dos reunions, Serveis respecta el nombre de places que vas triar. En Preparar, els serveis pendents inclouen el so i el vídeo."]
+  },
   "1.0.101": {
    "es": ["El bloqueo con PIN protege mejor su verificación local. Si ya tenías un PIN, se actualiza al introducirlo correctamente."],
    "va": ["El bloqueig amb PIN protegix millor la seua verificació local. Si ja tenies un PIN, s'actualitza quan l'introduïxes correctament."]

@@ -3,6 +3,7 @@ hermanos.json
 historial.json
 visitas.json
 # pruebas
+/node_modules/
 pruebas/nube/node_modules/
 pruebas/.datos-prueba.json
 __pycache__/

@@ -1,0 +1,11 @@
+{
+  "name": "atril",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "comprobar:tipos": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
