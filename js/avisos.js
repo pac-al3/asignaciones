@@ -133,11 +133,26 @@ catch {
 } }
 /** 1.0.96 Al empezar de cero (congregación nueva o cuenta eliminada): fuera también las copias guardadas aquí. */
 export async function borrarCopiasAutomaticas() {
-    try {
-        await tx("copias", "readwrite", (st) => st.clear());
-    }
-    catch { }
+    await tx("copias", "readwrite", (st) => st.clear());
     localStorage.removeItem("asig.copia_auto");
+}
+/** Borra los datos auxiliares del navegador; no elimina archivos exportados a carpetas. */
+export async function borrarDatosAuxiliares({ desactivarAvisos = false } = {}) {
+    await borrarCopiasAutomaticas();
+    await (await import("./mapas.js")).borrarTodos();
+    if ("caches" in window)
+        await caches.delete("atril-avisos");
+    if (desactivarAvisos)
+        await tx("ajustes", "readwrite", (st) => st.clear());
+    if (desactivarAvisos && "serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg?.periodicSync)
+            await reg.periodicSync.unregister("atril-avisos");
+    }
+    if (desactivarAvisos) {
+        localStorage.removeItem("asig.notif");
+        localStorage.removeItem("asig.notif_dia");
+    }
 }
 export const ultimaAutomatica = () => localStorage.getItem("asig.copia_auto") || "";
 let faltaPermiso = false;

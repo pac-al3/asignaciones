@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.105": {
+   "es": ["Al quitar los datos de este dispositivo, Atril también borra las copias automáticas y los mapas guardados aquí."],
+   "va": ["En llevar les dades d'este dispositiu, Atril també esborra les còpies automàtiques i els mapes guardats ací."]
+  },
   "1.0.104": {
    "es": ["Actualización interna de Atril. Tus programas, servicios y opciones siguen disponibles como siempre."],
    "va": ["Actualització interna d'Atril. Els teus programes, serveis i opcions continuen disponibles com sempre."]

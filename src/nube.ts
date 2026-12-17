@@ -621,9 +621,9 @@ function ponerEtiqueta(c: any, cong: any, nombre: any, numero: string = "") {
 }
 /** 1.0.94 Lo de la congregación de este dispositivo se quita para empezar de cero. 1.0.96: para siempre (lo pidió el
  *  dueño): sin copia aparte, y fuera también la papelera y las copias automáticas del dispositivo. */
-async function vaciarDispositivo() {
+async function vaciarDispositivo({ desactivarAvisos = false }: { desactivarAvisos?: boolean } = {}) {
   for (const k of ["asig.antes_de_unirse", "asig.papelera"]) localStorage.removeItem(k);
-  await import("./avisos.js").then((A) => A.borrarCopiasAutomaticas()).catch(() => {});
+  await import("./avisos.js").then((A) => A.borrarDatosAuxiliares({ desactivarAvisos }));
   S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
   S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = []; S.datos.archivos = {};
   S.datos.territorios = { lista: [], registros: [], mapas: {}, etiquetas: [] };
@@ -632,7 +632,6 @@ async function vaciarDispositivo() {
   S.datos.cfg = Object.assign({ idioma: "es", dia_reunion: 2, sala_auxiliar: true, por_hoja: 2, ultima_copia: "" }, S.datos.cfg, { congregacion: "" });
   for (const k of ["cfg", "hermanos", "programas", "servicios", "historial", "archivos", "territorios"] as const) S.guardar(k);
   S.guardarYa();
-  await Mapas.borrarTodos().catch(() => {});
   localStorage.removeItem(K_BASE); base = {};
 }
 async function crearPedida(llevar: boolean = false) {
@@ -772,20 +771,14 @@ export async function eliminarCuenta() {
   llaveCuenta = null;
   salirLocal();
   localStorage.removeItem("asig.acceso");
-  await vaciarDispositivo();
+  await vaciarDispositivo({ desactivarAvisos: true });
 }
 export async function cerrarSesion({ borrarDatos = false }: { borrarDatos?: boolean; } = {}) {
   try { const c = await cliente(); await c.auth.signOut({ scope: "local" }); } catch {}
   llaveCuenta = null;
   salirLocal();
   localStorage.removeItem("asig.acceso");
-  if (borrarDatos) {
-    S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
-    S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = []; S.datos.territorios = { lista: [], registros: [], mapas: {}, etiquetas: [] };
-    for (const k of ["hermanos", "programas", "servicios", "historial", "territorios"] as const) S.guardar(k);
-    S.guardarYa();
-    localStorage.removeItem("asig.antes_de_unirse");
-  }
+  if (borrarDatos) await vaciarDispositivo({ desactivarAvisos: true });
 }
 
 // ---------------------------------------------------------------- aceptar por correo (solo el responsable)

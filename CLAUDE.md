@@ -27,7 +27,7 @@ archivos salvo que haga falta. En su congregación la usan varios: uno prepara l
 
 ## Cómo está hecho
 
-- JavaScript sin frameworks (módulos ES), sin paso de compilación. `index.html` + `js/*.js` + `css/app.css`.
+- TypeScript sin frameworks: el código fuente está en `src/` y `pnpm build` genera `js/`. Se guardan ambos para que GitHub Pages y la PWA funcionen directamente. La interfaz usa `index.html` y `css/app.css`.
 - `js/store.js`: datos en `localStorage` (prefijo `asig.`), Deshacer, copias. `js/logica.js`: reglas y repartos
   (sin DOM). `js/nube.js`: En línea (cifrado, fusión a tres bandas, Supabase). `js/app.js`: páginas, perfiles, entrada.
 - `sw.js`: lista de archivos en caché (`ARCHIVOS`): **añade ahí cada archivo nuevo**.
@@ -68,6 +68,8 @@ decorativos. Pantallas de inicio con un botón claro («Preparar»), pocas opcio
 Para revisar o pulir pantallas, la skill **impeccable** (comandos como /audit o /polish).
 
 ## Skills del proyecto (`.claude/skills/`)
+
+Las entradas de `.agents/skills/` permiten que Codex use las mismas instrucciones. Después de añadir una skill o cambiar su descripción, ejecuta `node herramientas/sincronizar-skills.mjs`.
 
 - Nuestras: **publicar-version**, **probar-atril**.
 - **Superpowers** (de terceros): úsalas para trabajar con orden — *brainstorming* antes de algo grande,

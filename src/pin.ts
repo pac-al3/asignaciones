@@ -58,11 +58,16 @@ export function bloquear() {
   input.addEventListener("keydown", (e) => { if (e instanceof KeyboardEvent && e.key === "Enter") probar(); });
   $(".bl-olvido", v).onclick = async () => {
     v.style.zIndex = "40";
-    const si = await confirmar(t("He olvidado el PIN"), t("Para quitar el PIN hay que borrar todos los datos de Atril de este dispositivo.\nSi usas «En línea», al volver a entrar se descargan otra vez. Si no, solo los recuperas con una copia de seguridad."), { si: t("Borrar este dispositivo"), peligro: true });
+    const si = await confirmar(t("He olvidado el PIN"), t("Para quitar el PIN hay que borrar los datos de Atril guardados en el navegador. Las copias guardadas en carpetas no se borran.\nSi usas «En línea», al volver a entrar se descargan otra vez. Si no, solo los recuperas con una copia de seguridad."), { si: t("Borrar este dispositivo"), peligro: true });
     v.style.zIndex = "";
     if (!si) return;
-    for (const k of Object.keys(localStorage)) if (k.startsWith("asig")) localStorage.removeItem(k);
-    location.reload();
+    try {
+      await (await import("./avisos.js")).borrarDatosAuxiliares({ desactivarAvisos: true });
+      for (const k of Object.keys(localStorage)) if (k.startsWith("asig")) localStorage.removeItem(k);
+      location.reload();
+    } catch {
+      err.textContent = t("No se han podido borrar todos los datos. Cierra las demás pestañas de Atril y vuelve a intentarlo.");
+    }
   };
 }
 

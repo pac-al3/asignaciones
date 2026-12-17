@@ -1,6 +1,10 @@
 import type { Hermano, Hermanos, Parte, Programa } from "../tipos/dominio.js";
 // Textos de la app en valencià.
 export const VA = {
+  "No se han podido borrar todos los datos. Cierra las demás pestañas de Atril y vuelve a intentarlo.": "No s'han pogut esborrar totes les dades. Tanca les altres pestanyes d'Atril i torna a intentar-ho.",
+  "Para quitar el PIN hay que borrar los datos de Atril guardados en el navegador. Las copias guardadas en carpetas no se borran.\nSi usas «En línea», al volver a entrar se descargan otra vez. Si no, solo los recuperas con una copia de seguridad.": "Per a llevar el PIN cal esborrar les dades d'Atril guardades en el navegador. Les còpies guardades en carpetes no s'esborren.\nSi uses «En línia», en tornar a entrar es descarreguen una altra vegada. Si no, només les recuperes amb una còpia de seguretat.",
+  "Protege tu dispositivo": "Protegix el teu dispositiu",
+  "El PIN bloquea Atril, pero no cifra los datos del dispositivo. Usa también el bloqueo de tu móvil u ordenador.": "El PIN bloqueja Atril, però no xifra les dades del dispositiu. Usa també el bloqueig del teu mòbil o ordinador.",
   "La comprobación del PIN está reforzada. Si ya tenías uno, se actualiza al introducirlo correctamente.":
     "La comprovació del PIN està reforçada. Si ja en tenies un, s'actualitza quan l'introduïxes correctament.",
   "Ejemplo del tutorial · tus datos no se tocan": "Exemple del tutorial · les teues dades no es toquen",

@@ -290,8 +290,13 @@ export function pedirCerrarSesion({ cambiar = false } = {}) {
         alCerrar: async (v) => {
             if (v !== "ok")
                 return;
-            await N.cerrarSesion({ borrarDatos: /** @type {HTMLInputElement} */ $("[data-c=borrar]", cuerpo).checked });
-            location.reload();
+            try {
+                await N.cerrarSesion({ borrarDatos: /** @type {HTMLInputElement} */ $("[data-c=borrar]", cuerpo).checked });
+                location.reload();
+            }
+            catch {
+                toast(t("No se han podido borrar todos los datos. Cierra las demás pestañas de Atril y vuelve a intentarlo."), { error: true });
+            }
         } });
 }
 /** 1.0.94 Eliminar la cuenta: se borra en línea y en este dispositivo. Luego se puede empezar de cero. */

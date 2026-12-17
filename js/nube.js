@@ -834,10 +834,10 @@ function ponerEtiqueta(c, cong, nombre, numero = "") {
 }
 /** 1.0.94 Lo de la congregación de este dispositivo se quita para empezar de cero. 1.0.96: para siempre (lo pidió el
  *  dueño): sin copia aparte, y fuera también la papelera y las copias automáticas del dispositivo. */
-async function vaciarDispositivo() {
+async function vaciarDispositivo({ desactivarAvisos = false } = {}) {
     for (const k of ["asig.antes_de_unirse", "asig.papelera"])
         localStorage.removeItem(k);
-    await import("./avisos.js").then((A) => A.borrarCopiasAutomaticas()).catch(() => { });
+    await import("./avisos.js").then((A) => A.borrarDatosAuxiliares({ desactivarAvisos }));
     S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
     S.datos.programas = {};
     S.datos.servicios = {};
@@ -853,7 +853,6 @@ async function vaciarDispositivo() {
     for (const k of ["cfg", "hermanos", "programas", "servicios", "historial", "archivos", "territorios"])
         S.guardar(k);
     S.guardarYa();
-    await Mapas.borrarTodos().catch(() => { });
     localStorage.removeItem(K_BASE);
     base = {};
 }
@@ -1037,7 +1036,7 @@ export async function eliminarCuenta() {
     llaveCuenta = null;
     salirLocal();
     localStorage.removeItem("asig.acceso");
-    await vaciarDispositivo();
+    await vaciarDispositivo({ desactivarAvisos: true });
 }
 export async function cerrarSesion({ borrarDatos = false } = {}) {
     try {
@@ -1048,17 +1047,8 @@ export async function cerrarSesion({ borrarDatos = false } = {}) {
     llaveCuenta = null;
     salirLocal();
     localStorage.removeItem("asig.acceso");
-    if (borrarDatos) {
-        S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
-        S.datos.programas = {};
-        S.datos.servicios = {};
-        S.datos.historial = [];
-        S.datos.territorios = { lista: [], registros: [], mapas: {}, etiquetas: [] };
-        for (const k of ["hermanos", "programas", "servicios", "historial", "territorios"])
-            S.guardar(k);
-        S.guardarYa();
-        localStorage.removeItem("asig.antes_de_unirse");
-    }
+    if (borrarDatos)
+        await vaciarDispositivo({ desactivarAvisos: true });
 }
 // ---------------------------------------------------------------- aceptar por correo (solo el responsable)
 let invitados = []; // [{correo, perfil, creada, usuario?}] aceptados que aún no han entrado

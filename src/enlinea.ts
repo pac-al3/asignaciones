@@ -259,8 +259,12 @@ export function pedirCerrarSesion({ cambiar = false }: { cambiar?: boolean; } = 
   dialogo({ titulo: cambiar ? t("¿Entrar con otra cuenta?") : t("¿Cerrar sesión?"), cuerpo, pie: [{ texto: t("Cancelar"), valor: null }, { texto: cambiar ? t("Cambiar de cuenta") : t("Cerrar sesión"), clase: "acento", valor: "ok" }],
     alCerrar: async (v: unknown) => {
       if (v !== "ok") return;
-      await N.cerrarSesion({ borrarDatos: /** @type {HTMLInputElement} */ ($("[data-c=borrar]", cuerpo) as HTMLInputElement).checked });
-      location.reload();
+      try {
+        await N.cerrarSesion({ borrarDatos: /** @type {HTMLInputElement} */ ($("[data-c=borrar]", cuerpo) as HTMLInputElement).checked });
+        location.reload();
+      } catch {
+        toast(t("No se han podido borrar todos los datos. Cierra las demás pestañas de Atril y vuelve a intentarlo."), { error: true });
+      }
     } });
 }
 /** 1.0.94 Eliminar la cuenta: se borra en línea y en este dispositivo. Luego se puede empezar de cero. */

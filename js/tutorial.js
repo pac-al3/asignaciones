@@ -304,6 +304,8 @@ export const GUIA = [
         titulo: "Bloqueo con PIN", texto: "Atril tiene nombres y teléfonos de los hermanos. Pon un PIN para que nadie más pueda abrirla en tu móvil." },
     { desde: "1.0.101", pagina: "mas", sel: ["[data-op=candado]"],
         titulo: "Bloqueo con PIN", texto: "La comprobación del PIN está reforzada. Si ya tenías uno, se actualiza al introducirlo correctamente." },
+    { desde: "1.0.105", pagina: "mas", sel: ["[data-op=candado]"],
+        titulo: "Protege tu dispositivo", texto: "El PIN bloquea Atril, pero no cifra los datos del dispositivo. Usa también el bloqueo de tu móvil u ordenador." },
     { desde: "1.0.80", pagina: "mas", sel: ["[data-op=info]"],
         titulo: "Sin internet", texto: "En «Acerca de» ves si Atril está lista para usarla sin internet, por ejemplo en el Salón sin cobertura." },
     { desde: "1.0.78", pagina: "coordinacion", sel: [".coord-rev"],
