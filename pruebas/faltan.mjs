@@ -1,3 +1,4 @@
+// @ts-check
 // Busca textos de la app que no tienen traducción al valenciano (js/va.js). Uso: node pruebas/faltan.mjs
 // Sale con error si falta alguno, y los lista para añadirlos a js/va.js.
 import fs from "fs";

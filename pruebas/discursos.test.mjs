@@ -1,3 +1,4 @@
+// @ts-check
 // 1.0.90 Discursos: leer bosquejos y oradores, y qué bosquejo conviene. node --test pruebas/
 import "./entorno.mjs";
 import test from "node:test";

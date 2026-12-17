@@ -21,6 +21,8 @@ pnpm dev
 Abre [Atril en local](http://127.0.0.1:5173/). Para probar la instalación y la caché sin conexión, usa
 `pnpm dev:pwa` y abre [Atril en modo PWA](http://127.0.0.1:5174/).
 
+- `pnpm build` compila los módulos de `src/` a `js/`. Los archivos compilados se guardan en Git para que GitHub Pages y la PWA sigan funcionando directamente.
+- `pnpm dev` y `pnpm dev:pwa` recompilan al cambiar los módulos TypeScript. Edita `src/` y ejecuta `pnpm build` antes de guardar los cambios de `js/`.
 - `pnpm test` ejecuta las pruebas de Node, incluidas las de la caché.
 - `pnpm check` comprueba los tipos, ejecuta las pruebas y verifica las traducciones.
 

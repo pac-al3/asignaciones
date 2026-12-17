@@ -1,3 +1,4 @@
+// @ts-check
 // Pruebas de Territorios (sin navegador). Datos inventados.
 import "./entorno.mjs";
 import test from "node:test";
@@ -277,6 +278,7 @@ test("campaña: primero los libres que nunca se han hecho o llevan más sin hace
 test("zona desde la imagen del mapa: encuentra el contorno rojo y su forma (con un tejado rojo fuera)", async () => {
   const Z = await import("../js/zona-imagen.js");
   const W = 200, H = 160, data = new Uint8ClampedArray(W * H * 4);
+  /** @param {number} x @param {number} y @param {number[]} rgb */
   const pon = (x, y, [r, g, b]) => { const i = 4 * (y * W + x); data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255; };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) pon(x, y, (x * 7 + y * 3) % 50 < 25 ? [70, 90, 60] : [150, 150, 150]);
   // una L: (40,30)-(140,30)-(140,80)-(90,80)-(90,130)-(40,130)

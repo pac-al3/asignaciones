@@ -1,3 +1,4 @@
+// @ts-check
 // Datos INVENTADOS para las pruebas: una congregación de ejemplo con 4 meses de programa ya rellenado.
 // Nunca uses aquí datos de verdad. Uso: node pruebas/datos.mjs > pruebas/.datos-prueba.json
 import "./entorno.mjs";
