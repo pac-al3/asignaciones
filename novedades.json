@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.114": {
+   "es": ["Las copias manuales incluyen las imágenes de mapas guardadas en el dispositivo para poder recuperarlas al cambiar de dirección o dispositivo.", "Los enlaces para compartir e invitar utilizan la dirección desde la que has abierto Atril."],
+   "va": ["Les còpies manuals inclouen les imatges de mapes guardades en el dispositiu per a poder recuperar-les en canviar de direcció o dispositiu.", "Els enllaços per a compartir i convidar utilitzen la direcció des d'on has obert Atril."]
+  },
   "1.0.113": {
    "es": ["Predicación pública: horarios de 15 en 15 minutos, espacios fuera del mes vacíos en el PDF y opción para indicar que la reunión para la salida se celebra en la zona. El encargado cuenta entre los hermanos del turno.", "Disponibilidad independiente para dirigir la salida y participar en los carritos; confirmación antes de quitar una zona y mejor espaciado en turnos y disponibilidades.", "Publicaciones: configura el cartel y las publicaciones de cada banda e idioma en cada carro."],
    "va": ["Predicació pública: horaris de 15 en 15 minuts, espais fora del mes buits en el PDF i opció per a indicar que la reunió per a l'eixida se celebra en la zona. L'encarregat compta entre els germans del torn.", "Disponibilitat independent per a dirigir l'eixida i participar en els carrets; confirmació abans de llevar una zona i millor espaiat en torns i disponibilitats.", "Publicacions: configura el cartell i les publicacions de cada banda i idioma en cada carret."]

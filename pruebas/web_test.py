@@ -1772,12 +1772,42 @@ async def ppoc(b):
         comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
         await ctx.close()
 
+async def copia_mapas(b):
+    print("Copia de seguridad con imágenes de mapas")
+    origen, pg, errores = await pagina(b)
+    await pg.evaluate("""async()=>{const S=await import('./js/store.js');const M=await import('./js/mapas.js');
+      S.datos.territorios.mapas['prueba.png']=[1]; S.guardar('territorios'); S.guardarYa();
+      await M.guardarLocal('prueba.png',new Blob([new Uint8Array([1,2,3,4])],{type:'image/png'}));}""")
+    await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(700)
+    await pg.click('[data-op=copia]'); await pg.wait_for_timeout(300)
+    async with pg.expect_download() as descarga:
+        await pg.click('.velo [data-a=guardar]')
+    archivo = await (await descarga.value).path()
+    with open(archivo, encoding='utf-8') as f:
+        copia = json.load(f)
+    comprobar(len(copia.get('mapas_imagenes', [])) == 1, 'la copia contiene el mapa del dispositivo')
+
+    destino, nuevo, errores_nuevos = await pagina(b)
+    await nuevo.goto(WEB + "index.html#mas"); await nuevo.wait_for_timeout(700)
+    await nuevo.click('[data-op=copia]'); await nuevo.wait_for_timeout(300)
+    async with nuevo.expect_file_chooser() as selector:
+        await nuevo.click('.velo [data-a=abrir]')
+    await (await selector.value).set_files(archivo)
+    await nuevo.get_by_role('button', name='Abrir la copia', exact=True).last.click()
+    await nuevo.wait_for_timeout(700)
+    imagen = await nuevo.evaluate("""async()=>{const M=await import('./js/mapas.js');const b=await M.leer('prueba.png');
+      return b ? {tipo:b.type,bytes:[...new Uint8Array(await b.arrayBuffer())]} : null;}""")
+    comprobar(imagen == {'tipo': 'image/png', 'bytes': [1, 2, 3, 4]}, 'la copia recupera el mapa en otro navegador')
+    comprobar(not errores and not errores_nuevos, 'sin errores al guardar y recuperar')
+    await origen.close(); await destino.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

@@ -11,6 +11,7 @@ import * as Tutorial from "./tutorial.js";
 import { temaElegido, ponerTema, letraElegida, ponerLetra, modoElegido } from "./tema.js";
 const RESUMEN_MODO = { sencillo: "letra grande y pocos botones.", normal: "lo de cada día a la vista.", avanzado: "todo a la vista." };
 import * as N from "../datos/nube.js";
+import * as Mapas from "../territorios/mapas.js";
 import { textoEstado } from "../datos/enlinea.js";
 
 export function paginaMas(cont: any, sub: any) {
@@ -88,7 +89,7 @@ export function paginaMas(cont: any, sub: any) {
 }
 
 // ---------------------------------------------------------------- compartir el enlace de la web
-const ENLACE_WEB = "https://pac-al3.github.io/asignaciones/";
+const ENLACE_WEB = new URL(".", location.href).href;
 async function compartirWeb() {
   const msg = t("Te paso Atril, la app para preparar la reunión Vida y Ministerio, las hojitas y los servicios: {e}\n\nPara entrar hace falta el código de tu congregación.", { e: ENLACE_WEB });
   const v = await menuOpciones(t("Descargar o compartir Atril"), [
@@ -190,6 +191,7 @@ function ajustes(cont: any) {
 function copiaSeguridad() {
   const cuerpo = el(`<div>
     <p class="suave" style="margin:0 0 12px">${esc(t("Todo se guarda en este dispositivo. Con la copia puedes recuperarlo si cambias de móvil o pasarlo al ordenador (o al revés)."))}</p>
+    <p class="suave peq">${esc(t("La copia manual incluye las imágenes de mapas de este dispositivo; las copias automáticas no."))}</p>
     <div style="display:grid;gap:10px">
       <button class="btn acento" data-a="guardar">${ico("descargar")}${esc(t("Guardar una copia"))}</button>
       <button class="btn" data-a="abrir">${ico("subir")}${esc(t("Abrir una copia o los datos de la app de Windows"))}</button>
@@ -198,12 +200,17 @@ function copiaSeguridad() {
   const d = dialogo({ titulo: t("Copia de seguridad"), cuerpo });
   import("../datos/avisos.js").then(async (A) => cuerpo.appendChild(await A.seccionAutomatica(() => d.cerrar())));
   $("[data-a=guardar]", cuerpo).onclick = async () => {
-    const txt = JSON.stringify(S.copia());
-    const hoy = L.hoyIso();
-    await compartir(new Blob([txt], { type: "application/json" }), `Atril copia ${hoy}.json`, "application/json");
-    S.datos.cfg.ultima_copia = new Date().toISOString();
-    S.guardar("cfg");
-    toast(t("Copia guardada."));
+    try {
+      const txt = JSON.stringify({ ...S.copia(), mapas_imagenes: await Mapas.imagenesParaCopia() });
+      const hoy = L.hoyIso();
+      if (!(await compartir(new Blob([txt], { type: "application/json" }), `Atril copia ${hoy}.json`, "application/json"))) return;
+      S.datos.cfg.ultima_copia = new Date().toISOString();
+      S.guardar("cfg");
+      toast(t("Copia guardada."));
+    } catch (e) {
+      S.registrarError(e, "copia de seguridad");
+      mensaje(t("Copia de seguridad"), t("No se ha podido guardar la copia con los mapas. Inténtalo de nuevo."));
+    }
   };
   $("[data-a=abrir]", cuerpo).onclick = async () => {
     const f = await elegirArchivo("application/json,.json");
@@ -240,6 +247,15 @@ function copiaSeguridad() {
     } catch (e) {
       mensaje(t("Copia de seguridad"), t("Ese archivo no es una copia de Atril."));
       return;
+    }
+    if (obj.mapas_imagenes !== undefined) {
+      try { await Mapas.recuperarImagenes(obj.mapas_imagenes); }
+      catch (e) {
+        S.registrarError(e, "recuperar mapas de la copia");
+        d.cerrar(); rehacerCabecera();
+        mensaje(t("Copia de seguridad"), t("Los datos se han cargado, pero no se han podido recuperar las imágenes de los mapas. Conserva la copia y vuelve a intentarlo."));
+        return;
+      }
     }
     d.cerrar();
     rehacerCabecera();
