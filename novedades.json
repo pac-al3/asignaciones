@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.111": {
+   "es": ["Diseño más sencillo: cada apartado lleva su color arriba y en su botón principal, las pestañas son iguales en todos, los grupos de Hermanos van en una fila y el aviso de la plantilla ocupa una línea."],
+   "va": ["Disseny més senzill: cada apartat porta el seu color dalt i en el seu botó principal, les pestanyes són iguals en tots, els grups de Germans van en una fila i l'avís de la plantilla ocupa una línia."]
+  },
   "1.0.110": {
    "es": ["Incorporada Predicación pública con turnos, grupos y programa mensual."],
    "va": ["Incorporada la Predicació pública amb torns, grups i programa mensual."]

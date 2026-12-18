@@ -2538,6 +2538,8 @@ export const VA = {
   "Semana anterior o siguiente": "Setmana anterior o següent",
   "Cerrar la ventana": "Tancar la finestra",
   "Atajos de teclado": "Dreceres de teclat",
+  "Cada apartado, con su color": "Cada apartat, amb el seu color",
+  "Arriba de cada apartado ves su nombre con su color, y el botón principal (Rellenar, Añadir, PDF…) es del mismo color. Las pestañas son iguales en todos. En Hermanos, los grupos van en una fila: toca uno para ver solo a esos.": "Dalt de cada apartat veus el seu nom amb el seu color, i el botó principal (Omplir, Afegir, PDF…) és del mateix color. Les pestanyes són iguals en tots. En Germans, els grups van en una fila: toca'n un per a vore només eixos.",
   "Consejo: pulsa «?» para ver los atajos de teclado.": "Consell: prem «?» per a vore les dreceres de teclat.",
   "Oscura por la noche": "Fosca per la nit",
   "Tamaño de la letra": "Grandària de la lletra",

@@ -1,7 +1,7 @@
 // 1.0.84 Atajos de teclado (en el ordenador). «?» enseña la lista.
 import * as S from "../datos/store.js";
 import { t } from "../idiomas/i18n.js";
-import { el, esc, dialogo, toast, esMovil } from "../comun/ui.js";
+import { el, esc, dialogo, toast } from "../comun/ui.js";
 import { modoElegido } from "./tema.js";
 import { ir, veo, refrescar } from "../app.js";
 const IR = [["1", "inicio", "Esta semana"], ["2", "reunion", "Reunión"], ["3", "hojitas", "Hojitas"], ["4", "servicios", "Servicios"],
@@ -59,8 +59,4 @@ export function montarAtajos() {
             }
         }
     });
-    if (!esMovil() && modoElegido() === "avanzado" && !localStorage.getItem("asig.atajos_visto")) {
-        localStorage.setItem("asig.atajos_visto", "1");
-        setTimeout(() => toast(t("Consejo: pulsa «?» para ver los atajos de teclado."), { ms: 6000 }), 8000);
-    }
 }

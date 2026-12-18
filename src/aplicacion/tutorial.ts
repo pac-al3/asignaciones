@@ -217,6 +217,8 @@ export const GUIA = [
     titulo: "Oradores desde Excel o CSV", texto: "En «Añadir oradores › Desde un archivo» ahora se lee bien la tabla: nombre y apellidos por separado, títulos encima, varias hojas y las tildes. Antes de importar ves cada orador con su congregación y sus bosquejos y quitas a quien sobre." },
   { desde: "1.0.99", pagina: "servicios", sel: [".barra .mas-movil", ".barra [data-a=opciones]"],
     titulo: "Diseño de la tabla de servicios", texto: "En «⋯ › Diseño de la tabla» eliges cuántos acomodadores, micros o plataformas hacen falta, en qué orden van las columnas y cómo se llama cada una. Se ve igual en la tabla, en el móvil, al rellenar y en el PDF (también en vuestra propia plantilla)." },
+  { desde: "1.0.111", pagina: "hermanos", sel: [".barra .titulo-pag", ".barra"],
+    titulo: "Cada apartado, con su color", texto: "Arriba de cada apartado ves su nombre con su color, y el botón principal (Rellenar, Añadir, PDF…) es del mismo color. Las pestañas son iguales en todos. En Hermanos, los grupos van en una fila: toca uno para ver solo a esos." },
   { desde: "1.0.110", pagina: "ppoc", sel: [".ppoc-seg", ".barra"],
     titulo: "Predicación pública", texto: "Nuevo apartado en «Congregación» (en el móvil, en «Más»). Es el programa del mes de las salidas con los carritos: arriba en cada salida el hermano que la lleva y debajo los que les toca carritos. Los sábados, solo el responsable del grupo al que le toca." },
   { desde: "1.0.110", pagina: "ppoc", sel: ["[data-p=turnos]", ".ppoc-seg"],

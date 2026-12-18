@@ -2440,3 +2440,39 @@ html[data-tema="oscuro"] .ppoc-juntos { color: #c7a6f0; }
 }
 @media (max-width: 860px) { .ppoc-seg { display: flex; } .ppoc-seg button { flex: 1; white-space: nowrap; padding: 6px 8px; } }
 .ppoc-hfiltro select { width: auto; }
+
+/* 1.0.111 · diseño más sencillo: cada apartado se reconoce por su color y todas las pantallas siguen el mismo orden */
+.pagina .barra:has(> .titulo-pag) { background: color-mix(in srgb, var(--pc, var(--acento)) 7%, var(--carta)); border: 1px solid color-mix(in srgb, var(--pc, var(--acento)) 20%, transparent);
+  border-left: 5px solid var(--pc, var(--acento)); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; gap: 8px; }
+.pagina .titulo-pag h1 { color: var(--pc, var(--tinta)); }
+.pagina .titulo-pag .tit-ico { background: var(--pc, var(--acento)); color: #fff; border: 0; }
+.pagina .titulo-pag { flex-wrap: wrap; row-gap: 0; }
+.pagina .titulo-pag > .suave.peq { flex-basis: 100%; padding-left: 48px; margin-top: -2px; font-size: 13px; }
+.pagina .barra:has(> .titulo-pag) .btn.acento, .aviso-plantilla .btn.acento { background: var(--pc, var(--acento)); border-color: var(--pc, var(--acento)); color: #fff; }
+.pagina .barra:has(> .titulo-pag) .btn:not(.acento) { background: var(--carta); }
+/* pestañas iguales en todos los apartados */
+.pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) { display: flex; background: none; border-bottom: 1px solid var(--linea); border-radius: 0; padding: 0; gap: 2px; }
+.pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) button { border-radius: 0; padding: 9px 14px; border-bottom: 3px solid transparent; margin-bottom: -1px; font-weight: 500; }
+.pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) button.activa { background: none; box-shadow: none; color: var(--pc, var(--acento)); border-bottom-color: var(--pc, var(--acento)); font-weight: 700; }
+/* en las listas, un solo botón de color por pantalla */
+.carta .btn.peq.acento[data-a=hojita] { background: var(--carta); color: var(--pc, var(--acento)); border: 1px solid color-mix(in srgb, var(--pc, var(--acento)) 45%, transparent); }
+/* Hermanos: los grupos, en una sola fila de filtros */
+.h-grupos { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin-bottom: 12px; scrollbar-width: none; }
+.h-grupo { flex: none; flex-direction: row; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px; min-height: 0; border-top-width: 1px; box-shadow: none; }
+.h-grupo b { font-size: 14px; }
+.h-grupo .largo { display: none; } .h-grupo .corto { display: inline; font-size: 13px; }
+/* «¿Qué plantilla usáis?», en una línea */
+.aviso-plantilla { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; }
+.aviso-plantilla .ap-cab .suave { display: none; }
+.aviso-plantilla .fila-botones { margin: 0 0 0 auto; }
+.aviso-plantilla .btn { padding: 6px 12px; min-height: 0; }
+html[data-tema="oscuro"] .pagina .titulo-pag h1 { color: var(--pcl, var(--tinta)); }
+html[data-tema="oscuro"] .pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) button.activa { color: var(--pcl, var(--acento)); border-bottom-color: var(--pcl, var(--acento)); }
+html[data-tema="oscuro"] .carta .btn.peq.acento[data-a=hojita] { color: var(--pcl, var(--acento)); }
+@media (max-width: 860px) {
+  .pagina .barra:has(> .titulo-pag) { padding: 10px; border-radius: 12px; }
+  .pagina .titulo-pag > .suave.peq { padding-left: 40px; }
+  .aviso-plantilla .fila-botones { margin: 0; width: 100%; }
+  .pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) button { flex: none; }
+}
