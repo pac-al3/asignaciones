@@ -4,7 +4,7 @@ import * as N from "./nube.js";
 import { t } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo, confirmar, toast, cargando } from "../comun/ui.js";
 import { ir, refrescar, textoTareas, PERFILES } from "../app.js";
-const ENLACE = "https://pac-al3.github.io/asignaciones/";
+const ENLACE = new URL(".", location.href).href;
 export function textoEstado(e = N.info().estado) {
     const m = N.info().mapas;
     if (m && e === "al-dia")

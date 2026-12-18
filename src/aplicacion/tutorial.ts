@@ -189,6 +189,8 @@ export const GUIA = [
     titulo: "Modo oscuro", texto: "En tu perfil (arriba a la derecha) › Editar perfil › Apariencia: clara, oscura o como tenga el móvil." },
   { desde: "1.0.0", pagina: "mas", sel: ["[data-op=copia]"],
     titulo: "Copia de seguridad", texto: "Tus datos están solo en este dispositivo. Haz copias de vez en cuando y úsalas para pasarlos a otro móvil u ordenador." },
+  { desde: "1.0.114", pagina: "mas", sel: ["[data-op=copia]"],
+    titulo: "Copia con mapas", texto: "Al guardar una copia manual se incluyen las imágenes de mapas que tienes en este dispositivo. Puedes abrirla en otra instalación de Atril." },
   { desde: "1.0.8", pagina: "mas", sel: ["[data-op=movil]"],
     titulo: "Descargar o compartir Atril", texto: "El programa para Windows (.exe) o, en iPhone, iPad, Mac y Android, cómo ponerla en la pantalla de inicio como una app. Aquí también pasas el enlace por WhatsApp; para entrar, la otra persona necesitará el código de la congregación." },
   { desde: "1.0.43", pagina: "inicio", sel: ["#perfil-btn"],

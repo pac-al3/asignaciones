@@ -33,6 +33,36 @@ export const nombres = () => hacer("readonly", (s: any) => s.getAllKeys()).then(
 export const borrar = (nombre: any) => hacer("readwrite", (s: any) => s.delete(nombre));
 export const borrarTodos = () => hacer("readwrite", (s: any) => s.clear());
 
+/** Imágenes guardadas en este dispositivo para incluirlas en una copia manual. */
+export async function imagenesParaCopia(referencias: string[]) {
+  const imagenes: Array<{ nombre: string; tipo: string; datos: string }> = [];
+  const guardadas = new Set(await nombres());
+  for (const nombre of referencias) {
+    if (!guardadas.has(nombre)) continue;
+    const blob = await leer(nombre);
+    if (!(blob instanceof Blob)) throw new Error("No se ha podido leer un mapa");
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binario = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    imagenes.push({ nombre, tipo: blob.type || "image/png", datos: btoa(binario) });
+  }
+  return imagenes;
+}
+
+/** Recupera las imágenes de una copia sin borrar las demás imágenes locales. */
+export async function recuperarImagenes(lista: unknown) {
+  if (!Array.isArray(lista)) throw new Error("Imágenes de la copia no válidas");
+  const imagenes = lista.map((item: any) => {
+    if (!item || typeof item.nombre !== "string" || !item.nombre || typeof item.tipo !== "string" ||
+        typeof item.datos !== "string") throw new Error("Imagen de la copia no válida");
+    const binario = atob(item.datos);
+    const bytes = Uint8Array.from(binario, (c) => c.charCodeAt(0));
+    return { nombre: item.nombre, blob: new Blob([bytes], { type: item.tipo }) };
+  });
+  await hacer("readwrite", (s: IDBObjectStore) => { for (const imagen of imagenes) s.put(imagen.blob, imagen.nombre); });
+  for (const imagen of imagenes) window.dispatchEvent(new CustomEvent("mapa-guardado", { detail: { nombre: imagen.nombre } }));
+}
+
 /** Carga una imagen (Blob) para dibujarla. */
 export function imagen(blob: any) {
   return new Promise((ok: (value: any) => void, mal: (reason?: any) => void) => {

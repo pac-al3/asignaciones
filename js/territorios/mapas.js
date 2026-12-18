@@ -33,6 +33,41 @@ export const leer = (nombre) => hacer("readonly", (s) => s.get(nombre)).then((b)
 export const nombres = () => hacer("readonly", (s) => s.getAllKeys()).then((l) => l || []);
 export const borrar = (nombre) => hacer("readwrite", (s) => s.delete(nombre));
 export const borrarTodos = () => hacer("readwrite", (s) => s.clear());
+/** Imágenes guardadas en este dispositivo para incluirlas en una copia manual. */
+export async function imagenesParaCopia(referencias) {
+    const imagenes = [];
+    const guardadas = new Set(await nombres());
+    for (const nombre of referencias) {
+        if (!guardadas.has(nombre))
+            continue;
+        const blob = await leer(nombre);
+        if (!(blob instanceof Blob))
+            throw new Error("No se ha podido leer un mapa");
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let binario = "";
+        for (let i = 0; i < bytes.length; i += 0x8000)
+            binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        imagenes.push({ nombre, tipo: blob.type || "image/png", datos: btoa(binario) });
+    }
+    return imagenes;
+}
+/** Recupera las imágenes de una copia sin borrar las demás imágenes locales. */
+export async function recuperarImagenes(lista) {
+    if (!Array.isArray(lista))
+        throw new Error("Imágenes de la copia no válidas");
+    const imagenes = lista.map((item) => {
+        if (!item || typeof item.nombre !== "string" || !item.nombre || typeof item.tipo !== "string" ||
+            typeof item.datos !== "string")
+            throw new Error("Imagen de la copia no válida");
+        const binario = atob(item.datos);
+        const bytes = Uint8Array.from(binario, (c) => c.charCodeAt(0));
+        return { nombre: item.nombre, blob: new Blob([bytes], { type: item.tipo }) };
+    });
+    await hacer("readwrite", (s) => { for (const imagen of imagenes)
+        s.put(imagen.blob, imagen.nombre); });
+    for (const imagen of imagenes)
+        window.dispatchEvent(new CustomEvent("mapa-guardado", { detail: { nombre: imagen.nombre } }));
+}
 /** Carga una imagen (Blob) para dibujarla. */
 export function imagen(blob) {
     return new Promise((ok, mal) => {
