@@ -34,11 +34,12 @@ export const nombres = () => hacer("readonly", (s) => s.getAllKeys()).then((l) =
 export const borrar = (nombre) => hacer("readwrite", (s) => s.delete(nombre));
 export const borrarTodos = () => hacer("readwrite", (s) => s.clear());
 /** Imágenes guardadas en este dispositivo para incluirlas en una copia manual. */
-export async function imagenesParaCopia() {
+export async function imagenesParaCopia(referencias) {
     const imagenes = [];
-    for (const nombre of await nombres()) {
-        if (typeof nombre !== "string")
-            throw new Error("Nombre de mapa no válido");
+    const guardadas = new Set(await nombres());
+    for (const nombre of referencias) {
+        if (!guardadas.has(nombre))
+            continue;
         const blob = await leer(nombre);
         if (!(blob instanceof Blob))
             throw new Error("No se ha podido leer un mapa");

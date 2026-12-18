@@ -210,7 +210,9 @@ function copiaSeguridad() {
     import("../datos/avisos.js").then(async (A) => cuerpo.appendChild(await A.seccionAutomatica(() => d.cerrar())));
     $("[data-a=guardar]", cuerpo).onclick = async () => {
         try {
-            const txt = JSON.stringify({ ...S.copia(), mapas_imagenes: await Mapas.imagenesParaCopia() });
+            const datos = S.copia();
+            const mapas_imagenes = await Mapas.imagenesParaCopia(Object.keys(datos.territorios.mapas || {}));
+            const txt = JSON.stringify({ ...datos, mapas_imagenes });
             const hoy = L.hoyIso();
             if (!(await compartir(new Blob([txt], { type: "application/json" }), `Atril copia ${hoy}.json`, "application/json")))
                 return;

@@ -1777,7 +1777,8 @@ async def copia_mapas(b):
     origen, pg, errores = await pagina(b)
     await pg.evaluate("""async()=>{const S=await import('./js/store.js');const M=await import('./js/mapas.js');
       S.datos.territorios.mapas['prueba.png']=[1]; S.guardar('territorios'); S.guardarYa();
-      await M.guardarLocal('prueba.png',new Blob([new Uint8Array([1,2,3,4])],{type:'image/png'}));}""")
+      await M.guardarLocal('prueba.png',new Blob([new Uint8Array([1,2,3,4])],{type:'image/png'}));
+      await M.guardarLocal('quitado.png',new Blob([new Uint8Array([9])],{type:'image/png'}));}""")
     await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(700)
     await pg.click('[data-op=copia]'); await pg.wait_for_timeout(300)
     async with pg.expect_download() as descarga:
@@ -1785,7 +1786,7 @@ async def copia_mapas(b):
     archivo = await (await descarga.value).path()
     with open(archivo, encoding='utf-8') as f:
         copia = json.load(f)
-    comprobar(len(copia.get('mapas_imagenes', [])) == 1, 'la copia contiene el mapa del dispositivo')
+    comprobar([m['nombre'] for m in copia.get('mapas_imagenes', [])] == ['prueba.png'], 'la copia contiene el mapa actual y omite el mapa quitado')
 
     destino, nuevo, errores_nuevos = await pagina(b)
     await nuevo.goto(WEB + "index.html#mas"); await nuevo.wait_for_timeout(700)
