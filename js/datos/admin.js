@@ -4,7 +4,7 @@ import * as N from "./nube.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo, confirmar, toast } from "../comun/ui.js";
 import { textoTareas, PERFILES } from "../app.js";
-const TAREAS = ["reunion", "hojitas", "servicios", "territorios"];
+const TAREAS = N.TAREAS;
 const fecha = (x) => (x ? new Date(x).toLocaleDateString(idiomaActual() === "va" ? "ca-ES-valencia" : "es-ES", { day: "numeric", month: "short", year: "numeric" }) : "—");
 export function paginaAdmin(cont) {
     cont.appendChild(el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Administración de Atril"))}</h1>

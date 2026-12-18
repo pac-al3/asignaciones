@@ -239,6 +239,8 @@ export const GUIA = [
     titulo: "Presidente entre semana", texto: "En «Por grupos», la fila «Presidente (miércoles)» ya se puede cambiar también para los siervos y los demás: si en vuestra congregación también presiden, elige «Normal»; y cualquier grupo puede estar en «No hace»." },
   { desde: "1.0.99", pagina: "equilibrio", sel: [".equi-grupos", ".equi-pers"],
     titulo: "Quién hace cada cosa", texto: "En «Por grupos», cada casilla puede estar en «No hace»: por ejemplo, que los ancianos no sean acomodadores. Y donde antes salía una raya, ahora puedes elegir que ese grupo sí lo haga. En «Por puesto» lo mismo para una sola persona." },
+  { desde: "1.0.112", pagina: "enlinea", sel: [".miembros", ".enlinea-estado"],
+    titulo: "Permisos de discursos y predicación pública", texto: "Discursos y Predicación pública son ahora permisos aparte. En «Permisos» puedes dar a un hermano solo los discursos, o los discursos y la reunión, o lo que haga falta. Cada uno ve solo lo suyo." },
   { desde: "1.0.96", pagina: "enlinea", sel: [".miembros", ".enlinea-estado"],
     titulo: "Permisos, administración y entrada", texto: "Si te quitan permisos y luego te los vuelven a dar, ya se ponen bien; y al crear tu congregación eres responsable con todo. Al crear una congregación nueva se borra para siempre lo que había en el dispositivo. El creador de Atril tiene «Más › Administración de Atril» para ver y gestionar todas las congregaciones y cuentas." },
   { desde: "1.0.94", pagina: "enlinea", sel: ["#perfil-btn", ".enlinea-estado"],

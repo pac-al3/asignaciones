@@ -3102,4 +3102,11 @@ export const VA = {
   "Toca «Rellenar el mes» y Atril pone a todos: nadie repite hasta que hayan salido todos los que quieren ese día, ni sale dos veces el mismo día. Toca una salida para cambiarla y «PDF» para imprimirlo como el del tablón.": "Toca «Omplir el mes» i Atril posa tots: ningú repetix fins que hagen eixit tots els qui volen eixe dia, ni ix dues vegades el mateix dia. Toca una eixida per a canviar-la i «PDF» per a imprimir-lo com el del tauler.",
   "En Hermanos › Grupos dices cuántos grupos hay, quién va en cada uno y su responsable. También en la ficha de cada hermano.": "En Germans › Grups dius quants grups hi ha, qui va en cadascun i el seu responsable. També en la fitxa de cada germà.",
   "Las salidas con los carritos: turnos, zonas, quién sale y el PDF del mes.": "Les eixides amb els carrets: torns, zones, qui ix i el PDF del mes.",
+  "Permisos de discursos y predicación pública": "Permisos de discursos i predicació pública",
+  "Discursos y Predicación pública son ahora permisos aparte. En «Permisos» puedes dar a un hermano solo los discursos, o los discursos y la reunión, o lo que haga falta. Cada uno ve solo lo suyo.": "Discursos i Predicació pública ara són permisos a banda. En «Permisos» pots donar a un germà només els discursos, o els discursos i la reunió, o el que faça falta. Cadascú veu només el seu.",
+  "Reunión, hojitas, servicios, territorios, discursos y predicación pública.": "Reunió, fulletes, serveis, territoris, discursos i predicació pública.",
+  "Llevo los discursos públicos": "Porte els discursos públics",
+  "Bosquejos, oradores de la congregación y de fuera, y quién da cada discurso.": "Esquemes, oradors de la congregació i de fora, i qui fa cada discurs.",
+  "Organizo la predicación pública": "Organitze la predicació pública",
+  "Turnos y zonas de los carritos, quién sale cada día y el PDF del mes.": "Torns i zones dels carrets, qui ix cada dia i el PDF del mes.",
 };

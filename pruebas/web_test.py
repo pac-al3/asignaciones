@@ -165,6 +165,30 @@ async def tareas(b):
     comprobar((await pg.evaluate("document.querySelector('.cabecera').getBoundingClientRect().width")) < 300, "en el ordenador el menú está a la izquierda")
     comprobar(not err, "sin errores")
     await ctx.close()
+    # 1.0.111 discursos y predicación pública son tareas aparte; Coordinación y Estadísticas, las últimas encima de «Más»
+    menu = "[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)"
+    for elegir, sale, no_sale in [(["Llevo los discursos"], ["discursos"], ["reunion", "ppoc", "coordinacion"]),
+                                  (["Preparo el programa", "Llevo los discursos"], ["reunion", "discursos", "coordinacion"], ["ppoc", "servicios"]),
+                                  (["Organizo la predicación"], ["ppoc", "hermanos"], ["discursos", "reunion"])]:
+        for ancho in (1300, 390):
+            ctx, pg, err = await pagina(b, datos=False, ancho=ancho)
+            for txt in elegir:
+                await pg.locator(".perfil-op", has_text=txt).click()
+            await pg.click(".velo [data-a=listo]"); await pg.wait_for_timeout(600)
+            nav = await pg.evaluate(menu)
+            if ancho == 1300:
+                comprobar(all(k in nav for k in sale) and not any(k in nav for k in no_sale), f"{' + '.join(elegir)} → {nav}")
+            else:
+                pest = await pg.evaluate("[...document.querySelectorAll('#pestanas [data-pag]')].map(b=>b.dataset.pag)")
+                comprobar(sale[0] in pest, f"móvil, {' + '.join(elegir)}: su apartado está abajo → {pest}")
+            comprobar(not err, "sin errores")
+            await ctx.close()
+    ctx, pg, err = await pagina(b, perfil="todo")
+    nav = await pg.evaluate(menu)
+    comprobar(nav[-3:] == ["coordinacion", "estadisticas", "mas"], f"Coordinación y Estadísticas, justo encima de «Más» → {nav}")
+    await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(400)
+    comprobar(not err, "sin errores")
+    await ctx.close()
 
 
 async def entrada_y_enlinea(b):
@@ -312,7 +336,7 @@ async def permisos(b):
     await A.check(".velo .permisos [data-t=hojitas]"); await A.click(".velo .pie .acento"); await A.wait_for_timeout(1500)
     comprobar("hojitas" in (await A.inner_text(".miembros")).lower(), "quitar permisos: la lista lo dice")
     await A.click(".miembros [data-a=perm]"); await A.wait_for_timeout(300)
-    for k in ("reunion", "hojitas", "servicios", "territorios"):
+    for k in ("reunion", "hojitas", "servicios", "territorios", "discursos", "ppoc"):
         await A.check(f".velo .permisos [data-t={k}]")
     await A.click(".velo .pie .acento"); await A.wait_for_timeout(1500)
     comprobar("Todo" in await A.inner_text(".miembros"), "volver a ponerlos: la lista se pone al día")
@@ -418,6 +442,15 @@ async def admin_y_permisos(b):
     comprobar("servicios" in v and "reunion" not in v, f"quitarle permisos: solo servicios ({v})")
     v = await poner("todo", True)
     comprobar("reunion" in v and "territorios" in v, f"volver a dárselos: lo ve todo otra vez ({v})")
+    # 1.0.111 solo discursos, o discursos y reunión (el servidor los acepta y cada uno ve solo lo suyo)
+    v = await poner("discursos", False)
+    comprobar("discursos" in v and "reunion" not in v and "ppoc" not in v, f"solo discursos ({v})")
+    v = await poner("reunion+discursos", False)
+    comprobar("discursos" in v and "reunion" in v and "servicios" not in v, f"discursos y reunión ({v})")
+    v = await poner("ppoc", False)
+    comprobar("ppoc" in v and "discursos" not in v, f"solo predicación pública ({v})")
+    r = await A.evaluate(nube % f"try{{await N.ponerPermisos('{uid}','reunion+otra',false);return 'sí'}}catch(e){{return e.message}}")
+    comprobar(r != "sí", f"el servidor no acepta permisos que no existen ({r})")
     v = await poner("servicios", False)
     # con solo un permiso, sale y crea su congregación: es responsable con todo y empieza vacía
     await B.evaluate(nube % "await N.cerrarSesion()"); await B.reload(); await B.wait_for_timeout(1500)

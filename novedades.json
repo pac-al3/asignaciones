@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.112": {
+   "es": ["Discursos y Predicación pública son ahora permisos aparte: el responsable puede dar a un hermano solo los discursos, o los discursos y la reunión, o lo que haga falta.", "En el menú, Discursos y Predicación pública van encima de Coordinación y Estadísticas, y estas dos siempre las últimas, justo encima de «Más»."],
+   "va": ["Discursos i Predicació pública ara són permisos a banda: el responsable pot donar a un germà només els discursos, o els discursos i la reunió, o el que faça falta.", "En el menú, Discursos i Predicació pública van damunt de Coordinació i Estadístiques, i estes dues sempre les últimes, just damunt de «Més»."]
+  },
   "1.0.111": {
    "es": ["Diseño más sencillo: cada apartado lleva su color arriba y en su botón principal, las pestañas son iguales en todos, los grupos de Hermanos van en una fila y el aviso de la plantilla ocupa una línea."],
    "va": ["Disseny més senzill: cada apartat porta el seu color dalt i en el seu botó principal, les pestanyes són iguals en tots, els grups de Germans van en una fila i l'avís de la plantilla ocupa una línia."]

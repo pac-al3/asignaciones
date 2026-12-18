@@ -226,7 +226,7 @@ function conEspacio(cont) {
         pintaAcep();
     });
 }
-const TAREAS = ["reunion", "hojitas", "servicios", "territorios"];
+const TAREAS = N.TAREAS;
 /** Solo el responsable: aceptar a alguien por su correo. Entra solo, sin escribir ningún código. */
 function cajaAceptar() {
     const c = el(`<div class="carta pad aceptar"><h2>${ico("hermanos")} ${esc(t("Aceptar por correo"))}</h2>

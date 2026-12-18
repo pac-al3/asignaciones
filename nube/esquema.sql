@@ -240,7 +240,7 @@ create or replace function public.poner_permisos(p_cong uuid, p_usuario uuid, p_
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
-  if p_perfil !~ '^(todo|pendiente|(reunion|hojitas|servicios|territorios)(\+(reunion|hojitas|servicios|territorios))*)$' then
+  if p_perfil !~ '^(todo|pendiente|(reunion|hojitas|servicios|territorios|discursos|ppoc)(\+(reunion|hojitas|servicios|territorios|discursos|ppoc))*)$' then
     raise exception 'permisos no válidos';
   end if;
   if not p_admin and not exists (select 1 from public.miembros where cong = p_cong and admin and usuario <> p_usuario) then
@@ -349,7 +349,7 @@ returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
   if p_correo !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'correo no válido'; end if;
-  if p_perfil !~ '^(todo|(reunion|hojitas|servicios|territorios)(\+(reunion|hojitas|servicios|territorios))*)$' then
+  if p_perfil !~ '^(todo|(reunion|hojitas|servicios|territorios|discursos|ppoc)(\+(reunion|hojitas|servicios|territorios|discursos|ppoc))*)$' then
     raise exception 'permisos no válidos';
   end if;
   if (select count(*) from public.invitaciones where cong = p_cong) >= 100 then raise exception 'demasiadas invitaciones'; end if;
@@ -505,7 +505,7 @@ create or replace function public.admin_permisos(p_cong uuid, p_usuario uuid, p_
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not public.soy_admin_app() then raise exception 'solo el administrador de Atril'; end if;
-  if p_perfil !~ '^(todo|pendiente|(reunion|hojitas|servicios|territorios)(\+(reunion|hojitas|servicios|territorios))*)$' then
+  if p_perfil !~ '^(todo|pendiente|(reunion|hojitas|servicios|territorios|discursos|ppoc)(\+(reunion|hojitas|servicios|territorios|discursos|ppoc))*)$' then
     raise exception 'permisos no válidos';
   end if;
   update public.miembros set perfil = p_perfil, admin = p_admin where cong = p_cong and usuario = p_usuario;
