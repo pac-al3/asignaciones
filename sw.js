@@ -1,7 +1,11 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
-const VERSION = "1.0.106";
+const VERSION = "1.0.107";
 const CACHE = "asignaciones-" + VERSION;
 const ARCHIVOS = [
+  "js/comun/texto-fechas.js", "js/comun/modelo.js", "js/comun/hermanos-reglas.js", "js/comun/nombres.js",
+  "js/comun/guia.js", "js/comun/reparto.js", "js/comun/asignaciones.js", "js/comun/planificacion.js", "js/comun/avisos-logica.js",
+  "js/comun/reglas-servicios.js", "js/comun/reparto-reunion.js",
+  "js/datos/nube-cripto.js",
   // Módulos organizados por función; las rutas antiguas siguen disponibles.
   "js/aplicacion/atajos.js", "js/aplicacion/buscar.js", "js/aplicacion/calendario.js", "js/aplicacion/ejemplo.js", "js/aplicacion/eventos.js",
   "js/aplicacion/inicio.js", "js/aplicacion/mas.js", "js/aplicacion/perfil.js", "js/aplicacion/preparar.js", "js/aplicacion/tema.js",

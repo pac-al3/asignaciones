@@ -52,6 +52,7 @@ export interface Parte {
   perfil_motivo?: string;
   perfil_mano?: boolean;
   tema?: string;
+  micro?: boolean;
 }
 
 export interface SemanaPrograma {
@@ -68,7 +69,7 @@ export interface SemanaPrograma {
   tesoros: Parte[];
   maestros: Parte[];
   vida: Parte[];
-  estudio: { titulo: string; min: number; conductor: string; lector: string };
+  estudio: { titulo: string; min: number; conductor: string; lector: string; material?: string };
   asamblea?: string;
   evento_auto?: boolean;
   visita_auto?: boolean;

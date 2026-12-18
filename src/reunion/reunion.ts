@@ -1,5 +1,5 @@
 import type { Dialogo } from "../comun/ui.js";
-import type { Hermanos, Parte, Programa } from "../../tipos/dominio.js";
+import type { Hermanos, Parte, Programa, SemanaPrograma } from "../../tipos/dominio.js";
 // Reunión: el programa del mes (importar la Guía, poner nombres, rellenar solo, avisos y PDF).
 import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
@@ -543,10 +543,10 @@ async function importarBytes(bytes: any, nombre: any) {
     mensaje(t("Importar la Guía"), t("No he encontrado ninguna semana en ese PDF. Tiene que ser la «Guía de actividades para la reunión Vida y Ministerio Cristianos» descargada en PDF desde jw.org."));
     return;
   }
-  const porMes = {};
+  const porMes: Record<string, SemanaPrograma[]> = {};
   for (const s of leido.semanas) {
     const [a, m] = L.mesDeSemana(s.fecha);
-    ((porMes as Record<string, any>)[`${a}-${m}`] ||= []).push(s);
+    (porMes[`${a}-${m}`] ||= []).push(s);
   }
   const hechos = [];
   for (const [k, semanas] of Object.entries(porMes)) {

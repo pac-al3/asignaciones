@@ -1,3 +1,5 @@
+import { nuevoCodigo, limpiarCodigo, codigoValido, huella, claveDe, b64, deB64, cifrarConClave, descifrarConClave, claveDeContrasena, nuevasLlaves, cerrarPara, abrirCon } from "./nube-cripto.js";
+export { nuevoCodigo, limpiarCodigo, codigoValido } from "./nube-cripto.js";
 // En línea: los datos de la congregación compartidos entre varios (Supabase), CIFRADOS en el dispositivo.
 // El servidor solo guarda texto ilegible; la clave sale del código de invitación, que nunca se sube.
 //
@@ -13,7 +15,7 @@ const K_BASE = "asig.nube.base"; // {clave: {v, j}}  (j = JSON de la última ver
 const CFG_PROPIA = new Set(["perfil", "perfiles", "idioma", "tema", "tutorial_visto", "ultima_copia", "serv_ver", "sin_aviso", "dia_aviso",
     "rec_oculto", "por_hoja", "nube", "soy"]);
 let sb = null, canal = null, conf = leerConf(), base = leerBase();
-let cifra = null; // CryptoKey
+let cifra = null;
 let estado = conf ? "conectando" : "apagado", ultimaVez = 0, error = "";
 let miembros = [];
 let subiendo = null, otraVez = false, tSubir = null, tSondeo = null, tEntregas = null;
@@ -91,51 +93,10 @@ catch (e) {
     S.registrarError(e, "nube base");
 } }, 300); };
 // ---------------------------------------------------------------- código de invitación y cifrado
-const ALFA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sin letras que se confunden (I, L, O, 0, 1)
-export function nuevoCodigo() {
-    const r = crypto.getRandomValues(new Uint8Array(20));
-    const c = [...r].map((x) => ALFA[x % ALFA.length]).join("");
-    return c.match(/.{4}/g).join("-");
-}
-export const limpiarCodigo = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
-export const codigoValido = (c) => limpiarCodigo(c).length === 20;
-const enc = new TextEncoder(), dec = new TextDecoder();
-async function huella(codigo) {
-    const h = await crypto.subtle.digest("SHA-256", enc.encode("atril-id:" + limpiarCodigo(codigo)));
-    return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function claveDe(codigo) {
-    const k = await crypto.subtle.importKey("raw", enc.encode(limpiarCodigo(codigo)), "PBKDF2", false, ["deriveKey"]);
-    return crypto.subtle.deriveKey({ name: "PBKDF2", salt: enc.encode("atril-clave-v1"), iterations: 150000, hash: "SHA-256" }, k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-}
-const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000)
-    s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
-const deB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-async function comprimir(u8, como) {
-    const s = new Blob([u8]).stream().pipeThrough(como === "c" ? new CompressionStream("gzip") : new DecompressionStream("gzip"));
-    return new Uint8Array(await new Response(s).arrayBuffer());
-}
-async function cifrar(valor, key = cifra) {
-    let datos = enc.encode(JSON.stringify(valor ?? null));
-    const z = typeof CompressionStream !== "undefined";
-    if (z)
-        datos = await comprimir(datos, "c");
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, datos));
-    const todo = new Uint8Array(12 + ct.length);
-    todo.set(iv);
-    todo.set(ct, 12);
-    return (z ? "z1:" : "j1:") + b64(todo);
-}
-async function descifrar(txt, key = cifra) {
-    const [tipo, resto] = [txt.slice(0, 3), txt.slice(3)];
-    const todo = deB64(resto);
-    let datos = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: todo.subarray(0, 12) }, key, todo.subarray(12)));
-    if (tipo === "z1:")
-        datos = await comprimir(datos, "d");
-    return JSON.parse(dec.decode(datos));
-}
 // ---------------------------------------------------------------- los datos en documentos
+const enc = new TextEncoder();
+const cifrar = (valor, key = cifra) => cifrarConClave(valor, key);
+const descifrar = (txt, key = cifra) => descifrarConClave(txt, key);
 const mesDe = (f) => f.slice(0, 7);
 export function documentosLocales() {
     const d = S.datos, r = {};
@@ -576,25 +537,6 @@ export async function nombreCongregacion() {
 let llaveCuenta = null;
 export const conCuenta = () => !!(conf && conf.cuenta);
 export const correoCuenta = () => (conf && conf.cuenta) || (llaveCuenta && llaveCuenta.correo) || "";
-async function claveDeContrasena(contrasena, sal) {
-    const k = await crypto.subtle.importKey("raw", enc.encode(String(contrasena)), "PBKDF2", false, ["deriveKey"]);
-    return crypto.subtle.deriveKey({ name: "PBKDF2", salt: sal, iterations: 310000, hash: "SHA-256" }, k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-}
-const RSA = { name: "RSA-OAEP", hash: "SHA-256" };
-async function nuevasLlaves() {
-    const k = await crypto.subtle.generateKey({ ...RSA, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, true, ["encrypt", "decrypt"]);
-    return { pub: b64(new Uint8Array(await crypto.subtle.exportKey("spki", k.publicKey))),
-        priv: b64(new Uint8Array(await crypto.subtle.exportKey("pkcs8", k.privateKey))) };
-}
-/** Cierra un texto para quien tiene esa llave pública (solo lo abre su llave privada). */
-async function cerrarPara(pub, texto) {
-    const k = await crypto.subtle.importKey("spki", deB64(pub), RSA, false, ["encrypt"]);
-    return "r1:" + b64(new Uint8Array(await crypto.subtle.encrypt(RSA, k, enc.encode(texto))));
-}
-async function abrirCon(priv, datos) {
-    const k = await crypto.subtle.importKey("pkcs8", deB64(priv), RSA, false, ["decrypt"]);
-    return dec.decode(await crypto.subtle.decrypt(RSA, k, deB64(String(datos).replace(/^r1:/, ""))));
-}
 async function guardarLlavero(contrasena) {
     if (contrasena) {
         const sal = crypto.getRandomValues(new Uint8Array(16));

@@ -1,0 +1,225 @@
+import { esNecesidades } from "./modelo.js";
+import { clave, hoyIso, masDias, sinAcentos } from "./texto-fechas.js";
+// ---------------------------------------------------------------- hermanos y privilegios
+export const CAMPOS_HERMANO = {
+    nombre: "", sexo: "M", lectura: false, discurso: false, demostracion: true, ayudante: true, contacto: "",
+    telefono: "", privilegio: "", lector: false, solo_auxiliar: false, solo_ayudante: false, puede: {},
+    situacion: "", activo: true, notas: "", sin_app: false,
+};
+export function nuevoHermano(nombre, extra = {}) {
+    return { ...CAMPOS_HERMANO, puede: {}, nombre, ...extra };
+}
+export const GRUPOS = ["Ancianos", "Siervos ministeriales", "Publicadores bautizados", "Publicadores no bautizados",
+    "Hermanos sin clasificar", "Publicadoras bautizadas", "Publicadoras no bautizadas", "Hermanas sin clasificar",
+    "Estudiantes de la Biblia", "De momento sin asignaciones", "Se han ido de la congregación", "Censurados",
+    "Sacados de la congregación"];
+export const SITUACIONES = [["", "En la congregación"], ["se_fue", "Se ha ido"], ["censurado", "Censurado"],
+    ["sacado", "Sacado"]];
+export function grupo(h) {
+    const sit = h.situacion || "";
+    if (sit)
+        return { se_fue: GRUPOS[10], censurado: GRUPOS[11], sacado: GRUPOS[12] }[sit] || GRUPOS[10];
+    if (h.activo === false)
+        return GRUPOS[9];
+    const p = h.privilegio || "";
+    if (p === "estudiante")
+        return GRUPOS[8];
+    if (h.sexo === "H")
+        return { anciano: GRUPOS[0], siervo: GRUPOS[1], bautizado: GRUPOS[2], no_bautizado: GRUPOS[3] }[p] || GRUPOS[4];
+    return { bautizado: GRUPOS[5], no_bautizado: GRUPOS[6] }[p] || GRUPOS[7];
+}
+export const PARTES = [
+    ["presidente", "Presidente"], ["consejero", "Consejero de la sala auxiliar"], ["oracion", "Oración"],
+    ["tesoros", "Discurso de Tesoros"], ["perlas", "Busquemos perlas escondidas"], ["vida", "Partes de Vida cristiana"],
+    ["necesidades", "Necesidades de la congregación"], ["conductor", "Conductor del estudio"],
+    ["lector", "Lector del estudio"], ["lectura", "Lectura de la Biblia"], ["demostracion", "Demostraciones"],
+    ["discurso", "Discurso de estudiante"], ["diria", "¿Qué dirías?"], ["ayudante", "Ayudante"],
+];
+export const PARTES_VA = {
+    presidente: "President", consejero: "Conseller de la sala auxiliar", oracion: "Oració",
+    tesoros: "Discurs de Tresors", perlas: "Joies espirituals", vida: "Parts de Visquem com a cristians",
+    necesidades: "Necessitats de la congregació", conductor: "Conductor de l'estudi", lector: "Lector de l'estudi",
+    lectura: "Lectura de la Bíblia", demostracion: "Demostracions", discurso: "Discurs d'estudiant",
+    diria: "Què diries?", ayudante: "Ajudant",
+};
+export const ROLES = Object.fromEntries(PARTES);
+export function rolTxt(rol, idioma = "es") {
+    return idioma === "va" ? (PARTES_VA[rol] || rol) : (ROLES[rol] || rol);
+}
+export const ROLES_REUNION = ["presidente", "consejero", "oracion", "tesoros", "perlas", "vida", "necesidades",
+    "conductor", "lector"];
+export const ROLES_ESTUDIANTE = ["lectura", "demostracion", "discurso", "diria", "ayudante"];
+export function permitido(h, rol) {
+    const hombre = h.sexo === "H", p = h.privilegio || "";
+    // 1.0.100: en «Equilibrio» se puede decir que los siervos o los demás (bautizados) también presiden entre semana,
+    // o que algún grupo no lo hace
+    if (rol === "presidente") {
+        const r = reglaGrupo(h, "presidente_entre");
+        if (r === false)
+            return false;
+        return hombre && (p === "anciano" || (r === true && ["siervo", "bautizado"].includes(p)));
+    }
+    if (["consejero", "necesidades"].includes(rol))
+        return hombre && p === "anciano";
+    if (["tesoros", "perlas", "vida", "conductor"].includes(rol))
+        return hombre && ["anciano", "siervo"].includes(p);
+    if (rol === "oracion" || rol === "lector")
+        return hombre && ["anciano", "siervo", "bautizado"].includes(p);
+    // los ancianos pueden hacer «¿Qué dirías?» y demostraciones (también de ayudante en ellas)
+    if (p === "anciano")
+        return hombre && ["diria", "demostracion", "ayudante"].includes(rol);
+    if (rol === "diria")
+        return hombre && p === "siervo";
+    if (rol === "lectura" || rol === "discurso")
+        return hombre;
+    return true;
+}
+export function porDefecto(h, rol) {
+    const p = h.privilegio || "";
+    if (ROLES_REUNION.includes(rol)) {
+        if (rol === "lector")
+            return !!h.lector || ["siervo", "bautizado"].includes(p);
+        if (p === "anciano")
+            return true;
+        if (p === "siervo")
+            return ["oracion", "tesoros", "perlas", "vida"].includes(rol);
+        return rol === "oracion" && p === "bautizado";
+    }
+    if (rol === "diria")
+        return ["anciano", "siervo"].includes(p);
+    if (rol === "demostracion" && p === "anciano" && h.demostracion === undefined)
+        return true;
+    if (rol === "discurso" && p === "siervo")
+        return true;
+    return !!h[rol];
+}
+export function marcado(h, rol) {
+    if (!permitido(h, rol))
+        return false;
+    const v = (h.puede || {})[rol];
+    if ((v === undefined || v === null) && rol === "presidente" && reglaGrupo(h, "presidente_entre") === true)
+        return true;
+    return v === undefined || v === null ? porDefecto(h, rol) : !!v;
+}
+/** «Estará fuera» (vacaciones, viaje…): h.fuera = [[desde, hasta], …]. ¿Coincide con esos días? */
+export function fueraEntre(h, desde, hasta = desde) {
+    return ((h && h.fuera) || []).some(([a, b]) => a && b && a <= hasta && b >= desde);
+}
+/** 1.0.84 Nombre corto para el PDF: sin el segundo apellido («Juan García Pérez» → «Juan García»,
+ *  «José Luis García Pérez» → «José Luis García»). Con tres palabras, si la segunda es un nombre de pila, no se toca. */
+const NOMBRES_DE_PILA = new Set(["jose", "luis", "maria", "antonio", "manuel", "carlos", "angel", "miguel", "carmen", "isabel", "pilar", "luisa",
+    "teresa", "elena", "jesus", "ramon", "javier", "pablo", "andres", "alberto", "ignacio", "francisco", "juan", "pedro", "vicente", "enrique",
+    "fernando", "dolores", "rosa", "mercedes", "victoria", "cristina", "eugenia", "alejandro", "daniel", "emilio", "rafael", "jaime", "joaquin",
+    "ana", "lucia", "paula", "sofia", "mar", "angeles", "eva", "jorge", "martin", "felix", "mariano", "esteban", "julio", "ines", "belen", "ester"]);
+export function nombreCorto(n) {
+    const w = String(n || "").trim().split(/\s+/).filter(Boolean);
+    if (w.length < 3)
+        return w.join(" ");
+    if (w.length === 3 && NOMBRES_DE_PILA.has(clave(w[1])))
+        return w.join(" ");
+    const enlace = ["de", "del", "la", "las", "los", "y", "i"];
+    // fuera la última palabra (y «de», «del»… que quede colgando)
+    let fin = w.length - 1;
+    while (fin > 2 && enlace.includes(w[fin - 1].toLowerCase()))
+        fin--;
+    return w.slice(0, fin).join(" ");
+}
+/** 1.0.82 Poca disponibilidad: h.semanas_mes = [1, 3] → solo puede la 1.ª y la 3.ª semana de cada mes
+ *  (cuenta el miércoles de esa semana: la 1.ª es la del día 1 al 7). */
+export function semanaDelMes(iso) {
+    const d = new Date(iso + "T12:00:00Z");
+    const mier = new Date(d.getTime() + (2 - ((d.getUTCDay() + 6) % 7)) * 864e5);
+    return Math.ceil(mier.getUTCDate() / 7);
+}
+export const semanaDisponible = (h, fecha) => !(h && Array.isArray(h.semanas_mes) && h.semanas_mes.length) || h.semanas_mes.includes(semanaDelMes(fecha));
+/** Los días de la reunión de entre semana (el martes de la visita incluido). */
+export const fueraReunion = (h, fecha) => fueraEntre(h, masDias(fecha, -1), masDias(fecha, 1)) || !semanaDisponible(h, fecha);
+/** Las ausencias de hoy en adelante, ordenadas. */
+export const ausencias = (h, hoy = hoyIso()) => ((h && h.fuera) || []).filter(([, b]) => b >= hoy).sort((x, y) => (x[0] < y[0] ? -1 : 1));
+export function puede(h, rol, sala = "P") {
+    if (!h || h.activo === false || h.situacion || !marcado(h, rol))
+        return false;
+    if (ROLES_ESTUDIANTE.includes(rol)) {
+        if (sala === "P" && h.solo_auxiliar)
+            return false;
+        if (rol !== "ayudante" && h.solo_ayudante)
+            return false;
+    }
+    return true;
+}
+// ---------------------------------------------------------------- 1.0.88 etiquetas de cada hermano y partes con un perfil
+/** Etiquetas que se ponen en la ficha (las define la app): [clave, como hermano, como hermana, en plural]. */
+export const ETIQUETAS = [
+    ["padres", "Padre", "Madre", "Padres y madres"],
+    ["casado", "Casado", "Casada", "Matrimonios"],
+    ["joven", "Joven", "Joven", "Jóvenes"],
+    ["mayor", "Mayor", "Mayor", "Personas mayores"],
+    ["precursor", "Precursor", "Precursora", "Precursores"],
+];
+/** Para quién puede ser una parte: las etiquetas y, además, «ancianos o siervos» (temas delicados). */
+export const PERFILES_PARTE = [...ETIQUETAS.map(([k, , , pl]) => [k, pl]), ["nombrados", "Ancianos o siervos"]];
+export const perfilTxt = (k) => (PERFILES_PARTE.find(([x]) => x === k) || [k, ""])[1];
+export function etiquetaTxt(h, k) {
+    const e = ETIQUETAS.find(([x]) => x === k);
+    return e ? (h && h.sexo === "M" ? e[2] : e[1]) : k;
+}
+export const etiquetas = (h) => Array.isArray(h?.etiquetas) ? h.etiquetas : [];
+export function cumplePerfil(h, perfil) {
+    if (!perfil)
+        return true;
+    if (perfil === "nombrados")
+        return !!h && h.sexo === "H" && ["anciano", "siervo"].includes(h.privilegio);
+    return etiquetas(h).includes(perfil);
+}
+// palabras que dicen de qué trata la parte (castellano y valenciano), en orden: lo delicado primero
+const TEMAS = [
+    ["nombrados", /\b(sangre|transfusi\w*|hemoderivad\w*|fracciones de la sangre|comites? judicial\w*|comite de|expulsad\w*|expulsi\w*|desasociad\w*|desasociaci\w*|excomulga\w*|ya no pertenec\w*|ya no son testigos|dejado de ser testigos?|disciplina\w*|inmoralidad|sexual\w*|pornografi\w*|abusos?|suicidi\w*|apostat\w*|espiritismo|ocultismo|sang|transfusio)\b/],
+    ["padres", /\b(hij[oa]s?|nin[oa]s?|bebes?|crianza|criar|madres?|padres|mama|papa|fills?|filles|xiquets?|xiquetes?|mare|pares)\b|\bpadre\b/],
+    ["joven", /\b(joven|jovenes|adolescentes?|companer[oa]s? de clase|escuela|colegio|instituto|universidad|jove|joves|escola|institut|universitat)\b/],
+    ["mayor", /\b(persona mayor|personas mayores|edad avanzada|tercera edad|jubilad[oa]s?|residencia|abuel[oa]s?|viud[oa]s?|gent gran|jubilat\w*|iaio|iaia)\b/],
+    ["casado", /\b(matrimonios?|espos[oa]s?|conyuges?|casad[oa]s?|marido|matrimoni|marit)\b/],
+    ["precursor", /\b(precursor\w*|precursorado)\b/],
+];
+/** De qué trata una parte de «Seamos mejores maestros» o «Nuestra vida cristiana» → {perfil, motivo} o null.
+ *  «Padre» con mayúscula es Jehová: no cuenta. Las necesidades de la congregación ya son de ancianos. */
+export function perfilDeParte(seccion, titulo = "", tema = "") {
+    if (seccion === "tesoros" || esNecesidades(titulo))
+        return null;
+    const orig = `${titulo} . ${tema}`.replace(/\([^)]*\b(lmd|th|lff|be|w|g|ijwyp|lfb)\b[^)]*\)/gi, " ");
+    const txt = sinAcentos(orig.replace(/\bPadres?\b(?!\s+y\b)/g, (m, i) => (m === "Padres" || i === 0 ? m : "Él"))).toLowerCase();
+    for (const [perfil, re] of TEMAS) {
+        if (perfil === "precursor" && seccion !== "vida")
+            continue;
+        const m = txt.match(re);
+        if (m) {
+            // la palabra tal como sale en la Guía (con sus tildes)
+            const ac = { a: "aáà", e: "eéè", i: "iíï", o: "oóò", u: "uúü", n: "nñ", c: "cç" };
+            const re2 = new RegExp(m[0].replace(/[aeiounc]/g, (c) => `[${ac[c]}]`), "i");
+            const o = orig.match(re2);
+            return { perfil, motivo: (o ? o[0] : m[0]).toLowerCase() };
+        }
+    }
+    return null;
+}
+export function ponerRol(h, rol, valor) {
+    if (ROLES_ESTUDIANTE.includes(rol))
+        h[rol] = valor;
+    if (rol === "lector")
+        h.lector = false;
+    if ([...ROLES_REUNION, "diria", "discurso"].includes(rol)) {
+        const pu = { ...(h.puede || {}) };
+        delete pu[rol];
+        h.puede = pu;
+        if (valor !== porDefecto(h, rol))
+            pu[rol] = valor;
+    }
+}
+export function cambiarPrivilegio(h, privilegio) {
+    h.privilegio = privilegio;
+    const quitar = [...ROLES_REUNION, "diria", "discurso"];
+    h.puede = Object.fromEntries(Object.entries(h.puede || {}).filter(([k]) => !quitar.includes(k)));
+}
+let fuenteReglas = () => null;
+export function usarReglasGrupos(f) { fuenteReglas = f; }
+export const grupoFrec = (h) => h.privilegio === "anciano" || h.privilegio === "siervo" ? h.privilegio : "otros";
+export const reglaGrupo = (h, area) => fuenteReglas()?.[area]?.[grupoFrec(h)];
