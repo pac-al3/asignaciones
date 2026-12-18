@@ -1157,6 +1157,10 @@ async def preparar(b):
         await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(600)
         await pg.click("[data-op=campana]"); await pg.wait_for_timeout(300)
         await pg.click(".velo [data-a=activar]"); await pg.wait_for_timeout(1500)
+        print("Diagnóstico avisos:", await pg.evaluate("""async()=>({ permiso:Notification.permission,
+          estado:(await navigator.permissions.query({name:'notifications'})).state,
+          avisos:window.avisosDePrueba, guardado:localStorage.getItem('asig.notif'),
+          cuadro:document.querySelector('.velo')?.innerText || '', url:location.origin })"""), flush=True)
         comprobar(await pg.evaluate("Notification.permission === 'granted' && window.avisosDePrueba.length > 0"), "el permiso está concedido y se solicita el aviso")
         comprobar(await pg.evaluate("(async()=>!!(await (await caches.open('atril-avisos')).match('avisos.json')))()"), "avisos activados")
         await pg.wait_for_timeout(3000)
