@@ -46,10 +46,12 @@ async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=Fa
     ctx = await b.new_context(viewport={"width": ancho, "height": 900})
     if notificaciones:
         await ctx.grant_permissions(["notifications"], origin=web.rstrip("/"))
-        # Chromium sin interfaz no puede mostrar avisos del sistema. Se conserva
-        # el permiso real y se sustituye solo la entrega al sistema operativo.
+        # Chromium sin interfaz informa «denied» en Notification.permission aun
+        # con el permiso concedido. Igualamos ambas APIs y simulamos la entrega
+        # al sistema operativo, conservando el permiso real del contexto.
         await ctx.add_init_script("""
           window.avisosDePrueba = [];
+          Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
           ServiceWorkerRegistration.prototype.showNotification = async function(titulo) {
             window.avisosDePrueba.push(titulo);
           };
@@ -1157,11 +1159,7 @@ async def preparar(b):
         await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(600)
         await pg.click("[data-op=campana]"); await pg.wait_for_timeout(300)
         await pg.click(".velo [data-a=activar]"); await pg.wait_for_timeout(1500)
-        print("Diagnóstico avisos:", await pg.evaluate("""async()=>({ permiso:Notification.permission,
-          estado:(await navigator.permissions.query({name:'notifications'})).state,
-          avisos:window.avisosDePrueba, guardado:localStorage.getItem('asig.notif'),
-          cuadro:document.querySelector('.velo')?.innerText || '', url:location.origin })"""), flush=True)
-        comprobar(await pg.evaluate("Notification.permission === 'granted' && window.avisosDePrueba.length > 0"), "el permiso está concedido y se solicita el aviso")
+        comprobar(await pg.evaluate("(async()=>((await navigator.permissions.query({name:'notifications'})).state === 'granted' && window.avisosDePrueba.length > 0))()"), "el permiso está concedido y se solicita el aviso")
         comprobar(await pg.evaluate("(async()=>!!(await (await caches.open('atril-avisos')).match('avisos.json')))()"), "avisos activados")
         await pg.wait_for_timeout(3000)
         await pg.click("[data-op=copia]"); await pg.wait_for_timeout(900)
