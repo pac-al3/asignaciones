@@ -38,10 +38,13 @@ let codigoViejo = false;
 export const codigoCambiado = () => codigoViejo;
 /** Entré con el código y el responsable aún no me ha aceptado. */
 export const esperando = () => !!conf && conf.admin === false && conf.perfil === "pendiente";
+/** 1.0.111 Las tareas que se pueden dar como permiso (en este orden). Discursos y Predicación pública van aparte:
+ * hay hermanos que solo llevan los discursos y otros que llevan los discursos y la reunión. «todo» las incluye todas. */
+export const TAREAS = ["reunion", "hojitas", "servicios", "territorios", "discursos", "ppoc"];
 /** Las tareas que me deja hacer el responsable (null si no lo decide otro). */
 export function misPermisos() {
   if (!mandaOtro() || !conf.perfil || conf.perfil === "pendiente") return null;
-  return conf.perfil === "todo" ? ["reunion", "hojitas", "servicios", "territorios"] : conf.perfil.split("+");
+  return conf.perfil === "todo" ? [...TAREAS] : conf.perfil.split("+");
 }
 /** Lo mismo que comprueba el servidor (puedo_guardar): qué documentos puedo cambiar. */
 /** ¿Veo los mapas de los territorios? (responsable, «todo» o con territorios; igual que el servidor) */
@@ -778,7 +781,7 @@ async function codigoNuevoMandado(ver: any) {
 // ---------------------------------------------------------------- crear, unirse, salir
 function miPerfilTexto() {
   const l = Array.isArray(S.datos.cfg.perfiles) ? S.datos.cfg.perfiles : [];
-  if (l.length && l.length < 4) return l.join("+");
+  if (l.length && l.length < TAREAS.length) return l.join("+");
   const p = S.datos.cfg.perfil;
   return p && p !== "varios" ? p : "todo";
 }
@@ -788,7 +791,7 @@ export async function crear({ congregacion, yo, acceso = "", numero = "" }: { co
   const key = await claveDe(codigo);
   const c = await sesion();
   // 1.0.96: quien crea la congregación es responsable y lo hace todo (antes se llevaba los permisos que tenía en otra)
-  S.datos.cfg.perfil = "todo"; S.datos.cfg.perfiles = ["reunion", "hojitas", "servicios", "territorios"]; S.guardar("cfg");
+  S.datos.cfg.perfil = "todo"; S.datos.cfg.perfiles = [...TAREAS]; S.guardar("cfg");
   const { data: cong, error: e } = await c.rpc("crear_congregacion", { p_hash: await huella(codigo), p_nombre: await cifrar(congregacion, key),
     p_yo: await cifrar(yo, key), p_perfil: "todo", p_acceso: acceso });
   if (e) throw new Error(textoError(e));

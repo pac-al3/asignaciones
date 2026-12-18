@@ -62,10 +62,12 @@ const PAGINAS = {
   hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
   eventos: { titulo: "Eventos", icono: "estrella", fn: paginaEventos },
   equilibrio: { titulo: "Equilibrio", icono: "balanza", fn: paginaEquilibrio, movil: false },
-  coordinacion: { titulo: "Coordinación", icono: "grafica", fn: paginaCoordinacion, movil: false },
-  estadisticas: { titulo: "Estadísticas", icono: "barras", fn: paginaEstadisticas, movil: false },
   discursos: { titulo: "Discursos", icono: "discurso", fn: paginaDiscursos, movil: false },
   ppoc: { titulo: "Predicación pública", corto: "PPOC", icono: "carrito", fn: paginaPpoc, movil: false },
+  // Coordinación y Estadísticas van SIEMPRE las últimas, justo encima de «Más» (lo pidió el dueño):
+  // un apartado nuevo se pone encima de ellas, aquí y en «Todos los apartados» de mas.ts.
+  coordinacion: { titulo: "Coordinación", icono: "grafica", fn: paginaCoordinacion, movil: false },
+  estadisticas: { titulo: "Estadísticas", icono: "barras", fn: paginaEstadisticas, movil: false },
   mas: { titulo: "Más", icono: "mas", fn: paginaMas },
   enlinea: { titulo: "En línea", icono: "nube", fn: paginaEnLinea, movil: false },
   admin: { titulo: "Administración de Atril", icono: "candado", fn: paginaAdmin, movil: false },   // 1.0.96 (solo se llega desde Más)
@@ -73,18 +75,23 @@ const PAGINAS = {
 // ---------------------------------------------------------------- perfil: qué hace cada uno con la app
 // (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
 export const PERFILES = {
-  todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios, territorios y eventos.", icono: "estrella", color: "#2f5bd3",
-    pags: ["inicio", "reunion", "hojitas", "servicios", "territorios", "hermanos", "eventos", "equilibrio", "coordinacion", "estadisticas", "discursos", "ppoc", "mas"] },
+  todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios, territorios, discursos y predicación pública.", icono: "estrella", color: "#2f5bd3",
+    pags: ["inicio", "reunion", "hojitas", "servicios", "territorios", "hermanos", "eventos", "equilibrio", "discursos", "ppoc", "coordinacion", "estadisticas", "mas"] },
   reunion: { titulo: "Preparo el programa de la reunión", texto: "Pongo quién hace cada parte y saco el PDF del programa.", icono: "reunion", color: "#2c5aa0",
-    pags: ["inicio", "reunion", "eventos", "hermanos", "equilibrio", "coordinacion", "estadisticas", "discursos", "ppoc", "mas"] },
+    pags: ["inicio", "reunion", "eventos", "hermanos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
   hojitas: { titulo: "Hago las hojitas y los recordatorios", texto: "Añado el PDF del programa ya hecho, mando las hojitas y recuerdo las asignaciones.", icono: "hojitas", color: "#2c7a4b",
-    pags: ["inicio", "hojitas", "reunion", "eventos", "hermanos", "equilibrio", "coordinacion", "estadisticas", "discursos", "ppoc", "mas"] },
+    pags: ["inicio", "hojitas", "reunion", "eventos", "hermanos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
   servicios: { titulo: "Hago los servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#a8770f",
-    pags: ["inicio", "servicios", "eventos", "hermanos", "equilibrio", "discursos", "ppoc", "mas"] },
+    pags: ["inicio", "servicios", "eventos", "hermanos", "equilibrio", "mas"] },
   territorios: { titulo: "Llevo los territorios", texto: "Entrego y recojo los territorios, mando los mapas y saco el S-13.", icono: "mapa", color: "#6b4f2a",
     pags: ["inicio", "territorios", "hermanos", "mas"] },
+  // 1.0.111: discursos y predicación pública son tareas aparte (antes iban con la reunión, las hojitas y los servicios)
+  discursos: { titulo: "Llevo los discursos públicos", texto: "Bosquejos, oradores de la congregación y de fuera, y quién da cada discurso.", icono: "discurso", color: "#6d2e5b",
+    pags: ["inicio", "discursos", "hermanos", "eventos", "mas"] },
+  ppoc: { titulo: "Organizo la predicación pública", texto: "Turnos y zonas de los carritos, quién sale cada día y el PDF del mes.", icono: "carrito", color: "#c2410c",
+    pags: ["inicio", "ppoc", "hermanos", "mas"] },
 };
-const TAREAS = ["reunion", "hojitas", "servicios", "territorios"];
+const TAREAS = N.TAREAS;
 // 1.0.49: quien lo hacía todo, ahora también lleva los territorios (lo puede quitar en «Más › Qué hago en la app»)
 function migrarTerritorios() {
   const c = S.datos.cfg;
@@ -94,11 +101,26 @@ function migrarTerritorios() {
   if (c.perfil === "todo" || ["reunion", "hojitas", "servicios"].every((k) => l.includes(k))) { c.perfiles = [...TAREAS]; c.perfil = "todo"; }
   S.guardar("cfg");
 }
+/** 1.0.111 Discursos y Predicación pública pasan a ser tareas aparte. En este dispositivo, quien ya los veía
+ * (con la reunión, las hojitas o los servicios) los sigue viendo; los puede quitar en «Qué hago en la app». */
+function migrarTareasNuevas() {
+  const c = S.datos.cfg;
+  if (c.mig_tareas2) return;
+  c.mig_tareas2 = true;
+  const l = Array.isArray(c.perfiles) ? c.perfiles.filter((k: string) => TAREAS.includes(k)) : [];
+  if (c.perfil === "todo") c.perfiles = [...TAREAS];
+  else if (l.some((k: string) => ["reunion", "hojitas", "servicios"].includes(k))) {
+    c.perfiles = TAREAS.filter((k) => l.includes(k) || k === "discursos" || k === "ppoc");
+    if (c.perfiles.length === TAREAS.length) c.perfil = "todo";
+  }
+  S.guardar("cfg");
+}
 /** Las tareas elegidas (se pueden elegir varias). */
 export function misTareas() {
   const perm = N.misPermisos();                 // en línea, lo que me deja hacer el responsable
   if (perm) return perm.filter((k: any) => TAREAS.includes(k));
   const c = S.datos.cfg;
+  if (c.perfil === "todo") return [...TAREAS];
   const l = Array.isArray(c.perfiles) ? c.perfiles.filter((k) => TAREAS.includes(k)) : [];
   if (l.length) return l;
   return (PERFILES as Record<string, any>)[c.perfil] && c.perfil !== "todo" && c.perfil !== "varios" ? [c.perfil] : [...TAREAS];
@@ -295,7 +317,7 @@ export function pestanasMovil() {
   // 1.0.85 en «sencillo», como mucho 4 pestañas grandes: Semana, lo tuyo y Más
   if (modoElegido() === "sencillo") return [...new Set(["inicio", ...misTareas()])].filter((k) => (PAGINAS as Record<string, any>)[k] && veo(k)).slice(0, 3).concat("mas");
   const orden = ["inicio", ...misTareas(), "hermanos", "eventos"];
-  const l = [...new Set(orden)].filter((k) => (PAGINAS as Record<string, any>)[k] && (PAGINAS as Record<string, any>)[k].movil !== false && k !== "mas" && veo(k));
+  const l = [...new Set(orden)].filter((k) => (PAGINAS as Record<string, any>)[k] && ((PAGINAS as Record<string, any>)[k].movil !== false || misTareas().includes(k)) && k !== "mas" && veo(k));
   return [...l.slice(0, 5), "mas"];
 }
 function montarNavegacion() {
@@ -672,6 +694,7 @@ function pantallaAcceso() {
 // ---------------------------------------------------------------- arranque
 S.cargar();
 migrarTerritorios();
+migrarTareasNuevas();
 ponerIdioma(S.datos.cfg.idioma);
 aplicarTema();
 montarBloqueo();                               // 1.0.80: si hay PIN, se pide antes de ver nada

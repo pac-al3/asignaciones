@@ -1,8 +1,16 @@
 {
  "versiones": {
-  "1.0.111": {
+  "1.0.113": {
    "es": ["Predicación pública: horarios de 15 en 15 minutos, espacios fuera del mes vacíos en el PDF y opción para indicar que la reunión para la salida se celebra en la zona. El encargado cuenta entre los hermanos del turno.", "Disponibilidad independiente para dirigir la salida y participar en los carritos; confirmación antes de quitar una zona y mejor espaciado en turnos y disponibilidades.", "Publicaciones: configura el cartel y las publicaciones de cada banda e idioma en cada carro."],
    "va": ["Predicació pública: horaris de 15 en 15 minuts, espais fora del mes buits en el PDF i opció per a indicar que la reunió per a l'eixida se celebra en la zona. L'encarregat compta entre els germans del torn.", "Disponibilitat independent per a dirigir l'eixida i participar en els carrets; confirmació abans de llevar una zona i millor espaiat en torns i disponibilitats.", "Publicacions: configura el cartell i les publicacions de cada banda i idioma en cada carret."]
+  },
+  "1.0.112": {
+   "es": ["Discursos y Predicación pública son ahora permisos aparte: el responsable puede dar a un hermano solo los discursos, o los discursos y la reunión, o lo que haga falta.", "En el menú, Discursos y Predicación pública van encima de Coordinación y Estadísticas, y estas dos siempre las últimas, justo encima de «Más»."],
+   "va": ["Discursos i Predicació pública ara són permisos a banda: el responsable pot donar a un germà només els discursos, o els discursos i la reunió, o el que faça falta.", "En el menú, Discursos i Predicació pública van damunt de Coordinació i Estadístiques, i estes dues sempre les últimes, just damunt de «Més»."]
+  },
+  "1.0.111": {
+   "es": ["Diseño más sencillo: cada apartado lleva su color arriba y en su botón principal, las pestañas son iguales en todos, los grupos de Hermanos van en una fila y el aviso de la plantilla ocupa una línea."],
+   "va": ["Disseny més senzill: cada apartat porta el seu color dalt i en el seu botó principal, les pestanyes són iguals en tots, els grups de Germans van en una fila i l'avís de la plantilla ocupa una línia."]
   },
   "1.0.110": {
    "es": ["Incorporada Predicación pública con turnos, grupos y programa mensual."],
