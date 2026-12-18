@@ -1,0 +1,133 @@
+// Estado y operaciones compartidas por la pantalla y sus documentos.
+import * as L from "../comun/logica.js";
+import * as S from "../datos/store.js";
+import { idiomaActual, t } from "../idiomas/i18n.js";
+import * as Sem from "../reunion/semanas.js";
+import { mesesInicialesServicios, vaciarTurnos } from "./reparto-servicios.js";
+export const TURNOS_REUNION = ["entre", "finde"];
+export const estado = { a: null, m: null, comparar: false };
+export const cfg = () => S.datos.cfg;
+export const diaE = () => Number(cfg().dia_reunion ?? 2);
+export const diaF = () => Number(cfg().dia_finde ?? 5);
+export const va = () => idiomaActual() === "va";
+// 1.0.99: cada congregación puede llamar a las columnas a su manera (cfg.serv_nombres)
+export const PT = (k, largo = false) => ((cfg().serv_nombres || {})[k] || "").trim() || L.puestoTxt(k, idiomaActual(), largo);
+export const COLORES = { oracion: "#e39a9a", acomodador: "#93b6e0", micros: "#b9d9a6", audio: "#b7a9d8", plataforma: "#f6bb8c", atalaya: "#d9d9d9", limpieza: "#a9dede" };
+export const conLimpieza = () => false;
+// la limpieza va en la Reunión, no en Servicios
+// 1.0.100: «Cada reunión, otros hermanos» (el miércoles y el sábado, por separado) y acomodadores con su sitio
+export const cada = () => L.cadaReunion(cfg());
+export const dividido = (pu) => L.cualesPuesto(pu, cfg())[0] === "entre";
+export const SITIOS = { entrada: "Entrada", auditorio: "Auditorio" };
+/** La etiqueta pequeña de un hueco: Vídeo/Sonido, o Entrada/Auditorio en los acomodadores. */
+export function etiquetaHueco(pu, i) {
+    if (pu === "audio")
+        return PT(L.capacidad(pu, i));
+    if (pu === "acomodador") {
+        const s = (L.sitiosAcomodador(cfg()) || [])[i];
+        return s ? t(SITIOS[s]) : "";
+    }
+    return "";
+}
+export const programaDe = Sem.programaDe, semanaDe = Sem.semanaDe;
+/** Los meses de Servicios: los que elige el usuario (al principio, los que ya tienen datos, este y el siguiente). */
+export function mesesPosibles() {
+    if (!Array.isArray(cfg().serv_lista)) {
+        cfg().serv_lista = mesesInicialesServicios(S.datos);
+        S.guardar("cfg");
+    }
+    return cfg().serv_lista.map((k) => k.split("-").map(Number)).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+}
+export const fechaReunion = (mier, cual) => {
+    if (cual === "finde")
+        return L.diaFinde(mier, diaF());
+    return L.diaReunion(mier, Sem.visita(mier), diaE());
+};
+/** «Miércoles 4», «MARTES 8» (visita), «Sábado 2 enero» (si cae en otro mes). */
+export function textoFecha(mier, cual, mesTabla) {
+    const f = fechaReunion(mier, cual), d = L.partes(f);
+    const dias = va() ? L.DIAS_VA : L.DIAS;
+    let txt = `${L.may(dias[L.diaSemana(f)])} ${d.d}`;
+    if (cual === "entre" && Sem.visita(mier))
+        txt = txt.toUpperCase();
+    if (d.m !== mesTabla)
+        txt += ` ${L.mesTxt(d.m, idiomaActual())}`;
+    return txt;
+}
+export function guardar() { S.guardar("servicios"); }
+/** Vacía los servicios de una semana, también la oración del miércoles (que está en el programa de la reunión). */
+export function vaciarSemana(mier) {
+    if (vaciarTurnos(S.datos.servicios[mier], semanaDe(mier)))
+        S.guardarPrograma(programaDe(mier));
+}
+/** En pantalla, los nombres largos se acortan («S. Guillem»), sin cambiar el nombre guardado. */
+export function corto(nombre, max = 15) {
+    const formas = L.formasCortas(nombre);
+    return formas.find((f) => f.length <= max) || formas.at(-1);
+}
+export const dosMeses = () => cfg().serv_meses !== 1;
+export const siguiente = ([a, m]) => (m === 12 ? [a + 1, 1] : [a, m + 1]);
+/** Los meses que se ven (uno o dos seguidos). */
+/** Los meses que has elegido ver (uno, dos o los que quieras). */
+export function mesesElegidos() {
+    const v = Array.isArray(cfg().serv_ver) ? cfg().serv_ver : [];
+    return v.map((k) => k.split("-").map(Number)).filter(([a, m]) => a && m).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+}
+export function ponerMeses(lista) {
+    const ks = lista.map(([a, m]) => `${a}-${m}`);
+    cfg().serv_ver = ks;
+    for (const k of ks)
+        if (!cfg().serv_lista.includes(k))
+            cfg().serv_lista.push(k);
+    S.guardar("cfg");
+    if (lista.length)
+        [estado.a, estado.m] = lista[0];
+}
+export function mesesVisibles() {
+    const el_ = mesesElegidos();
+    if (el_.length)
+        return el_;
+    const p = [estado.a, estado.m];
+    if (!dosMeses())
+        return [p];
+    // el siguiente de la lista de meses (si no hay, el siguiente del calendario)
+    const lista = mesesPosibles();
+    const i = lista.findIndex(([a, m]) => a === p[0] && m === p[1]);
+    return i >= 0 && lista[i + 1] ? [p, lista[i + 1]] : [p];
+}
+export const nombreMeses = () => mesesVisibles().map(([a, m]) => `${L.may(L.mesTxt(m, idiomaActual()))} ${a}`).join(" – ");
+/** Nombres de un puesto. La oración de entre semana es la del programa de la reunión. */
+export function nombres(mier, cual, pu) {
+    const sv = S.datos.servicios[mier] || {};
+    if (cual === "entre" && pu === "oracion") {
+        const s = semanaDe(mier);
+        const ors = s ? [s.oracion_inicial || "", s.oracion_final || ""] : [];
+        const guardadas = sv.oracion || [];
+        return [0, 1].map((i) => ors[i] || guardadas[i] || "");
+    }
+    const r = cual === "semana" ? sv : L.reunionServicio(sv, cual);
+    return r[pu] || [];
+}
+export function poner(mier, cual, pu, i, v) {
+    const sv = (S.datos.servicios[mier] ||= {});
+    let r = sv;
+    if (cual === "finde")
+        r = (sv.finde ||= {});
+    r[pu] ||= [];
+    while (r[pu].length <= i)
+        r[pu].push("");
+    r[pu][i] = v;
+    const h = v && L.buscarHermano(S.datos.hermanos, v), cap = L.capacidad(pu, i);
+    if (h && (h.servicios || {})[cap] === undefined && L.puedeSerPuesto(h, cap) && !L.puedePuesto(h, cap)) {
+        L.ponerPuesto(h, cap, true);
+        S.guardar("hermanos");
+    }
+    if (cual === "entre" && pu === "oracion") {
+        const p = programaDe(mier), s = semanaDe(mier);
+        if (p && s) {
+            s[i === 0 ? "oracion_inicial" : "oracion_final"] = v;
+            S.guardarPrograma(p);
+        }
+    }
+    guardar();
+}

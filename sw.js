@@ -1,7 +1,27 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
-const VERSION = "1.0.104";
+const VERSION = "1.0.109";
 const CACHE = "asignaciones-" + VERSION;
 const ARCHIVOS = [
+  "js/servicios/servicios-base.js", "js/servicios/servicios-ajustes.js", "js/servicios/servicios-pdf.js",
+  "js/territorios/territorios-base.js", "js/territorios/territorios-mapas.js", "js/territorios/territorios-s13.js",
+  "js/comun/texto-fechas.js", "js/comun/modelo.js", "js/comun/hermanos-reglas.js", "js/comun/nombres.js",
+  "js/comun/guia.js", "js/comun/reparto.js", "js/comun/asignaciones.js", "js/comun/planificacion.js", "js/comun/avisos-logica.js",
+  "js/comun/reglas-servicios.js", "js/comun/reparto-reunion.js",
+  "js/datos/nube-cripto.js",
+  // Módulos organizados por función; las rutas antiguas siguen disponibles.
+  "js/aplicacion/atajos.js", "js/aplicacion/buscar.js", "js/aplicacion/calendario.js", "js/aplicacion/ejemplo.js", "js/aplicacion/eventos.js",
+  "js/aplicacion/inicio.js", "js/aplicacion/mas.js", "js/aplicacion/perfil.js", "js/aplicacion/preparar.js", "js/aplicacion/tema.js",
+  "js/aplicacion/tutorial.js", "js/aplicacion/yo.js", "js/comun/comprobar.js", "js/comun/editor-plantilla.js", "js/comun/leer-archivo.js",
+  "js/comun/logica.js", "js/comun/ocr.js", "js/comun/pdfs.js", "js/comun/plantillas.js", "js/comun/tablas.js",
+  "js/comun/ui.js", "js/datos/admin.js", "js/datos/avisos.js", "js/datos/enlinea.js", "js/datos/nube-fusion.js",
+  "js/datos/nube.js", "js/datos/papelera.js", "js/datos/pin-hash.js", "js/datos/pin.js", "js/datos/store.js",
+  "js/discursos/discursos-datos.js", "js/discursos/discursos.js", "js/hermanos/equilibrio.js", "js/hermanos/estadisticas.js", "js/hermanos/hermanos.js",
+  "js/hermanos/revisar-datos.js", "js/idiomas/i18n.js", "js/idiomas/va.js", "js/reunion/asistencia.js", "js/reunion/coordinacion.js",
+  "js/reunion/coordinar.js", "js/reunion/hecho.js", "js/reunion/hojitas.js", "js/reunion/modo-reunion.js", "js/reunion/recordatorios.js",
+  "js/reunion/reparto.js", "js/reunion/reunion.js", "js/reunion/semanas.js", "js/reunion/sustituciones.js", "js/servicios/reparto-servicios.js",
+  "js/servicios/servicios.js", "js/servicios/turnos-servicios.js", "js/territorios/editor-mapa.js", "js/territorios/mapas.js", "js/territorios/s13word.js",
+  "js/territorios/terr-deshacer.js", "js/territorios/terr-plano.js", "js/territorios/terr-zona.js", "js/territorios/terr.js", "js/territorios/territorios.js",
+  "js/territorios/zona-imagen.js",
   "./", "index.html", "manifest.webmanifest", "css/app.css",
   "js/app.js", "js/config.js", "js/i18n.js", "js/va.js", "js/ui.js", "js/store.js", "js/logica.js", "js/pdfs.js",
   "js/reunion.js", "js/tutorial.js", "js/ejemplo.js", "js/hecho.js", "js/servicios.js", "js/semanas.js", "js/eventos.js", "js/tema.js", "js/recordatorios.js", "js/hojitas.js", "js/hermanos.js", "js/mas.js", "js/ocr.js", "js/inicio.js", "js/buscar.js", "js/modo-reunion.js", "js/coordinacion.js", "js/estadisticas.js", "js/discursos.js", "js/discursos-datos.js", "js/tablas.js", "js/leer-archivo.js", "js/asistencia.js", "js/revisar-datos.js", "js/papelera.js", "js/pin.js", "js/preparar.js", "js/calendario.js", "js/avisos.js", "js/reparto.js", "js/coordinar.js", "js/atajos.js", "js/yo.js", "js/perfil.js", "js/plantillas.js", "js/editor-plantilla.js",

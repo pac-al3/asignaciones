@@ -13,6 +13,33 @@ class ServidorPruebas(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+async def preparar_datos_ficticios(pagina):
+    await pagina.evaluate("""async () => {
+      const S = await import('./js/store.js');
+      S.datos.hermanos.lista = [{ nombre: 'Persona Inventada' }];
+      S.guardar('hermanos'); S.guardarYa();
+      localStorage.setItem('asig.papelera', 'dato ficticio');
+      const A = await import('./js/avisos.js');
+      await A.copiaSemanal(true);
+      const M = await import('./js/mapas.js');
+      await M.guardarLocal('mapa-ficticio', new Blob(['mapa ficticio']));
+      await (await caches.open('atril-avisos')).put('avisos.json', new Response('{}'));
+      if (!(await A.copiasAutomaticas()).length || !(await M.nombres()).length)
+        throw Error('No se han preparado los datos ficticios');
+    }""")
+
+
+async def comprobar_borrado(pagina):
+    resultado = await pagina.evaluate("""async () => {
+      const A = await import('./js/avisos.js');
+      const M = await import('./js/mapas.js');
+      return { copias: (await A.copiasAutomaticas()).length, mapas: (await M.nombres()).length,
+        avisos: await caches.has('atril-avisos'), papelera: localStorage.getItem('asig.papelera') };
+    }""")
+    if resultado != {"copias": 0, "mapas": 0, "avisos": False, "papelera": None}:
+        raise AssertionError(f"Han quedado datos ficticios: {resultado}")
+
+
 async def comprobar():
     raiz = pathlib.Path(__file__).resolve().parents[1]
     manejador = functools.partial(ServidorPruebas, directory=str(raiz))
@@ -53,6 +80,42 @@ async def comprobar():
                     violaciones = await pagina.evaluate("window.violaciones")
                     if errores or violaciones:
                         raise AssertionError(f"Errores: {errores}. Política: {violaciones}")
+                    # El PIN olvidado debe eliminar también las copias, mapas y avisos.
+                    await preparar_datos_ficticios(pagina)
+                    await pagina.evaluate("""async () => {
+                      const p = await import('./js/pin-hash.js');
+                      localStorage.setItem('asig.pin', JSON.stringify(await p.crearVerificador('1234')));
+                    }""")
+                    await pagina.reload()
+                    await pagina.locator('.bl-olvido').click()
+                    async with pagina.expect_navigation(wait_until='load'):
+                        await pagina.get_by_role('button', name='Borrar este dispositivo').click()
+                    await pagina.wait_for_function("!localStorage.getItem('asig.pin')")
+                    await comprobar_borrado(pagina)
+                    # Cerrar sesión con borrado tiene la misma garantía.
+                    await preparar_datos_ficticios(pagina)
+                    await pagina.evaluate("""async () => {
+                      // Chromium puede rechazar la cancelación de avisos periódicos.
+                      let intentoCancelar = false;
+                      navigator.serviceWorker.getRegistration = async () => ({
+                        periodicSync: { unregister: async () => {
+                          intentoCancelar = true;
+                          throw new DOMException('Cancelación rechazada', 'UnknownError');
+                        } }
+                      });
+                      localStorage.setItem('asig.notif', '1');
+                      localStorage.setItem('asig.notif_dia', '2099-01-01');
+                      try {
+                        const N = await import('./js/nube.js');
+                        await N.cerrarSesion({ borrarDatos: true });
+                        if (!intentoCancelar || localStorage.getItem('asig.notif') ||
+                            localStorage.getItem('asig.notif_dia'))
+                          throw Error('No se desactivaron los avisos');
+                      } finally {
+                        delete navigator.serviceWorker.getRegistration;
+                      }
+                    }""")
+                    await comprobar_borrado(pagina)
                 finally:
                     await navegador.close()
         finally:

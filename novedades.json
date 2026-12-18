@@ -1,5 +1,25 @@
 {
  "versiones": {
+  "1.0.109": {
+   "es": ["Corregido el borrado de este dispositivo al recuperar un PIN olvidado en algunos navegadores."],
+   "va": ["Corregit l'esborrament d'este dispositiu en recuperar un PIN oblidat en alguns navegadors."]
+  },
+  "1.0.108": {
+   "es": ["Mejoras internas en Servicios y Territorios. Tus datos y opciones se conservan."],
+   "va": ["Millores internes en Serveis i Territoris. Es conserven les teues dades i opcions."]
+  },
+  "1.0.107": {
+   "es": ["Mejoras internas en la organización y los tipos del código. Se conservan tus datos y opciones."],
+   "va": ["Millores internes en l'organització i els tipus del codi. Es conserven les teues dades i opcions."]
+  },
+  "1.0.106": {
+   "es": ["Organización interna de Atril para facilitar su mantenimiento. Tus datos y opciones se conservan."],
+   "va": ["Organització interna d'Atril per a facilitar-ne el manteniment. Les teues dades i opcions es conserven."]
+  },
+  "1.0.105": {
+   "es": ["Al quitar los datos de este dispositivo, Atril también borra las copias automáticas y los mapas guardados aquí."],
+   "va": ["En llevar les dades d'este dispositiu, Atril també esborra les còpies automàtiques i els mapes guardats ací."]
+  },
   "1.0.104": {
    "es": ["Actualización interna de Atril. Tus programas, servicios y opciones siguen disponibles como siempre."],
    "va": ["Actualització interna d'Atril. Els teus programes, serveis i opcions continuen disponibles com sempre."]

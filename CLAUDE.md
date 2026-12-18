@@ -20,14 +20,15 @@ archivos salvo que haga falta. En su congregación la usan varios: uno prepara l
    en el «llavero» de cada cuenta (AES-GCM con clave PBKDF2 de su contraseña) y en «entregas» (RSA-OAEP con la llave
    pública de esa cuenta, lo manda el dispositivo del responsable al aceptarla por correo). Nunca en claro. La clave `sb_publishable_…`
    de `js/config.js` es pública y está bien ahí; la `secret`/`service_role` **jamás**.
-4. **Cada cambio visible lleva**: su traducción al valenciano (`js/va.js`), su nota en `novedades.json` (es y va) y su
-   paso en el tutorial (`js/tutorial.js`, con `desde: "<versión>"`). lo pidió el dueño: «tutorial de todo».
+4. **Cada cambio visible lleva**: su traducción al valenciano (`src/idiomas/va.ts`), su nota en `novedades.json` (es y va) y su
+   paso en el tutorial (`src/aplicacion/tutorial.ts`, con `desde: "<versión>"`). lo pidió el dueño: «tutorial de todo».
 5. No mandes WhatsApp ni nada a otras personas sin que el dueño lo pida en ese momento.
 6. Rellenar solo rellena huecos; «Repartir todo de nuevo» borra lo que falta por venir (siempre con Deshacer).
 
 ## Cómo está hecho
 
-- JavaScript sin frameworks (módulos ES), sin paso de compilación. `index.html` + `js/*.js` + `css/app.css`.
+- TypeScript sin frameworks: el código fuente está en `src/` y `pnpm build` genera `js/`. Se guardan ambos para que GitHub Pages y la PWA funcionen directamente. La interfaz usa `index.html` y `css/app.css`.
+- `src/` agrupa los módulos por función: `servicios`, `reunion`, `hermanos`, `territorios`, `discursos`, `datos`, `aplicacion`, `idiomas` y `comun`. Los archivos de la raíz que reexportan esos módulos conservan las rutas anteriores.
 - `js/store.js`: datos en `localStorage` (prefijo `asig.`), Deshacer, copias. `js/logica.js`: reglas y repartos
   (sin DOM). `js/nube.js`: En línea (cifrado, fusión a tres bandas, Supabase). `js/app.js`: páginas, perfiles, entrada.
 - `sw.js`: lista de archivos en caché (`ARCHIVOS`): **añade ahí cada archivo nuevo**.
@@ -69,7 +70,9 @@ Para revisar o pulir pantallas, la skill **impeccable** (comandos como /audit o 
 
 ## Skills del proyecto (`.claude/skills/`)
 
-- Nuestras: **publicar-version**, **probar-atril**.
+Las entradas de `.agents/skills/` permiten que Codex use las mismas instrucciones. Después de añadir una skill o cambiar su descripción, ejecuta `node herramientas/sincronizar-skills.mjs`.
+
+- Nuestras: **publicar-version**, **probar-atril**, **typescript-atril**, **buenas-practicas-atril**.
 - **Superpowers** (de terceros): úsalas para trabajar con orden — *brainstorming* antes de algo grande,
   *writing-plans* para planificar, *systematic-debugging* para fallos, *verification-before-completion* antes de decir
   que algo está hecho. **Pero aquí manda este archivo**: se trabaja directamente en `main` (GitHub Pages publica desde
