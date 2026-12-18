@@ -46,7 +46,9 @@ async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=Fa
     ctx = await b.new_context(viewport={"width": ancho, "height": 900})
     if mock:
         await ctx.route(SUPABASE + "/**", ruta_mock)
-    if aislada:
+    # El espacio ficticio no existe en Supabase: no debe conectarse al servidor real,
+    # que podría expulsar esa sesión y recargar la página durante la prueba.
+    if aislada or (espacio and not mock):
         await ctx.route(SUPABASE + "/**", lambda ruta: ruta.abort())
     pg = await ctx.new_page()
     errores = []
