@@ -118,11 +118,16 @@ export async function borrarDatosAuxiliares({ desactivarAvisos = false }: { desa
   await (await import("../territorios/mapas.js")).borrarTodos();
   if ("caches" in window) await caches.delete("atril-avisos");
   if (desactivarAvisos) await tx("ajustes", "readwrite", (st: any) => st.clear());
-  if (desactivarAvisos && "serviceWorker" in navigator) {
-    const reg = await navigator.serviceWorker.getRegistration();
-    if (reg?.periodicSync) await reg.periodicSync.unregister("atril-avisos");
-  }
   if (desactivarAvisos) { localStorage.removeItem("asig.notif"); localStorage.removeItem("asig.notif_dia"); }
+  if (desactivarAvisos && "serviceWorker" in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg?.periodicSync) await reg.periodicSync.unregister("atril-avisos");
+    } catch {
+      // Algunos navegadores rechazan la cancelación si no hay avisos registrados.
+      // La caché de avisos y los datos locales ya se han borrado.
+    }
+  }
 }
 export const ultimaAutomatica = () => localStorage.getItem("asig.copia_auto") || "";
 let faltaPermiso = false;

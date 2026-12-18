@@ -95,8 +95,25 @@ async def comprobar():
                     # Cerrar sesión con borrado tiene la misma garantía.
                     await preparar_datos_ficticios(pagina)
                     await pagina.evaluate("""async () => {
-                      const N = await import('./js/nube.js');
-                      await N.cerrarSesion({ borrarDatos: true });
+                      // Chromium puede rechazar la cancelación de avisos periódicos.
+                      let intentoCancelar = false;
+                      navigator.serviceWorker.getRegistration = async () => ({
+                        periodicSync: { unregister: async () => {
+                          intentoCancelar = true;
+                          throw new DOMException('Cancelación rechazada', 'UnknownError');
+                        } }
+                      });
+                      localStorage.setItem('asig.notif', '1');
+                      localStorage.setItem('asig.notif_dia', '2099-01-01');
+                      try {
+                        const N = await import('./js/nube.js');
+                        await N.cerrarSesion({ borrarDatos: true });
+                        if (!intentoCancelar || localStorage.getItem('asig.notif') ||
+                            localStorage.getItem('asig.notif_dia'))
+                          throw Error('No se desactivaron los avisos');
+                      } finally {
+                        delete navigator.serviceWorker.getRegistration;
+                      }
                     }""")
                     await comprobar_borrado(pagina)
                 finally:

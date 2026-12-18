@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.109": {
+   "es": ["Corregido el borrado de este dispositivo al recuperar un PIN olvidado en algunos navegadores."],
+   "va": ["Corregit l'esborrament d'este dispositiu en recuperar un PIN oblidat en alguns navegadors."]
+  },
   "1.0.108": {
    "es": ["Mejoras internas en Servicios y Territorios. Tus datos y opciones se conservan."],
    "va": ["Millores internes en Serveis i Territoris. Es conserven les teues dades i opcions."]
