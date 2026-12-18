@@ -42,8 +42,10 @@ async def ruta_mock(route):
     await route.fulfill(response=resp)
 
 
-async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False, modo="avanzado", web=WEB, aislada=False):
+async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False, modo="avanzado", web=WEB, aislada=False, notificaciones=False):
     ctx = await b.new_context(viewport={"width": ancho, "height": 900})
+    if notificaciones:
+        await ctx.grant_permissions(["notifications"], origin=web.rstrip("/"))
     if mock:
         await ctx.route(SUPABASE + "/**", ruta_mock)
     # El espacio ficticio no existe en Supabase: no debe conectarse al servidor real,
@@ -1135,8 +1137,7 @@ async def preparar(b):
     print("Avisos y preparación: preparar el mes, suplentes, calendario, avisos y copia automática (1.0.81)")
     J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const Sem=await import('./js/semanas.js');" + c + "})()"
     for ancho in (1300, 390):
-        ctx, pg, err = await pagina(b, ancho)
-        await ctx.grant_permissions(["notifications"], origin=WEB.rstrip("/"))
+        ctx, pg, err = await pagina(b, ancho, notificaciones=True)
         r = await pg.evaluate(J("""const P=await import('./js/preparar.js');const {a,m}=L.partes(L.hoyIso());const p=S.programa(a,m);
           for(const se of p.semanas) for(const [d,k,rol] of L.huecos(se,true)) if(rol!=='presidente') d[k]='';
           p.revision=null;S.guardarPrograma(p);await P.prepararTodo(a,m);return [P.pasos(a,m).find(x=>x.k==='partes').hecho,(S.programa(a,m).revision||{}).estado]"""))
