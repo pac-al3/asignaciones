@@ -9,7 +9,8 @@ import * as T from "../comun/tablas.js";
 import { leerLista, ACEPTA } from "../comun/leer-archivo.js";
 import * as PDF from "../comun/pdfs.js";
 import { verPdf } from "../reunion/hojitas.js";
-import { refrescar } from "../app.js";
+import { refrescar, ir } from "../app.js";
+import * as PP from "../predicacion/ppoc-logica.js";
 
 const estado = { vista: "lista", filtro: "todos", etq: "", q: "", eligiendo: false, sel: new Set(), orden: "bloques", cerrados: new Set() };
 const COLOR_GRUPO = ["#2c5aa0", "#2e6b78", "#2c7a4b", "#7a8a3a", "#6b6a66", "#a8507a", "#c07a9a", "#8a6a7a", "#a8770f", "#8c8c8c", "#8c8c8c", "#8c8c8c", "#8c8c8c"];
@@ -52,7 +53,8 @@ function estadoTxt(h: any) {
   return "";
 }
 
-export function paginaHermanos(cont: any) {
+export function paginaHermanos(cont: any, sub = "") {
+  if (sub === "grupos") estado.vista = "grupos";
   const hs = S.datos.hermanos.lista;
   const dentro = hs.filter((h) => !h.situacion);
   const nH = dentro.filter((h) => h.sexo === "H").length;
@@ -88,7 +90,7 @@ export function paginaHermanos(cont: any) {
   cont.appendChild(barra);
 
   const herr = el(`<div class="barra herr-hermanos">
-    <div class="segmento"><button data-v="lista">${esc(t("Fichas"))}</button><button data-v="tabla">${esc(t("Responsabilidades"))}</button></div>
+    <div class="segmento"><button data-v="lista">${esc(t("Fichas"))}</button><button data-v="tabla">${esc(t("Responsabilidades"))}</button><button data-v="grupos">${esc(t("Grupos"))}</button></div>
     <input type="search" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
     <select data-a="orden" style="width:auto" aria-label="${esc(t("Ordenar"))}">
       <option value="bloques">${esc(t("Por bloques"))}</option><option value="az">${esc(t("De la A a la Z"))}</option>
@@ -133,7 +135,7 @@ export function paginaHermanos(cont: any) {
         <p>${esc(t("Añádelos uno a uno, pega una lista de nombres o pasa los datos desde la app de Windows (Más › Copia de seguridad)."))}</p></div>`));
       return;
     }
-    cuerpo.appendChild(estado.vista === "tabla" ? tabla() : lista(pintarCuerpo));
+    cuerpo.appendChild(estado.vista === "tabla" ? tabla() : estado.vista === "grupos" ? vistaGrupos(pintarCuerpo) : lista(pintarCuerpo));
     if (estado.eligiendo) cuerpo.appendChild(barraSeleccion(pintarCuerpo));
   };
   pintarCuerpo();
@@ -224,6 +226,67 @@ function tabla() {
       /** @type {HTMLElement} */ (tr.firstChild as HTMLElement).onclick = () => ficha(h);
       tb.appendChild(tr);
     }
+  }
+  return c;
+}
+
+// ---------------------------------------------------------------- 1.0.101 grupos de la congregación
+function vistaGrupos(repintar: () => void) {
+  const cfg = S.datos.cfg;
+  const G = PP.grupos(cfg);
+  const hs = S.datos.hermanos.lista.filter((h) => h.nombre && !h.situacion).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const c = el(`<div class="h-gruposc"><div class="carta h-gr-n">
+    <label class="campo"><span>${esc(t("Cuántos grupos hay"))}</span><input type="number" min="0" max="30" value="${G.n || ""}" placeholder="0"></label>
+    <p class="suave peq" style="margin:6px 0 0">${esc(t("Los grupos de la congregación. Cada hermano va en el suyo y cada grupo tiene su responsable. Se usan en Predicación pública (los sábados sale el responsable del grupo al que le toca)."))}</p>
+    ${G.n ? `<button class="btn" data-a="ppoc">${ico("carrito")}<span>${esc(t("Ir a Predicación pública"))}</span></button>` : ""}</div><div class="h-gr-lista"></div></div>`);
+  $("input", c).onchange = (e) => {
+    const n = Math.max(0, Math.min(30, Number((e.target as HTMLInputElement).value) || 0));
+    cfg.grupos_campo = { ...(cfg.grupos_campo || {}), n, resp: (cfg.grupos_campo || {}).resp || {} };
+    S.guardar("cfg"); refrescar();
+  };
+  if ($("[data-a=ppoc]", c)) $("[data-a=ppoc]", c).onclick = () => ir("ppoc");
+  const lista = $(".h-gr-lista", c);
+  const selGrupo = (h: Hermano) => {
+    const s = el(`<select aria-label="${esc(t("Grupo"))}"><option value="0">${esc(t("Sin grupo"))}</option>${[...Array(G.n).keys()].map((i) => `<option value="${i + 1}" ${PP.grupoDe(h) === i + 1 ? "selected" : ""}>${esc(t("Grupo {n}", { n: i + 1 }))}</option>`).join("")}</select>`);
+    s.onchange = () => { h.grupo_campo = Number(s.value) || ""; S.guardar("hermanos"); repintar(); };
+    return s;
+  };
+  if (!G.n) return c;
+  for (let n = 0; n <= G.n; n++) {
+    const del = hs.filter((h) => PP.grupoDe(h) === n);
+    if (n === 0 && !del.length) continue;
+    const card = el(`<div class="carta h-gr ${n ? "" : "sin"}"><div class="h-gr-cab"><b>${esc(n ? t("Grupo {n}", { n }) : t("Sin grupo"))}</b><span class="suave peq">${del.length}</span></div><div class="h-gr-miembros"></div></div>`);
+    if (n) {
+      const resp = G.resp[n] || "";
+      const auto = PP.responsable({ grupos_campo: { n: G.n, resp: {} } }, S.datos.hermanos.lista, n);
+      const hombres = hs.filter((h) => h.sexo === "H" && ["anciano", "siervo", "bautizado"].includes(h.privilegio || ""));
+      const r = el(`<label class="campo h-gr-resp"><span>${esc(t("Responsable"))}</span><select><option value="">${esc(auto ? t("{n} (el anciano o siervo del grupo)", { n: auto }) : t("Nadie"))}</option>
+        ${hombres.map((h) => `<option ${L.clave(h.nombre) === L.clave(resp) ? "selected" : ""}>${esc(h.nombre)}</option>`).join("")}</select></label>`);
+      $("select", r).onchange = (e) => {
+        const g = (cfg.grupos_campo ||= { n: G.n, resp: {} });
+        g.resp ||= {};
+        const valor = (e.target as HTMLSelectElement).value;
+        if (valor) g.resp[n] = valor; else delete g.resp[n];
+        S.guardar("cfg");
+      };
+      card.insertBefore(r, $(".h-gr-miembros", card));
+    }
+    const mm = $(".h-gr-miembros", card);
+    for (const h of del) {
+      const f = el(`<div class="h-gr-fila"><span>${esc(h.nombre)}</span></div>`);
+      f.appendChild(selGrupo(h));
+      mm.appendChild(f);
+    }
+    if (!del.length) mm.appendChild(el(`<p class="suave peq" style="margin:4px 0">${esc(t("Aún no hay nadie."))}</p>`));
+    if (n) {
+      const sin = hs.filter((h) => !PP.grupoDe(h));
+      if (sin.length) {
+        const ad = el(`<select class="h-gr-anadir"><option value="">${esc(t("Añadir a alguien…"))}</option>${sin.map((h) => `<option>${esc(h.nombre)}</option>`).join("")}</select>`);
+        ad.onchange = () => { const h = L.buscarHermano(S.datos.hermanos, ad.value); if (h) { h.grupo_campo = n; S.guardar("hermanos"); repintar(); } };
+        card.appendChild(ad);
+      }
+    }
+    lista.appendChild(card);
   }
   return c;
 }
@@ -339,6 +402,28 @@ export function ficha(h: any) {
     }
     return g;
   };
+  // 1.0.101 Predicación pública: qué días quiere salir a los carritos y si puede llevar la salida
+  const bloquePpoc = () => {
+    const P = PP.normalizar(S.datos.cfg.ppoc);
+    const fr = [...new Set(P.turnos.filter((tu) => !tu.grupo).map((tu) => PP.claveTurno(tu.dia, tu.ini)))].sort();
+    const g = el(`<div class="h-ppoc" style="margin:14px 0 12px"><div style="font-weight:600;margin-bottom:6px">${esc(t("Predicación pública"))}</div><div class="pildoras"></div>
+      <p class="suave peq" style="margin:6px 0 0">${esc(fr.length ? t("Los días que quiere salir a los carritos. Atril lo pone esos días, sin repetir.") : t("Cuando pongas los turnos en Predicación pública, aquí marcas qué días quiere salir."))}</p></div>`);
+    const pil = $(".pildoras", g);
+    const dias = idiomaActual() === "va" ? PP.DIAS_CORTOS_VA : PP.DIAS_CORTOS;
+    for (const k of fr) {
+      const si = PP.disponibilidad(x).includes(k);
+      const b = el(`<button class="pildora ${si ? "activa" : ""}">${si ? "✓ " : ""}${esc(dias[Number(k[0])] + " " + (k[1] === "m" ? t("mañana") : t("tarde")))}</button>`);
+      b.onclick = () => { x.ppoc = si ? PP.disponibilidad(x).filter((y) => y !== k) : [...PP.disponibilidad(x), k].sort(); guardar(); pintar(); };
+      pil.appendChild(b);
+    }
+    if (x.sexo === "H") {
+      const si = PP.puedeEncargarse(x);
+      const b = el(`<button class="pildora ${si ? "activa" : ""}">${si ? "✓ " : ""}${esc(t("Puede llevar la salida"))}</button>`);
+      b.onclick = () => { x.ppoc_enc = !si; guardar(); pintar(); };
+      pil.appendChild(b);
+    }
+    return g;
+  };
   const pintar = () => {
     $$("[data-p]", cuerpo).forEach((b) => b.classList.toggle("activa", b.dataset.p === pest));
     zona.innerHTML = "";
@@ -352,6 +437,9 @@ export function ficha(h: any) {
         ["no_bautizado", mujer ? t("No bautizada") : t("No bautizado")], ["siervo", t("Siervo ministerial"), mujer],
         ["anciano", t("Anciano"), mujer], ["estudiante", t("Estudiante de la Biblia")]], x.privilegio, (v: any) => L.cambiarPrivilegio(x, v)));
       zona.appendChild(bloqueEtiquetas());
+      const nG = PP.grupos(S.datos.cfg).n;
+      if (nG) zona.appendChild(grupoPildoras(t("Grupo"), [[0, t("Sin grupo")], ...Array.from({length: nG}, (_, i) => [i+1, String(i+1)])],
+        PP.grupoDe(x), (v: number) => { x.grupo_campo = v || ""; }));
       zona.appendChild(grupoPildoras(t("Asignaciones"), [["si", t("Disponible")], ["no", t("De momento no")]],
         x.activo === false ? "no" : "si", (v: any) => { x.activo = v === "si"; }));
       zona.appendChild(bloqueFuera());
@@ -392,6 +480,7 @@ export function ficha(h: any) {
       const sa = el(`<label class="check"><input type="checkbox" ${x.solo_ayudante ? "checked" : ""}> ${esc(t("Solo de ayudante"))}</label>`);
       $("input", sa).onchange = (e: Event) => { x.solo_ayudante = /** @type {HTMLInputElement} */ (e.target as HTMLInputElement).checked; guardar(); };
       zona.appendChild(sa);
+      zona.appendChild(bloquePpoc());
       if (!nuevo) { zona.appendChild(bloqueParejas()); zona.appendChild(bloqueLecciones()); }
       if (!x.privilegio) zona.appendChild(el(`<p class="suave peq">${esc(t("Elige su privilegio en «Datos» para ver lo que puede hacer en la reunión."))}</p>`));
     } else {

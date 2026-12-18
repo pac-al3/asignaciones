@@ -63,7 +63,7 @@ export function salirEjemplo() {
     pendientes.clear();
 }
 // ---------------------------------------------------------------- deshacer (lo último que se cambió: programa, servicios, marcas)
-const CFG_DESHACER = ["hojitas_hechas", "recordados", "sustituciones", "eventos", "serv_lista", "limpieza"];
+const CFG_DESHACER = ["hojitas_hechas", "recordados", "sustituciones", "eventos", "serv_lista", "limpieza", "ppoc"];
 const foto = () => JSON.stringify({ programas: datos.programas, servicios: datos.servicios,
     cfg: Object.fromEntries(CFG_DESHACER.map((k) => [k, datos.cfg[k]])) });
 let ultimo = null;

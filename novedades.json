@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.110": {
+   "es": ["Incorporada Predicación pública con turnos, grupos y programa mensual."],
+   "va": ["Incorporada la Predicació pública amb torns, grups i programa mensual."]
+  },
   "1.0.109": {
    "es": ["Corregido el borrado de este dispositivo al recuperar un PIN olvidado en algunos navegadores."],
    "va": ["Corregit l'esborrament d'este dispositiu en recuperar un PIN oblidat en alguns navegadors."]
@@ -1128,6 +1132,22 @@
     "Acomodadors amb el seu lloc: en «Disseny de la taula» marca «Posar on va cadascú» i ix en xicotet «Entrada» o «Auditori» damunt de cada nom, en la taula, en el mòbil i en el PDF. S'adapta a quants acomodadors hi haja.",
     "Equilibri: en «President (dimecres)» ja pots triar que els servents o els altres també presidisquen, o posar «No ho fa» a qualsevol grup.",
     "Serveis: fora el botó «Com va el repartiment»."
+   ]
+  },
+  "1.0.101": {
+   "es": [
+    "Nuevo apartado «Predicación pública» (PPOC): el programa de todo el mes de las salidas con los carritos. En cada salida, arriba el hermano que la lleva y debajo los que les toca carritos; los sábados, solo el responsable del grupo al que le toca (y, si quieres, qué grupos salen juntos).",
+    "Pones tú las zonas de la congregación y los turnos de cada semana: el día, de qué hora a qué hora, la zona y cuántos hermanos van a los carritos. Puedes añadir salidas sueltas y marcar días festivos.",
+    "En «Quién sale» marcas qué días quiere salir cada hermano. «Rellenar el mes» los pone a todos sin que nadie repita hasta que hayan salido todos, ni dos veces el mismo día. Con Deshacer.",
+    "El PDF del mes, como el del tablón (de lunes a domingo, con el encargado en azul y la zona en rojo), y el texto para WhatsApp.",
+    "Hermanos › Grupos: cuántos grupos hay, quién va en cada uno y su responsable. El grupo también se elige en la ficha de cada hermano."
+   ],
+   "va": [
+    "Nou apartat «Predicació pública» (PPOC): el programa de tot el mes de les eixides amb els carrets. En cada eixida, dalt el germà que la porta i davall els qui els toca carrets; els dissabtes, només el responsable del grup a qui li toca (i, si vols, quins grups ixen junts).",
+    "Poses tu les zones de la congregació i els torns de cada setmana: el dia, de quina hora a quina hora, la zona i quants germans van als carrets. Pots afegir eixides soltes i marcar dies festius.",
+    "En «Qui ix» marques quins dies vol eixir cada germà. «Omplir el mes» els posa a tots sense que ningú repetisca fins que hagen eixit tots, ni dues vegades el mateix dia. Amb Desfer.",
+    "El PDF del mes, com el del tauler (de dilluns a diumenge, amb l'encarregat en blau i la zona en roig), i el text per a WhatsApp.",
+    "Germans › Grups: quants grups hi ha, qui va en cadascun i el seu responsable. El grup també es tria en la fitxa de cada germà."
    ]
   }
  }

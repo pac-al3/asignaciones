@@ -66,6 +66,8 @@ git -c user.name="pac-al3" -c user.email="pac-al3@users.noreply.github.com" comm
 
 Sobrio, que no «parezca hecho por IA» (lo pidió el dueño): azul `#2b4f9e`, fondo `#f6f5f2`, sin degradados ni emojis
 decorativos. Pantallas de inicio con un botón claro («Preparar»), pocas opciones a la vista y el resto en «⋯».
+En el menú, **Coordinación y Estadísticas van siempre las últimas, justo encima de «Más»**: un apartado nuevo se pone
+encima de ellas (en `PAGINAS` de `js/app.js` y en «Todos los apartados» de `js/mas.js`). Lo pidió el dueño.
 Para revisar o pulir pantallas, la skill **impeccable** (comandos como /audit o /polish).
 
 ## Skills del proyecto (`.claude/skills/`)

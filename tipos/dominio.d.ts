@@ -5,6 +5,9 @@ export type Idioma = "es" | "va";
 export type Sala = "P" | "A";
 
 export interface Hermano {
+  grupo_campo?: number | "";
+  ppoc?: string[];
+  ppoc_enc?: boolean;
   nombre: string;
   sexo: "H" | "M";
   privilegio: string;
