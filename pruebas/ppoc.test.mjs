@@ -13,7 +13,7 @@ const hermanos = () => [
   h("Hermano Fuera", { ppoc: ["1m"], situacion: "se_fue" }),
 ];
 const turnos = [
-  { id: "mar", dia: 1, ini: "10:00", fin: "12:30", zona: "Plaza", plazas: 2 },
+  { id: "mar", dia: 1, ini: "10:00", fin: "12:30", zona: "Plaza", plazas: 2, reunionEnZona: true },
   { id: "jue", dia: 3, ini: "18:00", fin: "20:00", zona: "Mercado", plazas: 2 },
   { id: "sab", dia: 5, ini: "10:00", fin: "12:30", zona: "Plaza", plazas: 0, grupo: true },
 ];
@@ -25,6 +25,60 @@ test("ppoc: las semanas del mes empiezan en lunes", () => {
   assert.equal(s[0][1], "2026-12-01");
   assert.equal(s.flat().filter(Boolean).length, 31);
 });
+test("ppoc: conserva el cartel y las publicaciones de cada banda al rellenar el mes", () => {
+  const carro = { id: "carro1", nombre: "Carro 1", cartel: "Lectura", bandas: [
+    [{ nombre: "Libro A", idioma: "es" }, { nombre: "Libro B", idioma: "otro", idiomaOtro: "Inglés" }],
+    [{ nombre: "Revista", idioma: "va" }], [],
+  ] };
+  const P = X.normalizar({ turnos, carritos: [carro] });
+  const R = X.repartirMes(P, hermanos(), cfg, 2026, 12);
+  assert.deepEqual(X.normalizar(R).carritos, [carro]);
+  assert.deepEqual(X.normalizar({}).carritos, [], "los datos anteriores no requieren carritos");
+});
+test("ppoc: la reunión en la zona se copia del turno sin cambiar salidas existentes", () => {
+  const P = X.repartirMes({ turnos: [{ ...turnos[0], reunionEnZona: true }, turnos[1]] }, hermanos(), cfg, 2026, 12);
+  const mes = P.meses["2026-12"];
+  assert.ok(mes.salidas.filter((s) => s.turno === "mar").every((s) => s.reunionEnZona));
+  assert.ok(mes.salidas.filter((s) => s.turno === "jue").every((s) => !s.reunionEnZona));
+  const salida = mes.salidas.find((s) => s.turno === "mar");
+  salida.reunionEnZona = false;
+  const R = X.repartirMes(P, hermanos(), cfg, 2026, 12);
+  assert.equal(R.meses["2026-12"].salidas.find((s) => s.id === salida.id).reunionEnZona, false);
+});
+test("ppoc: el encargado cuenta entre las plazas y solo se requiere si hay reunión", () => {
+  const P = X.normalizar({ meses: { "2026-12": { festivos: [], salidas: [
+    { id: "a", f: "2026-12-01", plazas: 2, enc: "Anciano Uno", hs: [], reunionEnZona: true },
+    { id: "b", f: "2026-12-03", plazas: 2, enc: "", hs: [], reunionEnZona: false },
+  ] } } });
+  let avisos = X.avisos(P, 2026, 12);
+  assert.equal(avisos.find((a) => a.s.id === "a" && a.tipo === "faltan").n, 1);
+  assert.ok(!avisos.some((a) => a.s?.id === "b" && a.tipo === "sin_enc"));
+  P.meses["2026-12"].salidas[0].hs.push("Hermana Ana");
+  avisos = X.avisos(P, 2026, 12);
+  assert.ok(!avisos.some((a) => a.s?.id === "a" && a.tipo === "faltan"));
+  const R = X.repartirMes(P, hermanos(), cfg, 2026, 12);
+  assert.equal(R.meses["2026-12"].salidas.find((s) => s.id === "b").enc, "");
+});
+test("ppoc: para dirigir se necesitan las dos disponibilidades el mismo día", () => {
+  const hs = [
+    h("Encargado Martes", { privilegio: "anciano", ppoc: ["1m"], ppoc_dias_enc: ["1m"] }),
+    h("Encargado Jueves", { privilegio: "siervo", ppoc: ["3t"], ppoc_dias_enc: ["3t"] }),
+    h("Días distintos", { ppoc: ["3t"], ppoc_dias_enc: ["1m"] }),
+    h("Sin días para dirigir", { privilegio: "anciano", ppoc: ["1m", "3t"], ppoc_dias_enc: [] }),
+  ];
+  const t = [turnos[0], { ...turnos[1], reunionEnZona: true }];
+  const P = X.repartirMes({ turnos: t }, hs, {}, 2026, 12);
+  for (const s of P.meses["2026-12"].salidas) {
+    assert.equal(s.enc, s.turno === "mar" ? "Encargado Martes" : "Encargado Jueves");
+    assert.equal(s.hs.length, 1);
+    assert.ok(hs.find((h) => h.nombre === s.hs[0]).ppoc.includes(s.turno === "mar" ? "1m" : "3t"));
+  }
+  assert.equal(X.quiereEncargarse(hs[2], 1, "10:00"), false, "dirigir no basta sin disponibilidad de carritos el mismo día");
+  assert.equal(X.quiereEncargarse(hs[3], 1, "10:00"), false, "una lista vacía no permite dirigir ningún día");
+  assert.equal(X.quiereEncargarse(h("Anterior", { privilegio: "anciano" }), 1, "10:00"), false, "sin disponibilidad de carritos no se asigna encargado");
+  assert.equal(X.quiereEncargarse(h("Anterior", { privilegio: "anciano", ppoc: ["3t"] }), 1, "10:00"), false);
+  assert.equal(X.quiereEncargarse(h("Varón", { ppoc_enc: false, ppoc: ["1m"], ppoc_dias_enc: ["1m"] }), 1, "10:00"), true, "los días marcados prevalecen sobre el antiguo selector");
+});
 test("ppoc: rellena el mes con encargado arriba y hermanos de los carritos, sin repetir", () => {
   const P = X.repartirMes({ turnos, zonas: ["Plaza", "Mercado"] }, hermanos(), cfg, 2026, 12);
   const mes = P.meses["2026-12"];
@@ -32,15 +86,15 @@ test("ppoc: rellena el mes con encargado arriba y hermanos de los carritos, sin 
   assert.equal(martes.length, 5, "5 martes en diciembre de 2026");
   for (const s of martes) {
     assert.ok(["Anciano Uno", "Siervo Dos"].includes(s.enc), "lleva la salida quien puede y quiere el martes");
-    assert.equal(s.hs.length, 2);
+    assert.equal(s.hs.length, 1);
     assert.ok(!s.hs.includes(s.enc));
     assert.ok(!s.hs.includes("Hermano Fuera"), "quien se ha ido no sale");
   }
-  // los del martes: nadie repite hasta que hayan salido todos (6 hermanas para 10 plazas: como mucho 2 cada una)
+  // los del martes: nadie repite hasta que hayan salido todos
   const veces = {};
   for (const s of martes) for (const n of s.hs) veces[n] = (veces[n] || 0) + 1;
   assert.ok(Math.max(...Object.values(veces)) - Math.min(...Object.values(veces)) <= 1, JSON.stringify(veces));
-  assert.equal(Object.keys(veces).length, 6, "salen todas");
+  assert.equal(Object.values(veces).reduce((a, b) => a + b, 0), 5, "se cubre una plaza adicional cada martes");
   // nadie dos veces el mismo día
   for (const f of new Set(mes.salidas.map((s) => s.f))) {
     const ns = mes.salidas.filter((s) => s.f === f).flatMap((s) => [s.enc, ...s.hs]).filter(Boolean);
@@ -70,7 +124,7 @@ test("ppoc: los festivos no tienen salida y rellenar no borra lo puesto a mano",
   const s2 = R.meses["2026-12"].salidas.find((x) => x.id === s.id);
   assert.equal(s2.enc, "Siervo Dos");
   assert.equal(s2.hs[0], "Hermana Ana");
-  assert.equal(s2.hs.length, 2, "rellena el hueco");
+  assert.equal(s2.hs.length, 1, "el encargado cubre la otra plaza");
 });
 test("ppoc: grupos que salen juntos, todos contra todos", () => {
   const vistos = new Set();

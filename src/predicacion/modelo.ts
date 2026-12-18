@@ -6,6 +6,7 @@ export interface TurnoCampo {
   zona: string;
   plazas: number;
   grupo: boolean;
+  reunionEnZona?: boolean;
 }
 
 export interface SalidaCampo {
@@ -17,6 +18,7 @@ export interface SalidaCampo {
   zona: string;
   plazas: number;
   grupo: boolean;
+  reunionEnZona?: boolean;
   enc: string;
   hs: string[];
   n_grupo?: number;
@@ -29,11 +31,25 @@ export interface MesCampo {
   quitadas?: string[];
 }
 
+export interface PublicacionCarro {
+  nombre: string;
+  idioma: "es" | "va" | "otro";
+  idiomaOtro?: string;
+}
+
+export interface CarroPublicaciones {
+  id: string;
+  nombre: string;
+  cartel: string;
+  bandas: PublicacionCarro[][];
+}
+
 export interface Predicacion {
   zonas: string[];
   turnos: TurnoCampo[];
   juntos: boolean;
   notas: string;
+  carritos: CarroPublicaciones[];
   meses: Record<string, MesCampo>;
 }
 
