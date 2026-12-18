@@ -13,6 +13,7 @@ export function normalizar(p) {
         turnos: Array.isArray(x.turnos) ? x.turnos.map((tu) => ({ plazas: 2, zona: "", ini: "10:00", fin: "12:30", grupo: false, ...tu })) : [],
         juntos: !!x.juntos,
         notas: typeof x.notas === "string" ? x.notas : "",
+        carritos: Array.isArray(x.carritos) ? x.carritos : [],
         meses: x.meses && typeof x.meses === "object" ? x.meses : {},
     };
 }
@@ -57,6 +58,8 @@ export function semanasDelMes(a, m) {
     return filas;
 }
 export const ordenSalidas = (a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : String(a.ini).localeCompare(String(b.ini)));
+/** Cuenta personas distintas, incluido el encargado si participa en el turno. */
+export const participantes = (s) => new Set([s.enc, ...(s.hs || [])].filter(Boolean).map(L.clave)).size;
 // ---------------------------------------------------------------- grupos
 export function grupos(cfg) {
     const g = (cfg.grupos_campo && typeof cfg.grupos_campo === "object" ? cfg.grupos_campo : {});
@@ -93,17 +96,24 @@ export function parejasGrupos(n, k) {
 }
 // ---------------------------------------------------------------- quién puede
 const dentro = (h) => h && h.nombre && !h.situacion && h.activo !== false && h.privilegio !== "estudiante";
-/** Puede encargarse de una salida: ancianos y siervos (salvo que se quite), y los hermanos bautizados que se marquen. */
+/** Pueden dirigir la salida los hermanos varones. */
 export function puedeEncargarse(h) {
-    if (!dentro(h) || h.sexo !== "H")
-        return false;
-    if (h.ppoc_enc === false)
-        return false;
-    if (h.ppoc_enc === true)
-        return true;
-    return ["anciano", "siervo"].includes(h.privilegio || "");
+    return !!dentro(h) && h.sexo === "H";
 }
 export const disponibilidad = (h) => Array.isArray(h.ppoc) ? h.ppoc : [];
+/** Conserva la configuración anterior hasta que se elijan días de dirección. */
+export const diasEncargado = (h, franjas) => {
+    if (Array.isArray(h.ppoc_dias_enc))
+        return h.ppoc_dias_enc;
+    const antesPodia = h.ppoc_enc === true || (h.ppoc_enc !== false && ["anciano", "siervo"].includes(h.privilegio || ""));
+    return antesPodia ? (disponibilidad(h).length ? disponibilidad(h) : franjas) : [];
+};
+export const quiereEncargarse = (h, dia, ini) => {
+    if (!puedeEncargarse(h) || !quiere(h, dia, ini))
+        return false;
+    const clave = claveTurno(dia, ini);
+    return diasEncargado(h, [clave]).includes(clave);
+};
 /** Quiere salir ese día (y a esa hora) a los carritos. */
 export const quiere = (h, dia, ini) => !!dentro(h) && disponibilidad(h).includes(claveTurno(dia, ini));
 const fuera = (h, f) => L.fueraEntre(h, f);
@@ -131,7 +141,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
                 continue;
             if (soloHuecos && mes.quitadas && mes.quitadas.includes(`${f}|${tu.id}`))
                 continue;
-            mes.salidas.push({ id: id(), turno: tu.id, f, ini: tu.ini, fin: tu.fin, zona: tu.zona || "", plazas: Number(tu.plazas) || 0, grupo: !!tu.grupo, enc: "", hs: [] });
+            mes.salidas.push({ id: id(), turno: tu.id, f, ini: tu.ini, fin: tu.fin, zona: tu.zona || "", plazas: Number(tu.plazas) || 0, grupo: !!tu.grupo, reunionEnZona: !!tu.reunionEnZona, enc: "", hs: [] });
         }
     }
     mes.salidas.sort(ordenSalidas);
@@ -162,7 +172,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
                 x.dias.add(s.f);
                 x.semanas.add(lunes(s.f));
             };
-            apunta(s.enc, true);
+            apunta(s.enc, !!s.grupo || !!s.reunionEnZona);
             for (const n of s.hs || [])
                 apunta(n, false);
         }
@@ -207,10 +217,8 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
         if (desde && s.f < desde)
             continue;
         const dia = L.diaSemana(s.f);
-        if (!s.grupo && !s.enc) {
-            const todos = hs.filter(puedeEncargarse);
-            const conDia = todos.filter((h) => quiere(h, dia, s.ini));
-            const h = elegir(conDia, s.f, true)[0] || elegir(todos.filter((x) => !disponibilidad(x).length), s.f, true)[0];
+        if (!s.grupo && s.reunionEnZona && !s.enc) {
+            const h = elegir(hs.filter((x) => quiereEncargarse(x, dia, s.ini)), s.f, true)[0];
             if (h) {
                 s.enc = h.nombre;
                 const x = u(h.nombre);
@@ -223,7 +231,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
         if (s.grupo)
             continue;
         s.hs = (s.hs || []).filter(Boolean);
-        while (s.hs.length < (Number(s.plazas) || 0)) {
+        while (participantes(s) < (Number(s.plazas) || 0)) {
             const h = elegir(hs.filter((x) => quiere(x, dia, s.ini) && L.clave(x.nombre) !== L.clave(s.enc || "")), s.f, false)[0];
             if (!h)
                 break;
@@ -255,10 +263,10 @@ export function avisos(P, a, m) {
     const r = [];
     const vistos = {};
     for (const s of mes.salidas) {
-        if (!s.enc && !s.grupo)
+        if (!s.enc && !s.grupo && s.reunionEnZona)
             r.push({ f: s.f, tipo: "sin_enc", s });
-        if (!s.grupo && (s.plazas || 0) > (s.hs || []).filter(Boolean).length)
-            r.push({ f: s.f, tipo: "faltan", s, n: s.plazas - (s.hs || []).filter(Boolean).length });
+        if (!s.grupo && (s.plazas || 0) > participantes(s))
+            r.push({ f: s.f, tipo: "faltan", s, n: s.plazas - participantes(s) });
         for (const n of [s.enc, ...(s.hs || [])].filter(Boolean)) {
             const kk = L.clave(n);
             for (const f of vistos[kk] || []) {
@@ -278,7 +286,7 @@ export function cuentas(P, a, m) {
     const c = {};
     for (const s of mes.salidas) {
         if (s.enc)
-            (c[L.clave(s.enc)] ||= { enc: 0, hs: 0 }).enc++;
+            (c[L.clave(s.enc)] ||= { enc: 0, hs: 0 })[s.grupo || s.reunionEnZona ? "enc" : "hs"]++;
         for (const n of s.hs || [])
             if (n)
                 (c[L.clave(n)] ||= { enc: 0, hs: 0 }).hs++;

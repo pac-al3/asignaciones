@@ -25,10 +25,13 @@ const horas = (s) => t("{a} a {b}", { a: s.ini || "", b: s.fin || "" });
 const dm = (f) => { const [, m, d] = f.split("-"); return `${Number(d)}/${Number(m)}`; };
 const hermanosDentro = () => S.datos.hermanos.lista.filter((h) => h.nombre && !h.situacion && h.privilegio !== "estudiante")
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
-/** Las franjas (día y mañana/tarde) que tienen turno con carritos: para marcar quién quiere salir. */
+/** Las franjas (día y mañana/tarde) de los turnos. */
 function franjas(P) {
-    const l = [...new Set(P.turnos.filter((tu) => !tu.grupo).map((tu) => X.claveTurno(tu.dia, tu.ini)))];
+    const l = [...new Set(P.turnos.map((tu) => X.claveTurno(tu.dia, tu.ini)))];
     return l.sort();
+}
+function franjasEncargado(P) {
+    return franjas(P);
 }
 function mesActual() {
     if (!estado.a) {
@@ -62,7 +65,7 @@ function moverMes(n) {
 }
 // ---------------------------------------------------------------- página
 export function paginaPpoc(cont, sub = "") {
-    if (["mes", "turnos", "hermanos"].includes(sub))
+    if (["mes", "turnos", "hermanos", "publicaciones"].includes(sub))
         estado.pest = sub;
     const P = datos();
     const [a, m] = mesActual();
@@ -85,7 +88,7 @@ export function paginaPpoc(cont, sub = "") {
     $("[data-a=op]", barra).onclick = opciones;
     cont.appendChild(barra);
     const seg = el(`<div class="segmento ppoc-seg"><button data-p="mes">${esc(t("Mes"))}</button>
-    <button data-p="turnos">${esc(t("Turnos y zonas"))}</button><button data-p="hermanos">${esc(t("Quién sale"))}</button></div>`);
+    <button data-p="turnos">${esc(t("Turnos y zonas"))}</button><button data-p="hermanos">${esc(t("Quién sale"))}</button><button data-p="publicaciones">${esc(t("Publicaciones"))}</button></div>`);
     $$("[data-p]", seg).forEach((b) => { b.classList.toggle("activa", b.dataset.p === estado.pest); b.onclick = () => { estado.pest = b.dataset.p || "mes"; refrescar(); }; });
     cont.appendChild(seg);
     const cuerpo = el(`<div class="ppoc"></div>`);
@@ -94,6 +97,8 @@ export function paginaPpoc(cont, sub = "") {
         vistaTurnos(cuerpo, P);
     else if (estado.pest === "hermanos")
         vistaHermanos(cuerpo, P);
+    else if (estado.pest === "publicaciones")
+        vistaPublicaciones(cuerpo, P);
     else
         vistaMes(cuerpo, P, a, m);
 }
@@ -204,8 +209,8 @@ function tarjeta(s, av) {
     const b = el(`<button class="ppoc-sal ${s.grupo ? "grupo" : ""}">
     <span class="ppoc-hora">${esc(horas(s))}${s.zona ? ` <span class="ppoc-zona">${esc(s.zona.toUpperCase())}</span>` : ""}</span>
     ${s.grupo
-        ? `<span class="ppoc-resp">${esc(s.n_grupo ? t("Responsable grupo {n}", { n: s.n_grupo }) : t("Responsable del grupo"))}</span>${s.enc ? `<span class="ppoc-enc">${esc(s.enc)}</span>` : ""}`
-        : `<span class="ppoc-enc ${sinEnc ? "falta" : ""}">${esc(s.enc || t("Sin encargado"))}</span>`}
+        ? `<span class="ppoc-resp">${esc(s.n_grupo ? t("Responsable grupo {n}", { n: s.n_grupo }) : t("Responsable del grupo"))}</span>${s.enc ? `<span class="${s.reunionEnZona ? "ppoc-enc" : "ppoc-h"}">${esc(s.enc)}</span>` : ""}`
+        : s.reunionEnZona ? `<span class="ppoc-enc ${sinEnc ? "falta" : ""}">${esc(s.enc || t("Sin encargado"))}</span>` : s.enc ? `<span class="ppoc-h">${esc(s.enc)}</span>` : ""}
     ${(s.hs || []).filter(Boolean).map((n) => `<span class="ppoc-h">${esc(n)}</span>`).join("")}
     ${!s.grupo && !(s.hs || []).filter(Boolean).length && !(s.plazas > 0) ? `<span class="ppoc-h suave">${esc(t("PPOC según disponibilidad"))}</span>` : ""}
     ${faltan ? `<span class="ppoc-falta">${esc(faltan.n === 1 ? t("Falta 1") : t("Faltan {n}", { n: faltan.n }))}</span>` : ""}
@@ -244,7 +249,7 @@ function nuevaSalida(f) {
     const mes = X.mesDe(P, aa, mm);
     const tu = P.turnos.find((x) => Number(x.dia) === L.diaSemana(f));
     const s = { id: X.id(), f, ini: tu ? tu.ini : "10:00", fin: tu ? tu.fin : "12:30", zona: tu ? tu.zona : (P.zonas[0] || ""), plazas: tu ? Number(tu.plazas) || 0 : 2,
-        grupo: tu ? !!tu.grupo : false, enc: "", hs: [] };
+        grupo: tu ? !!tu.grupo : false, reunionEnZona: !!tu?.reunionEnZona, enc: "", hs: [] };
     mes.festivos = mes.festivos.filter((x) => x !== f);
     mes.salidas.push(s);
     mes.salidas.sort(X.ordenSalidas);
@@ -272,8 +277,8 @@ function editarSalida(sid) {
     const pintar = () => {
         cuerpo.innerHTML = "";
         const fila = el(`<div class="ppoc-fila2">
-      <label>${esc(t("Empieza"))}<input type="time" class="ini" value="${esc(copia.ini)}"></label>
-      <label>${esc(t("Termina"))}<input type="time" class="fin" value="${esc(copia.fin)}"></label></div>`);
+      <label>${esc(t("Empieza"))}<input type="time" min="00:00" step="900" class="ini" value="${esc(copia.ini)}"></label>
+      <label>${esc(t("Termina"))}<input type="time" min="00:00" step="900" class="fin" value="${esc(copia.fin)}"></label></div>`);
         $(".ini", fila).onchange = (e) => { copia.ini = e.target.value; };
         $(".fin", fila).onchange = (e) => { copia.fin = e.target.value; };
         cuerpo.appendChild(fila);
@@ -281,6 +286,9 @@ function editarSalida(sid) {
         const z = el(`<label>${esc(t("Zona"))}<select class="zona"><option value="">${esc(t("Sin zona"))}</option>${zonas.map((x) => `<option ${x === copia.zona ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>`);
         $("select", z).onchange = (e) => { copia.zona = e.target.value; };
         cuerpo.appendChild(z);
+        const reunion = el(`<label class="check"><input type="checkbox" ${copia.reunionEnZona ? "checked" : ""}> ${esc(t("La reunión para la salida se hace en esta zona"))}</label>`);
+        $("input", reunion).onchange = (e) => { copia.reunionEnZona = e.target.checked; pintar(); };
+        cuerpo.appendChild(reunion);
         const tipo = el(`<label class="check"><input type="checkbox" ${copia.grupo ? "checked" : ""}> ${esc(t("Solo el responsable de un grupo (como los sábados)"))}</label>`);
         $("input", tipo).onchange = (e) => { copia.grupo = e.target.checked; if (copia.grupo)
             copia.hs = []; pintar(); };
@@ -294,11 +302,11 @@ function editarSalida(sid) {
                 cuerpo.appendChild(el(`<p class="suave peq" style="margin:0">${esc(t("Aún no hay grupos. Ponlos en Hermanos › Grupos."))}</p>`));
         }
         // el encargado (o el responsable del grupo)
-        const posibles = hermanosDentro().filter((h) => h.sexo === "H" && (copia.grupo || X.puedeEncargarse(h) || L.clave(h.nombre) === L.clave(copia.enc || "")))
-            .sort((x, y) => (Number(X.quiere(y, dia, copia.ini)) - Number(X.quiere(x, dia, copia.ini))) || cuantas(x.nombre) - cuantas(y.nombre) || x.nombre.localeCompare(y.nombre));
-        const e = el(`<label>${esc(copia.grupo ? t("Responsable") : t("Encargado de la salida"))}<select class="enc"><option value="">${esc(t("Nadie"))}</option>
+        const posibles = hermanosDentro().filter((h) => !(copia.hs || []).some((n) => L.clave(n) === L.clave(h.nombre)) && (copia.grupo ? h.sexo === "H" : !copia.reunionEnZona || X.puedeEncargarse(h) || L.clave(h.nombre) === L.clave(copia.enc || "")))
+            .sort((x, y) => (Number(copia.reunionEnZona ? X.quiereEncargarse(y, dia, copia.ini) : X.quiere(y, dia, copia.ini)) - Number(copia.reunionEnZona ? X.quiereEncargarse(x, dia, copia.ini) : X.quiere(x, dia, copia.ini))) || cuantas(x.nombre) - cuantas(y.nombre) || x.nombre.localeCompare(y.nombre));
+        const e = el(`<label>${esc(copia.grupo ? t("Responsable") : copia.reunionEnZona ? t("Encargado de la salida") : t("Hermano"))}<select class="enc"><option value="">${esc(t("Nadie"))}</option>
       ${posibles.map((h) => `<option value="${esc(h.nombre)}" ${L.clave(h.nombre) === L.clave(copia.enc || "") ? "selected" : ""}>${esc(h.nombre)}${ese(h.nombre) ? " · " + esc(t("ya sale ese día")) : L.fueraEntre(h, copia.f) ? " · " + esc(t("fuera")) : ""}</option>`).join("")}</select></label>`);
-        $("select", e).onchange = (ev) => { copia.enc = ev.target.value; };
+        $("select", e).onchange = (ev) => { copia.enc = ev.target.value; pintar(); };
         cuerpo.appendChild(e);
         if (copia.grupo)
             return;
@@ -319,8 +327,8 @@ function editarSalida(sid) {
       ${otros.map((h) => `<option value="${esc(h.nombre)}">${esc(h.nombre)}${X.quiere(h, dia, copia.ini) ? " ✓" : ""}${ese(h.nombre) ? " · " + esc(t("ya sale ese día")) : ""} (${cuantas(h.nombre)})</option>`).join("")}</select>`);
         ad.onchange = () => { if (ad.value) {
             copia.hs = [...(copia.hs || []), ad.value];
-            if (copia.hs.length > copia.plazas)
-                copia.plazas = copia.hs.length;
+            if (X.participantes(copia) > copia.plazas)
+                copia.plazas = X.participantes(copia);
             pintar();
         } };
         cuerpo.appendChild(ad);
@@ -357,7 +365,13 @@ function vistaTurnos(cont, P) {
     <div class="ppoc-nueva"><input type="text" placeholder="${esc(t("Nombre de la zona"))}"><button class="btn">${ico("mas1")}<span>${esc(t("Añadir"))}</span></button></div></div>`);
     for (const z of P.zonas) {
         const b = el(`<button class="pildora activa" title="${esc(t("Quitar"))}">${esc(z)} ✕</button>`);
-        b.onclick = () => { P.zonas = P.zonas.filter((x) => x !== z); guardar(P); refrescar(); };
+        b.onclick = async () => {
+            if (!await confirmar(t("Quitar zona"), t("¿Seguro que quieres quitar la zona «{zona}»? Los turnos y salidas que ya la usan conservarán su nombre.", { zona: z }), { si: t("Quitar"), peligro: true }))
+                return;
+            P.zonas = P.zonas.filter((x) => x !== z);
+            guardar(P);
+            refrescar();
+        };
         $(".zl", zc).appendChild(b);
     }
     if (!P.zonas.length)
@@ -383,12 +397,13 @@ function vistaTurnos(cont, P) {
     for (const tu of orden) {
         const r = el(`<div class="ppoc-turno">
       <label>${esc(t("Día"))}<select class="dia">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<option value="${i}" ${Number(tu.dia) === i ? "selected" : ""}>${esc(diaLargo(i))}</option>`).join("")}</select></label>
-      <label>${esc(t("De"))}<input type="time" class="ini" value="${esc(tu.ini)}"></label>
-      <label>${esc(t("A"))}<input type="time" class="fin" value="${esc(tu.fin)}"></label>
+      <label>${esc(t("De"))}<input type="time" min="00:00" step="900" class="ini" value="${esc(tu.ini)}"></label>
+      <label>${esc(t("A"))}<input type="time" min="00:00" step="900" class="fin" value="${esc(tu.fin)}"></label>
       <label>${esc(t("Zona"))}<select class="zona"><option value="">${esc(t("Sin zona"))}</option>${[...new Set([...P.zonas, tu.zona].filter(Boolean))].map((z) => `<option ${z === tu.zona ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></label>
       <label class="pl ${tu.grupo ? "oculto" : ""}">${esc(t("Hermanos"))}<input type="number" min="0" max="12" class="plazas" value="${Number(tu.plazas) || 0}"></label>
       <label class="check gr"><input type="checkbox" ${tu.grupo ? "checked" : ""}> ${esc(t("Solo el responsable del grupo"))}</label>
-      <button class="btn icono-solo quitar" aria-label="${esc(t("Quitar"))}" title="${esc(t("Quitar"))}">${ico("papelera")}</button></div>`);
+      <button class="btn icono-solo quitar" aria-label="${esc(t("Quitar"))}" title="${esc(t("Quitar"))}">${ico("papelera")}</button>
+      <label class="check reunion"><input type="checkbox" ${tu.reunionEnZona ? "checked" : ""}> ${esc(t("La reunión para la salida se hace en esta zona"))}</label></div>`);
         const cambia = (k, v) => { tu[k] = v; guardar(P); };
         $(".dia", r).onchange = (e) => { cambia("dia", Number(e.target.value)); refrescar(); };
         $(".ini", r).onchange = (e) => cambia("ini", e.target.value);
@@ -396,6 +411,7 @@ function vistaTurnos(cont, P) {
         $(".zona", r).onchange = (e) => cambia("zona", e.target.value);
         $(".plazas", r).onchange = (e) => cambia("plazas", Math.max(0, Math.min(12, Number(e.target.value) || 0)));
         $(".gr input", r).onchange = (e) => { cambia("grupo", e.target.checked); refrescar(); };
+        $(".reunion input", r).onchange = (e) => cambia("reunionEnZona", e.target.checked);
         $(".quitar", r).onclick = () => { P.turnos = P.turnos.filter((x) => x !== tu); guardar(P); refrescar(); };
         $(".tl", tc).appendChild(r);
     }
@@ -426,12 +442,13 @@ function vistaTurnos(cont, P) {
 // ---------------------------------------------------------------- quién sale
 function vistaHermanos(cont, P) {
     const fr = franjas(P);
+    const frEnc = franjasEncargado(P);
     const G = X.grupos(S.datos.cfg);
     const [a, m] = mesActual();
     const cuentas = X.cuentas(P, a, m);
     const top = el(`<div class="barra ppoc-hfiltro"><input type="search" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
     ${G.n ? `<select class="g"><option value="">${esc(t("Todos los grupos"))}</option>${[...Array(G.n).keys()].map((i) => `<option value="${i + 1}" ${String(i + 1) === estado.g ? "selected" : ""}>${esc(t("Grupo {n}", { n: i + 1 }))}</option>`).join("")}</select>` : ""}</div>`);
-    cont.appendChild(el(`<p class="suave peq" style="margin:0 0 8px">${esc(t("Marca qué días quiere salir cada uno a los carritos. «Encargado» es quien puede llevar la salida (los ancianos y siervos ya lo son). Atril los reparte sin que nadie repita."))}</p>`));
+    cont.appendChild(el(`<p class="suave peq" style="margin:0 0 8px">${esc(t("Marca los días para participar en la predicación pública y para dirigir la salida. Quien tenga ambos marcados el mismo día puede encargarse de esa salida."))}</p>`));
     cont.appendChild(top);
     if (!fr.length)
         cont.appendChild(el(`<div class="carta ppoc-aviso">${esc(t("Primero pon los turnos con carritos en «Turnos y zonas»."))}</div>`));
@@ -447,19 +464,24 @@ function vistaHermanos(cont, P) {
             const c = cuentas[L.clave(h.nombre)];
             const n = c ? c.enc + c.hs : 0;
             const r = el(`<div class="ppoc-qfila"><div class="nom"><b>${esc(h.nombre)}</b><span class="suave peq">${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(n === 1 ? t("1 salida este mes") : t("{n} salidas este mes", { n }))}</span></div>
-        <div class="pildoras"></div></div>`);
-            const pil = $(".pildoras", r);
+        <div class="ppoc-disponibilidad"><div class="ppoc-dias"><span>${esc(t("Predicación pública"))}</span><div class="pildoras carros"></div></div>${h.sexo === "H" ? `<div class="ppoc-dias"><span>${esc(t("Dirigir la salida"))}</span><div class="pildoras encargados"></div></div>` : ""}</div></div>`);
+            const pil = $(".carros", r);
             for (const k of fr) {
                 const si = X.disponibilidad(h).includes(k);
-                const b = el(`<button class="pildora ${si ? "activa" : ""}">${si ? "✓ " : ""}${esc(turnoTxt(k))}</button>`);
-                b.onclick = () => { h.ppoc = si ? X.disponibilidad(h).filter((x) => x !== k) : [...X.disponibilidad(h), k].sort(); S.guardar("hermanos"); pintar(); };
+                const b = el(`<button class="pildora ${si ? "activa" : ""}" aria-pressed="${si}">${si ? "✓ " : ""}${esc(turnoTxt(k))}</button>`);
+                b.onclick = () => { if (h.sexo === "H" && !Array.isArray(h.ppoc_dias_enc))
+                    h.ppoc_dias_enc = [...X.diasEncargado(h, frEnc)]; h.ppoc = si ? X.disponibilidad(h).filter((x) => x !== k) : [...X.disponibilidad(h), k].sort(); S.guardar("hermanos"); pintar(); };
                 pil.appendChild(b);
             }
             if (h.sexo === "H") {
-                const si = X.puedeEncargarse(h);
-                const b = el(`<button class="pildora enc ${si ? "activa" : ""}">${si ? "✓ " : ""}${esc(t("Encargado"))}</button>`);
-                b.onclick = () => { h.ppoc_enc = !si; S.guardar("hermanos"); pintar(); };
-                pil.appendChild(b);
+                const enc = $(".encargados", r);
+                for (const k of frEnc) {
+                    const dias = X.diasEncargado(h, frEnc);
+                    const marcado = dias.includes(k);
+                    const dia = el(`<button class="pildora enc ${marcado ? "activa" : ""}" aria-pressed="${marcado}">${marcado ? "✓ " : ""}${esc(turnoTxt(k))}</button>`);
+                    dia.onclick = () => { h.ppoc_dias_enc = marcado ? dias.filter((x) => x !== k) : [...new Set([...dias, k])].sort(); S.guardar("hermanos"); pintar(); };
+                    enc.appendChild(dia);
+                }
             }
             lista.appendChild(r);
         }
@@ -468,6 +490,101 @@ function vistaHermanos(cont, P) {
     if ($(".g", top))
         $(".g", top).onchange = (e) => { estado.g = e.target.value; pintar(); };
     pintar();
+}
+// ---------------------------------------------------------------- publicaciones de los carritos
+const nombreBanda = (i) => [t("Primera banda"), t("Segunda banda"), t("Tercera banda")][i];
+const idiomaPublicacion = (p) => p.idioma === "es" ? t("Castellano") : p.idioma === "va" ? t("Valenciano") : p.idiomaOtro || t("Otro idioma");
+function guardarCarritos(P) {
+    if (deshacer)
+        deshacer.carritos = structuredClone(P.carritos);
+    guardar(P);
+    refrescar();
+}
+function vistaPublicaciones(cont, P) {
+    const cab = el(`<div class="carta ppoc-publicaciones"><div class="ppoc-publicaciones-cab"><div><h2>${esc(t("Publicaciones en los carritos"))}</h2>
+    <p class="suave peq">${esc(t("Indica el cartel y las publicaciones de cada banda para cada carro."))}</p></div>
+    <button class="btn acento" data-a="anadir-carro">${ico("mas1")}<span>${esc(t("Añadir carro"))}</span></button></div><div class="ppoc-carros"></div></div>`);
+    $("[data-a=anadir-carro]", cab).onclick = () => editarCarro(P);
+    const lista = $(".ppoc-carros", cab);
+    if (!P.carritos.length)
+        lista.appendChild(el(`<p class="suave ppoc-carros-vacio">${esc(t("Aún no has añadido ningún carro."))}</p>`));
+    for (const carro of P.carritos) {
+        const tarjeta = el(`<article class="ppoc-carro"><div class="ppoc-carro-cab"><div><h3>${esc(carro.nombre)}</h3>
+      <p class="suave peq">${esc(t("Cartel"))}: ${esc(carro.cartel || t("Sin indicar"))}</p></div>
+      <div class="ppoc-carro-acciones"><button class="btn" data-a="editar">${esc(t("Editar"))}</button><button class="btn" data-a="quitar">${esc(t("Quitar"))}</button></div></div>
+      <div class="ppoc-bandas">${[0, 1, 2].map((i) => `<section class="ppoc-banda"><h4>${esc(nombreBanda(i))}</h4>${(carro.bandas[i] || []).length
+            ? `<ul>${carro.bandas[i].map((p) => `<li><span>${esc(p.nombre)}</span><small>${esc(idiomaPublicacion(p))}</small></li>`).join("")}</ul>`
+            : `<p class="suave peq">${esc(t("Sin publicaciones"))}</p>`}</section>`).join("")}</div></article>`);
+        $("[data-a=editar]", tarjeta).onclick = () => editarCarro(P, carro);
+        $("[data-a=quitar]", tarjeta).onclick = async () => {
+            if (!await confirmar(t("Quitar carro"), t("¿Seguro que quieres quitar el carro «{carro}» y sus publicaciones?", { carro: carro.nombre }), { si: t("Quitar"), peligro: true }))
+                return;
+            P.carritos = P.carritos.filter((c) => c.id !== carro.id);
+            guardarCarritos(P);
+        };
+        lista.appendChild(tarjeta);
+    }
+    cont.appendChild(cab);
+}
+function editarCarro(P, original) {
+    const copia = original ? structuredClone(original) : { id: X.id(), nombre: "", cartel: "", bandas: [[], [], []] };
+    copia.bandas = [0, 1, 2].map((i) => copia.bandas[i] || []);
+    const cuerpo = el(`<div class="ppoc-carro-editor"><div class="ppoc-carro-datos">
+    <label>${esc(t("Carro"))}<input class="nombre-carro" type="text" value="${esc(copia.nombre)}" placeholder="${esc(t("Nombre o número del carro"))}"></label>
+    <label>${esc(t("Título del cartel"))}<input class="cartel" type="text" value="${esc(copia.cartel)}"></label></div><div class="ed-bandas"></div></div>`);
+    $(".nombre-carro", cuerpo).oninput = (e) => { copia.nombre = e.target.value; };
+    $(".cartel", cuerpo).oninput = (e) => { copia.cartel = e.target.value; };
+    const bandas = $(".ed-bandas", cuerpo);
+    const pintarBandas = () => {
+        bandas.innerHTML = "";
+        copia.bandas.forEach((publicaciones, i) => {
+            const seccion = el(`<section class="ppoc-ed-banda"><h3>${esc(nombreBanda(i))}</h3><div class="ed-publicaciones"></div>
+        <button class="btn peq" data-a="anadir">${ico("mas1")}<span>${esc(t("Añadir publicación"))}</span></button></section>`);
+            const lista = $(".ed-publicaciones", seccion);
+            for (const [j, publicacion] of publicaciones.entries()) {
+                const fila = el(`<div class="ppoc-publicacion-fila"><label>${esc(t("Publicación"))}<input class="publicacion" type="text" value="${esc(publicacion.nombre)}"></label>
+          <label>${esc(t("Idioma"))}<select class="idioma"><option value="es" ${publicacion.idioma === "es" ? "selected" : ""}>${esc(t("Castellano"))}</option>
+          <option value="va" ${publicacion.idioma === "va" ? "selected" : ""}>${esc(t("Valenciano"))}</option><option value="otro" ${publicacion.idioma === "otro" ? "selected" : ""}>${esc(t("Otro idioma"))}</option></select></label>
+          <label class="otro-idioma ${publicacion.idioma === "otro" ? "" : "oculto"}">${esc(t("Indica el idioma"))}<input type="text" value="${esc(publicacion.idiomaOtro || "")}"></label>
+          <button class="btn icono-solo quitar" aria-label="${esc(t("Quitar publicación"))}" title="${esc(t("Quitar publicación"))}">${ico("papelera")}</button></div>`);
+                $(".publicacion", fila).oninput = (e) => { publicacion.nombre = e.target.value; };
+                $(".idioma", fila).onchange = (e) => { publicacion.idioma = e.target.value; $(".otro-idioma", fila).classList.toggle("oculto", publicacion.idioma !== "otro"); };
+                $(".otro-idioma input", fila).oninput = (e) => { publicacion.idiomaOtro = e.target.value; };
+                $(".quitar", fila).onclick = () => { publicaciones.splice(j, 1); pintarBandas(); };
+                lista.appendChild(fila);
+            }
+            $("[data-a=anadir]", seccion).onclick = () => { publicaciones.push({ nombre: "", idioma: "es" }); pintarBandas(); };
+            bandas.appendChild(seccion);
+        });
+    };
+    pintarBandas();
+    dialogo({ titulo: original ? t("Editar carro") : t("Añadir carro"), cuerpo, ancho: true,
+        pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", accion: (d) => {
+                    copia.nombre = copia.nombre.trim();
+                    copia.cartel = copia.cartel.trim();
+                    if (!copia.nombre) {
+                        toast(t("Indica el nombre o número del carro."));
+                        return;
+                    }
+                    if (copia.bandas.flat().some((p) => !p.nombre.trim() || (p.idioma === "otro" && !String(p.idiomaOtro || "").trim()))) {
+                        toast(t("Indica el nombre de cada publicación y su idioma."));
+                        return;
+                    }
+                    copia.bandas.forEach((banda) => banda.forEach((p) => { p.nombre = p.nombre.trim(); if (p.idioma === "otro")
+                        p.idiomaOtro = (p.idiomaOtro || "").trim();
+                    else
+                        delete p.idiomaOtro; }));
+                    if (original) {
+                        const i = P.carritos.findIndex((c) => c.id === original.id);
+                        if (i < 0)
+                            return;
+                        P.carritos[i] = copia;
+                    }
+                    else
+                        P.carritos.push(copia);
+                    d.cerrar();
+                    guardarCarritos(P);
+                } }] });
 }
 // ---------------------------------------------------------------- texto y PDF
 function textoWhatsApp() {
@@ -485,7 +602,7 @@ function textoWhatsApp() {
         if (s.grupo)
             lineas.push(`${cab}: ${s.n_grupo ? t("Responsable grupo {n}", { n: s.n_grupo }) : t("Responsable del grupo")}${s.enc ? " (" + s.enc + ")" : ""}`);
         else
-            lineas.push(`${cab}: ${s.enc || "—"}${(s.hs || []).length ? " · " + s.hs.join(", ") : ""}`);
+            lineas.push(`${cab}: ${[s.enc, ...(s.hs || [])].filter(Boolean).join(" · ") || "—"}`);
     }
     for (const f of mes.festivos.sort())
         lineas.push("", `${diaLargo(L.diaSemana(f))} ${dm(f)}: ${t("Festivo")}`);
@@ -560,7 +677,7 @@ export async function pdfPpoc(P, a, m) {
             if (s.grupo) {
                 r.push([s.n_grupo ? t("Responsable grupo {n}", { n: s.n_grupo }).toUpperCase() : t("Responsable del grupo").toUpperCase(), F.N, negro]);
                 if (s.enc)
-                    r.push([s.enc.toUpperCase(), F.B, azul]);
+                    r.push([s.enc.toUpperCase(), F.B, s.reunionEnZona ? azul : negro]);
                 if (s.juntos && s.juntos.length) {
                     r.push([t("Salen juntos").toUpperCase(), F.B, morado]);
                     for (const [p, q] of s.juntos)
@@ -568,12 +685,13 @@ export async function pdfPpoc(P, a, m) {
                 }
             }
             else {
-                r.push([(s.enc || "—").toUpperCase(), F.B, azul]);
+                if (s.enc || s.reunionEnZona)
+                    r.push([(s.enc || "—").toUpperCase(), F.B, s.reunionEnZona ? azul : negro]);
                 const hs = (s.hs || []).filter(Boolean);
                 if (hs.length)
                     for (const n of hs)
                         r.push([n.toUpperCase(), F.N, negro]);
-                else
+                else if (!s.enc)
                     r.push([t("PPOC según disponibilidad").toUpperCase(), F.N, negro]);
             }
         }
@@ -591,16 +709,18 @@ export async function pdfPpoc(P, a, m) {
         // nombres de los días y fechas
         for (let d = 0; d < 7; d++) {
             const xx = M + d * colW, f = fila[d];
+            if (!f)
+                continue;
             caja(xx, y - diaH, colW, diaH, grisC);
-            centrado(`${diaLargo(d).toUpperCase()}${f ? "  " + f.split("-").reverse().join("/") : ""}`, F.B, 7.2, xx, y - diaH + 4, colW);
+            centrado(`${diaLargo(d).toUpperCase()}  ${f.split("-").reverse().join("/")}`, F.B, 7.2, xx, y - diaH + 4, colW);
         }
         y -= diaH;
         const h = maxL[i] * lh + lh * 0.6;
         for (let d = 0; d < 7; d++) {
             const xx = M + d * colW, f = fila[d];
-            caja(xx, y - h, colW, h, lib.rgb(1, 1, 1));
             if (!f)
                 continue;
+            caja(xx, y - h, colW, h, lib.rgb(1, 1, 1));
             let yy = y - lh * 0.95;
             for (const ln of lineasDe(f)) {
                 if (ln) {
