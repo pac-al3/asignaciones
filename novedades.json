@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.108": {
+   "es": ["Mejoras internas en Servicios y Territorios. Tus datos y opciones se conservan."],
+   "va": ["Millores internes en Serveis i Territoris. Es conserven les teues dades i opcions."]
+  },
   "1.0.107": {
    "es": ["Mejoras internas en la organización y los tipos del código. Se conservan tus datos y opciones."],
    "va": ["Millores internes en l'organització i els tipus del codi. Es conserven les teues dades i opcions."]

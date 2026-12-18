@@ -1,0 +1,174 @@
+// Importación, edición y exportación del registro S-13.
+import { refrescar } from "../app.js";
+import * as L from "../comun/logica.js";
+import type { Dialogo } from "../comun/ui.js";
+import { $, $$, cargando, compartir, descargar, dialogo, el, elegirArchivo, esMovil, esc, leerBytes, mensaje, toast } from "../comun/ui.js";
+import * as S from "../datos/store.js";
+import { t } from "../idiomas/i18n.js";
+import { verPdf } from "../reunion/hojitas.js";
+import * as Atras from "./terr-deshacer.js";
+import * as T from "./terr.js";
+import { D, cfg, guardar, hecho, hermanoDe, opcionesHermanos } from "./territorios-base.js";
+// ---------------------------------------------------------------- importar el S-13 de Word (o una lista en CSV)
+const TIPOS_CSV = ".csv,.tsv,.txt,.dsv,text/csv,text/tab-separated-values,text/plain";
+const esCsv = (a: any) => /\.(csv|tsv|txt|dsv)$/i.test(a.name) || /^text\//.test(a.type || "");
+export async function importarS13() {
+  const a = await elegirArchivo(".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document," + TIPOS_CSV);
+  if (!a) return;
+  if (esCsv(a)) return importarCsv(a);
+  if (!/\.docx$/i.test(a.name)) { mensaje(t("Importar el S-13"), t("Necesito el S-13 en Word (.docx). En el Drive: abre el documento y toca Archivo › Descargar › Microsoft Word.")); return; }
+  const fin = cargando(t("Leyendo el S-13…"));
+  try {
+    const leido = await T.leerS13Docx(await leerBytes(a));
+    if (!leido.lista.length) { mensaje(t("Importar el S-13"), t("No he encontrado territorios en ese documento. ¿Es el S-13?")); return; }
+    const antes = D().lista.length;
+    Atras.antes(t("importar el S-13"));
+    const nuevos = T.juntarS13(D(), leido);
+    guardar();
+    const desconocidos = [...new Set(leido.registros.map((r) => r.hermano).filter((n) => n && !T.esPrestado(n) && !hermanoDe(n)))];
+    await mensaje(t("S-13 importado"), t("{t} territorios ({n} nuevos) y {r} entregas.", { t: leido.lista.length, n: D().lista.length - antes, r: nuevos })
+      + (desconocidos.length ? "\n\n" + t("Estos nombres no están en Hermanos (se quedan tal cual): {l}", { l: desconocidos.slice(0, 12).join(", ") + (desconocidos.length > 12 ? "…" : "") }) : ""));
+    refrescar();
+  } catch (e) {
+    S.registrarError(e, "importar S-13");
+    mensaje(t("Importar el S-13"), t("No he podido leer ese documento."));
+  } finally { fin(); }
+}
+
+/** Una lista de territorios en CSV (de Excel, Google Sheets, Hourglass…): añade los que faltan y completa los demás. */
+export async function importarCsv(archivo: File | null = null) {
+  const a = archivo instanceof Blob ? archivo : await elegirArchivo(TIPOS_CSV);
+  if (!a) return;
+  if (!esCsv(a)) { mensaje(t("Importar una lista (CSV)"), t("Necesito un archivo .csv. En Excel o Google Sheets: Archivo › Guardar como (o Descargar) › CSV.")); return; }
+  try {
+    const leido = T.leerCsvTerritorios(T.textoDeBytes(await leerBytes(a)));
+    if (!leido.lista.length) { mensaje(t("Importar una lista (CSV)"), t("No he encontrado territorios en ese archivo. La primera columna (o la que se llame «Número») tiene que llevar el número de cada territorio.")); return; }
+    Atras.antes(t("importar la lista de territorios"));
+    const r = T.juntarLista(D(), leido);
+    guardar();
+    refrescar();
+    const partes = [t("{t} territorios en el archivo: {n} nuevos y {c} actualizados.", { t: leido.lista.length, n: r.nuevos, c: r.cambiados })];
+    if (r.entregas) partes.push(t("También {r} entregas para el S-13.", { r: r.entregas }));
+    if (leido.sinNumero) partes.push(t("{n} filas sin número se han saltado.", { n: leido.sinNumero }));
+    await mensaje(t("Lista importada"), partes.join("\n\n"));
+  } catch (e) {
+    S.registrarError(e, "importar CSV de territorios");
+    mensaje(t("Importar una lista (CSV)"), t("No he podido leer ese archivo."));
+  }
+}
+
+// ---------------------------------------------------------------- S-13 en PDF
+export function abrirS13() {
+  const hoy = L.hoyIso();
+  const actual = T.anioServicio(hoy);
+  const anios = new Set([actual]);
+  for (const r of D().registros) if ((r as any).asignado) anios.add(T.anioServicio((r as any).asignado));
+  const cuerpo = el(`<div><p class="suave" style="margin-top:0">${esc(t("El Registro de asignación de territorio con todo lo apuntado aquí. Lo puedes corregir, verlo e imprimirlo, o descargarlo en Word para subirlo al Drive."))}</p>
+    <label class="campo" style="max-width:260px"><span>${esc(t("Año de servicio"))}</span><select></select></label></div>`);
+  const sel = $("select", cuerpo);
+  [...anios].sort((a, b) => b - a).forEach((a) => sel.appendChild(el(`<option value="${a}" ${a === actual ? "selected" : ""}>${T.textoAnio(a)}</option>`)));
+  const nombre = (ext: any) => `S-13 ${T.textoAnio(Number(sel.value))}.${ext}`;
+  dialogo({ titulo: t("S-13"), cuerpo, pie: [
+    { texto: t("Editar"), icono: "texto", accion: (d: Dialogo) => { d.cerrar(); editarS13(Number(sel.value)); } },
+    { texto: t("Descargar en Word"), icono: "descargar", accion: async () => {
+      const W = await import("./s13word.js");
+      const anio = Number(sel.value);
+      const bytes = W.generarS13Word(T.filasS13(D(), anio), anio, { fechaTxt: T.fechaS13, congregacion: cfg().congregacion || "" });
+      const tipo = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      if (esMovil()) compartir(bytes, nombre("docx"), tipo); else descargar(bytes, nombre("docx"), tipo);
+      toast(t("S-13 descargado en Word. Ya lo puedes subir al Drive."));
+    } },
+    { texto: t("Ver e imprimir"), clase: "acento", icono: "pdf", accion: async (d: Dialogo) => {
+      const anio = Number(sel.value);
+      d.cerrar();
+      const fin = cargando(t("Preparando el S-13…"));
+      try {
+        const PDF = await import("../comun/pdfs.js"), P = await import("../comun/plantillas.js");
+        const filas = T.filasS13(D(), anio);
+        const bytes = P.propia("territorios")
+          ? await P.generar("territorios", {
+            hoja: { anio: T.textoAnio(anio), cong: cfg().congregacion || "" },
+            bloques: filas.map((f) => Object.assign({ numero: T.numTxt(f.numero), ultima: T.fechaS13(f.ultima) },
+              ...f.asigs.map((r: any, i: any) => ({ [`h${i + 1}`]: r.hermano || "", [`e${i + 1}`]: T.fechaS13(r.asignado), [`c${i + 1}`]: T.fechaS13(r.completado) })))),
+          }, P.propia("territorios"), nombre("pdf").replace(/\.pdf$/, ""))
+          : await PDF.generarS13(filas, anio, { fechaTxt: T.fechaS13, congregacion: cfg().congregacion || "" });
+        verPdf(bytes, nombre("pdf"), t("S-13 · {a}", { a: T.textoAnio(anio) }));
+      } finally { fin(); }
+    } },
+  ] });
+}
+
+// ---------------------------------------------------------------- corregir el S-13 en Atril, casilla a casilla
+function editarS13(anio: number) {
+  const hoy = L.hoyIso();
+  let tocado = false;
+  const anotar = () => { if (!tocado) { tocado = true; Atras.antes(t("cambios en el S-13")); } };
+  const cuerpo = el(`<div class="s13-edit">
+    <div class="s13-herr"><input type="search" class="terr-busca" placeholder="${esc(t("Ir al territorio…"))}">
+      <span class="suave peq">${esc(t("Escribe en cualquier casilla. Para quitar una entrega, borra su nombre y sus fechas."))}</span></div>
+    <div class="s13-caja"><table class="s13-tabla"><thead>
+      <tr><th rowspan="2">${esc(t("Núm."))}</th><th rowspan="2">${esc(t("Última fecha en que se completó"))}</th>${`<th colspan="2">${esc(t("Asignado a"))}</th>`.repeat(4)}</tr>
+      <tr>${`<th>${esc(t("Se asignó"))}</th><th>${esc(t("Se completó"))}</th>`.repeat(4)}</tr></thead><tbody></tbody></table></div></div>`);
+  const tbody = $("tbody", cuerpo), caja = $(".s13-caja", cuerpo);
+  const datalist = el(`<datalist id="s13-hermanos">${opcionesHermanos()}</datalist>`);
+  cuerpo.appendChild(datalist);
+  /** @returns {Array<ReturnType<typeof T.filasS13>[number] & { extra?: boolean }>} */
+  function filasDe(n: number) {
+    /** @type {Array<ReturnType<typeof T.filasS13>[number] & { extra?: boolean }>} */
+    const f: Array<ReturnType<typeof T.filasS13>[number] & { extra?: boolean }> = T.filasS13(D(), anio).filter((x) => x.numero === n);
+    const ultima = f.length && f[f.length - 1];
+    if (!f.length || (ultima as any).asigs.length === 4) f.push({ numero: n, ultima: f.length ? "" : T.territorio(D(), n).ultima || "", asigs: [], extra: true });
+    return f;
+  }
+  function pintarTerr(n: any) {
+    const viejas = $$(`tr[data-n="${n}"]`, tbody);
+    const frag = document.createDocumentFragment();
+    filasDe(n).forEach((f, i) => {
+      const x = T.territorio(D(), n);
+      const arriba = el(`<table><tr data-n="${n}" class="${i ? "" : "s13-primera"} ${x.oculto ? "s13-oculto" : ""}"><td rowspan="2" class="s13-num">${T.numTxt(n)}</td>
+        <td rowspan="2">${i ? "" : `<input type="date" data-k="ultima" value="${x.ultima || ""}">`}</td></tr></table>`).querySelector("tr");
+      const abajo = el(`<table><tr data-n="${n}"></tr></table>`).querySelector("tr");
+      for (let k = 0; k < 4; k++) {
+        const r = f.asigs[k] || null;
+        const id = r ? r.id : "";
+        arriba!.appendChild(el(`<table><tr><td colspan="2"><input data-id="${id}" data-k="hermano" list="s13-hermanos" value="${esc(r ? r.hermano : "")}"></td></tr></table>`).querySelector("td")!);
+        abajo!.appendChild(el(`<table><tr><td><input type="date" data-id="${id}" data-k="asignado" value="${r ? r.asignado : ""}"></td></tr></table>`).querySelector("td")!);
+        abajo!.appendChild(el(`<table><tr><td><input type="date" data-id="${id}" data-k="completado" value="${r ? r.completado || "" : ""}"></td></tr></table>`).querySelector("td")!);
+      }
+      frag.appendChild(arriba!); frag.appendChild(abajo!);
+    });
+    if (viejas.length) { viejas[0].before(frag); viejas.forEach((v) => v.remove()); } else tbody.appendChild(frag);
+  }
+  const nums = [...D().lista].sort((a, b) => a.numero - b.numero).map((x) => x.numero);
+  nums.forEach(pintarTerr);
+  tbody.addEventListener("change", (e) => {
+    const i = /** @type {HTMLElement} */ (e.target as HTMLElement).closest("input");
+    if (!i) return;
+    const n = Number(i!.closest("tr")!.dataset.n!), k = i.dataset.k!;
+    anotar();
+    if (k === "ultima") { T.territorio(D(), n).ultima = i.value; guardar(); return; }
+    const id = i.dataset.id!;
+    let r = id ? D().registros.find((y) => y.id === id) : null;
+    const v = k === "hermano" ? L.capitalizar(i.value.trim()) : i.value;
+    if (!r) {
+      if (!v) return;
+      // una casilla vacía: es una entrega nueva
+      r = T.entregar(D(), n, k === "hermano" ? v : "", k === "asignado" ? v : k === "completado" ? v : hoy);
+      if (k === "completado") r!.completado = v;
+    } else r[k] = v;
+    if (!r!.hermano && !r!.asignado && !r!.completado) D().registros = D().registros.filter((y) => y !== r);
+    else if (!r!.asignado) r!.asignado = r!.completado || hoy;
+    if (r!.completado && r!.asignado && r!.completado < r!.asignado) toast(t("Ojo: la fecha en que se completó es anterior a la de entrega."));
+    guardar();
+    const y = caja.scrollTop;
+    pintarTerr(n);
+    caja.scrollTop = y;
+  });
+  $(".terr-busca", cuerpo).oninput = (e: Event) => {
+    const n = Number(/** @type {ControlFormulario} */ (e.target as ControlFormulario).value.replace(/\D/g, ""));
+    const tr = n && $(`tr.s13-primera[data-n="${n}"]`, tbody);
+    if (tr) caja.scrollTop = tr.offsetTop - $("thead", cuerpo).offsetHeight;
+  };
+  dialogo({ titulo: t("Editar el S-13 · {a}", { a: T.textoAnio(anio) }), cuerpo, ancho: true, clase: "dlg-s13", pie: [{ texto: t("Listo"), clase: "acento" }],
+    alCerrar: () => { refrescar(); if (tocado) hecho(t("S-13 corregido.")); } });
+}

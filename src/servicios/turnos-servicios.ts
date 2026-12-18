@@ -28,7 +28,7 @@ export function cadaReunion(cfg: ConfiguracionServicios = {}) {
  * @param {ConfiguracionServicios} [cfg]
  * @returns {TurnoServicio[]}
  */
-export function cualesPuesto(puesto: PuestoServicio, cfg: ConfiguracionServicios = {}) {
+export function cualesPuesto(puesto: PuestoServicio, cfg: ConfiguracionServicios = {}): TurnoServicio[] {
   if (puesto === "oracion" || (cadaReunion(cfg) && PUESTOS_DIVIDIBLES.includes(puesto))) return ["entre", "finde"];
   return ["semana"];
 }
