@@ -1,0 +1,754 @@
+import type { Dialogo, BotonDialogo } from "./ui.js";
+import type { Hermanos } from "../tipos/dominio.js";
+// Arranque de la app: datos, idioma, navegación, actualizaciones y avisos de errores.
+import * as S from "./store.js";
+import { t, ponerIdioma } from "./i18n.js";
+import { el, esc, ico, toast, dialogo, $, $$, esMovil, compactarBarra } from "./ui.js";
+import { CONTACTO, VERSION, ACCESO } from "./config.js";
+import { paginaReunion } from "./reunion.js";
+import { paginaHojitas } from "./hojitas.js";
+import { paginaHermanos } from "./hermanos.js";
+import { paginaEquilibrio } from "./equilibrio.js";
+import { paginaCoordinacion } from "./coordinacion.js";
+import { paginaEstadisticas } from "./estadisticas.js";
+import { paginaDiscursos } from "./discursos.js";
+import { paginaPpoc } from "./predicacion/ppoc.js";
+import { paginaAdmin } from "./admin.js";
+import { paginaServicios } from "./servicios.js";
+import { paginaEventos } from "./eventos.js";
+import { paginaTerritorios } from "./territorios.js";
+import { bandaRecordatorios } from "./recordatorios.js";
+import { aplicarTema, modoElegido, hayModo, ponerModo, MODOS } from "./tema.js";
+import { sincronizar } from "./semanas.js";
+import { paginaMas } from "./mas.js";
+import { paginaInicio, pendientesPorPagina } from "./inicio.js";
+import * as Tutorial from "./tutorial.js";
+import * as N from "./nube.js";
+import { paginaEnLinea, textoEstado, cajaCodigoNuevo } from "./enlinea.js";
+import { montarBloqueo } from "./pin.js";
+
+// ---------------------------------------------------------------- errores: se guardan para el informe
+window.addEventListener("error", (e) => {
+  S.registrarError(e.error || e.message, "pantalla " + location.hash);
+  avisarError();
+});
+window.addEventListener("unhandledrejection", (e) => {
+  S.registrarError(e.reason, "pantalla " + location.hash);
+  avisarError();
+});
+/** 1.0.84 Los errores van sin nombres de hermanos: si alguno aparece en el texto, se cambia por «[nombre]». */
+export function sinNombres(txt: any) {
+  let r = String(txt || "");
+  const ns = S.datos.hermanos.lista.flatMap((h) => [h.nombre, ...String(h.nombre || "").split(/\s+/).filter((w) => w.length > 3)]).filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  for (const n of ns) r = r.split(n).join("[nombre]");
+  return r.replace(/\+?\d[\d\s]{7,}\d/g, "[teléfono]");
+}
+let ultimoAviso = 0;
+function avisarError() {
+  if (Date.now() - ultimoAviso < 8000) return;
+  ultimoAviso = Date.now();
+  toast(t("Algo no ha ido bien."), { error: true, accion: { texto: t("Avisar"), fn: () => abrirFeedback(true) } });
+}
+window.addEventListener("sin-espacio", () => toast(t("No queda espacio para guardar. Haz una copia de seguridad."), { error: true }));
+
+// ---------------------------------------------------------------- páginas
+const PAGINAS = {
+  inicio: { titulo: "Esta semana", corto: "Semana", icono: "inicio", fn: paginaInicio },
+  reunion: { titulo: "Reunión", icono: "reunion", fn: paginaReunion },
+  hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
+  servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
+  territorios: { titulo: "Territorios", icono: "mapa", fn: paginaTerritorios },
+  hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
+  eventos: { titulo: "Eventos", icono: "estrella", fn: paginaEventos },
+  equilibrio: { titulo: "Equilibrio", icono: "balanza", fn: paginaEquilibrio, movil: false },
+  coordinacion: { titulo: "Coordinación", icono: "grafica", fn: paginaCoordinacion, movil: false },
+  estadisticas: { titulo: "Estadísticas", icono: "barras", fn: paginaEstadisticas, movil: false },
+  discursos: { titulo: "Discursos", icono: "discurso", fn: paginaDiscursos, movil: false },
+  ppoc: { titulo: "Predicación pública", corto: "PPOC", icono: "carrito", fn: paginaPpoc, movil: false },
+  mas: { titulo: "Más", icono: "mas", fn: paginaMas },
+  enlinea: { titulo: "En línea", icono: "nube", fn: paginaEnLinea, movil: false },
+  admin: { titulo: "Administración de Atril", icono: "candado", fn: paginaAdmin, movil: false },   // 1.0.96 (solo se llega desde Más)
+};
+// ---------------------------------------------------------------- perfil: qué hace cada uno con la app
+// (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
+export const PERFILES = {
+  todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios, territorios y eventos.", icono: "estrella", color: "#2f5bd3",
+    pags: ["inicio", "reunion", "hojitas", "servicios", "territorios", "hermanos", "eventos", "equilibrio", "coordinacion", "estadisticas", "discursos", "ppoc", "mas"] },
+  reunion: { titulo: "Preparo el programa de la reunión", texto: "Pongo quién hace cada parte y saco el PDF del programa.", icono: "reunion", color: "#2c5aa0",
+    pags: ["inicio", "reunion", "eventos", "hermanos", "equilibrio", "coordinacion", "estadisticas", "discursos", "ppoc", "mas"] },
+  hojitas: { titulo: "Hago las hojitas y los recordatorios", texto: "Añado el PDF del programa ya hecho, mando las hojitas y recuerdo las asignaciones.", icono: "hojitas", color: "#2c7a4b",
+    pags: ["inicio", "hojitas", "reunion", "eventos", "hermanos", "equilibrio", "coordinacion", "estadisticas", "discursos", "ppoc", "mas"] },
+  servicios: { titulo: "Hago los servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#a8770f",
+    pags: ["inicio", "servicios", "eventos", "hermanos", "equilibrio", "discursos", "ppoc", "mas"] },
+  territorios: { titulo: "Llevo los territorios", texto: "Entrego y recojo los territorios, mando los mapas y saco el S-13.", icono: "mapa", color: "#6b4f2a",
+    pags: ["inicio", "territorios", "hermanos", "mas"] },
+};
+const TAREAS = ["reunion", "hojitas", "servicios", "territorios"];
+// 1.0.49: quien lo hacía todo, ahora también lleva los territorios (lo puede quitar en «Más › Qué hago en la app»)
+function migrarTerritorios() {
+  const c = S.datos.cfg;
+  if (c.mig_terr) return;
+  c.mig_terr = true;
+  const l = Array.isArray(c.perfiles) ? c.perfiles : [];
+  if (c.perfil === "todo" || ["reunion", "hojitas", "servicios"].every((k) => l.includes(k))) { c.perfiles = [...TAREAS]; c.perfil = "todo"; }
+  S.guardar("cfg");
+}
+/** Las tareas elegidas (se pueden elegir varias). */
+export function misTareas() {
+  const perm = N.misPermisos();                 // en línea, lo que me deja hacer el responsable
+  if (perm) return perm.filter((k: any) => TAREAS.includes(k));
+  const c = S.datos.cfg;
+  const l = Array.isArray(c.perfiles) ? c.perfiles.filter((k) => TAREAS.includes(k)) : [];
+  if (l.length) return l;
+  return (PERFILES as Record<string, any>)[c.perfil] && c.perfil !== "todo" && c.perfil !== "varios" ? [c.perfil] : [...TAREAS];
+}
+/** Una sola palabra para lo elegido: la tarea si es una, «todo» si son todas, «varios» si son dos. */
+export const perfil = () => { const l = misTareas(); return l.length === 1 ? l[0] : l.length === TAREAS.length ? "todo" : "varios"; };
+export const veo = (pag: any) => misTareas().some((k: any) => (PERFILES as Record<string, any>)[k].pags.includes(pag));
+/** El texto de lo que hace alguien: «Preparo el programa… · Hago los servicios». */
+export const textoTareas = (v: any = perfil()) => {
+  const l = v === "todo" ? ["todo"] : String(v).split("+").filter((k) => (PERFILES as Record<string, any>)[k]);
+  return (l.length ? l : ["todo"]).map((k) => t((PERFILES as Record<string, any>)[k].titulo)).join(" · ");
+};
+export function elegirPerfil({ primeraVez = false }: { primeraVez?: boolean; } = {}) {
+  if (N.mandaOtro()) {
+    if (!primeraVez) toast(t("Lo que haces en la app lo decide el responsable de tu congregación (Más › En línea)."));
+    return Promise.resolve();
+  }
+  return new Promise((ok: (value: any) => void) => {
+    const cuerpo = el(`<div class="perfiles"><p class="suave" style="margin-top:0">${esc(primeraVez
+      ? t("Elige una o varias. Así te enseño solo lo que necesitas; lo puedes cambiar cuando quieras en «Más».")
+      : t("Elige una o varias."))}</p></div>`);
+    const elegidas = new Set(S.datos.cfg.perfil ? misTareas() : []);
+    const botones = {};
+    const pinta = () => {
+      for (const k of TAREAS) (botones as Record<string, any>)[k].classList.toggle("activa", elegidas.has(k));
+      (botones as any).todo.classList.toggle("activa", elegidas.size === TAREAS.length);
+      listo.disabled = !elegidas.size;
+    };
+    for (const [k, p] of Object.entries(PERFILES)) {
+      const b = el(`<button class="perfil-op"><span class="ini-ico" style="--c:${p.color}">${ico(p.icono)}</span>
+        <span class="esp"><b>${esc(t(p.titulo))}</b><span class="suave peq">${esc(t(p.texto))}</span></span><span class="marca-sel">${ico("check")}</span></button>`);
+      b.onclick = () => {
+        if (k === "todo") { const todas = elegidas.size === TAREAS.length; elegidas.clear(); if (!todas) TAREAS.forEach((x) => elegidas.add(x)); }
+        else if (elegidas.has(k)) elegidas.delete(k); else elegidas.add(k);
+        pinta();
+      };
+      (botones as Record<string, any>)[k] = b;
+      cuerpo.appendChild(b);
+    }
+    const listo = el(`<button class="btn acento" data-a="listo" style="width:100%;margin-top:6px">${esc(t("Listo"))}</button>`);
+    cuerpo.appendChild(listo);
+    let d: any;
+    listo.onclick = () => {
+      const l = TAREAS.filter((k) => elegidas.has(k));
+      S.datos.cfg.perfiles = l;
+      S.datos.cfg.perfil = l.length === 1 ? l[0] : l.length === TAREAS.length ? "todo" : "varios";
+      S.guardar("cfg");
+      N.cambiarMiPerfil(l.length === TAREAS.length ? "todo" : l.join("+")).catch(() => {});
+      d.cerrar(true);
+    };
+    pinta();
+    d = dialogo({ titulo: t("¿Qué vas a hacer con la app?"), cuerpo, alCerrar: (v: unknown) => {
+      if (!S.datos.cfg.perfil) { S.datos.cfg.perfil = "todo"; S.datos.cfg.perfiles = [...TAREAS]; S.guardar("cfg"); }
+      montarNavegacion();
+      ok(v);
+    } });
+  });
+}
+
+// ---------------------------------------------------------------- 1.0.85 modo: sencillo, normal o avanzado
+export const TEXTO_MODOS = {
+  sencillo: { titulo: "Sencillo", icono: "persona", color: "#2c7a4b",
+    texto: "Letra grande, pocos botones y un menú corto. Lo demás está en «Más opciones» y en «Más». Para quien no se maneja mucho con el móvil o el ordenador." },
+  normal: { titulo: "Normal", icono: "inicio", color: "#2b4f9e",
+    texto: "Lo de cada día a la vista. Equilibrio y Coordinación están en «Más»." },
+  avanzado: { titulo: "Avanzado", icono: "ajustes", color: "#5b3a99",
+    texto: "Todo a la vista, con los atajos de teclado. Para quien se maneja bien." },
+};
+export function elegirModo({ primeraVez = false }: { primeraVez?: boolean; } = {}) {
+  return new Promise((ok: (value: any) => void) => {
+    const cuerpo = el(`<div class="perfiles modos"><p class="suave" style="margin-top:0">${esc(primeraVez
+      ? t("Los tres hacen lo mismo; cambia cuántas cosas ves a la vez. Lo puedes cambiar cuando quieras en «Más».")
+      : t("Los tres hacen lo mismo; cambia cuántas cosas ves a la vez. Solo en este dispositivo."))}</p></div>`);
+    let d: any;
+    for (const k of MODOS) {
+      const m = (TEXTO_MODOS as Record<string, any>)[k];
+      const b = el(`<button class="perfil-op modo-op ${hayModo() && modoElegido() === k ? "activa" : ""}" data-modo="${k}"><span class="ini-ico" style="--c:${m.color}">${ico(m.icono)}</span>
+        <span class="esp"><b>${esc(t(m.titulo))}</b><span class="suave peq">${esc(t(m.texto))}</span></span><span class="marca-sel">${ico("check")}</span></button>`);
+      b.onclick = () => { ponerModo(k); d.cerrar(k); };
+      cuerpo.appendChild(b);
+    }
+    d = dialogo({ titulo: t("¿Cómo quieres ver Atril?"), cuerpo, alCerrar: (v: unknown) => {
+      if (!hayModo()) ponerModo(primeraVez ? "normal" : modoElegido());
+      montarNavegacion();
+      pintar();
+      ok(v);
+    } });
+  });
+}
+
+export function ir(nombre: any, sub: string = "") {
+  const h = "#" + nombre + (sub ? "/" + sub : "");
+  if (location.hash !== h) location.hash = h;
+  else pintar();
+}
+function pintar() {
+  window.__nPinta = (window.__nPinta || 0) + 1;      // 1.0.79: para lo que se calcula una vez por pantalla
+  const [nombre, sub] = (location.hash.slice(1) || "inicio").split("/");
+  if (N.esperando() && nombre !== "enlinea" && nombre !== "mas") { pantallaEsperando(); return; }
+  if (N.codigoCambiado() && nombre !== "enlinea" && nombre !== "mas") {
+    const cont = document.getElementById("pagina");
+    cont!.innerHTML = "";
+    const c = cajaCodigoNuevo(); c.classList.add("esperando"); cont!.appendChild(c);
+    return;
+  }
+  const p = (PAGINAS as Record<string, any>)[nombre] || PAGINAS.inicio;
+  for (const b of document.querySelectorAll("[data-pag]")) b.classList.toggle("activa", /** @type {HTMLElement} */ (b as HTMLElement).dataset.pag === ((PAGINAS as Record<string, any>)[nombre] ? nombre : "inicio"));
+  document.body.dataset.pag = (PAGINAS as Record<string, any>)[nombre] ? nombre : "inicio";
+  const cont = document.getElementById("pagina");
+  cont!.innerHTML = "";
+  bandaActualizacion(cont);
+  try { sincronizar(); } catch (e) { S.registrarError(e, "sincronizar semanas"); }
+  // en el móvil, el aviso de recordatorios solo sale en Inicio (en las demás pantallas estorbaba)
+  // 1.0.75: en «Esta semana» tampoco (los recordatorios ya son uno de sus pasos)
+  // 1.0.86: y solo en Hojitas (en todos los apartados liaba)
+  if (nombre === "hojitas" && veo("hojitas") && !esMovil()) { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
+  numerosMenu();
+  try {
+    p.fn(cont, sub || "");
+    iconoTitulo(cont, (PAGINAS as Record<string, any>)[nombre] ? nombre : "inicio", sub);
+    const barra = $$(":scope > .barra", cont!).find((b) => b.querySelector(".titulo-pag"));
+  if (barra) compactarBarra(barra, cont!);
+  } catch (e) {
+    S.registrarError(e, "pintar " + nombre);
+    cont!.appendChild(el(`<div class="carta pad"><h2>${esc(t("Algo no ha ido bien."))}</h2>
+      <p class="suave">${esc(t("Avísame y lo arreglo lo antes posible."))}</p></div>`));
+    avisarError();
+  }
+  window.scrollTo(0, 0);
+}
+/** 1.0.68: el icono del apartado, pequeño y con su color, al lado del título. */
+function iconoTitulo(cont: any, nombre: any, sub: any) {
+  if (nombre === "inicio") return;
+  const h = cont.querySelector(".barra h1");
+  if (!h || h.previousElementSibling?.classList.contains("tit-ico")) return;
+  const icono = nombre === "mas" && sub === "ajustes" ? "ajustes" : (PAGINAS as Record<string, any>)[nombre].icono;
+  h.before(el(`<span class="tit-ico" aria-hidden="true">${ico(icono)}</span>`));
+  h.parentElement.classList.add("con-ico");
+}
+/** Entró con el código y el responsable aún no le ha dado permiso. */
+function pantallaEsperando() {
+  const cont = document.getElementById("pagina");
+  cont!.innerHTML = "";
+  const c = el(`<div class="carta pad esperando">${ico("nube")}<h2>${esc(t("Esperando permiso"))}</h2>
+    <p class="suave">${esc(t("Ya has pedido entrar en el espacio de tu congregación. Cuando el responsable te dé permiso, aquí te aparecerá lo que te toca hacer."))}</p>
+    <p class="suave peq">${esc(t("No hace falta que cierres la app: se pone al día sola."))}</p>
+    <div class="botones"><button class="btn" data-a="ya">${esc(t("Comprobar ahora"))}</button>
+    <button class="btn" data-a="enlinea">${esc(t("En línea"))}</button></div></div>`);
+  $("[data-a=ya]", c).onclick = () => N.ahora().catch(() => {});
+  $("[data-a=enlinea]", c).onclick = () => ir("enlinea");
+  cont!.appendChild(c);
+}
+// el responsable me ha cambiado lo que puedo hacer: la app se pone al día
+function aplicarPermisos() {
+  let perm = N.misPermisos();
+  // 1.0.96: si soy responsable, lo que tengo puesto en línea (antes se quedaba lo de cuando no lo era: si te quitaban
+  // permisos y te los volvían a dar como responsable, seguías viendo solo uno)
+  if (!perm && N.soyResponsable() === true) {
+    const p = (N.info().conf || {}).perfil;
+    perm = !p || p === "todo" || p === "pendiente" ? [...TAREAS] : p.split("+");
+  }
+  if (perm) {
+    const l = TAREAS.filter((k) => perm.includes(k));
+    S.datos.cfg.perfiles = l;
+    S.datos.cfg.perfil = l.length === 1 ? l[0] : l.length === TAREAS.length ? "todo" : "varios";
+    S.guardar("cfg");
+  }
+}
+window.addEventListener("nube-codigo", () => pintar());
+window.addEventListener("nube-permisos", (e) => {
+  const antes = (e.detail || {}).antes || {};
+  aplicarPermisos();
+  montarNavegacion();
+  pintar();
+  if (antes.perfil === "pendiente" && !N.esperando()) toast(t("El responsable ya te ha dado permiso."));
+  else if (antes.perfil !== undefined && N.mandaOtro()) toast(t("El responsable ha cambiado lo que puedes hacer en la app."));
+});
+window.matchMedia("(max-width: 860px)").addEventListener("change", () => { if (document!.getElementById("pagina")!.childElementCount) refrescar(); });
+export function refrescar() {
+  const y = window.scrollY;
+  pintar();
+  window.scrollTo(0, y);
+}
+/** 1.0.85 Qué apartados salen en el menú según el modo (los demás siguen en «Más › Todos los apartados»). */
+export function enMenu(k: any) {
+  const m = modoElegido();
+  if (m === "avanzado" || k === "inicio" || k === "mas") return true;
+  if (m === "normal") return !["equilibrio", "coordinacion", "enlinea"].includes(k);
+  return k === "hermanos" || misTareas().includes(k);
+}
+/** Las pestañas de abajo en el móvil (como mucho 6, con «Más» al final). */
+export function pestanasMovil() {
+  if (N.esperando()) return ["mas"];
+  // 1.0.85 en «sencillo», como mucho 4 pestañas grandes: Semana, lo tuyo y Más
+  if (modoElegido() === "sencillo") return [...new Set(["inicio", ...misTareas()])].filter((k) => (PAGINAS as Record<string, any>)[k] && veo(k)).slice(0, 3).concat("mas");
+  const orden = ["inicio", ...misTareas(), "hermanos", "eventos"];
+  const l = [...new Set(orden)].filter((k) => (PAGINAS as Record<string, any>)[k] && (PAGINAS as Record<string, any>)[k].movil !== false && k !== "mas" && veo(k));
+  return [...l.slice(0, 5), "mas"];
+}
+function montarNavegacion() {
+  const nav = document.getElementById("nav"), pest = document.getElementById("pestanas");
+  nav!.innerHTML = "";
+  pest!.innerHTML = "";
+  const vis = Object.entries(PAGINAS).filter(([k]) => (N.esperando() ? k === "mas" : veo(k) && enMenu(k)));
+  // 1.0.75: en el ordenador, el menú va a la izquierda, por grupos
+  const grupo = { reunion: "Preparar", hermanos: "Congregación" };
+  let puesto = {};
+  for (const [k, p] of vis) {
+    const gk = (grupo as Record<string, any>)[k] || (k === "hojitas" || k === "servicios" || k === "territorios" ? (vis.some(([x]) => x === "reunion") ? null : "Preparar")
+      : k === "eventos" || k === "equilibrio" || k === "coordinacion" || k === "estadisticas" || k === "discursos" || k === "ppoc" ? (vis.some(([x]) => x === "hermanos") ? null : "Congregación") : null);
+    if (gk && !(puesto as Record<string, any>)[gk]) { (puesto as Record<string, any>)[gk] = 1; nav!.appendChild(el(`<div class="nav-grupo">${esc(t(gk))}</div>`)); }
+    const b1 = el(`<button data-pag="${k}" title="${esc(t(p.titulo))}" class="${k === "mas" ? "derecha" : ""}"><span class="nav-ico">${ico(p.icono)}</span><span>${esc(t(p.titulo))}</span><span class="nav-n oculto"></span></button>`);
+    b1.addEventListener("click", () => ir(k));
+    nav!.appendChild(b1);
+  }
+  // en el móvil caben 6: Inicio, tus tareas y, si queda sitio, Hermanos y Eventos; lo demás, en «Más»
+  for (const k of pestanasMovil()) {
+    const p = (PAGINAS as Record<string, any>)[k];
+    const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span>${esc(t(p.corto || p.titulo))}</span><span class="nav-n oculto"></span></button>`);
+    b2.addEventListener("click", () => ir(k));
+    pest!.appendChild(b2);
+  }
+  document!.getElementById("congre")!.textContent = S.datos.cfg.congregacion
+    ? t("Congregación {c}", { c: S.datos.cfg.congregacion }) : t("Vida y Ministerio");
+}
+/** 1.0.75: en el menú, cuánto falta en cada apartado. */
+function numerosMenu() {
+  const r: Record<string, any> = N.esperando() ? {} : pendientesPorPagina();
+  for (const b of document.querySelectorAll(".nav [data-pag], .pestanas [data-pag]")) {
+    const s = b.querySelector(".nav-n");
+    if (!s) continue;
+    const x = r[/** @type {HTMLElement} */ (b as HTMLElement).dataset.pag!];
+    s.classList.toggle("oculto", !x);
+    s.classList.toggle("punto", !!x && !x.n);
+    s.textContent = x && x.n ? (x.n > 99 ? "99+" : String(x.n)) : "";
+  }
+}
+export function cambiarIdioma(i: any) {
+  S.datos.cfg.idioma = i;
+  S.guardar("cfg");
+  ponerIdioma(i);
+  montarNavegacion();
+  pintar();
+}
+export function rehacerCabecera() {
+  montarNavegacion();
+  pintar();
+}
+
+// ---------------------------------------------------------------- actualizaciones (service worker)
+let swEsperando: any = null;
+function bandaActualizacion(cont: any) {
+  if (!swEsperando) return;
+  const b = el(`<div class="banda">${ico("descargar")}<div class="esp"><b>${esc(t("Hay una versión nueva"))}</b>
+    <div class="peq">${esc(t("Se instala en un momento y no se pierde nada."))}</div></div>
+    <button class="btn peq">${esc(t("Actualizar"))}</button></div>`);
+  $("button", b).addEventListener("click", () => {
+    S.guardarYa();
+    swEsperando.postMessage("actualizar");
+  });
+  cont.appendChild(b);
+}
+// ---------------------------------------------------------------- versión nueva: se avisa en pantalla al entrar
+async function novedades() {
+  try {
+    const r = await fetch(`novedades.json?t=${Date.now()}`, { cache: "no-store" });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+const vnum = (v: any) => String(v).split(".").map(Number).reduce((a, n) => a * 1000 + n, 0);
+let avisado = false;
+export async function avisarVersionNueva() {
+  if (avisado || !swEsperando || document.querySelector(".nueva-version")) return;
+  avisado = true;
+  const nov = await novedades();
+  const nuevas = nov ? (Object.entries(nov.versiones || {}) as Array<[string, { es: string[]; va: string[] }]>).filter(([v]) => vnum(v) > vnum(VERSION)).sort((a, b) => vnum(b[0]) - vnum(a[0])) : [];
+  const ultima = nuevas.length ? nuevas[0][0] : "";
+  const puntos = nuevas.flatMap(([, l]) => l[S.datos.cfg.idioma === "va" ? "va" : "es"] || l.es || []).slice(0, 8);
+  const cuerpo = el(`<div class="nueva-version"><div class="ico-grande">${ico("estrella")}</div>
+    <h2>${esc(ultima ? t("Versión {v} disponible", { v: ultima }) : t("Hay una versión nueva"))}</h2>
+    <p class="suave" style="margin:6px 0 0">${esc(t("Se instala en un momento y no se pierde nada."))}</p>
+    ${puntos.length ? `<ul>${puntos.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>`);
+  dialogo({ titulo: t("Novedades"), cuerpo, pie: [{ texto: t("Luego") },
+    { texto: t("Actualizar ahora"), clase: "acento", accion: (d: Dialogo) => { d.cerrar(); S.guardarYa(); swEsperando.postMessage("actualizar"); } }] });
+}
+async function registrarSW() {
+  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  try {
+    const reg = await navigator.serviceWorker.register("sw.js");
+    const vigilar = (w: any) => {
+      if (!w) return;
+      w.addEventListener("statechange", () => {
+        if (w.state === "installed" && navigator.serviceWorker.controller) { swEsperando = w; refrescar(); avisarVersionNueva(); }
+      });
+    };
+    if (reg.waiting && navigator.serviceWorker.controller) { swEsperando = reg.waiting; setTimeout(avisarVersionNueva, 800); }
+    reg.addEventListener("updatefound", () => vigilar(reg.installing));
+    let recargando = false;
+    const habiaVersion = !!navigator.serviceWorker.controller;   // la primera vez no es una actualización
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (recargando || !habiaVersion) return;
+      recargando = true;
+      sessionStorage.setItem("asig.recien-actualizada", "1");
+      location.reload();
+    });
+    // se mira si hay versión nueva al abrir y cada vez que se vuelve a la app
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && reg.update().catch(() => {}));
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+  } catch (e) {
+    S.registrarError(e, "service worker");
+  }
+}
+
+// ---------------------------------------------------------------- avisar de un error o sugerencia
+export function abrirFeedback(porError: boolean = false) {
+  const cuerpo = el(`<div>
+    <p class="suave" style="margin:0 0 10px">${esc(t("Cuéntame qué ha pasado o qué te gustaría que tuviera la app. Lo reviso y, cuando esté arreglado, te llegará la actualización sola."))}</p>
+    <div class="segmento" style="margin-bottom:10px">
+      <button data-tipo="error" class="${porError ? "activa" : ""}">${esc(t("Un error"))}</button>
+      <button data-tipo="idea" class="${porError ? "" : "activa"}">${esc(t("Una sugerencia"))}</button>
+    </div>
+    <textarea placeholder="${esc(t("Por ejemplo: al importar la Guía de marzo no salen las canciones…"))}"></textarea>
+    <label class="check peq"><input type="checkbox" checked> ${esc(t("Incluir detalles técnicos (versión, móvil y errores; sin nombres de hermanos)"))}</label>
+  </div>`);
+  let tipo = porError ? "error" : "idea";
+  cuerpo.querySelectorAll("[data-tipo]").forEach((b) => b.addEventListener("click", () => {
+    tipo = /** @type {HTMLElement} */ (b as HTMLElement).dataset.tipo!;
+    cuerpo.querySelectorAll("[data-tipo]").forEach((x) => x.classList.toggle("activa", x === b));
+  }));
+  const informe = () => {
+    const texto = $("textarea", cuerpo).value.trim();
+    const conDetalles = $("input", cuerpo).checked;
+    let r = `[Atril ${VERSION}] ${tipo === "error" ? "ERROR" : "SUGERENCIA"}\n\n${texto || "(sin descripción)"}`;
+    if (conDetalles) {
+      r += `\n\n--- Detalles ---\nPantalla: ${location.hash || "#reunion"}\nIdioma: ${S.datos.cfg.idioma}\n` +
+        `Navegador: ${navigator.userAgent}\nPantalla: ${screen.width}x${screen.height}\n` +
+        `Instalada: ${window.matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "sí" : "no"}\n` +
+        `Datos: ${S.datos.hermanos.lista.length} hermanos, ${Object.keys(S.datos.programas).length} meses\n`;
+      for (const e of S.errores.slice(-4)) r += `\n[${(e as any).cuando}] ${(e as any).donde}\n${sinNombres((e as any).txt)}\n`;
+    }
+    return r.slice(0, 3500);
+  };
+  /** @type {import("./ui.js").BotonDialogo[]} */
+  const pie: import("./ui.js").BotonDialogo[] = [{ texto: t("WhatsApp"), icono: "whatsapp", clase: "acento", accion: (d: Dialogo) => {
+    window.open(`https://wa.me/${CONTACTO.whatsapp}?text=${encodeURIComponent(informe())}`, "_blank");
+    d.cerrar();
+    toast(t("¡Gracias! Lo reviso en cuanto pueda."));
+  } }];
+  if (CONTACTO.correo) {
+    pie.unshift({ texto: t("Correo"), icono: "correo", accion: (d: Dialogo) => {
+      location.href = `mailto:${CONTACTO.correo}?subject=${encodeURIComponent(`Atril ${VERSION}: ${tipo === "error" ? "error" : "sugerencia"}`)}&body=${encodeURIComponent(informe())}`;
+      d.cerrar();
+      toast(t("¡Gracias! Lo reviso en cuanto pueda."));
+    } });
+  }
+  dialogo({ titulo: t("Avisar de un error o sugerencia"), cuerpo, pie });
+}
+
+// ---------------------------------------------------------------- acceso (app privada: solo con el código o el enlace)
+// 1.0.97 JW Hub (de jw.org) para buscar el número de la congregación: solo un enlace, Atril no lee sus datos
+const HUB_JW = "https://hub.jw.org/meetings/es?q=%7B%22meetingType%22:%22meetings%22,%22location%22:%22%22%7D";
+const normalizar = (c: any) => String(c || "").toUpperCase().replace(/\s+/g, "");
+async function huella(c: any) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalizar(c)));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function tieneAcceso() {
+  if (!ACCESO) return true;
+  const url = new URL(location.href);
+  const c = url.searchParams.get("c");
+  if (c) {
+    url.searchParams.delete("c");
+    history.replaceState(null, "", url.pathname + url.search + url.hash);   // el código no se queda a la vista
+    if ((await huella(c)) === ACCESO) localStorage.setItem("asig.acceso", ACCESO);
+  }
+  return localStorage.getItem("asig.acceso") === ACCESO;
+}
+/** La entrada: con tu cuenta (correo y contraseña). La primera vez, al crear la cuenta, se escribe el código de la
+ *  congregación; después, al iniciar sesión, ya entras en ella. Una congregación nueva (1.0.93) se crea al momento con
+ *  tu cuenta, sin código de acceso ni aprobación. */
+function pantallaAcceso() {
+  return new Promise((ok: (value?: any) => void) => {
+    document!.querySelector(".cabecera")!.classList.add("oculto");
+    document!.getElementById("pestanas")!.classList.add("oculto");
+    document.body.classList.add("en-acceso");   // 1.0.96: centrado
+    const cont = document.getElementById("pagina");
+    const hayDatos = S.datos.hermanos.lista.length || Object.keys(S.datos.programas).length || Object.keys(S.datos.servicios).length;
+    const hecho = () => {
+      localStorage.setItem("asig.acceso", ACCESO || "si");
+      document.body.classList.remove("en-acceso");
+      document!.querySelector(".cabecera")!.classList.remove("oculto");
+      document!.getElementById("pestanas")!.classList.remove("oculto");
+      ok();
+    };
+    const error = (c: any, m: any) => { const e = $(".error-acceso", c); e.textContent = m; e.classList.remove("oculto"); };
+    const ocupado = async (c: any, fn: any) => {
+      const b = $("button[type=submit]", c), txt = b.innerHTML;
+      b.disabled = true; b.innerHTML = esc(t("Un momento…"));
+      $(".error-acceso", c).classList.add("oculto");
+      try { await fn(); } catch (e) { error(c, t((e as any).message || String(e))); } finally { b.disabled = false; b.innerHTML = txt; }
+    };
+    const cabeza = (titulo: any, texto: any) => `<img src="iconos/icono-192.png" alt="" width="64" height="64"><h1>${esc(titulo)}</h1>
+      ${texto ? `<p class="suave">${esc(texto)}</p>` : ""}`;
+    const pestanas = (activa: any) => `<div class="segmento acceso-seg" role="tablist">
+      <button type="button" role="tab" data-v="entrar" class="${activa === "entrar" ? "activa" : ""}" aria-selected="${activa === "entrar"}">${esc(t("Iniciar sesión"))}</button>
+      <button type="button" role="tab" data-v="cuenta" class="${activa === "cuenta" ? "activa" : ""}" aria-selected="${activa === "cuenta"}">${esc(t("Crear cuenta"))}</button></div>`;
+    const campoCorreo = `<input data-c="correo" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="${esc(t("Correo electrónico"))}" class="normal" aria-label="${esc(t("Correo electrónico"))}">`;
+    const campoClave = (nueva: any) => `<input data-c="clave" type="password" autocomplete="${nueva ? "new-password" : "current-password"}" placeholder="${esc(nueva ? t("Contraseña (mínimo 8)") : t("Contraseña"))}" class="normal" aria-label="${esc(t("Contraseña"))}">
+      <label class="check peq"><input type="checkbox" data-c="ver"> ${esc(t("Mostrar la contraseña"))}</label>`;
+    const campoCodigo = `<input data-c="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t("Código de tu congregación"))}" aria-label="${esc(t("Código de tu congregación"))}">`;
+    const campoYo = `<input data-c="yo" type="text" autocomplete="name" autocapitalize="words" placeholder="${esc(t("Nombre y apellidos"))}" class="normal" aria-label="${esc(t("Nombre y apellidos"))}">`;
+    const completo = (n: any) => String(n || "").trim().split(/\s+/).length >= 2;
+    const campoJuntar = hayDatos ? `<label class="check peq"><input type="checkbox" data-c="juntar"> ${esc(t("Juntar con lo que ya tengo en este dispositivo"))}</label>` : "";
+    const montar = (html: any, foco?: any) => {
+      cont!.innerHTML = "";
+      const c = el(`<div class="carta acceso">${html}<p class="error-acceso oculto" role="alert"></p></div>`);
+      cont!.appendChild(c);
+      for (const b of c.querySelectorAll(".acceso-seg [data-v]")) /** @type {HTMLElement} */ (b as HTMLElement).onclick = () => (/** @type {HTMLElement} */ (b as HTMLElement).dataset.v === "entrar" ? entrar() : cuenta());
+      const ver = /** @type {HTMLInputElement} */ ($("[data-c=ver]", c) as HTMLInputElement);
+      if (ver) ver.onchange = () => { /** @type {HTMLInputElement | HTMLButtonElement} */ ($("[data-c=clave]", c) as HTMLInputElement | HTMLButtonElement).type = ver.checked ? "text" : "password"; };
+      setTimeout(() => { const f = $(`[data-c=${foco}]`, c); if (f) f.focus(); }, 50);
+      return c;
+    };
+    const valor = (c: any, k: any) => /** @type {HTMLInputElement | null} */ ($(`[data-c=${k}]`, c) as HTMLInputElement | null)?.value.trim() || "";
+    const quiereJuntar = (c: any) => /** @type {HTMLInputElement | null} */ ($("[data-c=juntar]", c) as HTMLInputElement | null)?.checked === true;
+
+    function entrar() {
+      const c = montar(`${cabeza("Atril", t("Entra con tu correo y tu contraseña."))}${pestanas("entrar")}
+        <form class="acceso-form" novalidate>${campoCorreo}${campoClave(false)}
+          <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>`, "correo");
+      $("form", c).onsubmit = (e: SubmitEvent) => {
+        e.preventDefault();
+        const correo = valor(c, "correo"), clave = /** @type {ControlFormulario} */ ($("[data-c=clave]", c) as ControlFormulario).value;
+        if (!correo || !clave) return error(c, t("Escribe tu correo y tu contraseña."));
+        ocupado(c, async () => {
+          const r = await N.iniciarSesion({ correo, contrasena: clave });
+          if (r.codigo) return creada(r.nombre, r.codigo);                       // 1.0.93 se quedó a medias al crearla: ya está
+          conNombre(() => (r.falta ? esperar(correo, N.nombreCuenta()) : dentro(r.nombre)));
+        });
+      };
+    }
+    const dentro = (nombre: any) => { toast(t("Ya estás en el espacio de {c}.", { c: nombre || t("tu congregación") })); hecho(); };
+    function cuenta() {
+      const c = montar(`${cabeza("Atril", t("Crea tu cuenta con tu correo. Después, el responsable de tu congregación te acepta y entras sin escribir ningún código."))}${pestanas("cuenta")}
+        <form class="acceso-form" novalidate>${campoYo}${campoCorreo}${campoClave(true)}
+          <div class="con-codigo oculto">${campoCodigo}${campoJuntar}</div>
+          <button class="btn acento" type="submit">${esc(t("Crear cuenta"))}</button></form>
+        <button class="enlace peq" data-a="codigo">${esc(t("Tengo el código de mi congregación"))}</button>
+        <button class="enlace peq" data-a="nueva">${esc(t("Mi congregación aún no está en Atril"))}</button>`, "yo");
+      $("[data-a=nueva]", c).onclick = crear;
+      $("[data-a=codigo]", c).onclick = (e: PointerEvent) => { $(".con-codigo", c).classList.remove("oculto"); /** @type {HTMLElement} */ (e.currentTarget as HTMLElement).remove(); $("[data-c=codigo]", c).focus(); };
+      $("form", c).onsubmit = (e: SubmitEvent) => {
+        e.preventDefault();
+        const yo = valor(c, "yo"), correo = valor(c, "correo"), clave = /** @type {ControlFormulario} */ ($("[data-c=clave]", c) as ControlFormulario).value, codigo = valor(c, "codigo");
+        if (!completo(yo)) return error(c, t("Escribe tu nombre y tus apellidos."));
+        if (!correo) return error(c, t("Escribe tu correo."));
+        if (!N.correoValido(correo)) return error(c, t("Ese correo no está bien escrito."));
+        if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
+        if (codigo && !N.codigoValido(codigo)) return error(c, t("El código tiene 20 letras y números (con guiones o sin ellos)."));
+        ocupado(c, async () => {
+          const r = await N.crearCuenta({ correo, contrasena: clave, yo, codigo, modo: quiereJuntar(c) ? "juntar" : "suyos" });
+          if (r.falta) return esperar(correo, yo);
+          toast(t("Cuenta creada. Ya estás en el espacio de {c}.", { c: r.nombre || t("tu congregación") }));
+          hecho();
+        });
+      };
+    }
+    /** Si su cuenta no tiene nombre (cuentas de antes), se lo pide una vez: así se sabe quién es. */
+    function conNombre(seguir: any) {
+      if (!N.faltaNombre()) return seguir();
+      const c = montar(`${cabeza(t("¿Cómo te llamas?"), t("Escribe tu nombre y tus apellidos, como en la congregación. Solo te lo pido esta vez."))}
+        <form class="acceso-form" novalidate>${campoYo}<button class="btn acento" type="submit">${esc(t("Seguir"))}</button></form>`, "yo");
+      $("form", c).onsubmit = (e: SubmitEvent) => {
+        e.preventDefault();
+        const yo = valor(c, "yo");
+        if (!completo(yo)) return error(c, t("Escribe tu nombre y tus apellidos."));
+        ocupado(c, async () => { await N.ponerNombreCuenta(yo); seguir(); });
+      };
+    }
+    /** Cuenta hecha, esperando a que el responsable la acepte: se mira sola cada poco. */
+    function esperar(correo: any, yo: any, yaExiste: boolean = false) {
+      const c = montar(`${cabeza(yaExiste ? t("Tu congregación ya está en Atril") : t("Ya tienes cuenta"), yaExiste
+          ? t("Ya la creó otro hermano, así que no hace falta crearla otra vez. Tu cuenta ya está hecha: dile al responsable que te acepte en Atril con este correo:")
+          : t("Ahora dile al responsable de tu congregación que te acepte en Atril con este correo:"))}
+        <div class="codigo-caja"><code>${esc(String(correo).trim().toLowerCase())}</code></div>
+        <p class="suave peq">${esc(t("En cuanto lo haga, entrarás solo. Si cierras la app, la próxima vez entra con tu correo y tu contraseña."))}</p>
+        <form class="acceso-form" novalidate><button class="btn acento" type="submit">${esc(t("Comprobar ahora"))}</button></form>
+        <button class="enlace peq" data-a="codigo">${esc(t("Tengo el código de mi congregación"))}</button>
+        <button class="enlace peq" data-a="salir">${esc(t("Cerrar sesión"))}</button>`);
+      c.classList.add("acceso-espera");
+      let parar = false;
+      const mirar = async () => {
+        const nombre = await N.comprobarAceptado();
+        if (nombre !== null) { parar = true; dentro(nombre); }
+        return nombre;
+      };
+      const vuelta = async () => {
+        if (parar || !document.body.contains(c)) return;
+        if (document.visibilityState === "visible") await mirar().catch(() => {});
+        if (!parar) setTimeout(vuelta, 10000);
+      };
+      setTimeout(vuelta, 10000);
+      $("form", c).onsubmit = (e: SubmitEvent) => {
+        e.preventDefault();
+        ocupado(c, async () => { if ((await mirar()) === null) error(c, t("Todavía no te ha aceptado. Avísale con tu correo.")); });
+      };
+      $("[data-a=codigo]", c).onclick = () => { parar = true; pedirCodigo(correo, yo); };
+      $("[data-a=salir]", c).onclick = async () => { parar = true; await N.cerrarSesion(); entrar(); };
+    }
+    function pedirCodigo(correo: any, yoAntes: any) {
+      const c = montar(`${cabeza(t("Tu congregación"), t("Escribe el código de tu congregación. Te lo da el responsable."))}
+        <form class="acceso-form" novalidate>${campoCodigo}${campoYo}${campoJuntar}
+          <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>
+        <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "codigo");
+      /** @type {ControlFormulario} */ ($("[data-c=yo]", c) as ControlFormulario).value = yoAntes || "";
+      $("[data-a=volver]", c).onclick = () => esperar(correo, valor(c, "yo") || yoAntes);
+      $("form", c).onsubmit = (e: SubmitEvent) => {
+        e.preventDefault();
+        const codigo = valor(c, "codigo"), yo = valor(c, "yo");
+        if (!N.codigoValido(codigo)) return error(c, t("El código tiene 20 letras y números (con guiones o sin ellos)."));
+        if (!completo(yo)) return error(c, t("Escribe tu nombre y tus apellidos."));
+        ocupado(c, async () => {
+          const nombre = await N.entrarConCodigo({ correo, codigo, yo, modo: quiereJuntar(c) ? "juntar" : "suyos" });
+          dentro(nombre);
+        });
+      };
+    }
+    /** Mi congregación no está en Atril: cuenta + congregación y entras ya como responsable (1.0.93, sin aprobación). */
+    /** Mi congregación no está en Atril: cuenta + congregación y entras ya como responsable (1.0.93, sin aprobación).
+     *  1.0.97: con el número oficial de la congregación; si ya está en Atril, no se crea otra. */
+    function crear() {
+      const c = montar(`${cabeza(t("Mi congregación no está en Atril"), t("Escribe el número y el nombre de tu congregación y crea tu cuenta. Entras al momento como responsable, sin ningún código."))}
+        <form class="acceso-form" novalidate>
+          <input data-c="num" type="text" inputmode="numeric" autocomplete="off" placeholder="${esc(t("Número de la congregación"))}" class="normal" aria-label="${esc(t("Número de la congregación"))}">
+          <input data-c="cong" type="text" autocomplete="off" placeholder="${esc(t("Nombre de la congregación"))}" class="normal" aria-label="${esc(t("Nombre de la congregación"))}">
+          <a class="enlace peq" href="${HUB_JW}" target="_blank" rel="noopener">${esc(t("¿No sabes el número? Búscala en JW Hub"))}</a>
+          ${campoYo}${campoCorreo}${campoClave(true)}
+          <button class="btn acento" type="submit">${esc(t("Crear mi congregación"))}</button></form>
+        <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "num");
+      /** @type {ControlFormulario} */ ($("[data-c=cong]", c) as ControlFormulario).value = S.datos.cfg.congregacion || "";
+      $("[data-a=volver]", c).onclick = cuenta;
+      $("form", c).onsubmit = (e: SubmitEvent) => {
+        e.preventDefault();
+        const num = valor(c, "num"), cong = valor(c, "cong"), yo = valor(c, "yo"), correo = valor(c, "correo"), clave = /** @type {ControlFormulario} */ ($("[data-c=clave]", c) as ControlFormulario).value;
+        if (!N.numeroValido(num)) return error(c, t("Escribe el número de tu congregación (solo cifras)."));
+        if (!cong) return error(c, t("Escribe el nombre de tu congregación."));
+        if (!completo(yo)) return error(c, t("Escribe tu nombre y tus apellidos."));
+        if (!correo) return error(c, t("Escribe tu correo."));
+        if (!N.correoValido(correo)) return error(c, t("Ese correo no está bien escrito."));
+        if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
+        ocupado(c, async () => {
+          const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo, numero: num });
+          if (r.yaExiste) {
+            toast(t("La congregación nº {n} ya está en Atril.", { n: N.limpiarNumero(num) }));
+            return esperar(correo, yo, true);
+          }
+          creada(cong, r.codigo);
+        });
+      };
+    }
+    async function creada(cong: any, codigo: any) {
+      if (!S.datos.cfg.congregacion) { S.datos.cfg.congregacion = cong; S.guardar("cfg"); }
+      hecho();
+      const { verCodigo } = await import("./enlinea.js");
+      verCodigo(codigo, true);
+    }
+    entrar();
+  });
+}
+
+// ---------------------------------------------------------------- arranque
+S.cargar();
+migrarTerritorios();
+ponerIdioma(S.datos.cfg.idioma);
+aplicarTema();
+montarBloqueo();                               // 1.0.80: si hay PIN, se pide antes de ver nada
+registrarSW();
+(async () => {
+  await tieneAcceso();                         // el enlace antiguo con ?c= ya no basta: hay que estar en una congregación
+  if (!N.activo()) await pantallaAcceso();
+  aplicarPermisos();
+  montarNavegacion();
+  window.addEventListener("hashchange", pintar);
+  pintar();
+  montarChipNube();
+  import("./buscar.js").then((B) => B.montarBuscador()).catch((e) => S.registrarError(e, "buscador"));
+  import("./perfil.js").then((P) => P.montarPerfil()).catch((e) => S.registrarError(e, "perfil"));
+  import("./atajos.js").then((A) => A.montarAtajos()).catch((e) => S.registrarError(e, "atajos"));   // 1.0.84
+  import("./avisos.js").then((A) => A.montarAvisos()).catch((e) => S.registrarError(e, "avisos"));   // 1.0.81
+  N.arrancar();
+  // la primera vez, el tutorial; después de una actualización, solo lo nuevo
+  // 1.0.85: quien empieza elige primero el modo (quien ya usaba Atril sigue en «avanzado», como estaba)
+  if (!S.datos.cfg.perfil && !hayModo() && !S.enEjemplo()) await elegirModo({ primeraVez: true });
+  if (!S.datos.cfg.perfil && !S.enEjemplo() && !N.mandaOtro()) { await elegirPerfil({ primeraVez: true }); pintar(); }
+  const tuto = N.esperando() ? null : Tutorial.pendiente();
+  if (tuto) {
+    const pasos = tuto.pasos.filter((p) => (veo(p.pagina.split("/")[0]) || p.pagina === "enlinea"));
+    if (pasos.length) await Tutorial.mostrar(pasos, { novedades: !tuto.nuevo });
+  }
+})();
+// ---------------------------------------------------------------- en línea: el estado arriba y los cambios de los demás
+function montarChipNube() {
+  const marca = document.querySelector(".cabecera .marca");
+  if (!marca || document.getElementById("chip-nube")) return;
+  const b = el(`<button class="chip-nube oculto" id="chip-nube" title=""><span class="punto"></span><span class="txt"></span></button>`);
+  b.onclick = () => ir("enlinea");
+  marca.appendChild(b);
+  const pinta = () => {
+    const x = N.info();
+    b.classList.toggle("oculto", !N.activo());
+    $(".punto", b).className = "punto " + x.estado;
+    $(".txt", b).textContent = x.mapas && x.estado === "al-dia" ? t("Mapas {a}/{b}", { a: x.mapas.hechos, b: x.mapas.total })
+      : x.estado === "al-dia" ? t("En línea") : x.estado === "sin-conexion" ? t("Sin conexión") : t("Sincronizando…");
+    b.title = textoEstado(x.estado);
+  };
+  pinta();
+  N.alCambiar(pinta);
+}
+const NOMBRE_MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+function nombreDoc(clave: any) {
+  const mes = (k: any) => { const [a, m] = k.split("-").map(Number); return `${t(NOMBRE_MES[m - 1])} ${a}`; };
+  if (clave.startsWith("prog:")) return t("el programa de {m}", { m: mes(clave.slice(5)) });
+  if (clave.startsWith("serv:")) return t("los servicios de {m}", { m: mes(clave.slice(5)) });
+  return ({ hermanos: t("los hermanos"), historial: t("el historial"), cfg: t("los ajustes") } as Record<string, any>)[clave] || clave;
+}
+let refrescoPendiente = false, ultimoAvisoNube = { msg: "", t: 0 };
+const ocupadoAhora = () => document.querySelector("#capas .velo") ||
+  (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+function refrescarCuandoSePueda() {
+  if (ocupadoAhora()) { refrescoPendiente = true; return; }
+  refrescoPendiente = false;
+  refrescar();
+}
+setInterval(() => { if (refrescoPendiente) refrescarCuandoSePueda(); }, 1500);
+window.addEventListener("nube-cambio", (e) => {
+  const { deOtros = [] } = e.detail || {};
+  refrescarCuandoSePueda();
+  if (!deOtros.length) return;
+  const quien = [...new Set(deOtros.map((c) => N.nombreDe(c.por)).filter(Boolean))].join(", ") || t("Otro hermano");
+  const que = [...new Set(deOtros.map((c) => nombreDoc(c.clave)))];
+  const msg = t("{q} ha cambiado {c}.", { q: quien, c: que.length > 2 ? t("varias cosas") : que.join(t(" y ")) });
+  if (msg === ultimoAvisoNube.msg && Date.now() - ultimoAvisoNube.t < 5000) return;
+  ultimoAvisoNube = { msg, t: Date.now() };
+  toast(msg);
+});
+window.addEventListener("congregacion", () => {
+  document!.getElementById("congre")!.textContent = S.datos.cfg.congregacion
+    ? t("Congregación {c}", { c: S.datos.cfg.congregacion }) : t("Vida y Ministerio");
+});
+if (sessionStorage.getItem("asig.recien-actualizada")) {
+  sessionStorage.removeItem("asig.recien-actualizada");
+  toast(t("App actualizada a la versión {v}.", { v: VERSION }));
+}

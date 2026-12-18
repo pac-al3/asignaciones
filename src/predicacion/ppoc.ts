@@ -1,0 +1,542 @@
+import type { Predicacion, SalidaCampo } from "./modelo.js";
+// 1.0.101 Predicación pública (PPOC): el programa del mes de las salidas con los carritos.
+// Arriba en cada salida, el hermano que la lleva (encargado); debajo, los que les toca carritos.
+// Los turnos «de grupo» (los sábados) solo llevan al responsable del grupo al que le toca.
+import * as L from "../logica.js";
+import * as S from "../store.js";
+import * as X from "./ppoc-logica.js";
+import * as PDF from "../pdfs.js";
+import { t, idiomaActual } from "../i18n.js";
+import { el, esc, ico, $, $$, toast, dialogo, confirmar, menuOpciones, esMovil } from "../ui.js";
+import { refrescar, ir } from "../app.js";
+import { verPdf } from "../hojitas.js";
+
+const estado = { a: 0, m: 0, pest: "mes", q: "", g: "" };
+let deshacer: Predicacion | null = null;
+export const COLOR = "#c2410c";
+
+export const datos = () => X.normalizar(S.datos.cfg.ppoc);
+function guardar(P: Predicacion | null) { if (!P) return; S.datos.cfg.ppoc = P; S.guardar("cfg"); }
+const va = () => idiomaActual() === "va";
+const diaLargo = (i: number) => L.may((va() ? L.DIAS_VA : L.DIAS)[i]);
+const diaCorto = (i: number) => (va() ? X.DIAS_CORTOS_VA : X.DIAS_CORTOS)[i];
+const nomMes = (a: number, m: number) => `${L.may(L.mesTxt(m, idiomaActual()))} ${a}`;
+const franjaTxt = (k: string) => (k === "m" ? t("mañana") : t("tarde"));
+const turnoTxt = (clave: string) => `${diaCorto(Number(clave[0]))} ${franjaTxt(clave[1])}`;
+const horas = (s: {ini: string; fin: string}) => t("{a} a {b}", { a: s.ini || "", b: s.fin || "" });
+const dm = (f: string) => { const [, m, d] = f.split("-"); return `${Number(d)}/${Number(m)}`; };
+const hermanosDentro = () => S.datos.hermanos.lista.filter((h) => h.nombre && !h.situacion && h.privilegio !== "estudiante")
+  .sort((a, b) => a.nombre.localeCompare(b.nombre));
+/** Las franjas (día y mañana/tarde) que tienen turno con carritos: para marcar quién quiere salir. */
+function franjas(P: Predicacion) {
+  const l = [...new Set(P.turnos.filter((tu) => !tu.grupo).map((tu) => X.claveTurno(tu.dia, tu.ini)))];
+  return l.sort();
+}
+function mesActual() {
+  if (!estado.a) {
+    const [a, m, d] = L.hoyIso().split("-").map(Number);
+    // pasado el 20, lo normal es preparar el mes que viene
+    if (d > 20) { estado.a = m === 12 ? a + 1 : a; estado.m = m === 12 ? 1 : m + 1; } else { estado.a = a; estado.m = m; }
+  }
+  return [estado.a, estado.m];
+}
+function moverMes(n: number) {
+  let [a, m] = mesActual();
+  m += n;
+  if (m < 1) { m = 12; a--; } if (m > 12) { m = 1; a++; }
+  estado.a = a; estado.m = m; deshacer = null;
+}
+
+// ---------------------------------------------------------------- página
+export function paginaPpoc(cont: HTMLElement, sub = "") {
+  if (["mes", "turnos", "hermanos"].includes(sub)) estado.pest = sub;
+  const P = datos();
+  const [a, m] = mesActual();
+  const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Predicación pública"))}</h1>
+    <span class="suave peq">${esc(t("Las salidas con los carritos de todo el mes (PPOC)"))}</span></div>
+    <div class="ppoc-mes"><button class="btn icono-solo" data-a="ant" aria-label="${esc(t("Mes anterior"))}" title="${esc(t("Mes anterior"))}">${ico("izq")}</button>
+      <b>${esc(nomMes(a, m))}</b>
+      <button class="btn icono-solo" data-a="sig" aria-label="${esc(t("Mes siguiente"))}" title="${esc(t("Mes siguiente"))}">${ico("der")}</button></div>
+    <div class="esp"></div>
+    ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
+    <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar el mes"))}</span></button>
+    <button class="btn" data-a="pdf" title="${esc(t("Imprimir o compartir"))}">${ico("imprimir")}<span>${esc(t("PDF"))}</span></button>
+    <button class="btn icono-solo" data-a="op" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
+  $("[data-a=ant]", barra).onclick = () => { moverMes(-1); refrescar(); };
+  $("[data-a=sig]", barra).onclick = () => { moverMes(1); refrescar(); };
+  if ($("[data-a=deshacer]", barra)) $("[data-a=deshacer]", barra).onclick = () => { guardar(deshacer); deshacer = null; refrescar(); toast(t("Deshecho.")); };
+  $("[data-a=rellenar]", barra).onclick = () => rellenar(true);
+  $("[data-a=pdf]", barra).onclick = verProgramaPdf;
+  $("[data-a=op]", barra).onclick = opciones;
+  cont.appendChild(barra);
+
+  const seg = el(`<div class="segmento ppoc-seg"><button data-p="mes">${esc(t("Mes"))}</button>
+    <button data-p="turnos">${esc(t("Turnos y zonas"))}</button><button data-p="hermanos">${esc(t("Quién sale"))}</button></div>`);
+  $$("[data-p]", seg).forEach((b) => { b.classList.toggle("activa", b.dataset.p === estado.pest); b.onclick = () => { estado.pest = b.dataset.p || "mes"; refrescar(); }; });
+  cont.appendChild(seg);
+  const cuerpo = el(`<div class="ppoc"></div>`);
+  cont.appendChild(cuerpo);
+  if (estado.pest === "turnos") vistaTurnos(cuerpo, P);
+  else if (estado.pest === "hermanos") vistaHermanos(cuerpo, P);
+  else vistaMes(cuerpo, P, a, m);
+}
+
+async function opciones() {
+  const v = await menuOpciones(t("Más opciones"), [
+    { valor: "salida", icono: "mas1", color: COLOR, titulo: t("Añadir una salida"), texto: t("Un día suelto, fuera de los turnos de cada semana.") },
+    { valor: "wa", icono: "whatsapp", color: "#2c7a4b", titulo: t("Texto para WhatsApp"), texto: t("El programa del mes en texto, para pegarlo en el grupo.") },
+    { valor: "nuevo", icono: "varita", color: "#c0532f", titulo: t("Repartir todo de nuevo"), texto: t("Vuelve a poner encargados y hermanos desde hoy (lo pasado se queda). Con Deshacer.") },
+    { valor: "vaciar", icono: "papelera", color: "#8b2824", titulo: t("Vaciar el mes"), texto: t("Quita todas las salidas de este mes. Con Deshacer.") },
+  ]);
+  const [a, m] = mesActual();
+  if (v === "salida") {
+    const f = await pedirFecha();
+    if (f) nuevaSalida(f);
+  } else if (v === "wa") textoWhatsApp();
+  else if (v === "nuevo") rellenar(false);
+  else if (v === "vaciar") {
+    if (!await confirmar(t("Vaciar el mes"), t("Se quitan todas las salidas de {m}.", { m: nomMes(a, m) }), { si: t("Vaciar"), peligro: true })) return;
+    const P = datos();
+    deshacer = JSON.parse(JSON.stringify(P));
+    delete P.meses[X.claveMes(a, m)];
+    guardar(P); refrescar();
+  }
+}
+function pedirFecha() {
+  const [a, m] = mesActual();
+  return new Promise<string | null>((ok) => {
+    const c = el(`<label class="campo"><span>${esc(t("Día"))}</span><input type="date" value="${X.diasDelMes(a, m)[0]}"></label>`);
+    dialogo({ titulo: t("Añadir una salida"), cuerpo: c, alCerrar: valor => ok(typeof valor === "string" ? valor : null),
+      pie: [{ texto: t("Cancelar"), valor: null }, { texto: t("Siguiente"), clase: "acento", accion: (d) => d.cerrar($("input", c).value || null) }] });
+  });
+}
+
+function rellenar(soloHuecos: boolean) {
+  const P = datos();
+  const [a, m] = mesActual();
+  if (!P.turnos.length && !(X.mesDe(P, a, m).salidas.length)) {
+    toast(t("Primero pon los turnos de cada semana."));
+    estado.pest = "turnos"; refrescar(); return;
+  }
+  deshacer = JSON.parse(JSON.stringify(P));
+  const hoyF = L.hoyIso();
+  const desde = soloHuecos ? "" : (hoyF > X.diasDelMes(a, m)[0] ? hoyF : "");
+  const R = X.repartirMes(P, S.datos.hermanos.lista, S.datos.cfg, a, m, { soloHuecos, desde });
+  guardar(R);
+  estado.pest = "mes";
+  refrescar();
+  const faltan = X.avisos(R, a, m).filter((x) => x.tipo === "faltan" || x.tipo === "sin_enc").length;
+  if (!hermanosDentro().some((h) => X.disponibilidad(h).length)) toast(t("Hecho. Marca en «Quién sale» qué días quiere salir cada hermano para que los ponga en los carritos."), { ms: 7000 });
+  else toast(faltan ? t("Hecho. En {n} salidas falta gente: no hay más hermanos que quieran ese día.", { n: faltan }) : t("Hecho. Nadie repite hasta que hayan salido todos."),
+    { accion: { texto: t("Deshacer"), fn: () => { guardar(deshacer); deshacer = null; refrescar(); } } });
+}
+
+// ---------------------------------------------------------------- el mes
+function vistaMes(cont: HTMLElement, P: Predicacion, a: number, m: number) {
+  const mes = X.mesDe(P, a, m);
+  if (!P.turnos.length && !mes.salidas.length) {
+    cont.appendChild(el(`<div class="carta vacio ppoc-vacio"><div class="ppoc-ico">${ico("carrito")}</div><h2>${esc(t("Empieza por los turnos"))}</h2>
+      <p>${esc(t("Pon qué días hay salida, de qué hora a qué hora, en qué zona y cuántos hermanos van a los carritos. Luego marca qué días quiere salir cada hermano y toca «Rellenar el mes»: Atril pone a todos sin que nadie repita."))}</p>
+      <button class="btn acento" data-a="turnos">${ico("mas1")}<span>${esc(t("Poner los turnos"))}</span></button></div>`));
+    $("[data-a=turnos]", cont).onclick = () => { estado.pest = "turnos"; refrescar(); };
+    return;
+  }
+  const av = X.avisos(P, a, m);
+  const fest = new Set(mes.festivos);
+  if (!mes.salidas.length) cont.appendChild(el(`<div class="carta ppoc-aviso"><b>${esc(t("Este mes aún está vacío."))}</b> ${esc(t("Toca «Rellenar el mes» y se ponen las salidas de los turnos con sus hermanos."))}</div>`));
+  const cal = el(`<div class="ppoc-cal"><div class="ppoc-cab">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<div>${esc(diaLargo(i))}</div>`).join("")}</div></div>`);
+  for (const fila of X.semanasDelMes(a, m)) {
+    const sem = el(`<div class="ppoc-semana"></div>`);
+    for (const f of fila) {
+      if (!f) { sem.appendChild(el(`<div class="ppoc-dia fuera-mes"></div>`)); continue; }
+      const ss = mes.salidas.filter((s) => s.f === f).sort(X.ordenSalidas);
+      const d = el(`<div class="ppoc-dia ${ss.length || fest.has(f) ? "" : "sin"} ${fest.has(f) ? "festivo" : ""}" data-f="${f}">
+        <button class="ppoc-fecha" title="${esc(t("Añadir salida o marcar festivo"))}"><span class="dn">${esc(diaLargo(L.diaSemana(f)))}</span> <b>${esc(dm(f))}</b><span class="mas-dia">${ico("mas1")}</span></button></div>`);
+      $(".ppoc-fecha", d).onclick = () => menuDia(f);
+      if (fest.has(f)) d.appendChild(el(`<div class="ppoc-festivo">${esc(t("Festivo"))}</div>`));
+      for (const s of ss) d.appendChild(tarjeta(s, av));
+      sem.appendChild(d);
+    }
+    cal.appendChild(sem);
+  }
+  cont.appendChild(cal);
+  const malos = av.filter((x) => x.tipo === "mismo_dia" || x.tipo === "misma_semana");
+  if (malos.length) {
+    const c = el(`<div class="carta ppoc-avisos"><b>${esc(t("Para revisar"))}</b><ul></ul></div>`);
+    for (const x of malos.slice(0, 12)) $("ul", c).appendChild(el(`<li>${esc(x.tipo === "mismo_dia" ? t("{n} sale dos veces el {f}.", { n: x.nombre, f: dm(x.f) }) : t("{n} sale dos veces la semana del {f}.", { n: x.nombre, f: dm(x.f) }))}</li>`));
+    cont.appendChild(c);
+  }
+  cont.appendChild(el(`<p class="suave peq ppoc-ayuda">${esc(t("Toca una salida para cambiar la hora, la zona, el encargado o los hermanos. Toca el día para añadir otra salida o marcarlo festivo."))}</p>`));
+}
+function tarjeta(s: SalidaCampo, av: ReturnType<typeof X.avisos>) {
+  const faltan = av.find((x) => x.s === s && x.tipo === "faltan");
+  const sinEnc = av.find((x) => x.s === s && x.tipo === "sin_enc");
+  const b = el(`<button class="ppoc-sal ${s.grupo ? "grupo" : ""}">
+    <span class="ppoc-hora">${esc(horas(s))}${s.zona ? ` <span class="ppoc-zona">${esc(s.zona.toUpperCase())}</span>` : ""}</span>
+    ${s.grupo
+      ? `<span class="ppoc-resp">${esc(s.n_grupo ? t("Responsable grupo {n}", { n: s.n_grupo }) : t("Responsable del grupo"))}</span>${s.enc ? `<span class="ppoc-enc">${esc(s.enc)}</span>` : ""}`
+      : `<span class="ppoc-enc ${sinEnc ? "falta" : ""}">${esc(s.enc || t("Sin encargado"))}</span>`}
+    ${(s.hs || []).filter(Boolean).map((n) => `<span class="ppoc-h">${esc(n)}</span>`).join("")}
+    ${!s.grupo && !(s.hs || []).filter(Boolean).length && !(s.plazas > 0) ? `<span class="ppoc-h suave">${esc(t("PPOC según disponibilidad"))}</span>` : ""}
+    ${faltan ? `<span class="ppoc-falta">${esc(faltan.n === 1 ? t("Falta 1") : t("Faltan {n}", { n: faltan.n }))}</span>` : ""}
+    ${s.juntos && s.juntos.length ? `<span class="ppoc-juntos"><b>${esc(t("Salen juntos"))}</b>${s.juntos.map(([x, y]) => `<span>${esc(t("Grupos {a} y {b}", { a: x, b: y }))}</span>`).join("")}</span>` : ""}
+  </button>`);
+  b.onclick = () => editarSalida(s.id);
+  return b;
+}
+async function menuDia(f: string) {
+  const P = datos();
+  const [a, m] = mesActual();
+  const mes = X.mesDe(P, a, m);
+  const es = mes.festivos.includes(f);
+  const v = await menuOpciones(L.fechaLarga(f, idiomaActual()), [
+    { valor: "salida", icono: "mas1", color: COLOR, titulo: t("Añadir una salida"), texto: t("Con su hora, zona, encargado y hermanos.") },
+    { valor: "festivo", icono: "calendario", color: "#5c6b73", titulo: es ? t("Ya no es festivo") : t("Marcar festivo"),
+      texto: es ? t("Al rellenar se vuelven a poner las salidas de ese día.") : t("Ese día no hay salidas y en el PDF sale «Festivo».") },
+  ]);
+  if (v === "salida") nuevaSalida(f);
+  else if (v === "festivo") {
+    deshacer = JSON.parse(JSON.stringify(P));
+    if (es) mes.festivos = mes.festivos.filter((x) => x !== f);
+    else { mes.festivos.push(f); mes.salidas = mes.salidas.filter((s) => s.f !== f); }
+    guardar(P); refrescar();
+  }
+}
+function nuevaSalida(f: string) {
+  const P = datos();
+  const [aa, mm] = f.slice(0, 7).split("-").map(Number);
+  const mes = X.mesDe(P, aa, mm);
+  const tu = P.turnos.find((x) => Number(x.dia) === L.diaSemana(f));
+  const s = { id: X.id(), f, ini: tu ? tu.ini : "10:00", fin: tu ? tu.fin : "12:30", zona: tu ? tu.zona : (P.zonas[0] || ""), plazas: tu ? Number(tu.plazas) || 0 : 2,
+    grupo: tu ? !!tu.grupo : false, enc: "", hs: [] };
+  mes.festivos = mes.festivos.filter((x) => x !== f);
+  mes.salidas.push(s);
+  mes.salidas.sort(X.ordenSalidas);
+  guardar(P);
+  estado.a = aa; estado.m = mm;
+  refrescar();
+  editarSalida(s.id);
+}
+
+// ---------------------------------------------------------------- una salida
+function editarSalida(sid: string) {
+  const P = datos();
+  const entrada = Object.values(P.meses).flatMap(mes => mes.salidas.filter(s => s.id === sid).map(s => ({mes, s})))[0];
+  if (!entrada) return;
+  const {mes, s} = entrada;
+  const copia = structuredClone(s);
+  const dia = L.diaSemana(s.f);
+  const G = X.grupos(S.datos.cfg);
+  const ese = (n: string) => mes.salidas.some((y) => y !== s && y.f === s.f && [y.enc, ...(y.hs || [])].some((z) => z && L.clave(z) === L.clave(n)));
+  const [anio, mesNumero] = s.f.split("-").map(Number);
+  const cuentas = X.cuentas(P, anio, mesNumero);
+  const cuantas = (n: string) => { const c = cuentas[L.clave(n)]; return c ? c.enc + c.hs : 0; };
+  const cuerpo = el(`<div class="form-col ppoc-editar"></div>`);
+  const pintar = () => {
+    cuerpo.innerHTML = "";
+    const fila = el(`<div class="ppoc-fila2">
+      <label>${esc(t("Empieza"))}<input type="time" class="ini" value="${esc(copia.ini)}"></label>
+      <label>${esc(t("Termina"))}<input type="time" class="fin" value="${esc(copia.fin)}"></label></div>`);
+    $(".ini", fila).onchange = (e) => { copia.ini = (e.target as HTMLInputElement).value; };
+    $(".fin", fila).onchange = (e) => { copia.fin = (e.target as HTMLInputElement).value; };
+    cuerpo.appendChild(fila);
+    const zonas = [...new Set([...P.zonas, copia.zona].filter(Boolean))];
+    const z = el(`<label>${esc(t("Zona"))}<select class="zona"><option value="">${esc(t("Sin zona"))}</option>${zonas.map((x) => `<option ${x === copia.zona ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>`);
+    $("select", z).onchange = (e) => { copia.zona = (e.target as HTMLInputElement).value; };
+    cuerpo.appendChild(z);
+    const tipo = el(`<label class="check"><input type="checkbox" ${copia.grupo ? "checked" : ""}> ${esc(t("Solo el responsable de un grupo (como los sábados)"))}</label>`);
+    $("input", tipo).onchange = (e) => { copia.grupo = (e.target as HTMLInputElement).checked; if (copia.grupo) copia.hs = []; pintar(); };
+    cuerpo.appendChild(tipo);
+    if (copia.grupo) {
+      const gs = [...Array(G.n).keys()].map((i) => i + 1);
+      const g = el(`<label>${esc(t("Grupo"))}<select class="ng"><option value="">${esc(t("Ninguno"))}</option>${gs.map((n) => `<option value="${n}" ${n === copia.n_grupo ? "selected" : ""}>${esc(t("Grupo {n}", { n }))}</option>`).join("")}</select></label>`);
+      $("select", g).onchange = (e) => { copia.n_grupo = Number((e.target as HTMLInputElement).value) || 0; copia.enc = copia.n_grupo ? X.responsable(S.datos.cfg, S.datos.hermanos.lista, copia.n_grupo) : ""; pintar(); };
+      cuerpo.appendChild(g);
+      if (!G.n) cuerpo.appendChild(el(`<p class="suave peq" style="margin:0">${esc(t("Aún no hay grupos. Ponlos en Hermanos › Grupos."))}</p>`));
+    }
+    // el encargado (o el responsable del grupo)
+    const posibles = hermanosDentro().filter((h) => h.sexo === "H" && (copia.grupo || X.puedeEncargarse(h) || L.clave(h.nombre) === L.clave(copia.enc || "")))
+      .sort((x, y) => (Number(X.quiere(y, dia, copia.ini)) - Number(X.quiere(x, dia, copia.ini))) || cuantas(x.nombre) - cuantas(y.nombre) || x.nombre.localeCompare(y.nombre));
+    const e = el(`<label>${esc(copia.grupo ? t("Responsable") : t("Encargado de la salida"))}<select class="enc"><option value="">${esc(t("Nadie"))}</option>
+      ${posibles.map((h) => `<option value="${esc(h.nombre)}" ${L.clave(h.nombre) === L.clave(copia.enc || "") ? "selected" : ""}>${esc(h.nombre)}${ese(h.nombre) ? " · " + esc(t("ya sale ese día")) : L.fueraEntre(h, copia.f) ? " · " + esc(t("fuera")) : ""}</option>`).join("")}</select></label>`);
+    $("select", e).onchange = (ev) => { copia.enc = (ev.target as HTMLInputElement).value; };
+    cuerpo.appendChild(e);
+    if (copia.grupo) return;
+    const pl = el(`<label>${esc(t("Hermanos en los carritos"))}<input type="number" min="0" max="12" class="plazas" value="${Number(copia.plazas) || 0}"></label>`);
+    $("input", pl).onchange = (ev) => { copia.plazas = Math.max(0, Math.min(12, Number((ev.target as HTMLInputElement).value) || 0)); pintar(); };
+    cuerpo.appendChild(pl);
+    const lista = el(`<div class="ppoc-hs"></div>`);
+    (copia.hs || []).forEach((n, i) => {
+      const r = el(`<div class="ppoc-hfila"><span>${esc(n)}</span><button class="btn icono-solo" aria-label="${esc(t("Quitar"))}" title="${esc(t("Quitar"))}">✕</button></div>`);
+      $("button", r).onclick = () => { copia.hs.splice(i, 1); pintar(); };
+      lista.appendChild(r);
+    });
+    cuerpo.appendChild(lista);
+    const ya = new Set([copia.enc, ...(copia.hs || [])].filter(Boolean).map(L.clave));
+    const otros = hermanosDentro().filter((h) => !ya.has(L.clave(h.nombre)))
+      .sort((x, y) => (Number(X.quiere(y, dia, copia.ini)) - Number(X.quiere(x, dia, copia.ini))) || (Number(ese(x.nombre)) - Number(ese(y.nombre))) || cuantas(x.nombre) - cuantas(y.nombre) || x.nombre.localeCompare(y.nombre));
+    const ad = el(`<select class="anadir"><option value="">${esc(t("Añadir un hermano…"))}</option>
+      ${otros.map((h) => `<option value="${esc(h.nombre)}">${esc(h.nombre)}${X.quiere(h, dia, copia.ini) ? " ✓" : ""}${ese(h.nombre) ? " · " + esc(t("ya sale ese día")) : ""} (${cuantas(h.nombre)})</option>`).join("")}</select>`);
+    ad.onchange = () => { if (ad.value) { copia.hs = [...(copia.hs || []), ad.value]; if (copia.hs.length > copia.plazas) copia.plazas = copia.hs.length; pintar(); } };
+    cuerpo.appendChild(ad);
+    cuerpo.appendChild(el(`<p class="suave peq" style="margin:0">${esc(t("✓ = quiere salir ese día. Entre paréntesis, cuántas veces sale este mes."))}</p>`));
+  };
+  pintar();
+  dialogo({ titulo: L.fechaLarga(s.f, idiomaActual()), cuerpo,
+    pie: [
+      { texto: t("Quitar salida"), icono: "papelera", clase: "peligro", accion: (d) => {
+        deshacer = JSON.parse(JSON.stringify(P));
+        mes.salidas = mes.salidas.filter((y) => y !== s);
+        if (s.turno) (mes.quitadas ||= []).push(`${s.f}|${s.turno}`);
+        guardar(P); d.cerrar(); refrescar();
+        toast(t("Salida quitada."), { accion: { texto: t("Deshacer"), fn: () => { guardar(deshacer); deshacer = null; refrescar(); } } });
+      } },
+      { texto: t("Guardar"), clase: "acento", accion: (d) => {
+        Object.assign(s, copia, { hs: (copia.hs || []).filter(Boolean) });
+        mes.salidas.sort(X.ordenSalidas);
+        guardar(P); d.cerrar(); refrescar();
+      } },
+    ]
+  });
+}
+
+// ---------------------------------------------------------------- turnos y zonas
+function vistaTurnos(cont: HTMLElement, P: Predicacion) {
+  const zc = el(`<div class="carta ppoc-zonas"><h2>${esc(t("Zonas"))}</h2>
+    <p class="suave peq">${esc(t("Los sitios donde ponéis los carritos en vuestra congregación."))}</p>
+    <div class="pildoras zl"></div>
+    <div class="ppoc-nueva"><input type="text" placeholder="${esc(t("Nombre de la zona"))}"><button class="btn">${ico("mas1")}<span>${esc(t("Añadir"))}</span></button></div></div>`);
+  for (const z of P.zonas) {
+    const b = el(`<button class="pildora activa" title="${esc(t("Quitar"))}">${esc(z)} ✕</button>`);
+    b.onclick = () => { P.zonas = P.zonas.filter((x) => x !== z); guardar(P); refrescar(); };
+    $(".zl", zc).appendChild(b);
+  }
+  if (!P.zonas.length) $(".zl", zc).appendChild(el(`<span class="suave peq">${esc(t("Aún no hay zonas."))}</span>`));
+  const inp = $(".ppoc-nueva input", zc);
+  const anadir = () => {
+    const v = inp.value.trim();
+    if (!v) return;
+    if (!P.zonas.some((x) => L.clave(x) === L.clave(v))) P.zonas.push(v);
+    guardar(P); refrescar();
+  };
+  $(".ppoc-nueva button", zc).onclick = anadir;
+  inp.onkeydown = (e) => { if (e.key === "Enter") anadir(); };
+  cont.appendChild(zc);
+
+  const tc = el(`<div class="carta ppoc-turnos"><h2>${esc(t("Turnos de cada semana"))}</h2>
+    <p class="suave peq">${esc(t("Cada turno es una salida que se repite todas las semanas. Al rellenar el mes, se pone en cada día que toque."))}</p>
+    <div class="tl"></div><button class="btn" data-a="nuevo">${ico("mas1")}<span>${esc(t("Añadir turno"))}</span></button></div>`);
+  const orden = [...P.turnos].sort((x, y) => x.dia - y.dia || String(x.ini).localeCompare(String(y.ini)));
+  for (const tu of orden) {
+    const r = el(`<div class="ppoc-turno">
+      <label>${esc(t("Día"))}<select class="dia">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<option value="${i}" ${Number(tu.dia) === i ? "selected" : ""}>${esc(diaLargo(i))}</option>`).join("")}</select></label>
+      <label>${esc(t("De"))}<input type="time" class="ini" value="${esc(tu.ini)}"></label>
+      <label>${esc(t("A"))}<input type="time" class="fin" value="${esc(tu.fin)}"></label>
+      <label>${esc(t("Zona"))}<select class="zona"><option value="">${esc(t("Sin zona"))}</option>${[...new Set([...P.zonas, tu.zona].filter(Boolean))].map((z) => `<option ${z === tu.zona ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></label>
+      <label class="pl ${tu.grupo ? "oculto" : ""}">${esc(t("Hermanos"))}<input type="number" min="0" max="12" class="plazas" value="${Number(tu.plazas) || 0}"></label>
+      <label class="check gr"><input type="checkbox" ${tu.grupo ? "checked" : ""}> ${esc(t("Solo el responsable del grupo"))}</label>
+      <button class="btn icono-solo quitar" aria-label="${esc(t("Quitar"))}" title="${esc(t("Quitar"))}">${ico("papelera")}</button></div>`);
+    const cambia = <K extends keyof typeof tu>(k: K, v: (typeof tu)[K]) => { tu[k] = v; guardar(P); };
+    $(".dia", r).onchange = (e) => { cambia("dia", Number((e.target as HTMLInputElement).value)); refrescar(); };
+    $(".ini", r).onchange = (e) => cambia("ini", (e.target as HTMLInputElement).value);
+    $(".fin", r).onchange = (e) => cambia("fin", (e.target as HTMLInputElement).value);
+    $(".zona", r).onchange = (e) => cambia("zona", (e.target as HTMLInputElement).value);
+    $(".plazas", r).onchange = (e) => cambia("plazas", Math.max(0, Math.min(12, Number((e.target as HTMLInputElement).value) || 0)));
+    $(".gr input", r).onchange = (e) => { cambia("grupo", (e.target as HTMLInputElement).checked); refrescar(); };
+    $(".quitar", r).onclick = () => { P.turnos = P.turnos.filter((x) => x !== tu); guardar(P); refrescar(); };
+    $(".tl", tc).appendChild(r);
+  }
+  if (!P.turnos.length) $(".tl", tc).appendChild(el(`<p class="suave">${esc(t("Aún no hay turnos. Por ejemplo: martes de 10:00 a 12:30 en la plaza, con 2 hermanos."))}</p>`));
+  $("[data-a=nuevo]", tc).onclick = () => {
+    const ult = orden.at(-1);
+    const dia = ult ? (Number(ult.dia) + 1) % 7 : 1;
+    P.turnos.push({ id: X.id(), dia, ini: "10:00", fin: "12:30", zona: P.zonas[0] || "", plazas: dia === 5 ? 0 : 2, grupo: dia === 5 });
+    guardar(P); refrescar();
+  };
+  cont.appendChild(tc);
+
+  const G = X.grupos(S.datos.cfg);
+  const gc = el(`<div class="carta ppoc-sab"><h2>${esc(t("Sábados con los grupos"))}</h2>
+    <p class="suave peq">${esc(G.n ? t("Hay {n} grupos. En los turnos «Solo el responsable del grupo», cada semana le toca a un grupo, por orden, y sale su responsable.", { n: G.n })
+      : t("Aún no hay grupos. Ponlos en Hermanos › Grupos para que cada sábado le toque a uno."))}</p>
+    <label class="check"><input type="checkbox" ${P.juntos ? "checked" : ""}> ${esc(t("Poner también qué grupos salen juntos"))}</label>
+    <button class="btn" data-a="grupos">${ico("hermanos")}<span>${esc(t("Ir a los grupos"))}</span></button></div>`);
+  $("input", gc).onchange = (e) => { P.juntos = (e.target as HTMLInputElement).checked; guardar(P); };
+  $("[data-a=grupos]", gc).onclick = () => ir("hermanos", "grupos");
+  cont.appendChild(gc);
+
+  const nc = el(`<div class="carta ppoc-notas"><h2>${esc(t("Notas al pie del PDF"))}</h2>
+    <textarea rows="4" placeholder="${esc(t("Por ejemplo: Los turnos son orientativos y pueden cambiar."))}">${esc(P.notas)}</textarea></div>`);
+  $("textarea", nc).onchange = (e) => { P.notas = (e.target as HTMLInputElement).value; guardar(P); };
+  cont.appendChild(nc);
+}
+
+// ---------------------------------------------------------------- quién sale
+function vistaHermanos(cont: HTMLElement, P: Predicacion) {
+  const fr = franjas(P);
+  const G = X.grupos(S.datos.cfg);
+  const [a, m] = mesActual();
+  const cuentas = X.cuentas(P, a, m);
+  const top = el(`<div class="barra ppoc-hfiltro"><input type="search" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
+    ${G.n ? `<select class="g"><option value="">${esc(t("Todos los grupos"))}</option>${[...Array(G.n).keys()].map((i) => `<option value="${i + 1}" ${String(i + 1) === estado.g ? "selected" : ""}>${esc(t("Grupo {n}", { n: i + 1 }))}</option>`).join("")}</select>` : ""}</div>`);
+  cont.appendChild(el(`<p class="suave peq" style="margin:0 0 8px">${esc(t("Marca qué días quiere salir cada uno a los carritos. «Encargado» es quien puede llevar la salida (los ancianos y siervos ya lo son). Atril los reparte sin que nadie repita."))}</p>`));
+  cont.appendChild(top);
+  if (!fr.length) cont.appendChild(el(`<div class="carta ppoc-aviso">${esc(t("Primero pon los turnos con carritos en «Turnos y zonas»."))}</div>`));
+  const lista = el(`<div class="carta ppoc-quien"></div>`);
+  cont.appendChild(lista);
+  const pintar = () => {
+    lista.innerHTML = "";
+    const q = L.clave(estado.q);
+    const hs = hermanosDentro().filter((h) => (!q || L.clave(h.nombre).includes(q)) && (!estado.g || String(X.grupoDe(h)) === estado.g));
+    if (!hs.length) lista.appendChild(el(`<p class="suave">${esc(t("No hay nadie con ese filtro."))}</p>`));
+    for (const h of hs) {
+      const c = cuentas[L.clave(h.nombre)];
+      const n = c ? c.enc + c.hs : 0;
+      const r = el(`<div class="ppoc-qfila"><div class="nom"><b>${esc(h.nombre)}</b><span class="suave peq">${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(n === 1 ? t("1 salida este mes") : t("{n} salidas este mes", { n }))}</span></div>
+        <div class="pildoras"></div></div>`);
+      const pil = $(".pildoras", r);
+      for (const k of fr) {
+        const si = X.disponibilidad(h).includes(k);
+        const b = el(`<button class="pildora ${si ? "activa" : ""}">${si ? "✓ " : ""}${esc(turnoTxt(k))}</button>`);
+        b.onclick = () => { h.ppoc = si ? X.disponibilidad(h).filter((x) => x !== k) : [...X.disponibilidad(h), k].sort(); S.guardar("hermanos"); pintar(); };
+        pil.appendChild(b);
+      }
+      if (h.sexo === "H") {
+        const si = X.puedeEncargarse(h);
+        const b = el(`<button class="pildora enc ${si ? "activa" : ""}">${si ? "✓ " : ""}${esc(t("Encargado"))}</button>`);
+        b.onclick = () => { h.ppoc_enc = !si; S.guardar("hermanos"); pintar(); };
+        pil.appendChild(b);
+      }
+      lista.appendChild(r);
+    }
+  };
+  $("input", top).oninput = (e) => { estado.q = (e.target as HTMLInputElement).value; pintar(); };
+  if ($(".g", top)) $(".g", top).onchange = (e) => { estado.g = (e.target as HTMLInputElement).value; pintar(); };
+  pintar();
+}
+
+// ---------------------------------------------------------------- texto y PDF
+function textoWhatsApp() {
+  const P = datos();
+  const [a, m] = mesActual();
+  const mes = X.mesDe(P, a, m);
+  const lineas = [`*${t("Predicación pública")} · ${nomMes(a, m)}*`];
+  let fAnt = "";
+  for (const s of [...mes.salidas].sort(X.ordenSalidas)) {
+    if (s.f !== fAnt) { lineas.push("", `*${diaLargo(L.diaSemana(s.f))} ${dm(s.f)}*`); fAnt = s.f; }
+    const cab = `${horas(s)}${s.zona ? " · " + s.zona : ""}`;
+    if (s.grupo) lineas.push(`${cab}: ${s.n_grupo ? t("Responsable grupo {n}", { n: s.n_grupo }) : t("Responsable del grupo")}${s.enc ? " (" + s.enc + ")" : ""}`);
+    else lineas.push(`${cab}: ${s.enc || "—"}${(s.hs || []).length ? " · " + s.hs.join(", ") : ""}`);
+  }
+  for (const f of mes.festivos.sort()) lineas.push("", `${diaLargo(L.diaSemana(f))} ${dm(f)}: ${t("Festivo")}`);
+  const txt = lineas.join("\n");
+  (async () => {
+    if (navigator.share && esMovil()) { try { await navigator.share({ text: txt }); return; } catch { /* cancelado */ } }
+    try { await navigator.clipboard.writeText(txt); toast(t("Texto copiado. Pégalo en WhatsApp.")); }
+    catch { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank"); }
+  })();
+}
+async function verProgramaPdf() {
+  const [a, m] = mesActual();
+  const P = datos();
+  if (!X.mesDe(P, a, m).salidas.length) { toast(t("Este mes aún está vacío.")); return; }
+  const bytes = await pdfPpoc(P, a, m);
+  verPdf(bytes, `${t("Predicación pública")} ${nomMes(a, m)}.pdf`, `${t("Predicación pública")} · ${nomMes(a, m)}`, [{ texto: t("Texto para WhatsApp"), icono: "whatsapp", accion: textoWhatsApp }]);
+}
+const hex = (lib: any, h: string) => lib.rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+/** El programa del mes en una hoja apaisada: una fila por semana, de lunes a domingo, como el del tablón. */
+export async function pdfPpoc(P: Predicacion, a: number, m: number) {
+  const { lib, doc, F } = await PDF.prepararDoc(`${t("Predicación pública")} ${nomMes(a, m)}`);
+  const W = 842, H = 595, M = 20;
+  const pg = doc.addPage([W, H]);
+  const negro = lib.rgb(0.1, 0.1, 0.1), gris = lib.rgb(0.45, 0.45, 0.45), azul = hex(lib, "#1f5fa8"), rojo = hex(lib, "#c62828"),
+    morado = hex(lib, "#6b3fa0"), naranja = hex(lib, "#f4a259"), grisC = hex(lib, "#e9e9e9"), marino = hex(lib, "#1b2a4a");
+  const mes = X.mesDe(P, a, m);
+  const fest = new Set(mes.festivos);
+  const colW = (W - 2 * M) / 7;
+  const ancho = (s: string, f: any, tam: number) => f.widthOfTextAtSize(s, tam);
+  const centrado = (s: string, f: any, tam: number, x: number, y: number, w: number, color = negro) => {
+    let ts = tam;
+    while (ts > 5 && ancho(s, f, ts) > w - 6) ts -= 0.25;
+    pg.drawText(s, { x: x + (w - ancho(s, f, ts)) / 2, y, size: ts, font: f, color });
+  };
+  const caja = (x: number, y: number, w: number, h: number, color: any, borde = 0.8) => pg.drawRectangle({ x, y, width: w, height: h, color, borderColor: negro, borderWidth: borde });
+  // cabecera: PPOC · congregación · PROGRAMA MENSUAL · mes
+  const cabH = 18;
+  let y = H - M - cabH;
+  const cong = (S.datos.cfg.congregacion || "").toUpperCase();
+  const celdas = [["PPOC", colW, naranja], [cong, colW, naranja], [t("Programa mensual").toUpperCase(), colW * 3, null], [nomMes(a, m).toUpperCase(), colW * 2, naranja]];
+  let x = M;
+  for (const [txt, w, c] of celdas) { caja(x, y, w, cabH, c || lib.rgb(1, 1, 1)); if (txt) centrado(txt, F.B, 9.5, x, y + 5.5, w); x += w; }
+  y -= 4;
+  // las líneas de cada día
+  const lineasDe = (f: string) => {
+    const r = [];
+    if (fest.has(f)) r.push(["■■ " + t("Festivo").toUpperCase() + " ■■", F.B, marino]);
+    for (const s of mes.salidas.filter((z) => z.f === f).sort(X.ordenSalidas)) {
+      if (r.length) r.push(null);
+      r.push([[`${horas(s).toUpperCase()}.`, s.zona ? " " + s.zona.toUpperCase() : ""], F.B, negro]);
+      if (s.grupo) {
+        r.push([s.n_grupo ? t("Responsable grupo {n}", { n: s.n_grupo }).toUpperCase() : t("Responsable del grupo").toUpperCase(), F.N, negro]);
+        if (s.enc) r.push([s.enc.toUpperCase(), F.B, azul]);
+        if (s.juntos && s.juntos.length) {
+          r.push([t("Salen juntos").toUpperCase(), F.B, morado]);
+          for (const [p, q] of s.juntos) r.push([t("Grupos {a} y {b}", { a: p, b: q }).toUpperCase(), F.B, morado]);
+        }
+      } else {
+        r.push([(s.enc || "—").toUpperCase(), F.B, azul]);
+        const hs = (s.hs || []).filter(Boolean);
+        if (hs.length) for (const n of hs) r.push([n.toUpperCase(), F.N, negro]);
+        else r.push([t("PPOC según disponibilidad").toUpperCase(), F.N, negro]);
+      }
+    }
+    return r;
+  };
+  const semanas = X.semanasDelMes(a, m);
+  const notas = [t("Los hermanos en azul son los encargados de la salida ese día."), ...String(P.notas || "").split("\n").map((z) => z.trim()).filter(Boolean)];
+  const altoNotas = notas.length * 11 + 6;
+  const diaH = 13;
+  const maxL = semanas.map((fila) => Math.max(1, ...fila.map((f) => (f ? lineasDe(f).length : 0))));
+  const disp = y - M - altoNotas - semanas.length * (diaH + 2);
+  const lh = Math.max(6.5, Math.min(10.5, disp / maxL.reduce((s, n) => s + n + 0.6, 0)));
+  const tam = Math.min(7.6, lh * 0.78);
+  semanas.forEach((fila, i) => {
+    // nombres de los días y fechas
+    for (let d = 0; d < 7; d++) {
+      const xx = M + d * colW, f = fila[d];
+      caja(xx, y - diaH, colW, diaH, grisC);
+      centrado(`${diaLargo(d).toUpperCase()}${f ? "  " + f.split("-").reverse().join("/") : ""}`, F.B, 7.2, xx, y - diaH + 4, colW);
+    }
+    y -= diaH;
+    const h = maxL[i] * lh + lh * 0.6;
+    for (let d = 0; d < 7; d++) {
+      const xx = M + d * colW, f = fila[d];
+      caja(xx, y - h, colW, h, lib.rgb(1, 1, 1));
+      if (!f) continue;
+      let yy = y - lh * 0.95;
+      for (const ln of lineasDe(f)) {
+        if (ln) {
+          const [txt, font, color] = ln;
+          if (Array.isArray(txt)) {
+            // «10:00 A 12:30.» en negro y la zona en rojo
+            let ts = tam;
+            const w0 = () => ancho(txt[0], F.B, ts) + ancho(txt[1], F.B, ts);
+            while (ts > 4.5 && w0() > colW - 6) ts -= 0.25;
+            const x0 = xx + (colW - w0()) / 2;
+            pg.drawText(txt[0], { x: x0, y: yy, size: ts, font: F.B, color: negro });
+            if (txt[1]) pg.drawText(txt[1], { x: x0 + ancho(txt[0], F.B, ts), y: yy, size: ts, font: F.B, color: rojo });
+          } else centrado(txt, font, tam, xx, yy, colW, color);
+        }
+        yy -= ln ? lh : lh * 0.6;
+      }
+    }
+    y -= h + 2;
+  });
+  y -= 10;
+  for (const n of notas) {
+    pg.drawText(t("Nota:").toUpperCase(), { x: M, y, size: 7, font: F.B, color: rojo });
+    pg.drawText(n.toUpperCase(), { x: M + ancho(t("Nota:").toUpperCase(), F.B, 7) + 4, y, size: 7, font: F.N, color: negro, maxWidth: W - 2 * M - 40 });
+    y -= 11;
+  }
+  return await doc.save();
+}

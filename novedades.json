@@ -1,5 +1,33 @@
 {
  "versiones": {
+  "1.0.110": {
+   "es": ["Incorporada Predicación pública con turnos, grupos y programa mensual."],
+   "va": ["Incorporada la Predicació pública amb torns, grups i programa mensual."]
+  },
+  "1.0.109": {
+   "es": ["Corregido el borrado de este dispositivo al recuperar un PIN olvidado en algunos navegadores."],
+   "va": ["Corregit l'esborrament d'este dispositiu en recuperar un PIN oblidat en alguns navegadors."]
+  },
+  "1.0.108": {
+   "es": ["Mejoras internas en Servicios y Territorios. Tus datos y opciones se conservan."],
+   "va": ["Millores internes en Serveis i Territoris. Es conserven les teues dades i opcions."]
+  },
+  "1.0.107": {
+   "es": ["Mejoras internas en la organización y los tipos del código. Se conservan tus datos y opciones."],
+   "va": ["Millores internes en l'organització i els tipus del codi. Es conserven les teues dades i opcions."]
+  },
+  "1.0.106": {
+   "es": ["Organización interna de Atril para facilitar su mantenimiento. Tus datos y opciones se conservan."],
+   "va": ["Organització interna d'Atril per a facilitar-ne el manteniment. Les teues dades i opcions es conserven."]
+  },
+  "1.0.105": {
+   "es": ["Al quitar los datos de este dispositivo, Atril también borra las copias automáticas y los mapas guardados aquí."],
+   "va": ["En llevar les dades d'este dispositiu, Atril també esborra les còpies automàtiques i els mapes guardats ací."]
+  },
+  "1.0.104": {
+   "es": ["Actualización interna de Atril. Tus programas, servicios y opciones siguen disponibles como siempre."],
+   "va": ["Actualització interna d'Atril. Els teus programes, serveis i opcions continuen disponibles com sempre."]
+  },
   "1.0.13": {
    "es": [
     "Asambleas: esa semana no se pone nada y se ve «Asamblea» en Reunión y en Servicios.",
@@ -1079,6 +1107,18 @@
     "Serveis › ⋯ › «Disseny de la taula»: tria quants acomodadors (fins a 6), micros (fins a 6), plataformes i vídeo/so en fan falta, l'orde de les columnes i el seu nom. Es veu igual en la taula, en el mòbil, en omplir i en el PDF; si feu servir plantilla pròpia, ixen les seues caselles noves (Acomodador 4, Micros 3…).",
     "Equilibri: cada grup pot estar en «No ho fa» (per exemple, ancians que no són acomodadors), i on eixia una ratlla ara pots triar que eixe grup sí que ho faça. En «Per lloc», el mateix per a una persona."
    ]
+  },
+  "1.0.103": {
+   "es": ["Preparar y Servicios rellenan los huecos de la misma manera. Si el cálculo falla, se conserva lo que ya estaba. Deshacer recupera los turnos y las oraciones que cambió el reparto."],
+   "va": ["Preparar i Serveis omplin els buits de la mateixa manera. Si el càlcul falla, es conserva el que ja hi havia. Desfer recupera els torns i les oracions que ha canviat el repartiment."]
+  },
+  "1.0.102": {
+   "es": ["Al volver a usar los mismos hermanos en las dos reuniones, Servicios respeta el número de plazas que elegiste. En Preparar, los servicios pendientes incluyen el sonido y el vídeo."],
+   "va": ["En tornar a posar els mateixos germans en les dos reunions, Serveis respecta el nombre de places que vas triar. En Preparar, els serveis pendents inclouen el so i el vídeo."]
+  },
+  "1.0.101": {
+   "es": ["El bloqueo con PIN protege mejor su verificación local. Si ya tenías un PIN, se actualiza al introducirlo correctamente."],
+   "va": ["El bloqueig amb PIN protegix millor la seua verificació local. Si ja tenies un PIN, s'actualitza quan l'introduïxes correctament."]
   },
   "1.0.100": {
    "es": [

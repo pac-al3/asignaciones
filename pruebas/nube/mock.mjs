@@ -1,3 +1,4 @@
+// @ts-check
 // Imitación de Supabase para las pruebas (auth anónima + lo justo de PostgREST) sobre un PostgreSQL local con nube/esquema.sql.
 // La arranca pruebas/nube/preparar.sh. Puerto 8125.
 import http from "http"; import pg from "pg"; import crypto from "crypto";
@@ -9,7 +10,7 @@ const cuentas = new Map();   // correo -> {id, clave}
 const porId = new Map();     // id -> correo
 const usuario = (id) => ({ id, aud: "authenticated", role: "authenticated", email: porId.get(id) || "", is_anonymous: !porId.has(id) });
 const sesionDe = (id) => ({ access_token: jwt(id, !porId.has(id)), refresh_token: "r" + id, expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: "bearer", user: usuario(id) });
-const subDe = (req) => { try { return JSON.parse(Buffer.from((req.headers.authorization || "").split(" ")[1].split(".")[1], "base64url")).sub; } catch { return null; } };
+const subDe = (req) => { try { return JSON.parse(Buffer.from((req.headers.authorization || "").split(" ")[1].split(".")[1], "base64url").toString("utf8")).sub; } catch { return null; } };
 const COLS = /^[a-z_,]+$/;
 // como auth.users de Supabase (para que el servidor sepa el correo de cada cuenta)
 const ponerCorreo = (id, correo) => pool.query("insert into auth.users (id, email) values ($1, $2) on conflict (id) do update set email = excluded.email", [id, correo]);

@@ -1,0 +1,24 @@
+{
+  "name": "atril",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.4",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "pnpm build && node herramientas/desarrollo.mjs",
+    "dev:pwa": "pnpm build && node herramientas/desarrollo.mjs --pwa",
+    "test": "node --test \"pruebas/*.test.mjs\"",
+    "check": "pnpm comprobar:tipos && pnpm test && pnpm comprobar:traducciones",
+    "comprobar:tipos": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.workers.json && tsc -p tsconfig.pruebas.json",
+    "comprobar:traducciones": "node pruebas/faltan.mjs"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "@types/leaflet": "~1.9.23",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "pdf-lib": "1.17.1",
+    "sirv": "3.0.2",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,19 +1,65 @@
+// @ts-check
 // Pruebas de la lógica (sin navegador). node --test pruebas/
 import "./entorno.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { datosPrueba } from "./datos.mjs";
+import { huecosServiciosSemana } from "../js/turnos-servicios.js";
 const L = await import("../js/logica.js");
 const { fusion } = await import("../js/nube.js");
 
+test("al unir los turnos se conservan las cuatro plazas de acomodador y se completa el hueco", () => {
+  const semana = {
+    acomodador: ["Ana", "", "Carla", "David"],
+    finde: { acomodador: ["Carla", "Eva", "Félix", "Gabriel"], oracion: ["Hugo", "Iván"] },
+  };
+  const servicios = { "2027-01-06": semana };
+  const cfg = { puestos2: { acomodador: 4 } };
+
+  assert.equal(L.migrarServicios(servicios, { ...cfg, serv_cada_reunion: true }), false);
+  assert.deepEqual(semana.acomodador, ["Ana", "", "Carla", "David"]);
+  assert.equal(L.migrarServicios(servicios, cfg), true);
+  assert.deepEqual(semana.acomodador, ["Ana", "Eva", "Carla", "David"]);
+  assert.deepEqual(semana.finde, { oracion: ["Hugo", "Iván"] });
+  assert.equal(L.migrarServicios(servicios, cfg), false);
+});
+
+test("Preparar cuenta sonido y vídeo en las plazas configuradas de cada reunión", () => {
+  const cfg = { puestos2: { acomodador: 0, micros: 0, audio: 2, plataforma: 0, atalaya: 0 } };
+  const semana = { audio: [" ", "", "Ana"], finde: { audio: ["Berta", ""] } };
+
+  assert.equal(huecosServiciosSemana(semana, cfg), 2);
+  assert.equal(huecosServiciosSemana(semana, { ...cfg, serv_cada_reunion: true }), 3);
+  assert.equal(huecosServiciosSemana(
+    { ...semana, sin_entre: "Conmemoración" },
+    { ...cfg, serv_cada_reunion: true },
+  ), 1);
+});
+
+test("Preparar omite las asambleas y la lectura de La Atalaya cuando se suspende", () => {
+  const cfg = { puestos2: { acomodador: 0, micros: 0, audio: 0, plataforma: 0 } };
+
+  assert.equal(huecosServiciosSemana({}, cfg), 1);
+  assert.equal(huecosServiciosSemana({ sin_atalaya: "Visita" }, cfg), 0);
+  assert.equal(huecosServiciosSemana({ asamblea: "Circuito" }, cfg), 0);
+  assert.equal(huecosServiciosSemana({ sin_finde: "Conmemoración" }, cfg), 0);
+});
+
+test("en línea: conserva cambios distintos en una misma ficha y una baja independiente", () => {
+  const base = [{ id: 1, nombre: "Ana", telefono: "111" }, { id: 2, nombre: "Berta" }];
+  const local = [{ id: 1, nombre: "Ana", telefono: "222" }, base[1]];
+  const remoto = [{ id: 1, nombre: "Ana María", telefono: "111" }];
+  assert.deepEqual(fusion(base, local, remoto), [{ id: 1, nombre: "Ana María", telefono: "222" }]);
+});
+
 const semanasDe = (d) => Object.values(d.programas).flatMap((p) => p.semanas);
-function rellenarAnio(d, cfg = {}) {
+function rellenarAnio(d, cfg = {}, azar = Math.random) {
   const sem = semanasDe(d), mier = sem.map((s) => s.fecha).sort();
   const serv = {};
-  L.rellenarServicios(mier, serv, (f) => sem.find((s) => s.fecha === f) || null, d.hermanos, cfg);
+  L.rellenarServicios(mier, serv, (f) => sem.find((s) => s.fecha === f) || null, d.hermanos, cfg, azar);
   const mas = [];
   for (let k = 1; k <= 2; k++) for (const m of mier) mas.push(L.masDias(m, 7 * mier.length * k));
-  L.rellenarServicios(mas, serv, () => null, d.hermanos, cfg);
+  L.rellenarServicios(mas, serv, () => null, d.hermanos, cfg, azar);
   return { serv, mier, todas: [...mier, ...mas] };
 }
 
@@ -228,9 +274,11 @@ test("Guía de verdad (1.0.89): lee lo que tiene que hacer cada uno, no solo el 
 });
 
 test("1.0.100 cada reunión, otros hermanos: el sábado van otros y nadie repite en la reunión siguiente", () => {
-  const d = datosPrueba();
+  let semilla = 1;
+  const azar = () => { semilla = (Math.imul(1664525, semilla) + 1013904223) >>> 0; return semilla / 4294967296; };
+  const d = datosPrueba(azar, "2026-12-17");
   const cfg = { serv_cada_reunion: true };
-  const { serv, mier } = rellenarAnio(d, cfg);
+  const { serv, mier } = rellenarAnio(d, cfg, azar);
   const sem = semanasDe(d);
   const de = (r) => L.PUESTOS_DIVIDIBLES.flatMap((p) => ((r || {})[p] || []).filter(Boolean));
   let repes = 0, total = 0;

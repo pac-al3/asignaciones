@@ -1,10 +1,11 @@
 """Pruebas en el navegador (Playwright). Usa SOLO datos inventados (pruebas/datos.mjs).
-Uso:  python3 pruebas/web_test.py            (todo)
-      python3 pruebas/web_test.py tutorial   (una parte: tutorial, equilibrio, tareas, entrada, enlinea, permisos)
+Uso:  python3 pruebas/web_test.py                        (todo)
+      python3 pruebas/web_test.py flujos_servicios pwa   (Servicios, Preparar y actualización)
 Para «entrada» y «enlinea» hace falta la imitación de Supabase: bash pruebas/nube/preparar.sh
 Necesita: pip install playwright && playwright install chromium"""
-import asyncio, json, os, socket, subprocess, sys, time
-from playwright.async_api import async_playwright
+import asyncio, json, os, socket, subprocess, sys, time, tempfile
+from playwright.async_api import async_playwright, expect
+from actualizacion_web import actualizacion_pwa
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = "http://localhost:8124/"
@@ -41,14 +42,16 @@ async def ruta_mock(route):
     await route.fulfill(response=resp)
 
 
-async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False, modo="avanzado"):
+async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False, modo="avanzado", web=WEB, aislada=False):
     ctx = await b.new_context(viewport={"width": ancho, "height": 900})
     if mock:
         await ctx.route(SUPABASE + "/**", ruta_mock)
+    if aislada:
+        await ctx.route(SUPABASE + "/**", lambda ruta: ruta.abort())
     pg = await ctx.new_page()
     errores = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
-    await pg.goto(WEB + "index.html"); await pg.wait_for_timeout(400)
+    await pg.goto(web + "index.html"); await pg.wait_for_timeout(400)
     if datos:
         await pg.evaluate("""async([t,p])=>{const S=await import('./js/store.js'); S.restaurar(JSON.parse(t));
           S.datos.cfg.tutorial_visto='9.9.9'; if(p){S.datos.cfg.perfil=p;} S.guardar(); S.guardarYa();}""", [DATOS, perfil])
@@ -130,7 +133,7 @@ async def equilibrio(b):
     await fila_ac.locator("select").nth(0).select_option("1"); await pg.wait_for_timeout(200)
     # Servicios: «Rellenar» no pone al presidente del sábado; se elige aparte, solo ancianos o siervos
     await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(900)
-    await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.serv_ver=['2027-1'];S.datos.cfg.serv_lista=['2027-1'];S.guardar('cfg')}""")
+    await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.serv_ver=['2027-1'];S.datos.cfg.serv_lista=['2027-1'];S.guardar('cfg');S.guardarYa()}""")
     await pg.reload(); await pg.wait_for_timeout(900)
     await pg.click("[data-a=rellenar]"); await pg.wait_for_timeout(300)
     if await pg.locator(".opcion[data-v=todo]").count(): await pg.click(".opcion[data-v=todo]")
@@ -145,7 +148,6 @@ async def equilibrio(b):
     comprobar("Presidente" in titulo and privs and all(p in ("anciano", "siervo") for p in privs) and "siervo" in privs, f"al tocarlo, solo ancianos y siervos ({len(privs)})")
     await pg.locator(".velo .es-boton, .velo .persona").first.click(); await pg.wait_for_timeout(500)
     comprobar(await pg.locator(".tabla-serv .n.presi:not(.vacia)").count() == 1, "se pone el presidente elegido")
-    await pg.screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/serv-presi.png")
     comprobar(not err, "sin errores")
     await ctx.close()
 
@@ -847,9 +849,7 @@ async def plano(b):
     await pg.click("[data-m=campana]"); await pg.wait_for_timeout(1200)
     await pg.click("[data-a=imprimir]"); await pg.wait_for_selector(".velo img", timeout=20000)
     comprobar(await pg.locator(".velo img").count() == 1, "«Imprimir» prepara la imagen del plano")
-    await pg.locator(".velo img").screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/plano-imprimir.png")
     await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
-    await pg.screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/plano.png")
     # descargar todas las imágenes: una carpeta con cada territorio en orden
     await pg.goto(WEB + "index.html#territorios"); await pg.wait_for_timeout(700)
     await pg.click(".barra .mas-movil"); await pg.wait_for_timeout(300)                     # 1.0.86: «Mapas» está en «Más opciones»
@@ -898,7 +898,6 @@ async def plano(b):
     comprobar(await pg.locator("[data-a=zonas]").count() == 1, "propone sacar las zonas de los que salen como un círculo")
     await pg.click("[data-a=zonas]"); await pg.wait_for_selector(".zi-capa polygon.si", timeout=10000); await pg.wait_for_timeout(500)
     comprobar(await pg.locator(".zi-capa polygon").count() == 1, "encuentra el contorno rojo en el mapa del 01")
-    await pg.screenshot(path="/tmp/claude-0/-home-user-atril-escritorio/94e18a8c-c8c4-5215-b20d-3c8e32b4d46c/scratchpad/zona-encajar.png")
     await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(2500)
     zona = await pg.evaluate("""async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');const x=T.territorio(S.datos.territorios,1);
       return x.zona ? {n:x.zona.length, c:T.centroDe(x.zona), p:x.punto, dentro:T.dentroDe(T.puntoEtiqueta(x.zona),x.zona)} : null}""")
@@ -946,7 +945,7 @@ async def plantillas(b):
         datos = zlib.compress(fila * h)
         c = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
         return b"\x89PNG\r\n\x1a\n" + c(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + c(b"IDAT", datos) + c(b"IEND", b"")
-    ruta = "/tmp/atril-hoja-prueba.png"
+    ruta = os.path.join(tempfile.gettempdir(), "atril-hoja-prueba.png")
     open(ruta, "wb").write(png(620, 877))
     await P.goto(WEB + "#hojitas"); await P.wait_for_timeout(700)
     await P.evaluate("()=>import('./js/editor-plantilla.js').then(E=>{E.elegirPlantilla('hojitas')})"); await P.wait_for_timeout(300)
@@ -1122,6 +1121,106 @@ async def preparar(b):
         await ctx.close()
 
 
+async def flujos_servicios(b):
+    print("Preparar y Servicios: completar, deshacer y cambiar los turnos")
+    for ancho in (1300, 390):
+        ctx, pg, errores = await pagina(b, ancho, aislada=True)
+        try:
+            miercoles = await pg.evaluate("""async () => {
+                const S = await import('./js/store.js');
+                const L = await import('./js/logica.js');
+                const { mesAPreparar } = await import('./js/preparar.js');
+                const [a, m] = mesAPreparar();
+                const programa = L.programaVacio(a, m);
+                programa.semanas[0].tesoros[0].titulo = 'Parte de prueba';
+                S.guardarPrograma(programa);
+                const hoy = L.hoyIso();
+                const semanas = L.miercolesServicios(a, m).filter(f => L.diaFinde(f) >= hoy);
+                const [sonido, video] = S.datos.hermanos.lista.map(h => h.nombre);
+                S.datos.servicios = Object.fromEntries(semanas.map(f => [f, { audio: [sonido, video] }]));
+                S.datos.servicios[semanas[0]].audio[1] = '';
+                Object.assign(S.datos.cfg, {
+                    puestos2: { acomodador: 0, micros: 0, audio: 2, plataforma: 0, atalaya: 0 },
+                    serv_lista: [`${a}-${m}`], serv_ver: [`${a}-${m}`], serv_cada_reunion: false,
+                });
+                S.guardar('servicios', 'cfg');
+                S.guardarYa();
+                return semanas[0];
+            }""")
+
+            async def leer_servicios():
+                return await pg.evaluate("""async () => (await import('./js/store.js')).datos.servicios""")
+
+            def comprobar_hueco_completado(antes, despues):
+                sonido, video = despues[miercoles]["audio"]
+                assert sonido == antes[miercoles]["audio"][0] and video, despues[miercoles]["audio"]
+                assert all(despues[f]["audio"] == sv["audio"] for f, sv in antes.items() if f != miercoles)
+
+            antes = await leer_servicios()
+            await pg.reload()
+            paso = pg.locator(".prep-paso").filter(has_text="Los servicios")
+            await expect(paso).to_contain_text("1 sin nadie")
+            await paso.get_by_role("button", name="Rellenar", exact=True).click()
+            await expect(paso).to_contain_text("Todos puestos", timeout=15000)
+            comprobar_hueco_completado(antes, await leer_servicios())
+            await pg.locator(".toast").get_by_role("button", name="Deshacer", exact=True).click()
+            await expect(paso).to_contain_text("1 sin nadie")
+            assert await leer_servicios() == antes
+
+            await pg.goto(WEB + "index.html#servicios")
+            await pg.locator(".barra [data-a=rellenar]").click()
+            await pg.get_by_role("button", name="Solo los huecos", exact=False).click()
+            deshacer = pg.locator(".barra [data-a=deshacer]")
+            await expect(deshacer).to_be_visible(timeout=15000)
+            comprobar_hueco_completado(antes, await leer_servicios())
+            await deshacer.click()
+            assert await leer_servicios() == antes
+
+            await pg.goto(WEB + "index.html#inicio")
+            await pg.get_by_role("button", name="Hacer lo que falta", exact=True).click()
+            await expect(paso).to_contain_text("Todos puestos", timeout=15000)
+            comprobar_hueco_completado(antes, await leer_servicios())
+            await pg.locator(".toast").get_by_role("button", name="Deshacer", exact=True).click()
+            await expect(paso).to_contain_text("1 sin nadie")
+            assert await leer_servicios() == antes
+            await pg.goto(WEB + "index.html#servicios")
+
+            async def cambiar_turnos():
+                await pg.locator(".barra :is(.mas-movil, [data-a=opciones]):visible").first.click()
+                await pg.locator(".opcion[data-v=cada]").click()
+
+            await cambiar_turnos()
+            await expect(pg.locator(".toast").filter(has_text="Pulsa «Rellenar»")).to_be_visible()
+            esperados = await pg.evaluate("""async mier => {
+                const S = await import('./js/store.js');
+                if (!S.datos.cfg.serv_cada_reunion) throw Error('No se activaron los turnos separados');
+                const [primero, tercero, cuarto, otro] = S.datos.hermanos.lista.map(h => h.nombre);
+                S.datos.cfg.puestos2.acomodador = 4;
+                S.datos.servicios[mier].acomodador = [primero, '', tercero, cuarto];
+                S.datos.servicios[mier].finde = { acomodador: [tercero, otro] };
+                S.guardar('cfg', 'servicios');
+                S.guardarYa();
+                return [primero, otro, tercero, cuarto];
+            }""", miercoles)
+            await cambiar_turnos()
+            await pg.get_by_role("button", name="Volver a los mismos", exact=True).click()
+            await expect(pg.get_by_role("button", name="Volver a los mismos", exact=True)).to_have_count(0)
+            guardado = await pg.evaluate("""async mier => {
+                const S = await import('./js/store.js');
+                return [S.datos.cfg.serv_cada_reunion, S.datos.servicios[mier].acomodador,
+                    !!S.datos.servicios[mier].finde?.acomodador];
+            }""", miercoles)
+            assert guardado == [False, esperados, False], guardado
+            assert not errores, errores
+            print(f"  ✓ {ancho}px: Preparar y Servicios completan y deshacen; la migración conserva cuatro plazas")
+        finally:
+            await ctx.close()
+
+
+async def pwa(b):
+    await actualizacion_pwa(b, pagina)
+
+
 async def reparto(b):
     print("Reparto justo: ausencias, turnos, nuevos, semanas que puede y tiempo (1.0.82)")
     J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const Sem=await import('./js/semanas.js');" + c + "})()"
@@ -1245,7 +1344,7 @@ async def bloques_y_estadisticas(b):
 
 async def discursos(b):
     print("Discursos: bosquejos, oradores y qué conviene (1.0.90)")
-    fx = os.environ.get("ATRIL_FX", "/tmp/fx")
+    fx = os.environ.get("ATRIL_FX", os.path.join(tempfile.gettempdir(), "fx"))
     hay = os.path.exists(os.path.join(fx, "lista.docx"))
     for ancho in (1300, 390):
         ctx, pg, err = await pagina(b, ancho)
@@ -1343,7 +1442,7 @@ async def discursos_oradores(b):
 
 async def importar(b):
     print("Importar oradores y hermanos desde archivos (1.0.98)")
-    fx = os.path.join(os.environ.get("TMPDIR", "/tmp"), "atril-importar")
+    fx = os.path.join(tempfile.gettempdir(), "atril-importar")
     os.makedirs(fx, exist_ok=True)
     cap = os.environ.get("ATRIL_CAPTURAS")
     # archivos inventados: un CSV de Excel (Windows-1252, «;»), y si hay openpyxl/reportlab, un .xlsx y un PDF
@@ -1623,7 +1722,7 @@ async def main(que):
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

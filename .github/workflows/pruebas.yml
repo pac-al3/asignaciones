@@ -1,0 +1,40 @@
+name: Pruebas de Atril
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+      - name: Tipos, lógica, caché y traducciones
+        run: pnpm check
+      - name: Comprobar los módulos compilados
+        run: |
+          pnpm build
+          git diff --exit-code -- js
+      - name: Preparar navegador
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Seguridad y recursos en el navegador
+        run: python pruebas/seguridad_web.py
+      - name: Obtener la versión anterior de la PWA
+        run: git fetch --no-tags --depth=1 origin "$(cat pruebas/revision-pwa-anterior.txt)"
+      - name: Preparar, Servicios y actualización sin conexión
+        run: python pruebas/web_test.py flujos_servicios pwa

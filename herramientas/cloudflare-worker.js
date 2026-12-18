@@ -4,6 +4,7 @@
 const PERMITIDOS = ["https://pac-al3.github.io"];
 
 export default {
+  /** @param {Request} req */
   async fetch(req) {
     const origen = req.headers.get("Origin") || "";
     const cors = {

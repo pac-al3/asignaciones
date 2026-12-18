@@ -8,13 +8,13 @@ description: Publica una versión nueva de la web de Atril (número de versión,
 1. **Número**: mira la última en `novedades.json` (`versiones`) y súmale uno al último número (1.0.43 → 1.0.44).
 2. **Novedades** en `novedades.json` → `versiones["1.0.44"] = {"es": [...], "va": [...]}`.
    Frases cortas, pensadas paral dueño del proyecto: qué va a notar él, no cómo está hecho.
-3. **Valenciano**: `node pruebas/faltan.mjs`. Si lista textos, añádelos al final de `js/va.js` (antes de `};`),
+3. **Valenciano**: `node pruebas/faltan.mjs`. Si lista textos, añádelos a `src/idiomas/va.ts` y ejecuta `pnpm build`,
    en valenciano normativo de la zona («este», «eixir», «ací»…) como el resto del archivo.
-4. **Tutorial** (`js/tutorial.js`, lista `GUIA`): cada cosa nueva o cambiada lleva su paso con `desde: "1.0.44"`,
+4. **Tutorial** (`src/aplicacion/tutorial.ts`, lista `GUIA`): cada cosa nueva o cambiada lleva su paso con `desde: "1.0.44"`,
    `pagina`, `sel` (selectores; el primero que exista) y `titulo`/`texto` cortos. Si es un tema nuevo, añádelo a `TEMAS`.
    Los textos también van al valenciano (paso 3).
 5. **Archivos nuevos** en `js/` o `vendor/`: añádelos a `ARCHIVOS` de `sw.js`.
-6. `python3 version.py 1.0.44`
+6. `python3 version.py 1.0.44` y `pnpm build`.
 7. **Pruebas**: usa la skill **probar-atril**. Si algo falla, arréglalo antes de seguir.
 8. **Privacidad**: `git diff --stat` y revisa que no hay datos reales ni el código de acceso (ver CLAUDE.md).
 9. **Commit y push**:

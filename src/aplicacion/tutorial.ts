@@ -1,0 +1,664 @@
+import type { Hermanos, Programa } from "../../tipos/dominio.js";
+// Tutorial guiado: después de la bienvenida, recorre las pantallas de verdad señalando cada botón
+// (se oscurece todo menos lo que se explica, con un círculo y un globo con flecha).
+// Cada paso lleva la versión en la que apareció («desde»): tras una actualización, a quien ya lo vio
+// solo se le enseñan los pasos nuevos. Al añadir algo a la app, se añade aquí su paso.
+import * as S from "../datos/store.js";
+import { t, idiomaActual } from "../idiomas/i18n.js";
+import { el, esc, ico, $, $$, esMovil, dialogo } from "../comun/ui.js";
+
+// ---------------------------------------------------------------- abrir y cerrar cosas durante el recorrido
+const pulsar = (sel: any) => () => {
+  const todos = [...document.querySelectorAll(sel)];
+  const e = todos.find((x) => x.getBoundingClientRect().width > 0) || todos.find((x) => x.closest(".en-menu"));   // en el móvil puede estar dentro de «⋯»
+  if (e) e.click();
+};
+const siNoHay = (hay: any, fn: any) => () => { if (!document.querySelector(hay)) fn(); };
+const cerrarVentanas = () => document.querySelectorAll("#capas .velo .cerrar").forEach((b) => /** @type {HTMLElement} */ (b as HTMLElement).click());
+
+// ---------------------------------------------------------------- los pasos
+// pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
+export const GUIA = [
+  { desde: "1.0.75", pagina: "inicio", sel: [".sem-hero"],
+    titulo: "Esta semana", texto: "Al abrir la app ves la próxima reunión y, debajo, los pasos de la semana: programa, servicios, hojitas, recordatorios y territorios. Cada uno dice si está al día o cuánto falta." },
+  { desde: "1.0.75", pagina: "inicio", sel: [".sem-sig"],
+    titulo: "Siguiente paso", texto: "Aquí te digo lo siguiente que falta y el botón para hacerlo. Cuando esté todo, sale «Todo al día»." },
+  { desde: "1.0.0", pagina: "hermanos", sel: ["#pestanas [data-pag=hermanos]", "#nav [data-pag=hermanos]"],
+    titulo: "Hermanos", texto: "Aquí tienes a todos los hermanos de la congregación. Empieza por aquí." },
+  { desde: "1.0.48", pagina: "hermanos", sel: [".barra .mas-movil"],
+    titulo: "Más opciones en «⋯»", texto: "En el móvil, arriba solo está el botón principal. Lo que se usa menos está aquí, en «⋯», para que la pantalla esté despejada." },
+  { desde: "1.0.0", pagina: "hermanos", sel: ["[data-a=nuevo]"],
+    titulo: "Añadir un hermano", texto: "Para añadir a alguien: escribe su nombre y elige si es hermano o hermana y su privilegio." },
+  { desde: "1.0.74", pagina: "hermanos", sel: [".h-tarj", "[data-a=nuevo]"],
+    titulo: "Cuando alguien estará fuera", texto: "En la ficha de cada hermano, «Estará fuera» guarda sus vacaciones o viajes. Esos días «Rellenar» no le pone partes ni servicios, al elegir a mano sale como ocupado y, si ya tenía algo, te avisa. Después vuelve solo." },
+  { desde: "1.0.0", pagina: "hermanos", sel: ["[data-a=mas-op]"],
+    titulo: "Añadir varios de golpe", texto: "En «⋯»: pega una lista de nombres (uno por línea) y elige qué son todos: ancianos, siervos, bautizados…" },
+  { desde: "1.0.3", pagina: "hermanos", sel: [".h-grupos"],
+    titulo: "Filtrar por grupo", texto: "Toca un grupo para ver solo a los ancianos, siervos, hermanos, hermanas, no bautizados o estudiantes." },
+  { desde: "1.0.16", pagina: "hermanos", sel: [".bloque-cab"],
+    titulo: "Por bloques", texto: "Cada grupo en su bloque: ancianos, siervos, publicadores… Toca el título para plegarlo. Arriba puedes ordenarlos de la A a la Z o por quien menos asignaciones ha tenido." },
+  { desde: "1.0.16", pagina: "hermanos", sel: ["[data-a=elegir]"],
+    titulo: "Cambiar a varios a la vez", texto: "Marca a varios (o un bloque entero) y con «Qué pueden hacer» les das o quitas partes y servicios de una vez. También el privilegio, la situación o borrarlos." },
+  { desde: "1.0.16", pagina: "hermanos", sel: ["[data-a=mas-op]"],
+    titulo: "Pasar o imprimir", texto: "En «⋯»: un archivo con todos los hermanos y lo que puede hacer cada uno, para abrirlo en otro móvil u ordenador, o la lista en PDF." },
+  { desde: "1.0.37", pagina: "hermanos", sel: ["#nav [data-pag=equilibrio]", "[data-a=mas-op]"],
+    titulo: "Equilibrio", texto: "Aquí decides cuánto sale cada uno: por ejemplo, que en La Atalaya lean más los siervos que los ancianos. Lo vemos en su propio tema." },
+  { desde: "1.0.0", pagina: "hermanos", sel: [".h-tarj"],
+    titulo: "La ficha de cada uno", texto: "Toca un nombre para ver su ficha: privilegio, si de momento no quiere asignaciones, su teléfono…" },
+  { desde: "1.0.7", pagina: "hermanos", antes: siNoHay(".velo .pildoras", pulsar(".lista li.toca:not(.grupo)")), sel: [".velo .dialogo"],
+    despues: cerrarVentanas, titulo: "Así es una ficha",
+    texto: "Arriba eliges si es hermano o hermana, su privilegio, si de momento no quiere asignaciones y su situación. En «Qué puede hacer» marcas sus partes y en «Contacto», su teléfono." },
+  { desde: "1.0.0", pagina: "hermanos", sel: ["[data-v=tabla]"],
+    titulo: "Qué puede hacer cada uno", texto: "En «Responsabilidades» ves una tabla con todas las partes. Toca una casilla para marcarla o quitarla." },
+  { desde: "1.0.0", pagina: "reunion", sel: ["#pestanas [data-pag=reunion]", "#nav [data-pag=reunion]"],
+    titulo: "Reunión", texto: "Aquí preparas el programa de cada mes." },
+  { desde: "1.0.0", pagina: "reunion", sel: ["[data-a=importar]", ".pantalla-inicio [data-a=preparar]"],
+    titulo: "Importa la Guía", texto: "Aquí empieza cada mes. Mira las opciones:" },
+  { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=jw]"],
+    titulo: "Buscar la Guía en jw.org", texto: "Ves los números publicados en jw.org y eliges el del mes." },
+  { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=pdf]"],
+    titulo: "Tengo el PDF de la Guía", texto: "Si ya la descargaste, elige el PDF y se ponen solas todas las semanas: lectura, canciones, partes y minutos." },
+  { desde: "1.0.8", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=hecho]"],
+    titulo: "Programa ya hecho", texto: "¿Ya tienes el PDF del mes con los nombres puestos? Añádelo aquí y la app lee todos los nombres: así sacas las hojitas directamente." },
+  { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=vacio]"],
+    despues: cerrarVentanas, titulo: "Mes vacío", texto: "Crea un mes con las semanas vacías para escribir tú las partes y los nombres a mano." },
+  { desde: "1.0.0", pagina: "reunion", sel: [".semana-nav"],
+    titulo: "Cambia de semana", texto: "Con las flechas pasas de una semana a otra. Arriba eliges el mes." },
+  { desde: "1.0.0", pagina: "reunion", sel: [".carta .elegir"],
+    titulo: "Elige quién hace cada parte", texto: "Toca una casilla y sale la lista de los que pueden hacer esa parte." },
+  { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".velo .leyenda", pulsar(".carta .elegir")), sel: [".velo .leyenda"],
+    titulo: "Los puntos de colores", texto: "Verde: libre · naranja: tiene parte 1 o 2 semanas antes o después · rojo: ya tiene algo esa semana. Los libres salen primero." },
+  { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".velo .leyenda", pulsar(".carta .elegir")), sel: [".velo .persona"],
+    despues: cerrarVentanas, titulo: "Su última y su próxima parte",
+    texto: "Debajo de cada nombre ves cuándo fue su última parte y cuál es la próxima. Tócalo para ponerlo." },
+  { desde: "1.0.13", pagina: "reunion", sel: [".opciones-semana"],
+    titulo: "Visita y eventos", texto: "Aquí ves si esa semana hay visita del superintendente, asamblea o Conmemoración. Se apuntan en Eventos y todo se adapta solo." },
+  { desde: "1.0.13", pagina: "reunion", sel: ["[data-a=grupos]"],
+    titulo: "Grupos de limpieza", texto: "Di qué grupos limpian una semana y la app pone los siguientes solos, de 2 en 2. Las semanas de asamblea no cuentan." },
+  { desde: "1.0.22", pagina: "reunion", sel: [".barra [data-a=mas-op]"],
+    titulo: "Más opciones", texto: "Lo que se usa menos está aquí: añadir un programa ya hecho, compartir la semana, limpiar o borrar meses." },
+  { desde: "1.0.9", pagina: "reunion", sel: [".mic"],
+    titulo: "Partes con micrófonos", texto: "En Vida cristiana, el micrófono indica que en esa parte se usan micrófonos. Tócalo si no se usan. Quien lleva micrófonos no hace esas partes." },
+  { desde: "1.0.0", pagina: "reunion", sel: ["[data-a=rellenar]"],
+    titulo: "O que la app lo rellene", texto: "Pone primero a quien lleva más tiempo sin parte, sin repetir la misma asignación ni la misma pareja. Tiene en cuenta lo que pongas en «Equilibrio». Si no te gusta, «Deshacer»." },
+  { desde: "1.0.0", pagina: "reunion", sel: [".revisa"],
+    titulo: "Revisa esta semana", texto: "Te avisa si alguien tiene dos cosas, repite parte o va muy seguido. Si todo está bien, sale en verde." },
+  { desde: "1.0.38", pagina: "reunion", sel: [".barra [data-a=pdf]"],
+    titulo: "El PDF del programa", texto: "Vista previa con 1 o 2 semanas por hoja. A la derecha te digo si hay algo mal puesto (alguien con dos cosas, una hermana donde no toca…). Luego lo descargas, imprimes o compartes." },
+  { desde: "1.0.1", pagina: "hojitas", sel: ["#pestanas [data-pag=hojitas]", "#nav [data-pag=hojitas]"],
+    titulo: "Hojitas", texto: "Aquí salen los estudiantes del mes con sus hojitas S-89, que ya vienen incluidas en castellano y valenciano." },
+  { desde: "1.0.47", pagina: "hojitas", sel: [".asig [data-a=hojita]", ".asig .acciones"],
+    titulo: "Mandar la hojita", texto: "«Hojita» enseña su hojita. Toca «Abrir su chat»: WhatsApp se abre con el mensaje ya escrito y la hojita copiada; solo tienes que pegarla. Queda marcada con ✓ como mandada." },
+  { desde: "1.0.46", pagina: "hojitas", sel: [".asig .marcar-hoj"],
+    titulo: "Ya mandada", texto: "Toca «Mandada» en las hojitas que ya has mandado: se marcan con ✓ y las que faltan quedan arriba." },
+  { desde: "1.0.26", pagina: "hojitas", sel: [".seg-hojitas [data-s=sustituciones]"],
+    titulo: "Sustituciones", texto: "Sustituciones: mira quién tiene parte en cada reunión. Si alguien no puede, toca «No puede» y elige a otro o deja que lo elija la app." },
+  { desde: "1.0.27", pagina: "hojitas/sustituciones", sel: [".sus-dias"],
+    titulo: "Elige el día", texto: "Arriba están las próximas reuniones. Toca una y ves a todos los que tienen algo ese día." },
+  { desde: "1.0.27", pagina: "hojitas/sustituciones", sel: [".sus-fila .no-puede"],
+    titulo: "«No puede»", texto: "Si alguien no puede, toca aquí. Te digo quién está libre y lleva más tiempo sin parte, o lo elijo yo. Abajo quedan apuntados los cambios para que avises." },
+  { desde: "1.0.46", pagina: "hojitas", sel: [".asig [data-a=hojita]"],
+    titulo: "Si alguien no puede", texto: "Abre su «Hojita» y toca «Cambiar persona» para poner a otro hermano o hermana (o usa Sustituciones). Arriba salen los que llevan más tiempo sin parte." },
+  { desde: "1.0.9", pagina: "hojitas", sel: [".barra [data-a=recordar]"],
+    titulo: "Recordatorios por WhatsApp", texto: "Todos los de la semana que viene con su mensaje ya escrito. «Copiar mensaje» o «Abrir WhatsApp» (aunque no tengas su teléfono) y márcalo con ✓ cuando lo mandes. El día que elijas, la app te avisa si faltan." },
+  { desde: "1.0.8", pagina: "hojitas", sel: [".barra [data-a=hecho]", ".pantalla-inicio [data-a=preparar]"],
+    titulo: "Añadir programa ya hecho", texto: "También desde aquí: elige uno o varios PDF del programa con los nombres y salen sus hojitas." },
+  { desde: "1.0.46", pagina: "hojitas", sel: [".asig [data-a=hojita]"],
+    titulo: "Imprimir una sola", texto: "Para imprimir solo una, abre su «Hojita» y toca «Imprimir». Junto a cada semana tienes también para imprimir esa semana." },
+  { desde: "1.0.38", pagina: "hojitas", sel: ["[data-a=todas]"],
+    titulo: "Elige cuáles imprimir", texto: "Marcas las que quieras: unas pocas de una semana, el mes entero o todo menos una semana. Salen 4 por hoja." },
+  { desde: "1.0.9", pagina: "servicios", sel: ["#pestanas [data-pag=servicios]", "#nav [data-pag=servicios]"],
+    titulo: "Servicios", texto: "La tabla de siempre: oración, acomodador, micros, vídeo/sonido, plataforma y lector de La Atalaya, el miércoles y el sábado." },
+  { desde: "1.0.32", pagina: "servicios", sel: [".barra [data-a=meses]"],
+    titulo: "Elige los meses", texto: "Ves y preparas los meses que quieras: uno, dos o los que elijas. Se marcan tocándolos." },
+  { desde: "1.0.10", pagina: "servicios", sel: [".tabla-serv-env", ".serv-movil"],
+    titulo: "Toca un nombre para cambiarlo", texto: "Sale la lista de los que pueden, con quién está libre. En rojo, si choca con su parte en la reunión. Toca la fecha para marcar una semana de asamblea." },
+  { desde: "1.0.13", pagina: "servicios", sel: [".tabla-serv tr.semana-ini td.fecha"],
+    titulo: "Cada semana, un bloque", texto: "La oración es de cada reunión (miércoles arriba, sábado abajo). Lo demás es una sola casilla: los mismos dos hermanos los dos días." },
+  { desde: "1.0.24", pagina: "servicios", sel: [".barra [data-a=opciones]"],
+    titulo: "Más opciones", texto: "Lo que no se usa a diario: quién puede hacer cada puesto, si el sábado van otros hermanos, añadir una tabla hecha (desde una foto) o borrarlo todo." },
+  { desde: "1.0.18", pagina: "servicios", sel: [".revisa"],
+    titulo: "Revisa los servicios", texto: "Te avisa de quién sirve semanas seguidas, quién tiene ya una parte esa semana o dos servicios a la vez. Toca un nombre de «Cambiar por» y queda cambiado." },
+  { desde: "1.0.23", pagina: "servicios", sel: [".tabla-serv-env td.nombre-c", ".serv-movil .sm-quien button"],
+    titulo: "Poner o quitar", texto: "Toca un puesto: arriba sale quién está y el botón para quitarlo, y debajo los que te recomiendo (los que más tiempo llevan sin hacerlo)." },
+  { desde: "1.0.9", pagina: "servicios", sel: [".barra [data-a=rellenar]"],
+    titulo: "Rellenar en rueda", texto: "Sin choques con la reunión y en rueda: quien estuvo en vídeo o sonido pasa a plataforma, de plataforma a micros y de micros a vídeo o sonido. Si ya hay nombres, te pregunta si repartirlo todo de nuevo o solo los huecos. Tiene en cuenta «Equilibrio»." },
+  { desde: "1.0.38", pagina: "servicios", sel: [".barra [data-a=pdf]"],
+    titulo: "Ver, imprimir o compartir", texto: "Ves el PDF en vertical y a la derecha si hay algo mal (alguien que repite o choca). Desde ahí lo imprimes, lo descargas, lo compartes o copias el texto para WhatsApp." },
+  { desde: "1.0.37", pagina: "equilibrio", sel: ["#nav [data-pag=equilibrio]", ".titulo-pag"],
+    titulo: "Equilibrio", texto: "Aquí decides cuánto sale cada uno al pulsar «Rellenar», en Servicios y en la Reunión." },
+  { desde: "1.0.37", pagina: "equilibrio", sel: [".equi-grupos"],
+    titulo: "Por grupos", texto: "Para ancianos, siervos y los demás, en cada puesto: «Menos» sale la mitad, «Más» el doble y «Mucho más» el triple. De serie, en La Atalaya leen más los siervos." },
+  { desde: "1.0.43", pagina: "equilibrio", sel: [".prevision"],
+    titulo: "Lo que va a salir", texto: "Cuántos de cada grupo saldrán de cada 4 semanas con lo que has puesto. Cada mes salen de todos los grupos, aunque más del que esté en «Más»." },
+  { desde: "1.0.37", pagina: "equilibrio", sel: [".equi-comova"],
+    titulo: "Cómo va", texto: "Cuántas veces ha salido de media cada grupo en los últimos meses. Así compruebas si está equilibrado." },
+  { desde: "1.0.39", pagina: "equilibrio", sel: [".equi-pers .filtros"],
+    titulo: "Filtrar", texto: "Ve solo a los hermanos, las hermanas, los ancianos, los siervos, los publicadores bautizados o no bautizados, o los estudiantes de la Biblia." },
+  { desde: "1.0.37", pagina: "equilibrio", sel: [".equi-pers .equi-fila select.nivel"],
+    titulo: "Una persona en concreto", texto: "«En todo» cambia cuánto sale en todo lo que hace." },
+  { desde: "1.0.37", pagina: "equilibrio", sel: [".equi-pers [data-a=puesto]"],
+    titulo: "Solo en un puesto", texto: "Con «Por puesto» lo ajustas en una sola cosa: por ejemplo, que haga más micros o menos oraciones. Se aplica la próxima vez que pulses «Rellenar»." },
+  { desde: "1.0.16", pagina: "eventos", sel: ["#pestanas [data-pag=eventos]", "#nav [data-pag=eventos]"],
+    titulo: "Eventos especiales", texto: "Su propio apartado: asambleas, Conmemoración, visita del superintendente u otros. Se apuntan una vez y todo se adapta solo." },
+  { desde: "1.0.16", pagina: "eventos", sel: [".ev-tiles"],
+    titulo: "Añadir un evento", texto: "Toca el tipo, elige el día y listo. Debajo verás los próximos, con lo que cambia cada uno." },
+  { desde: "1.0.49", pagina: "territorios", sel: ["#pestanas [data-pag=territorios]", "#nav [data-pag=territorios]", ".titulo-pag"],
+    titulo: "Territorios", texto: "Aquí llevas los territorios: quién tiene cada uno, desde cuándo y cuáles llevan más tiempo sin trabajarse." },
+  { desde: "1.0.49", pagina: "territorios", sel: [".pantalla-inicio [data-a=preparar]", "[data-a=mas-op]"],
+    titulo: "Importar el S-13", texto: "Descarga del Drive el S-13 en Word (.docx) e impórtalo: salen todos los territorios y quién tiene cada uno. Si lo importas otra vez, solo se añade lo nuevo. Cuando ya tienes territorios, está en «⋯ › Importar»." },
+  { desde: "1.0.57", pagina: "territorios", sel: [".pantalla-inicio [data-a=csv]", "[data-a=mas-op]"],
+    titulo: "Importar una lista (CSV)", texto: "Si tienes los territorios en Excel, Google Sheets u Hourglass, guárdalos en CSV e impórtalos: salen todos de golpe con su número, nombre y notas. Si lo importas otra vez, solo se añade o se corrige lo que cambie. Cuando ya tienes territorios, está en «⋯ › Importar»." },
+  { desde: "1.0.49", pagina: "territorios", sel: ["[data-a=entregar]"],
+    titulo: "Entregar un territorio", texto: "Eliges el territorio (arriba, los que llevan más tiempo sin trabajarse), a quién y la fecha. Se apunta solo en el S-13. Recuerda asignarlo también en Hourglass." },
+  { desde: "1.0.49", pagina: "territorios", sel: [".terr-fila:not(.libre) .btn"],
+    titulo: "Devuelto", texto: "Cuando te lo devuelven, toca aquí: se pone la fecha en que se completó y el territorio queda libre." },
+  { desde: "1.0.49", pagina: "territorios", sel: [".terr-filtros"],
+    titulo: "Buscar y filtrar", texto: "Ve solo los entregados, los libres o los que llevan más de 4 meses fuera (el aviso lo cambias en «⋯ › Opciones»), o busca por número o por nombre." },
+  { desde: "1.0.49", pagina: "territorios", sel: ["[data-a=mapas]"],
+    titulo: "Los mapas", texto: "Añade las imágenes de los mapas o el .zip de la carpeta del Drive. Por el nombre de cada imagen sé qué territorios trae." },
+  { desde: "1.0.49", pagina: "territorios", sel: [".terr-fila"],
+    titulo: "La ficha de cada territorio", texto: "Toca un territorio para ver su mapa y su historial, corregir fechas, recortar solo su parte del mapa o mandarlo por WhatsApp." },
+  { desde: "1.0.49", pagina: "territorios", sel: ["[data-a=entregar]"],
+    titulo: "Para quien no tiene la app", texto: "En su ficha de Hermanos, en «Contacto», marca que no tiene la app de territorios. Al entregarle uno, te preparo el mapa con el mensaje para WhatsApp." },
+  { desde: "1.0.50", pagina: "territorios", sel: ["[data-a=mas-op]"],
+    titulo: "Añadir territorio", texto: "En «⋯ › Añadir territorio»: eliges el número y haces su mapa aquí mismo. Si ese número ya existe, se mete en su sitio y los siguientes suben uno." },
+  { desde: "1.0.50", pagina: "territorios", sel: [".terr-fila"],
+    titulo: "Editar un territorio", texto: "En su ficha, «Editar»: hacer su mapa aquí, cambiar la imagen (PNG o PDF), recortar, cambiar el número, ocultarlo o quitarlo si ya no existe (los siguientes bajan un número)." },
+  { desde: "1.0.50", pagina: "territorios", sel: [".terr-fila"],
+    titulo: "Hacer el mapa en la app", texto: "Sin My Maps ni la plantilla: buscas la calle, tocas las esquinas de la zona, pones el punto y sale la tarjeta de siempre, con su número y el QR que abre Google Maps justo ahí." },
+  { desde: "1.0.50", pagina: "territorios", sel: ["[data-a=mapas]"],
+    titulo: "Cada uno, recortado solo", texto: "Al añadir las hojas de mapas, cada territorio se recorta solo de su hoja: en su ficha y en WhatsApp sale solo el suyo." },
+  { desde: "1.0.50", pagina: "territorios", sel: [".terr-filtros"],
+    titulo: "Territorios ocultos", texto: "Los que tiene otra congregación los puedes ocultar (en «Opciones», todos de una vez). No salen en la lista, pero sí en el S-13." },
+  { desde: "1.0.51", pagina: "territorios", sel: ["[data-a=nuevo]"],
+    titulo: "Mapas al día", texto: "Al hacer un mapa, el callejero y la foto aérea son los oficiales del Instituto Geográfico Nacional, y puedes ver las fincas del Catastro para dibujar la zona justo por su borde. El QR se ve ya en el recuadro." },
+  { desde: "1.0.55", pagina: "territorios", sel: ["[data-a=nuevo]"],
+    titulo: "Elige el mapa", texto: "Al hacer un mapa eliges el proveedor: OpenStreetMap, Esri (calles o satélite), el IGN… y también MapTiler, MapBox o Thunderforest con tu clave gratuita, como en Hourglass." },
+  { desde: "1.0.55", pagina: "territorios", sel: [".terr-fila"],
+    titulo: "El número, también en la imagen", texto: "Si cambias el número de un territorio (o quitas uno y se corren los siguientes), el número del recuadro de su mapa también cambia." },
+  { desde: "1.0.56", pagina: "territorios", sel: [".terr-fila:not(.libre) .btn"],
+    titulo: "Devuelto o renovado", texto: "Al tocar aquí eliges si lo ha terminado (queda libre) o si lo renueva (se le vuelve a apuntar). Las dos cosas se apuntan en el S-13." },
+  { desde: "1.0.56", pagina: "territorios", sel: ["[data-a=entregar]"],
+    titulo: "Avisar en el grupo", texto: "Al entregar, devolver o renovar te preparo el aviso para el grupo de territorios: nombre, número, fecha y si está entregado, devuelto o renovado. Se abre WhatsApp y eliges el grupo. En la ficha de cada territorio puedes avisar también de una entrega pasada." },
+  { desde: "1.0.49", pagina: "territorios", sel: ["[data-a=s13]"],
+    titulo: "El S-13", texto: "El Registro de asignación de territorio con todo lo apuntado aquí. Lo puedes corregir casilla a casilla, verlo e imprimirlo, o descargarlo en Word para subirlo al Drive." },
+  { desde: "1.0.54", pagina: "territorios", sel: ["[data-a=deshacer]", "[data-a=entregar]"],
+    titulo: "Deshacer", texto: "¿Te has equivocado? Después de cada cambio (entregar, devolver, borrar, cambiar un número…) sale «Deshacer» abajo y aquí arriba. Si está bien, déjalo así." },
+  { desde: "1.0.13", pagina: "inicio", sel: ["#perfil-btn"],
+    titulo: "Modo oscuro", texto: "En tu perfil (arriba a la derecha) › Editar perfil › Apariencia: clara, oscura o como tenga el móvil." },
+  { desde: "1.0.0", pagina: "mas", sel: ["[data-op=copia]"],
+    titulo: "Copia de seguridad", texto: "Tus datos están solo en este dispositivo. Haz copias de vez en cuando y úsalas para pasarlos a otro móvil u ordenador." },
+  { desde: "1.0.8", pagina: "mas", sel: ["[data-op=movil]"],
+    titulo: "Descargar o compartir Atril", texto: "El programa para Windows (.exe) o, en iPhone, iPad, Mac y Android, cómo ponerla en la pantalla de inicio como una app. Aquí también pasas el enlace por WhatsApp; para entrar, la otra persona necesitará el código de la congregación." },
+  { desde: "1.0.43", pagina: "inicio", sel: ["#perfil-btn"],
+    titulo: "Qué hago en la app", texto: "En tu perfil (arriba a la derecha) › Editar perfil › Qué hago en la app. Puedes elegir una o varias cosas: por ejemplo, preparar la reunión y también los servicios. Verás solo lo tuyo." },
+  { desde: "1.0.40", pagina: "mas", sel: ["[data-op=nube]"],
+    titulo: "En línea", texto: "Para trabajar entre varios: quien prepara la reunión, quien hace las hojitas y quien hace los servicios con los mismos datos. Lo que cambia uno, les llega solo a los demás." },
+  { desde: "1.0.42", pagina: "enlinea", sel: [".enlinea-estado", ".enlinea-op"],
+    titulo: "El código de la congregación", texto: "Para entrar en Atril hace falta el código de tu congregación. Quien creó el espacio lo tiene aquí para pasarlo a los demás. Los datos van cifrados: solo los ve quien tiene el código." },
+  { desde: "1.0.40", pagina: "enlinea", sel: ["[data-a=mandar]", ".enlinea-op [data-a=unir]"],
+    titulo: "Invitar y ver quién está", texto: "«Mandar invitación» envía el enlace y el código por WhatsApp. Abajo ves quién está y qué hace cada uno. Arriba, junto al nombre, el punto verde dice que está todo al día." },
+  { desde: "1.0.63", pagina: "servicios", sel: [".serv-progs", ".barra"],
+    titulo: "Ver el programa de la reunión", texto: "Debajo de «Servicios» tienes el programa de la reunión de cada mes, con si ya está hecho o le faltan partes. Tócalo para verlo en PDF (solo verlo; lo cambia quien prepara la reunión). En «Ver todos» están todos los meses." },
+  { desde: "1.0.88", pagina: "hermanos", sel: [".h-grupos"],
+    titulo: "Hermanos en bloques", texto: "Arriba, cada grupo es un bloque con cuántos hay: tócalo para ver solo a esos. Debajo, cada hermano en su tarjeta con su última parte y sus etiquetas." },
+  { desde: "1.0.88", pagina: "hermanos", sel: [".h-etiquetas", ".h-tarj"],
+    titulo: "Etiquetas: padre, madre, joven…", texto: "En la ficha de cada hermano, en «Datos › Etiquetas», marca si es padre o madre, casado, joven, mayor o precursor. Aquí arriba ves a los de cada etiqueta." },
+  { desde: "1.0.88", pagina: "reunion", sel: [".perfil-parte.si", ".perfil-parte", ".barra"],
+    titulo: "Partes para padres, jóvenes o ancianos", texto: "Al leer la Guía miro de qué trata cada parte. Si habla de hijos, al rellenar se la doy a padres o madres; si es un tema delicado, como la sangre, a ancianos o siervos ministeriales. Toca «Para…» para cambiarlo." },
+  { desde: "1.0.95", pagina: "territorios", sel: ["[data-a=mapas]", "[data-b=mapas]", "[data-a=mas-op]"],
+    titulo: "Mapas que ocupan poco", texto: "Con En línea, los mapas se suben en tamaño reducido para que ocupen poco en la congregación (en tu dispositivo se queda la original). Las imágenes que quitas de «Mapas» se borran también de En línea a los pocos días." },
+  { desde: "1.0.97", pagina: "enlinea", sel: [".cong-numero", ".enlinea-estado"],
+    titulo: "Sin congregaciones repetidas", texto: "Al crear una congregación se escribe su número. Si ya está en Atril, no se crea otra: tu cuenta queda hecha y el responsable te acepta. Si tu congregación es de antes, el responsable pone el número aquí una vez." },
+  { desde: "1.0.98", pagina: "hermanos", sel: ["[data-a=nuevo]"],
+    titulo: "Añadir hermanos desde un archivo", texto: "En «Añadir › Desde un archivo» sube la lista de la congregación (Excel, CSV, Word, PDF o una foto). Antes de guardar ves a quién he encontrado y eliges si es hermano o hermana y su privilegio. Los que ya están salen desmarcados." },
+  { desde: "1.0.98", pagina: "discursos", sel: ["[data-a=orador]", ".mas-movil", ".barra"],
+    titulo: "Oradores desde Excel o CSV", texto: "En «Añadir oradores › Desde un archivo» ahora se lee bien la tabla: nombre y apellidos por separado, títulos encima, varias hojas y las tildes. Antes de importar ves cada orador con su congregación y sus bosquejos y quitas a quien sobre." },
+  { desde: "1.0.99", pagina: "servicios", sel: [".barra .mas-movil", ".barra [data-a=opciones]"],
+    titulo: "Diseño de la tabla de servicios", texto: "En «⋯ › Diseño de la tabla» eliges cuántos acomodadores, micros o plataformas hacen falta, en qué orden van las columnas y cómo se llama cada una. Se ve igual en la tabla, en el móvil, al rellenar y en el PDF (también en vuestra propia plantilla)." },
+  { desde: "1.0.110", pagina: "ppoc", sel: [".ppoc-seg", ".barra"],
+    titulo: "Predicación pública", texto: "Nuevo apartado en «Congregación» (en el móvil, en «Más»). Es el programa del mes de las salidas con los carritos: arriba en cada salida el hermano que la lleva y debajo los que les toca carritos. Los sábados, solo el responsable del grupo al que le toca." },
+  { desde: "1.0.110", pagina: "ppoc", sel: ["[data-p=turnos]", ".ppoc-seg"],
+    titulo: "Turnos y zonas", texto: "En «Turnos y zonas» añades las zonas de tu congregación y los turnos de cada semana: el día, de qué hora a qué hora, la zona y cuántos hermanos van a los carritos. En «Quién sale» marcas qué días quiere salir cada uno." },
+  { desde: "1.0.110", pagina: "ppoc", sel: ["[data-a=rellenar]", ".barra"],
+    titulo: "Rellenar el mes", texto: "Toca «Rellenar el mes» y Atril pone a todos: nadie repite hasta que hayan salido todos los que quieren ese día, ni sale dos veces el mismo día. Toca una salida para cambiarla y «PDF» para imprimirlo como el del tablón." },
+  { desde: "1.0.110", pagina: "hermanos", sel: [".herr-hermanos [data-v=grupos]", ".herr-hermanos"],
+    titulo: "Grupos", texto: "En Hermanos › Grupos dices cuántos grupos hay, quién va en cada uno y su responsable. También en la ficha de cada hermano." },
+  { desde: "1.0.100", pagina: "servicios", sel: [".barra .mas-movil", ".barra [data-a=opciones]"],
+    titulo: "Cada reunión, otros hermanos", texto: "Si lo activas (en «⋯» o en «Diseño de la tabla»), acomodadores, micros, vídeo y plataforma van aparte el miércoles y el sábado, y quien sirve en una reunión (también la oración o la lectura de La Atalaya) no repite en la siguiente. Al elegir a mano, quien ya está en la reunión de al lado sale al final; en la tabla, subrayado en naranja." },
+  { desde: "1.0.100", pagina: "servicios", sel: [".barra .mas-movil", ".barra [data-a=opciones]"],
+    titulo: "Acomodador de entrada y de auditorio", texto: "En «⋯ › Diseño de la tabla», junto a Acomodador, marca «Poner dónde va cada uno»: encima de cada nombre sale en pequeño «Entrada» o «Auditorio», también en el PDF. Se adapta a cuántos acomodadores haya y puedes tocar cada uno para cambiarlo." },
+  { desde: "1.0.102", pagina: "servicios", sel: [".barra .mas-movil", ".barra [data-a=opciones]"],
+    titulo: "Plazas de los servicios", texto: "Al quitar «Cada reunión, otros hermanos», se respetan las plazas que elegiste en «Diseño de la tabla». En Preparar también se cuentan los huecos de sonido y vídeo." },
+  { desde: "1.0.103", pagina: "servicios", sel: [".barra [data-a=rellenar]"],
+    titulo: "Rellenar y deshacer los servicios", texto: "Preparar y Servicios rellenan los huecos de la misma manera. Con «Deshacer» recuperas los turnos y las oraciones que cambió el reparto." },
+  { desde: "1.0.100", pagina: "equilibrio", sel: [".equi-grupos"],
+    titulo: "Presidente entre semana", texto: "En «Por grupos», la fila «Presidente (miércoles)» ya se puede cambiar también para los siervos y los demás: si en vuestra congregación también presiden, elige «Normal»; y cualquier grupo puede estar en «No hace»." },
+  { desde: "1.0.99", pagina: "equilibrio", sel: [".equi-grupos", ".equi-pers"],
+    titulo: "Quién hace cada cosa", texto: "En «Por grupos», cada casilla puede estar en «No hace»: por ejemplo, que los ancianos no sean acomodadores. Y donde antes salía una raya, ahora puedes elegir que ese grupo sí lo haga. En «Por puesto» lo mismo para una sola persona." },
+  { desde: "1.0.96", pagina: "enlinea", sel: [".miembros", ".enlinea-estado"],
+    titulo: "Permisos, administración y entrada", texto: "Si te quitan permisos y luego te los vuelven a dar, ya se ponen bien; y al crear tu congregación eres responsable con todo. Al crear una congregación nueva se borra para siempre lo que había en el dispositivo. El creador de Atril tiene «Más › Administración de Atril» para ver y gestionar todas las congregaciones y cuentas." },
+  { desde: "1.0.94", pagina: "enlinea", sel: ["#perfil-btn", ".enlinea-estado"],
+    titulo: "Empezar de cero y eliminar la cuenta", texto: "Una congregación nueva empieza vacía: no se lleva nada de la que había en el dispositivo. Al entrar con tu cuenta vas a tu última congregación. Y en tu perfil (arriba a la derecha) puedes «Eliminar mi cuenta» para borrarlo todo y empezar de nuevo." },
+  { desde: "1.0.93", pagina: "enlinea", sel: [".enlinea-estado"],
+    titulo: "Congregación nueva al momento", texto: "En «Mi congregación no está en Atril» cualquiera crea su cuenta, escribe el nombre o el número de su congregación y entra ya como responsable. No hace falta ningún código ni esperar a nadie." },
+  { desde: "1.0.91", pagina: "enlinea", sel: [".miembros", ".enlinea-estado"],
+    titulo: "Congregación nueva y quitar hermanos", texto: "Quien no tiene su congregación en Atril ya no necesita ningún código: crea su cuenta, escribe el nombre o el número de su congregación y, cuando el administrador de Atril lo aprueba, entra como responsable. Aquí, «Quitar» saca al hermano y «Permisos» cambia lo que puede hacer cuantas veces quieras." },
+  { desde: "1.0.89", pagina: "reunion", sel: [".perfil-parte.si", ".perfil-parte", ".barra"],
+    titulo: "Leo lo que dice cada parte", texto: "Para saber para quién es una parte, leo también lo que la Guía dice que hay que hacer, no solo el título. Debajo de la parte ves la palabra que lo decidió." },
+  { desde: "1.0.92", pagina: "discursos", sel: ["[data-a=orador]", ".mas-movil", ".barra"],
+    titulo: "Añadir oradores", texto: "Primero los de tu congregación: marca qué ancianos y siervos dan discursos aquí y quiénes también fuera (también en la ficha de cada uno). Los de otras congregaciones los puedes escribir, pegar o traer de un Excel, PDF o Word." },
+  { desde: "1.0.92", pagina: "discursos", sel: [".mas-movil", ".barra"],
+    titulo: "Borrar bosquejos", texto: "En «Más opciones › Borrar bosquejos» puedes quitar todos los bosquejos o empezar de cero. Justo después puedes deshacerlo." },
+  { desde: "1.0.90", pagina: "discursos", sel: [".disc-seg", ".barra"],
+    titulo: "Discursos", texto: "Nuevo apartado en «Congregación». Añade los bosquejos (jwpub, PDF, Word, RTF o braille) y saco el número y el título de cada uno. Con «Importar Excel» pasas la lista de los hermanos que tienen cada bosquejo preparado." },
+  { desde: "1.0.90", pagina: "discursos", sel: ["[data-a=programar]", ".barra"],
+    titulo: "Poner un discurso", texto: "Elige la fecha y el orador: te recomiendo los bosquejos que hace más tiempo que no se dan y te aviso si ya está programado, si se dio hace menos de un año o si otro hermano también lo tiene preparado." },
+  { desde: "1.0.88", pagina: "estadisticas", sel: [".est-kpis"],
+    titulo: "Estadísticas", texto: "Quién ha tenido partes y cuántas, de qué tipo, quién repite la misma parte o la misma pareja y quién se ha quedado sin nada. Elige 3, 6 o 12 meses." },
+  { desde: "1.0.87", pagina: "reunion", sel: [".mas-movil", ".barra"],
+    titulo: "Menos botones repetidos", texto: "«Más opciones» abre una sola lista con todo (antes había un menú dentro de otro). Si aún no has dicho qué hermano eres, se elige en el botón con tu nombre. El idioma está en «Más › Cómo se ve Atril»." },
+  { desde: "1.0.86", pagina: "reunion", sel: [".mas-movil", ".barra"],
+    titulo: "Más opciones", texto: "Arriba de cada apartado están solo los botones principales. Lo que se usa menos (por ejemplo, «Añadir programa») está en «Más opciones»." },
+  { desde: "1.0.85", pagina: "mas", sel: ["[data-op=ojo]", ".menu-mas"],
+    titulo: "Sencillo, Normal o Avanzado", texto: "En «Más › Cómo se ve Atril» eliges cuántas cosas ves a la vez. Sencillo: letra grande y pocos botones. Normal: lo de cada día. Avanzado: todo. Los tres hacen lo mismo." },
+  { desde: "1.0.84", pagina: "mas", sel: [".barra"],
+    titulo: "Apariencia y letra", texto: "En tu perfil › Editar perfil › Apariencia puedes elegir «Oscura por la noche» y la letra más grande (solo en este dispositivo)." },
+  { desde: "1.0.84", pagina: "reunion", sel: ["[data-a=pdf]", ".barra"],
+    titulo: "Nombres cortos en el PDF", texto: "En el PDF del programa puedes marcar «Nombres cortos» para quitar el segundo apellido y que quepa mejor." },
+  { desde: "1.0.84", pagina: "inicio", sel: [".sem-hero"],
+    titulo: "Atajos de teclado", texto: "En el ordenador, pulsa «?» para ver los atajos: 1 a 7 para cambiar de apartado, las flechas para cambiar de semana y Ctrl Z para deshacer." },
+  { desde: "1.0.83", pagina: "coordinacion/mes", sel: ["[data-a=repaso]", ".coord-mes"],
+    titulo: "Repasar en 1 minuto", texto: "Semana a semana, todos los nombres del mes de un vistazo, con lo que falta en rojo y los avisos arriba. Al terminar puedes dar el visto bueno." },
+  { desde: "1.0.83", pagina: "coordinacion/mes", sel: ["[data-a=mas-coord]", ".coord-mes"],
+    titulo: "Informe para la visita", texto: "Un resumen de los últimos 6 meses para el superintendente: partes, hermanos que han participado, asistencia y quién se ha quedado sin parte. Está en «Más opciones». Se imprime o se guarda en PDF." },
+  { desde: "1.0.83", pagina: "coordinacion/mes", sel: ["[data-a=mas-coord]", ".coord-mes"],
+    titulo: "Excel", texto: "En «Más opciones» descargas el programa del mes en un archivo que se abre con Excel." },
+  { desde: "1.0.83", pagina: "coordinacion/mes", sel: [".coord-relevo"],
+    titulo: "Pasar el relevo", texto: "Aquí se ve quién prepara cada cosa. Si otro hermano toma el relevo, lo apuntas y le mandas por WhatsApp lo que queda pendiente." },
+  { desde: "1.0.83", pagina: "reunion", sel: [".barra"],
+    titulo: "Plantillas y semanas canceladas", texto: "En «Más opciones» puedes guardar una semana especial como plantilla y pasar los nombres a otra semana. Si una reunión se cancela, apúntalo en Eventos como «Reunión cancelada»." },
+  { desde: "1.0.83", pagina: "inicio", sel: [".ini-cambios", ".sem-hero"],
+    titulo: "Cambios recientes", texto: "En «Esta semana» ves los últimos cambios de nombres y quién los hizo." },
+  { desde: "1.0.82", pagina: "coordinacion/reparto", sel: [".rep-aus"],
+    titulo: "Quién no está", texto: "En Coordinación › Reparto ves en un calendario quién está fuera las próximas semanas. Con «Apuntar ausencia» lo añades sin abrir su ficha." },
+  { desde: "1.0.82", pagina: "coordinacion/reparto", sel: [".rep-turnos"],
+    titulo: "Turnos", texto: "La lectura de la Biblia, el consejero de la sala auxiliar y las oraciones van por turno: arriba, quien hace más tiempo que no lo tiene." },
+  { desde: "1.0.82", pagina: "coordinacion/reparto", sel: [".rep-nuevos"],
+    titulo: "Nuevos y estudiantes", texto: "Los no bautizados y los nuevos o que vuelven, con su última parte y la siguiente, para que nadie se quede atrás." },
+  { desde: "1.0.82", pagina: "hermanos", sel: [".barra"],
+    titulo: "Qué semanas puede", texto: "En la ficha de cada hermano puedes marcar si solo puede algunas semanas del mes, o si es nuevo o vuelve: al rellenar le doy pronto una parte sencilla." },
+  { desde: "1.0.82", pagina: "reunion", sel: [".revisa", ".semana-nav"],
+    titulo: "Partes que no caben", texto: "Si las partes de una semana suman más tiempo del que hay en la reunión, te aviso en «Revisa esta semana»." },
+  { desde: "1.0.81", pagina: "inicio", sel: [".prep", ".sem-hero"],
+    titulo: "Preparar el mes en un paso", texto: "En «Esta semana» tienes los pasos del mes que viene: la Guía, las partes, los servicios, la revisión y las hojitas. «Hacer lo que falta» rellena las partes y los servicios y pide la revisión de una vez." },
+  { desde: "1.0.81", pagina: "reunion", sel: [".barra"],
+    titulo: "Suplentes de reserva", texto: "En «Más opciones › Suplentes de reserva» Atril apunta un hermano libre para cada parte. Si alguien avisa de que no puede, en «Alguien no puede» te lo propone primero." },
+  { desde: "1.0.81", pagina: "mas", sel: ["[data-op=campana]"],
+    titulo: "Avisos en el móvil", texto: "Activa los avisos y Atril te manda una notificación cuando falta algo: el programa, partes sin nadie o hojitas por mandar." },
+  { desde: "1.0.81", pagina: "mas", sel: ["[data-op=copia]"],
+    titulo: "Copia automática", texto: "Cada semana Atril guarda sola una copia en este dispositivo. En el ordenador puedes elegir también una carpeta (por ejemplo de OneDrive) para que la copia quede fuera." },
+  { desde: "1.0.81", pagina: "inicio", sel: [".ini-yo", ".sem-hero"],
+    titulo: "Tus partes al calendario", texto: "Con «Al calendario» tus partes (o las de un hermano, desde el buscador) pasan al calendario del móvil, con aviso el día antes." },
+  { desde: "1.0.80", pagina: "inicio", sel: [".ini-atencion", ".sem-hero"],
+    titulo: "Avisar del cambio", texto: "Si cambias una parte de alguien que ya tenía su hojita o su recordatorio, te aviso en «Necesita atención» para que se lo digas por WhatsApp. Así nadie se presenta a una parte que ya no es suya." },
+  { desde: "1.0.80", pagina: "inicio", sel: [".ini-atencion", ".sem-hero"],
+    titulo: "Partes que ya no corresponden", texto: "También te aviso si alguien tiene una parte que ya no le toca (porque cambió su privilegio, ya no está activo o estará fuera) y si hay dos hermanos que parecen la misma persona escrita de dos formas." },
+  { desde: "1.0.80", pagina: "reunion", sel: [".mes-bloqueado", ".semana-nav"],
+    titulo: "Mes con visto bueno", texto: "Cuando un mes tiene el visto bueno, queda bloqueado. Para cambiarlo toca «Cambiar algo»: lo que cambies queda apuntado en Coordinación." },
+  { desde: "1.0.80", pagina: "mas", sel: ["[data-op=papelera]"],
+    titulo: "Papelera", texto: "Si borras un mes, un hermano o un territorio, se queda 30 días en la papelera por si te equivocas." },
+  { desde: "1.0.80", pagina: "mas", sel: ["[data-op=candado]"],
+    titulo: "Bloqueo con PIN", texto: "Atril tiene nombres y teléfonos de los hermanos. Pon un PIN para que nadie más pueda abrirla en tu móvil." },
+  { desde: "1.0.101", pagina: "mas", sel: ["[data-op=candado]"],
+    titulo: "Bloqueo con PIN", texto: "La comprobación del PIN está reforzada. Si ya tenías uno, se actualiza al introducirlo correctamente." },
+  { desde: "1.0.105", pagina: "mas", sel: ["[data-op=candado]"],
+    titulo: "Protege tu dispositivo", texto: "El PIN bloquea Atril, pero no cifra los datos del dispositivo. Usa también el bloqueo de tu móvil u ordenador." },
+  { desde: "1.0.80", pagina: "mas", sel: ["[data-op=info]"],
+    titulo: "Sin internet", texto: "En «Acerca de» ves si Atril está lista para usarla sin internet, por ejemplo en el Salón sin cobertura." },
+  { desde: "1.0.78", pagina: "coordinacion", sel: [".coord-rev"],
+    titulo: "Coordinación: el visto bueno", texto: "Nuevo apartado para los ancianos. Cuando termines el programa del mes, toca «Pedir revisión»; otro anciano lo mira y le da el visto bueno o lo devuelve diciendo qué cambiar. En «Esta semana» se avisa de lo que espera revisión." },
+  { desde: "1.0.78", pagina: "coordinacion", sel: [".coord-res", ".coord-mes"],
+    titulo: "Resumen del mes", texto: "Cuántas partes hay puestas, quién se ha quedado sin nada y quién tiene muchas, por grupos y comparado con el mes anterior. «Mandar a los ancianos» copia el resumen para el grupo, y «Tablón» saca una hoja para colgar en el Salón." },
+  { desde: "1.0.78", pagina: "coordinacion", sel: ["[data-p=anio]"],
+    titulo: "El año de un vistazo", texto: "En «Año» ves los próximos 12 meses: cuánto está puesto, si tiene el visto bueno y las asambleas, visitas y la Conmemoración." },
+  { desde: "1.0.78", pagina: "coordinacion", sel: ["[data-p=asistencia]"],
+    titulo: "Asistencia (S-88)", texto: "En «Asistencia» apuntas cuántos vinieron a cada reunión. Saco los promedios del mes y la tabla del año de servicio para pasarla al S-88." },
+  { desde: "1.0.78", pagina: "coordinacion", sel: ["[data-p=cambios]"],
+    titulo: "Historial de cambios", texto: "En «Cambios» ves quién ha cambiado cada nombre del programa y cuándo. Si algo no estaba bien, «Deshacer» lo deja como estaba." },
+  { desde: "1.0.78", pagina: "inicio", sel: [".sem-np", "[data-a=nopuede]"],
+    titulo: "Cambiar con otro hermano", texto: "En «Alguien no puede» también puedes hacer un intercambio: quien no puede esta semana hace la parte de otro hermano otra semana, y el otro hace esta." },
+  { desde: "1.0.77", pagina: "inicio", sel: ["[data-a=modo]", ".sem-hero"],
+    titulo: "Modo reunión", texto: "Para el presidente: cada parte en grande, quién la hace y su tiempo. Se pone amarillo al final y rojo si se pasa. Está aquí y en Reunión › «⋯». En el ordenador también va con las flechas y la barra espaciadora." },
+  { desde: "1.0.77", pagina: "reunion", sel: [".anuncios"],
+    titulo: "Anuncios", texto: "Escribe aquí los anuncios de la semana, uno por línea. En el Modo reunión el presidente los ve y los va marcando." },
+  { desde: "1.0.77", pagina: "hermanos", sel: [".h-tarj", "[data-a=nuevo]"],
+    titulo: "Parejas y lecciones", texto: "En la ficha, en «Qué puede hacer»: con quién va mejor de ayudante y con quién nunca (al rellenar se respeta), y las lecciones que ha trabajado como estudiante. Al elegir a mano te digo qué lección le toca." },
+  { desde: "1.0.77", pagina: "inicio", sel: [".ini-atencion"],
+    titulo: "Podrían tener más partes", texto: "En «Necesita atención» también te digo quién podría tener más: quien lleva meses solo de ayudante, quien nunca ha leído la Biblia o el siervo que aún no ha tenido Tesoros ni Vida cristiana." },
+  { desde: "1.0.76", pagina: "inicio", sel: [".sem-np", "[data-a=nopuede]"],
+    titulo: "Alguien no puede", texto: "Si alguien avisa de que no puede, toca «Alguien no puede», elige quién es y luego a quién pones. Te recomiendo primero a los que están libres esa semana." },
+  { desde: "1.0.76", pagina: "inicio", sel: [".ini-atencion"],
+    titulo: "Necesita atención", texto: "Aquí sale lo que conviene revisar antes de dar la semana por buena: quién repite pronto o tiene dos cosas, y quién lleva más de 3 meses sin parte." },
+  { desde: "1.0.76", pagina: "inicio", sel: ["#buscar-btn"],
+    titulo: "Buscar", texto: "Toca la lupa (en el ordenador, también Ctrl K) y escribe un nombre: ves sus últimas partes y lo que tiene en las próximas semanas. También puedes buscar un territorio por su número." },
+  { desde: "1.0.75", pagina: "inicio", sel: ["#nav .nav-grupo", "#pestanas .nav-n:not(.oculto)", "#pestanas"],
+    titulo: "El menú, por grupos", texto: "En el ordenador el menú está a la izquierda: arriba «Esta semana», luego lo que se prepara (Reunión, Servicios, Hojitas, Territorios) y luego la congregación (Hermanos, Eventos, Equilibrio). El número rojo dice cuánto falta en cada uno." },
+  { desde: "1.0.73", pagina: "territorios", sel: [".tb-resumen", ".titulo-pag"],
+    titulo: "Territorios, de un vistazo", texto: "Arriba ves cómo están: entregados, libres, los que llevan mucho y los que hace un año que no se hacen. Toca una casilla y la lista de abajo te enseña solo esos." },
+  { desde: "1.0.73", pagina: "territorios", sel: [".tb-campana", ".tb-toca"],
+    titulo: "Los mejores para la campaña", texto: "Cuando hay una campaña, te digo qué territorios hacer primero: los libres que llevan más tiempo sin hacerse. Toca uno y se entrega. También te digo a quién preguntar si los puede terminar." },
+  { desde: "1.0.73", pagina: "servicios", sel: [".tabla-serv .n.presi", ".sm-quien", ".titulo-pag"],
+    titulo: "El presidente del sábado", texto: "La oración de inicio del sábado la hace el presidente: «Rellenar» ya no la pone. Toca «Presidente» y elige: solo salen ancianos y siervos ministeriales. En «Equilibrio» ajustas cuánto preside cada uno." },
+  { desde: "1.0.70", pagina: "territorios", sel: ["[data-a=plano]"],
+    titulo: "Plano de la congregación", texto: "En «Plano» ves todos los territorios en el mapa, con su número y de colores: verde los entregados, amarillo los que llevan mucho y rojo los que hace más de un año que no se hacen. Añade el archivo de Google Earth (KML o KMZ) y se pueden imprimir." },
+  { desde: "1.0.70", pagina: "territorios", sel: ["[data-a=plano]"],
+    titulo: "Campaña en el plano", texto: "En la campaña de la Conmemoración o de la asamblea, «Plano › Empezar una campaña» pinta de azul cada territorio que se hace y te dice cuánto falta. Al terminarla, sale el resumen." },
+  { desde: "1.0.70", pagina: "territorios", sel: ["[data-a=mapas]"],
+    titulo: "Descargar todos los mapas", texto: "En «Mapas › Descargar todas» bajas una carpeta con la imagen de cada territorio, en orden." },
+  { desde: "1.0.69", pagina: "mas", sel: [".opcion[data-op=pdf]"],
+    titulo: "Plantillas", texto: "El programa, las hojitas, los servicios y el S-13 pueden salir con la plantilla de ejemplo o con la vuestra: subes la que ya usabais (PDF o foto) y tocas dónde va cada dato, o haces una nueva." },
+  { desde: "1.0.69", pagina: "mas", sel: ["#nav [data-pag=eventos]", "#pestanas [data-pag=eventos]"],
+    titulo: "Eventos, junto a Equilibrio", texto: "Eventos ahora está después de Hermanos, al lado de Equilibrio." },
+  { desde: "1.0.68", pagina: "territorios", sel: ["#nav [data-pag=territorios]", "#pestanas [data-pag=territorios]", ".tit-ico"],
+    titulo: "Cada apartado, su color", texto: "En el menú cada apartado tiene su color, y su icono sale pequeño al lado del título. Lo que se usa menos está en «⋯»." },
+  { desde: "1.0.67", pagina: "inicio", sel: [".ini-yo", "#perfil-btn"],
+    titulo: "Al crear la cuenta: nombre y apellidos", texto: "Al crear tu cuenta escribes tu nombre y tus apellidos: así Atril sabe qué hermano eres y te dice lo que te toca. Después, para entrar, solo tu correo y tu contraseña." },
+  { desde: "1.0.66", pagina: "inicio", sel: ["#perfil-btn"],
+    titulo: "Tu perfil", texto: "En el ordenador está abajo a la izquierda; en el móvil, arriba a la derecha. Toca tu círculo para editar tu perfil (quién eres, qué haces y la apariencia), cambiar de cuenta o cerrar sesión." },
+  { desde: "1.0.65", pagina: "inicio", sel: [".ini-yo", "#perfil-btn"],
+    titulo: "Tus partes y tus servicios", texto: "Arriba en Inicio tienes lo que te toca: tus partes de la reunión y tus servicios de las próximas semanas, con el día. Para eso, elige una vez cuál de los hermanos eres; con tu cuenta, te sigue a cualquier dispositivo." },
+  { desde: "1.0.64", pagina: "enlinea", sel: [".aceptar", ".cuenta", ".enlinea-estado"],
+    titulo: "Tu cuenta: entra con tu correo", texto: "Ahora se entra con correo y contraseña. El responsable acepta a cada uno en «Aceptar por correo» y entra sin escribir ningún código. Si ya estabas dentro, crea tu cuenta en «Crea tu cuenta». «Cerrar sesión» te saca de este dispositivo." },
+  { desde: "1.0.61", pagina: "enlinea", sel: ["[data-a=cambiar]", ".enlinea-estado"],
+    titulo: "Cambiar el código", texto: "Si crees que el código de invitación lo tiene quien no debe, el responsable puede cambiarlo aquí. Todo se vuelve a cifrar con el nuevo y el antiguo deja de valer. A los que sigan, les pasas el nuevo: lo escriben una vez y siguen como estaban." },
+  { desde: "1.0.60", pagina: "territorios", sel: [".terr-orden", ".terr-filtros"],
+    titulo: "Ordenar los territorios", texto: "Ordénalos por los que llevan más tiempo sin hacerse, los grandes o pequeños primero, o los lejanos o cercanos. El tamaño y la distancia los pone la app: el tamaño, por la zona dibujada; la distancia, desde el Salón del Reino (ponlo en Opciones)." },
+  { desde: "1.0.60", pagina: "territorios", sel: [".terr-toca", ".terr-filtros"],
+    titulo: "Toca entregar", texto: "Arriba salen los libres que llevan más tiempo sin hacerse. Toca uno y se abre «Entregar» con ese territorio. Al entregar también puedes pedir uno pequeño, grande, cerca o lejos." },
+  { desde: "1.0.60", pagina: "territorios", sel: [".banda-visita", ".barra"],
+    titulo: "Visita del superintendente", texto: "Cuando apuntas la visita en Eventos especiales, aquí te pide apartar dos territorios para él y su esposa. Te propone los que menos se hacen, lejanos y grandes, y los apunta en el S-13." },
+  { desde: "1.0.58", pagina: "enlinea", sel: [".miembros", ".enlinea-estado"],
+    titulo: "Permisos: los da el responsable", texto: "Quien entra con el código se queda esperando hasta que el responsable le da permiso. El responsable elige qué puede hacer cada uno (reunión, hojitas, servicios, territorios) con «Permisos», y con «Quitar» lo saca del espacio: si vuelve a entrar, tendrá que esperar otra vez." },
+  { desde: "1.0.58", pagina: "territorios", sel: ["[data-a=mapas]", ".barra"],
+    titulo: "Mapas compartidos", texto: "Con En línea, las imágenes de los mapas que añade uno les llegan solas al responsable y a quien lleva los territorios. Los demás no las ven." },
+  { desde: "1.0.0", pagina: "mas", sel: ["[data-op=error]"],
+    titulo: "¿Algo no funciona?", texto: "Avísame desde aquí y lo arreglo. Te llegará la actualización sola." },
+  { desde: "1.0.0", pagina: "mas", sel: ["[data-op=libro]"],
+    titulo: "Vuelve a verlo cuando quieras", texto: "Este tutorial está siempre aquí." },
+];
+
+const cmp = (a: any, b: any) => {
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+  return 0;
+};
+const ultimaVersion = () => GUIA.map((p) => p.desde).sort(cmp).at(-1);
+function marcarVisto() {
+  S.datos.cfg.tutorial_visto = ultimaVersion();
+  S.guardar("cfg");
+}
+/** ¿Qué hay que enseñar al abrir? Todo la primera vez; si ya lo vio, solo los pasos nuevos. */
+export function pendiente() {
+  const visto = S.datos.cfg.tutorial_visto;
+  if (!visto) return { pasos: GUIA, nuevo: true };
+  const nuevos = GUIA.filter((p) => cmp(p.desde, visto) > 0);
+  return nuevos.length ? { pasos: nuevos, nuevo: false } : null;
+}
+
+// ---------------------------------------------------------------- tarjetas (bienvenida y final)
+function tarjeta({ icono, color, titulo, texto = "", puntos = [], ajustes = false, boton, saltar = true }: { icono: any; color: any; titulo: any; texto?: string; puntos?: any[]; ajustes?: boolean; boton: any; saltar?: boolean; }) {
+  return new Promise((ok: (value: any) => void) => {
+    const capa = el(`<div class="tuto" role="dialog" aria-modal="true"><div class="tuto-caja">
+      ${saltar ? `<button class="tuto-saltar">${esc(t("Saltar"))}</button>` : ""}
+      <div class="tuto-cuerpo"></div>
+      <div class="tuto-pie"><div class="esp" style="flex:1"></div><button class="btn acento" data-a="sig"></button></div></div></div>`);
+    const cuerpo = $(".tuto-cuerpo", capa);
+    const pintar = () => {
+      cuerpo.innerHTML = `<div class="tuto-ico" style="background:${color}">${ico(icono)}</div>
+        <h2>${esc(t(titulo))}</h2>${texto ? `<p class="tuto-texto">${esc(t(texto))}</p>` : ""}
+        ${puntos.length ? `<ul>${puntos.map((x) => `<li>${esc(t(x))}</li>`).join("")}</ul>` : ""}`;
+      $("[data-a=sig]", capa).textContent = t(boton);
+      if (saltar) $(".tuto-saltar", capa).textContent = t("Saltar");
+      if (ajustes) {
+        const f = el(`<div class="tuto-ajustes">
+          <div class="segmento"><button data-i="es">Castellano</button><button data-i="va">Valencià</button></div>
+          <label class="campo"><span>${esc(t("Nombre de la congregación"))}</span>
+            <input type="text" value="${esc(S.datos.cfg.congregacion || "")}" placeholder="${esc(t("Por ejemplo: La Torre"))}"></label></div>`);
+        $$("[data-i]", f).forEach((b) => {
+          b.classList.toggle("activa", b.dataset.i === idiomaActual());
+          b.onclick = async () => { (await import("../app.js")).cambiarIdioma(b.dataset.i!); pintar(); };
+        });
+        $("input", f).oninput = (e: Event) => {
+          S.datos.cfg.congregacion = /** @type {ControlFormulario} */ (e.target as ControlFormulario).value.trim();
+          S.guardar("cfg");
+          window.dispatchEvent(new CustomEvent("congregacion"));
+        };
+        cuerpo.appendChild(f);
+      }
+    };
+    pintar();
+    $("[data-a=sig]", capa).onclick = () => { capa.remove(); ok(true); };
+    if (saltar) $(".tuto-saltar", capa).onclick = () => { capa.remove(); ok(false); };
+    document!.getElementById("capas")!.appendChild(capa);
+  });
+}
+
+// ---------------------------------------------------------------- recorrido señalando la pantalla
+const esperar = (ms: any) => new Promise((r: (value: any) => void) => setTimeout(r, ms));
+function visible(e: any) {
+  const r = e.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden";
+}
+async function buscar(sel: any) {
+  for (let intento = 0; intento < 8; intento++) {
+    for (const s of sel) {
+      const e = [...document.querySelectorAll(s)].find(visible);
+      if (e) return e;
+    }
+    // en el móvil, lo que se usa menos está dentro de «⋯»: se señala ese botón
+    for (const s of sel) {
+      const oculto = [...document.querySelectorAll(s)].find((x) => x.closest(".en-menu"));
+      const mas = oculto && [...document.querySelectorAll(".mas-movil")].find(visible);
+      if (mas) { /** @type {HTMLElement} */ (mas as HTMLElement).dataset.dentro = "1"; return mas; }
+    }
+    await esperar(80);
+  }
+  return null;
+}
+function recorrido(pasos: any, { novedades = false }: { novedades?: boolean; } = {}) {
+  return new Promise((ok: (value: any) => void) => {
+    let i = 0, objetivo: any = null, cancelado = false;
+    const capa = el(`<div class="guia" role="dialog" aria-modal="true">
+      <div class="guia-foco"></div>
+      <div class="guia-globo"><div class="guia-flecha"></div>
+        ${novedades ? `<div class="tuto-etq">${esc(t("Novedades de esta versión"))}</div>` : ""}
+        <div class="guia-num"></div><h3></h3><p></p>
+        <div class="guia-botones"><button class="btn enlace peq" data-a="saltar"></button><div style="flex:1"></div>
+          <button class="btn peq" data-a="atras"></button><button class="btn acento peq" data-a="sig"></button></div></div></div>`);
+    const foco = $(".guia-foco", capa), globo = $(".guia-globo", capa), flecha = $(".guia-flecha", capa);
+    const colocar = () => {
+      if (!objetivo || !objetivo.isConnected) return;
+      const r = objetivo.getBoundingClientRect();
+      const m = 6;
+      Object.assign(foco.style, { left: `${r.left - m}px`, top: `${r.top - m}px`, width: `${r.width + 2 * m}px`, height: `${r.height + 2 * m}px` });
+      const W = window.innerWidth, H = window.innerHeight;
+      const gw = Math.min(360, W - 24);
+      globo.style.width = `${gw}px`;
+      const gh = globo.offsetHeight;
+      const abajo = r.bottom + m + 14, arriba = r.top - m - 14 - gh;
+      const ponerAbajo = abajo + gh < H - 8 || arriba < 8;
+      let top = ponerAbajo ? abajo : arriba;
+      top = Math.max(8, Math.min(top, H - gh - 8));
+      let left = r.left + r.width / 2 - gw / 2;
+      left = Math.max(12, Math.min(left, W - gw - 12));
+      Object.assign(globo.style, { left: `${left}px`, top: `${top}px` });
+      const fx = Math.max(18, Math.min(r.left + r.width / 2 - left, gw - 18));
+      flecha.className = "guia-flecha " + (ponerAbajo ? "arriba" : "abajo");
+      flecha.style.left = `${fx - 8}px`;
+    };
+    const textos = () => {
+      $("[data-a=saltar]", capa).textContent = t("Saltar");
+      $("[data-a=atras]", capa).textContent = t("Atrás");
+      $("[data-a=sig]", capa).textContent = i === pasos.length - 1 ? (novedades ? t("Entendido") : t("Terminar")) : t("Siguiente");
+      $("[data-a=atras]", capa).style.visibility = i === 0 ? "hidden" : "visible";
+    };
+    let anterior: any = null;
+    const ir = async (n: any, dir: number = 1) => {
+      if (n < 0) return;
+      const p = pasos[n];
+      // lo que se abrió para el paso anterior se cierra (el siguiente lo vuelve a abrir si lo necesita)
+      if (anterior && (anterior.despues || !p || !p.antes)) {
+        cerrarVentanas();
+        await esperar(60);
+      }
+      i = n;
+      if (i >= pasos.length) return fin(true);
+      anterior = p;
+      if ((location.hash || "#inicio") !== "#" + p.pagina) {
+        cerrarVentanas();
+        location.hash = "#" + p.pagina;
+        await esperar(150);
+      }
+      if (p.antes) { p.antes(); await esperar(120); }
+      const e = await buscar(p.sel);
+      if (cancelado) return;
+      if (!e) return ir(i + dir, dir);            // aquí no hay nada que señalar (por ejemplo, aún no hay programa)
+      objetivo = e;
+      e.scrollIntoView({ block: "center", behavior: "instant" });
+      await esperar(60);
+      $(".guia-num", capa).textContent = `${i + 1} / ${pasos.length}`;
+      $("h3", capa).textContent = t(p.titulo);
+      $("p", capa).textContent = t(p.texto) + (e.dataset.dentro ? " " + t("(En el móvil está dentro de «⋯».)") : "");
+      delete e.dataset.dentro;
+      textos();
+      capa.classList.add("lista");
+      colocar();
+      globo.classList.remove("entra");
+      void globo.offsetWidth;
+      globo.classList.add("entra");
+    };
+    const fin = (completo: any) => {
+      cancelado = true;
+      cerrarVentanas();
+      capa.remove();
+      window.removeEventListener("resize", colocar);
+      window.removeEventListener("scroll", colocar, true);
+      document.removeEventListener("keydown", teclas);
+      ok(completo);
+    };
+    const teclas = (e: any) => {
+      if (e.key === "ArrowRight" || e.key === "Enter") paso(i + 1, 1);
+      else if (e.key === "ArrowLeft") paso(i - 1, -1);
+      else if (e.key === "Escape") fin(false);
+    };
+    let ocupado = false;
+    const paso = async (n: any, dir: any) => {             // si se pulsa muy rápido, se espera a que acabe el anterior
+      if (ocupado) return;
+      ocupado = true;
+      try { await ir(n, dir); } finally { ocupado = false; }
+    };
+    $("[data-a=sig]", capa).onclick = () => paso(i + 1, 1);
+    $("[data-a=atras]", capa).onclick = () => paso(i - 1, -1);
+    $("[data-a=saltar]", capa).onclick = () => fin(false);
+    // tocar fuera también avanza (como en las apps)
+    capa.addEventListener("click", (e) => { if (e.target === capa) paso(i + 1, 1); });
+    window.addEventListener("resize", colocar);
+    window.addEventListener("scroll", colocar, true);
+    document.addEventListener("keydown", teclas);
+    document!.getElementById("capas")!.appendChild(capa);
+    paso(0, 1);
+  });
+}
+
+// ---------------------------------------------------------------- tutorial completo
+async function conEjemplo(fn: any) {
+  const { datosEjemplo } = await import("./ejemplo.js");
+  S.entrarEjemplo(datosEjemplo(idiomaActual()));
+  const banda = el(`<div class="banda-ejemplo">${esc(t("Ejemplo del tutorial · tus datos no se tocan"))}</div>`);
+  document.body.appendChild(banda);
+  try {
+    return await fn();
+  } finally {
+    banda.remove();
+    S.salirEjemplo();
+    (await import("../app.js")).refrescar();
+  }
+}
+// ---------------------------------------------------------------- por temas: «¿qué quieres saber?»
+export const TEMAS = [
+  { id: "inicio", titulo: "Lo primero", texto: "La pantalla de Inicio, lo que falta por hacer y cómo se usa la app.", icono: "inicio", color: "#2b4f9e",
+    es: (p: any) => p.pagina === "inicio" || p.pagina === "mas" },
+  { id: "hermanos", titulo: "Hermanos", texto: "Añadir hermanos y decir qué puede hacer cada uno.", icono: "hermanos", color: "#7a4cb0",
+    es: (p: any) => p.pagina === "hermanos" },
+  { id: "reunion", titulo: "Preparar la reunión", texto: "Añadir la Guía, poner quién hace cada parte, rellenar solo y el PDF.", icono: "reunion", color: "#2c5aa0",
+    es: (p: any) => p.pagina === "reunion" },
+  { id: "hojitas", titulo: "Hojitas y recordatorios", texto: "Sacar las hojitas, mandarlas, marcarlas y recordar a cada uno.", icono: "hojitas", color: "#2c7a4b",
+    es: (p: any) => p.pagina === "hojitas" && !/sustituciones/.test(p.sel.join(" ")) },
+  { id: "sustituciones", titulo: "Si alguien no puede", texto: "Buscar a otro hermano o hermana para una parte.", icono: "persona", color: "#a8770f",
+    es: (p: any) => p.pagina === "hojitas/sustituciones" || (p.pagina === "hojitas" && /sustituciones/.test(p.sel.join(" "))) },
+  { id: "servicios", titulo: "Servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#b5651d",
+    es: (p: any) => p.pagina === "servicios" },
+  { id: "equilibrio", titulo: "Equilibrio", texto: "Decidir cuánto sale cada uno: más siervos en La Atalaya, alguien que haga menos…", icono: "balanza", color: "#2e6b78",
+    es: (p: any) => p.pagina === "equilibrio" || /equi/.test(p.sel.join(" ")) },
+  { id: "enlinea", titulo: "En línea", texto: "Trabajar entre varios con los mismos datos: crear el espacio, unirse, invitar.", icono: "nube", color: "#2b4f9e",
+    es: (p: any) => p.pagina === "enlinea" || /data-op=nube/.test(p.sel.join(" ")) },
+  { id: "territorios", titulo: "Territorios", texto: "Entregar y recoger territorios, mandar los mapas por WhatsApp y sacar el S-13.", icono: "mapa", color: "#6b4f2a",
+    es: (p: any) => p.pagina === "territorios" },
+  { id: "ppoc", titulo: "Predicación pública", texto: "Las salidas con los carritos: turnos, zonas, quién sale y el PDF del mes.", icono: "carrito", color: "#c2410c",
+    es: (p: any) => p.pagina === "ppoc" || /data-v=grupos/.test(p.sel.join(" ")) },
+  { id: "eventos", titulo: "Eventos especiales", texto: "Asambleas, visita del superintendente y Conmemoración.", icono: "estrella", color: "#5b3a99",
+    es: (p: any) => p.pagina === "eventos" },
+];
+/** Elige qué tema ver (o todo). `pasos`: los que se pueden enseñar (los de lo que ve este perfil). */
+export function elegirTema(pasos: ({ desde: string; pagina: string; sel: string[]; titulo: string; texto: string; antes?: undefined; despues?: undefined; } | { desde: string; pagina: string; antes: () => void; sel: string[]; despues: () => void; titulo: string; texto: string; } | { desde: string; pagina: string; antes: () => void; sel: string[]; titulo: string; texto: string; despues?: undefined; })[] = GUIA) {
+  return new Promise((ok: (value: any) => void) => {
+    const temas = TEMAS.map((x) => ({ ...x, pasos: pasos.filter(x.es) })).filter((x) => x.pasos.length);
+    const cuerpo = el(`<div class="temas-tuto"><p class="suave" style="margin-top:0">${esc(t("Elige lo que quieras ver. Cada tema dura un minuto o dos y se hace con un ejemplo: tus datos no se tocan."))}</p></div>`);
+    let d: any;
+    const todo = el(`<button class="perfil-op tema-todo"><span class="ini-ico" style="--c:#2b4f9e">${ico("libro")}</span>
+      <span class="esp"><b>${esc(t("Todo, de principio a fin"))}</b><span class="suave peq">${esc(t("{n} pasos", { n: pasos.length }))}</span></span>${ico("der")}</button>`);
+    todo.onclick = () => d.cerrar(pasos);
+    cuerpo.appendChild(todo);
+    for (const x of temas) {
+      const b = el(`<button class="perfil-op"><span class="ini-ico" style="--c:${x.color}">${ico(x.icono)}</span>
+        <span class="esp"><b>${esc(t(x.titulo))}</b><span class="suave peq">${esc(t(x.texto))} · ${esc(t("{n} pasos", { n: x.pasos.length }))}</span></span>${ico("der")}</button>`);
+      b.onclick = () => d.cerrar(x.pasos);
+      cuerpo.appendChild(b);
+    }
+    d = dialogo({ titulo: t("¿Qué quieres saber?"), cuerpo, alCerrar: (v: unknown) => ok(v || null) });
+  });
+}
+/** Desde «Más › Tutorial»: se elige el tema y se enseña. */
+export async function porTemas(pasos: ({ desde: string; pagina: string; sel: string[]; titulo: string; texto: string; antes?: undefined; despues?: undefined; } | { desde: string; pagina: string; antes: () => void; sel: string[]; despues: () => void; titulo: string; texto: string; } | { desde: string; pagina: string; antes: () => void; sel: string[]; titulo: string; texto: string; despues?: undefined; })[] = GUIA) {
+  const elegidos = await elegirTema(pasos);
+  if (!elegidos || !elegidos.length) return;
+  const volver = location.hash;
+  await conEjemplo(() => recorrido(elegidos));
+  location.hash = volver || "#inicio";
+}
+export async function mostrar(pasos: ({ desde: string; pagina: string; sel: string[]; titulo: string; texto: string; antes?: undefined; despues?: undefined; } | { desde: string; pagina: string; antes: () => void; sel: string[]; despues: () => void; titulo: string; texto: string; } | { desde: string; pagina: string; antes: () => void; sel: string[]; titulo: string; texto: string; despues?: undefined; })[] = GUIA, { novedades = false }: { novedades?: boolean; } = {}) {
+  if (novedades) {
+    await conEjemplo(() => recorrido(pasos, { novedades: true }));
+    marcarVisto();
+    return;
+  }
+  const seguir = await tarjeta({ icono: "reunion", color: "#2b4f9e", titulo: "Bienvenido a Atril",
+    texto: "Aquí preparas la reunión de entre semana sin papeles: el programa, quién hace cada parte, las hojitas, los recordatorios y los servicios. Te lo enseño con un ejemplo, sin tocar tus datos.",
+    ajustes: true, boton: "Ver cómo funciona" });
+  marcarVisto();
+  if (!seguir) return;
+  const elegidos = await elegirTema(pasos);
+  if (!elegidos) return;
+  const volver = location.hash;
+  const completo = await conEjemplo(() => recorrido(elegidos));
+  if (completo) {
+    await tarjeta({ icono: "hecho", color: "#2c7a4b", titulo: "¡Ya está!", saltar: false, boton: "Empezar",
+      puntos: ["Tus datos se guardan solo en este dispositivo.",
+        esMovil() ? "Instálala: en iPhone, Compartir › «Añadir a pantalla de inicio»; en Android, menú ⋮ › «Instalar aplicación»."
+          : "Puedes instalarla desde el icono de la barra de direcciones del navegador.",
+        "Este tutorial está siempre en «Más › Tutorial»."] });
+  }
+  location.hash = S.datos.hermanos.lista.length ? (volver || "#inicio") : "#hermanos";
+}
