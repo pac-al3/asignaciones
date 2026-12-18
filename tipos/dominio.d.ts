@@ -8,6 +8,7 @@ export interface Hermano {
   grupo_campo?: number | "";
   ppoc?: string[];
   ppoc_enc?: boolean;
+  ppoc_dias_enc?: string[];
   nombre: string;
   sexo: "H" | "M";
   privilegio: string;

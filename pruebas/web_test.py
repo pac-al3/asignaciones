@@ -1667,7 +1667,7 @@ async def ppoc(b):
             await pg.click(".ppoc-turnos [data-a=nuevo]"); await pg.wait_for_timeout(250)
         await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const P=S.datos.cfg.ppoc;
           const t=[[1,'10:00','12:30','Plaza Mayor',2],[1,'18:00','20:00','Mercado',3],[3,'10:00','12:30','Estación',2],[4,'10:00','12:30','Mercado',2],[5,'10:00','12:30','Plaza Mayor',0]];
-          P.turnos.forEach((x,i)=>{[x.dia,x.ini,x.fin,x.zona,x.plazas]=t[i];x.grupo=t[i][0]===5;});
+          P.turnos.forEach((x,i)=>{[x.dia,x.ini,x.fin,x.zona,x.plazas]=t[i];x.grupo=t[i][0]===5;x.reunionEnZona=true;});
           P.notas='Los turnos son orientativos y pueden cambiar.';S.guardar('cfg');})()""")
         await pg.goto(WEB + "index.html#ppoc/mes"); await pg.goto(WEB + "index.html#ppoc/turnos"); await pg.wait_for_timeout(500)
         comprobar(await pg.locator(".ppoc-turno").count() == 5, "5 turnos")
@@ -1712,6 +1712,26 @@ async def ppoc(b):
         if cap and ancho == 1300:
             import base64
             open(f"{cap}/ppoc.pdf", "wb").write(base64.b64decode(b64))
+        # publicaciones de un carro: varias bandas y un idioma escrito a mano
+        await pg.goto(WEB + "index.html#ppoc/publicaciones"); await pg.wait_for_timeout(500)
+        await pg.click("[data-a=anadir-carro]")
+        await pg.fill(".nombre-carro", "Carro de prueba")
+        await pg.fill(".ppoc-carro-editor .cartel", "Cartel de prueba")
+        primera = pg.locator(".ppoc-ed-banda").nth(0)
+        await primera.locator("[data-a=anadir]").click()
+        await primera.locator(".publicacion").fill("Libro de prueba")
+        await primera.locator(".idioma").select_option("otro")
+        await primera.locator(".otro-idioma input").fill("Inglés")
+        segunda = pg.locator(".ppoc-ed-banda").nth(1)
+        await segunda.locator("[data-a=anadir]").click()
+        await segunda.locator(".publicacion").fill("Revista de prueba")
+        await segunda.locator(".idioma").select_option("va")
+        await pg.locator(".velo .pie button").filter(has_text="Guardar").click(); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".ppoc-carro").count() == 1, "se guarda el carro")
+        await pg.reload(); await pg.wait_for_timeout(700)
+        comprobar(await pg.locator(".ppoc-carro").count() == 1, "el carro se conserva al recargar")
+        comprobar("Inglés" in await pg.locator(".ppoc-banda").nth(0).inner_text(), "se conserva el otro idioma en la primera banda")
+        comprobar("Revista de prueba" in await pg.locator(".ppoc-banda").nth(1).inner_text(), "la segunda banda conserva su publicación")
         # ficha: grupo y días
         await pg.goto(WEB + "index.html#hermanos"); await pg.wait_for_timeout(500)
         comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")

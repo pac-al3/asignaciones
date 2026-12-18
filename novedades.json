@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.111": {
+   "es": ["Predicación pública: horarios de 15 en 15 minutos, espacios fuera del mes vacíos en el PDF y opción para indicar que la reunión para la salida se celebra en la zona. El encargado cuenta entre los hermanos del turno.", "Disponibilidad independiente para dirigir la salida y participar en los carritos; confirmación antes de quitar una zona y mejor espaciado en turnos y disponibilidades.", "Publicaciones: configura el cartel y las publicaciones de cada banda e idioma en cada carro."],
+   "va": ["Predicació pública: horaris de 15 en 15 minuts, espais fora del mes buits en el PDF i opció per a indicar que la reunió per a l'eixida se celebra en la zona. L'encarregat compta entre els germans del torn.", "Disponibilitat independent per a dirigir l'eixida i participar en els carrets; confirmació abans de llevar una zona i millor espaiat en torns i disponibilitats.", "Publicacions: configura el cartell i les publicacions de cada banda i idioma en cada carret."]
+  },
   "1.0.110": {
    "es": ["Incorporada Predicación pública con turnos, grupos y programa mensual."],
    "va": ["Incorporada la Predicació pública amb torns, grups i programa mensual."]
