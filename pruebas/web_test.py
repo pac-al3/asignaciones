@@ -42,11 +42,25 @@ async def ruta_mock(route):
     await route.fulfill(response=resp)
 
 
-async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False, modo="avanzado", web=WEB, aislada=False):
+async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False, modo="avanzado", web=WEB, aislada=False, notificaciones=False):
     ctx = await b.new_context(viewport={"width": ancho, "height": 900})
+    if notificaciones:
+        await ctx.grant_permissions(["notifications"], origin=web.rstrip("/"))
+        # Chromium sin interfaz informa «denied» en Notification.permission aun
+        # con el permiso concedido. Igualamos ambas APIs y simulamos la entrega
+        # al sistema operativo, conservando el permiso real del contexto.
+        await ctx.add_init_script("""
+          window.avisosDePrueba = [];
+          Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
+          ServiceWorkerRegistration.prototype.showNotification = async function(titulo) {
+            window.avisosDePrueba.push(titulo);
+          };
+        """)
     if mock:
         await ctx.route(SUPABASE + "/**", ruta_mock)
-    if aislada:
+    # El espacio ficticio no existe en Supabase: no debe conectarse al servidor real,
+    # que podría expulsar esa sesión y recargar la página durante la prueba.
+    if aislada or (espacio and not mock):
         await ctx.route(SUPABASE + "/**", lambda ruta: ruta.abort())
     pg = await ctx.new_page()
     errores = []
@@ -1133,8 +1147,7 @@ async def preparar(b):
     print("Avisos y preparación: preparar el mes, suplentes, calendario, avisos y copia automática (1.0.81)")
     J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const Sem=await import('./js/semanas.js');" + c + "})()"
     for ancho in (1300, 390):
-        ctx, pg, err = await pagina(b, ancho)
-        await ctx.grant_permissions(["notifications"], origin=WEB.rstrip("/"))
+        ctx, pg, err = await pagina(b, ancho, notificaciones=True)
         r = await pg.evaluate(J("""const P=await import('./js/preparar.js');const {a,m}=L.partes(L.hoyIso());const p=S.programa(a,m);
           for(const se of p.semanas) for(const [d,k,rol] of L.huecos(se,true)) if(rol!=='presidente') d[k]='';
           p.revision=null;S.guardarPrograma(p);await P.prepararTodo(a,m);return [P.pasos(a,m).find(x=>x.k==='partes').hecho,(S.programa(a,m).revision||{}).estado]"""))
@@ -1146,6 +1159,7 @@ async def preparar(b):
         await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(600)
         await pg.click("[data-op=campana]"); await pg.wait_for_timeout(300)
         await pg.click(".velo [data-a=activar]"); await pg.wait_for_timeout(1500)
+        comprobar(await pg.evaluate("(async()=>((await navigator.permissions.query({name:'notifications'})).state === 'granted' && window.avisosDePrueba.length > 0))()"), "el permiso está concedido y se solicita el aviso")
         comprobar(await pg.evaluate("(async()=>!!(await (await caches.open('atril-avisos')).match('avisos.json')))()"), "avisos activados")
         await pg.wait_for_timeout(3000)
         await pg.click("[data-op=copia]"); await pg.wait_for_timeout(900)
@@ -1770,12 +1784,43 @@ async def ppoc(b):
         comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
         await ctx.close()
 
+async def copia_mapas(b):
+    print("Copia de seguridad con imágenes de mapas")
+    origen, pg, errores = await pagina(b)
+    await pg.evaluate("""async()=>{const S=await import('./js/store.js');const M=await import('./js/mapas.js');
+      S.datos.territorios.mapas['prueba.png']=[1]; S.guardar('territorios'); S.guardarYa();
+      await M.guardarLocal('prueba.png',new Blob([new Uint8Array([1,2,3,4])],{type:'image/png'}));
+      await M.guardarLocal('quitado.png',new Blob([new Uint8Array([9])],{type:'image/png'}));}""")
+    await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(700)
+    await pg.click('[data-op=copia]'); await pg.wait_for_timeout(300)
+    async with pg.expect_download() as descarga:
+        await pg.click('.velo [data-a=guardar]')
+    archivo = await (await descarga.value).path()
+    with open(archivo, encoding='utf-8') as f:
+        copia = json.load(f)
+    comprobar([m['nombre'] for m in copia.get('mapas_imagenes', [])] == ['prueba.png'], 'la copia contiene el mapa actual y omite el mapa quitado')
+
+    destino, nuevo, errores_nuevos = await pagina(b)
+    await nuevo.goto(WEB + "index.html#mas"); await nuevo.wait_for_timeout(700)
+    await nuevo.click('[data-op=copia]'); await nuevo.wait_for_timeout(300)
+    async with nuevo.expect_file_chooser() as selector:
+        await nuevo.click('.velo [data-a=abrir]')
+    await (await selector.value).set_files(archivo)
+    await nuevo.get_by_role('button', name='Abrir la copia', exact=True).last.click()
+    await nuevo.wait_for_timeout(700)
+    imagen = await nuevo.evaluate("""async()=>{const M=await import('./js/mapas.js');const b=await M.leer('prueba.png');
+      return b ? {tipo:b.type,bytes:[...new Uint8Array(await b.arrayBuffer())]} : null;}""")
+    comprobar(imagen == {'tipo': 'image/png', 'bytes': [1, 2, 3, 4]}, 'la copia recupera el mapa en otro navegador')
+    comprobar(not errores and not errores_nuevos, 'sin errores al guardar y recuperar')
+    await origen.close(); await destino.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()
