@@ -251,6 +251,8 @@ export const VA = {
     "Salidas de la congregación": "Eixides de la congregació",
     "Opcional: añade las salidas semanales, aunque ese día no haya carrito.": "Opcional: afig les eixides setmanals, encara que eixe dia no hi haja carret.",
     "Añadir salida semanal": "Afegir eixida setmanal",
+    "Orden de las salidas": "Orde de les eixides",
+    "Al añadir una salida semanal, Atril la coloca después de las existentes. Puedes cambiar el día y la hora.": "En afegir una eixida setmanal, Atril la col·loca després de les existents. Pots canviar el dia i l'hora.",
     "Por ejemplo, Salón del Reino": "Per exemple, Sala del Regne",
     "Quitar salida semanal": "Llevar eixida setmanal",
     "¿Quitar esta salida semanal? Las salidas ya preparadas en el mes se conservan.": "Vols llevar esta eixida setmanal? Es conserven les eixides ja preparades en el mes.",

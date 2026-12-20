@@ -1816,6 +1816,7 @@ async def salidas_congregacion(b):
             await pg.locator('.ppoc-zonas input').fill('Plaza de prueba')
             await pg.locator('.ppoc-zonas .ppoc-nueva button').click()
             await pg.locator('[data-a=nueva-salida]').click()
+            await pg.locator('.ppoc-salida-semanal .dia').select_option('1')
             await pg.locator('.ppoc-salida-semanal .lugar').fill('Plaza de prueba')
             await pg.locator('.ppoc-salida-semanal .lugar').dispatch_event('change')
             await pg.locator('[data-a=nueva-salida]').click()
@@ -1862,6 +1863,23 @@ async def salidas_congregacion(b):
               const [a,m]=Object.keys(P.meses)[0].split('-').map(Number);const bytes=await M.pdfPpoc(P,a,m);
               return {size:bytes.length,texto:(await PDF.textoDePdf(bytes)).texto};}""")
             assert pdf['size'] > 1000 and 'SALIDA DE LA CONGREGACIÓN' in pdf['texto'] and 'SALÓN DE PRUEBA' in pdf['texto'], pdf
+            await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.ppoc.salidasCongregacion=[];S.guardar('cfg');S.guardarYa();}""")
+            await pg.goto(WEB + 'index.html#ppoc/turnos')
+            nueva = pg.locator('[data-a=nueva-salida]')
+            dias = pg.locator('.ppoc-salida-semanal .dia')
+            await nueva.click()
+            await expect(dias.nth(0)).to_have_value('0')
+            await dias.nth(0).select_option('0')
+            await nueva.click()
+            await dias.nth(1).select_option('2')
+            await nueva.click()
+            assert await dias.evaluate_all('(xs)=>xs.map(x=>x.value)') == ['0', '2', '3']
+            await dias.nth(2).select_option('6')
+            await pg.locator('.ppoc-salida-semanal .hora').nth(2).fill('19:45')
+            await pg.locator('.ppoc-salida-semanal .hora').nth(2).dispatch_event('change')
+            await nueva.click()
+            assert await dias.evaluate_all('(xs)=>xs.map(x=>x.value)') == ['0', '2', '6', '6']
+            await expect(pg.locator('.ppoc-salida-semanal .hora').nth(3)).to_have_value('19:45')
             assert not errores, errores
             print(f"  ✓ {ancho}px: salida independiente, carrito vinculado, encargado en azul y PDF")
         finally:

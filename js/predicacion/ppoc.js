@@ -468,7 +468,8 @@ function vistaTurnos(cont, P) {
     const sc = el(`<div class="carta ppoc-salidas"><h2>${esc(t("Salidas de la congregación"))}</h2>
     <p class="suave peq">${esc(t("Opcional: añade las salidas semanales, aunque ese día no haya carrito."))}</p>
     <div class="salidas-lista"></div><button class="btn" data-a="nueva-salida">${ico("mas1")}<span>${esc(t("Añadir salida semanal"))}</span></button></div>`);
-    for (const salida of [...P.salidasCongregacion].sort((a, b) => a.dia - b.dia || a.hora.localeCompare(b.hora))) {
+    const salidasOrdenadas = () => [...P.salidasCongregacion].sort((a, b) => a.dia - b.dia || a.hora.localeCompare(b.hora));
+    for (const salida of salidasOrdenadas()) {
         const desvincularSiCambio = () => {
             let n = 0;
             for (const tu of P.turnos)
@@ -500,7 +501,10 @@ function vistaTurnos(cont, P) {
         $(".salidas-lista", sc).appendChild(fila);
     }
     $("[data-a=nueva-salida]", sc).onclick = () => {
-        P.salidasCongregacion.push({ id: X.id(), dia: 1, hora: "10:00", lugar: "" });
+        const ultima = salidasOrdenadas().at(-1);
+        const dia = ultima ? Math.min(6, Number(ultima.dia) + 1) : 0;
+        const hora = ultima && dia === Number(ultima.dia) ? ultima.hora : "10:00";
+        P.salidasCongregacion.push({ id: X.id(), dia, hora, lugar: "" });
         guardar(P);
         refrescar();
     };

@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.119": {
+   "es": ["Al añadir una salida semanal en Predicación pública, aparece después de las existentes."],
+   "va": ["En afegir una eixida setmanal en Predicació pública, apareix després de les existents."]
+  },
   "1.0.118": {
    "es": ["Puedes configurar las salidas semanales de la congregación aunque no haya carrito y vincularlas con los turnos del mismo día y lugar."],
    "va": ["Pots configurar les eixides setmanals de la congregació encara que no hi haja carret i vincular-les amb els torns del mateix dia i lloc."]
