@@ -2006,11 +2006,37 @@ async def copia_mapas(b):
     await origen.close(); await destino.close()
 
 
+async def iconos_deshacer(b):
+    print("Iconos de Deshacer")
+    for ancho in (1300, 390):
+        ctx, pg, errores = await pagina(b, ancho, aislada=True)
+        try:
+            await pg.evaluate("""async()=>{const U=await import('./js/ui.js');
+              window.accionDeshecha=false;
+              U.toast('Cambio de prueba', {accion:{texto:'Deshacer',fn:()=>window.accionDeshecha=true}});
+              const barra=document.createElement('div'); barra.className='barra';
+              barra.innerHTML=`<button class="btn" data-a="deshacer">${U.ico('deshacer')}<span>Deshacer</span></button><button class="btn">Otra opción</button><button class="btn">Otra más</button>`;
+              document.body.appendChild(barra); U.compactarBarra(barra, barra);
+            }""")
+            aviso = pg.locator('.toast button.toast-deshacer')
+            await expect(aviso.locator('svg')).to_be_visible()
+            await aviso.click()
+            assert await pg.evaluate('window.accionDeshecha')
+            boton = pg.locator('.barra.compacta > [data-a=deshacer]').last
+            await expect(boton).to_have_attribute('aria-label', 'Deshacer')
+            assert not errores, errores
+            print(f"  ✓ {ancho}px: flecha visible, acción y nombre accesible")
+        finally:
+            await ctx.close()
+
+
 async def main(que):
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
+            if not que or "iconos_deshacer" in que:
+                await iconos_deshacer(b)
             for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)

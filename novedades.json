@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.120": {
+   "es": ["Mejorado el icono de Deshacer y añadido a los avisos de cambio."],
+   "va": ["Millorada la icona de Desfer i afegida als avisos de canvi."]
+  },
   "1.0.119": {
    "es": ["Al añadir una salida semanal en Predicación pública, aparece después de las existentes."],
    "va": ["En afegir una eixida setmanal en Predicació pública, apareix després de les existents."]

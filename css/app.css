@@ -231,6 +231,9 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acento); }
 @media (max-width: 860px) { .avisos { bottom: calc(84px + var(--abajo)); } }
 .toast { background: #23262b; color: #fff; border-radius: 12px; padding: 11px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.2); display: flex; gap: 12px; align-items: center; pointer-events: auto; animation: subir .18s; }
 .toast button { border: 0; background: none; color: #9fc0ff; font-weight: 600; cursor: pointer; padding: 4px; }
+.toast button.toast-deshacer { display: inline-flex; align-items: center; gap: 5px; }
+.toast-deshacer svg { width: 18px; height: 18px; flex: none; }
+.toast-deshacer:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .toast.error { background: #5e1914; }
 .banda { display: flex; align-items: center; gap: 12px; background: var(--acento); color: #fff; padding: 10px 16px; border-radius: 12px; margin-bottom: 14px; box-shadow: var(--sombra); }
 .banda .esp { flex: 1; }

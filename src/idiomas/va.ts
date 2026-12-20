@@ -3199,4 +3199,6 @@ export const VA = {
   "Bosquejos, oradores de la congregación y de fuera, y quién da cada discurso.": "Esquemes, oradors de la congregació i de fora, i qui fa cada discurs.",
   "Organizo la predicación pública": "Organitze la predicació pública",
   "Turnos y zonas de los carritos, quién sale cada día y el PDF del mes.": "Torns i zones dels carrets, qui ix cada dia i el PDF del mes.",
+  "Deshacer cambios": "Desfer canvis",
+  "La flecha curva de «Deshacer» permite recuperar el cambio anterior. También aparece en los avisos cuando puedes deshacer una acción.": "La fletxa corba de «Desfer» permet recuperar el canvi anterior. També apareix en els avisos quan pots desfer una acció.",
 };

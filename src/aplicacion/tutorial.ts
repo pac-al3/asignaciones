@@ -221,6 +221,8 @@ export const GUIA = [
     titulo: "Oradores desde Excel o CSV", texto: "En «Añadir oradores › Desde un archivo» ahora se lee bien la tabla: nombre y apellidos por separado, títulos encima, varias hojas y las tildes. Antes de importar ves cada orador con su congregación y sus bosquejos y quitas a quien sobre." },
   { desde: "1.0.99", pagina: "servicios", sel: [".barra .mas-movil", ".barra [data-a=opciones]"],
     titulo: "Diseño de la tabla de servicios", texto: "En «⋯ › Diseño de la tabla» eliges cuántos acomodadores, micros o plataformas hacen falta, en qué orden van las columnas y cómo se llama cada una. Se ve igual en la tabla, en el móvil, al rellenar y en el PDF (también en vuestra propia plantilla)." },
+  { desde: "1.0.120", pagina: "territorios", sel: ["[data-a=deshacer]", "[data-a=entregar]"],
+    titulo: "Deshacer cambios", texto: "La flecha curva de «Deshacer» permite recuperar el cambio anterior. También aparece en los avisos cuando puedes deshacer una acción." },
   { desde: "1.0.119", pagina: "ppoc", sel: [".ppoc-salidas", "[data-p=turnos]"],
     titulo: "Orden de las salidas", texto: "Al añadir una salida semanal, Atril la coloca después de las existentes. Puedes cambiar el día y la hora." },
   { desde: "1.0.118", pagina: "ppoc", sel: ["[data-p=turnos]", ".ppoc-seg"],

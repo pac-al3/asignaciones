@@ -32,7 +32,7 @@ const P = {
   izq: '<path d="M15 5l-7 7 7 7"/>',
   der: '<path d="M9 5l7 7-7 7"/>',
   varita: '<path d="M4 20L15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M12 6.5l-1-1M18.5 12l-1-1"/>',
-  deshacer: '<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12h-2" transform="translate(0 -6)"/>',
+  deshacer: '<path d="M9 4.5 3.5 10 9 15.5"/><path d="M3.5 10H15a5.5 5.5 0 0 1 0 11h-4"/>',
   escoba: '<path d="M14 4l6 6M9 9l6 6M4 20l5-11 6 6-11 5z"/>',
   papelera: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   compartir: '<circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 11l7.6-3.8M8.2 13l7.6 3.8"/>',
@@ -168,7 +168,8 @@ export function menuOpciones<T>(titulo: string, opciones: { valor: T; titulo: st
 export function toast(texto: any, { accion = null, error = false, ms = 3800 }: { accion?: any; error?: boolean; ms?: number; } = {}) {
   const n = el(`<div class="toast ${error ? "error" : ""}"><span>${esc(texto)}</span></div>`);
   if (accion) {
-    const b = el(`<button>${esc(accion.texto)}</button>`);
+    const esDeshacer = accion.texto === t("Deshacer");
+    const b = el(`<button ${esDeshacer ? 'class="toast-deshacer"' : ""}>${esDeshacer ? ico("deshacer") : ""}${esc(accion.texto)}</button>`);
     b.addEventListener("click", () => { n.remove(); accion.fn(); });
     n.appendChild(b);
   }
@@ -295,7 +296,14 @@ export function compactarBarra(barra: HTMLElement, raiz: ParentNode = document) 
   if (mover.length + extra.length < (pc || simple ? 1 : 2)) return;
   for (const b of [...mover, ...extra]) b.classList.add("en-menu");
   const d = $(':scope > [data-a="deshacer"]', barra);
-  if (d) d.classList.add("icono-solo");
+  if (d) {
+    const nombre = d.getAttribute("aria-label") || d.textContent.trim() || d.title;
+    d.classList.add("icono-solo");
+    if (nombre) {
+      d.setAttribute("aria-label", nombre);
+      if (!d.title) d.title = nombre;
+    }
+  }
   barra.classList.add("compacta");
   const conTexto = simple || pc;
   const mas = el(`<button class="btn ${conTexto ? "" : "icono-solo "}mas-movil" aria-label="${esc(t("Más opciones"))}" title="${esc(t("Más opciones"))}">${ico("mas")}${conTexto ? `<span>${esc(t("Más opciones"))}</span>` : ""}</button>`);
