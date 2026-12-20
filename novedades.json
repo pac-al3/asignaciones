@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.116": {
+   "es": ["Mejorado el espaciado de los avisos para revisar en Predicación pública."],
+   "va": ["Millorat l'espaiat dels avisos per a revisar en Predicació pública."]
+  },
   "1.0.115": {
    "es": ["La ficha de cada hermano permite eliminarlo de la lista con confirmación y recuperarlo desde la papelera. Al marcar «De momento no», se ocultan los ajustes de disponibilidad hasta que vuelva a estar disponible."],
    "va": ["La fitxa de cada germà permet eliminar-lo de la llista amb confirmació i recuperar-lo des de la paperera. En marcar «De moment no», s'amaguen els ajustos de disponibilitat fins que torne a estar disponible."]

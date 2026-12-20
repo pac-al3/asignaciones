@@ -196,7 +196,7 @@ function vistaMes(cont, P, a, m) {
     cont.appendChild(cal);
     const malos = av.filter((x) => x.tipo === "mismo_dia" || x.tipo === "misma_semana");
     if (malos.length) {
-        const c = el(`<div class="carta ppoc-avisos"><b>${esc(t("Para revisar"))}</b><ul></ul></div>`);
+        const c = el(`<div class="carta pad ppoc-avisos"><b>${esc(t("Para revisar"))}</b><ul></ul></div>`);
         for (const x of malos.slice(0, 12))
             $("ul", c).appendChild(el(`<li>${esc(x.tipo === "mismo_dia" ? t("{n} sale dos veces el {f}.", { n: x.nombre, f: dm(x.f) }) : t("{n} sale dos veces la semana del {f}.", { n: x.nombre, f: dm(x.f) }))}</li>`));
         cont.appendChild(c);

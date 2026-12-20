@@ -266,6 +266,8 @@ export const VA = {
   "Datos": "Dades",
   "Datos cargados.": "Dades carregades.",
   "De momento no": "De moment no",
+  "Avisos para revisar": "Avisos per a revisar",
+  "Debajo del mes, «Para revisar» avisa cuando una persona aparece más de una vez el mismo día o la misma semana.": "Davall del mes, «Per a revisar» avisa quan una persona apareix més d'una vegada el mateix dia o la mateixa setmana.",
   "Eliminar": "Eliminar",
   "Eliminar de la lista": "Eliminar de la llista",
   "Eliminar hermano": "Eliminar germà",
