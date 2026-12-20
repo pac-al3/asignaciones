@@ -11,6 +11,7 @@ export function normalizar(p) {
     return {
         zonas: Array.isArray(x.zonas) ? x.zonas.filter(Boolean) : [],
         turnos: Array.isArray(x.turnos) ? x.turnos.map((tu) => ({ plazas: 2, zona: "", ini: "10:00", fin: "12:30", grupo: false, ...tu })) : [],
+        salidasCongregacion: Array.isArray(x.salidasCongregacion) ? x.salidasCongregacion : [],
         juntos: !!x.juntos,
         notas: typeof x.notas === "string" ? x.notas : "",
         carritos: Array.isArray(x.carritos) ? x.carritos : [],
@@ -114,6 +115,15 @@ export const quiereEncargarse = (h, dia, ini) => {
     const clave = claveTurno(dia, ini);
     return diasEncargado(h, [clave]).includes(clave);
 };
+/** Dirigir una salida de la congregación no exige participar en un carrito. */
+export const quiereDirigirSalida = (h, dia, hora) => puedeEncargarse(h) && diasEncargado(h, [claveTurno(dia, hora)]).includes(claveTurno(dia, hora));
+/** La salida vinculada solo se muestra junto al carrito cuando siguen en el mismo lugar. */
+export const salidaVinculada = (mes, carrito) => {
+    if (!carrito.salidaCongregacion || !carrito.zona)
+        return undefined;
+    return mes.salidas.find((s) => s.tipo === "salida_congregacion" && s.turno === carrito.salidaCongregacion &&
+        s.f === carrito.f && !!s.zona && L.clave(s.zona) === L.clave(carrito.zona));
+};
 /** Quiere salir ese día (y a esa hora) a los carritos. */
 export const quiere = (h, dia, ini) => !!dentro(h) && disponibilidad(h).includes(claveTurno(dia, ini));
 const fuera = (h, f) => L.fueraEntre(h, f);
@@ -136,12 +146,19 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
     for (const f of dias) {
         if (fest.has(f) || (desde && f < desde))
             continue;
-        for (const tu of P.turnos.filter((x) => Number(x.dia) === L.diaSemana(f))) {
-            if (mes.salidas.some((s) => s.f === f && s.turno === tu.id))
+        for (const tu of P.salidasCongregacion.filter((x) => Number(x.dia) === L.diaSemana(f) && x.hora && x.lugar?.trim())) {
+            if (mes.salidas.some((s) => s.f === f && s.turno === tu.id && s.tipo === "salida_congregacion"))
                 continue;
             if (soloHuecos && mes.quitadas && mes.quitadas.includes(`${f}|${tu.id}`))
                 continue;
-            mes.salidas.push({ id: id(), turno: tu.id, f, ini: tu.ini, fin: tu.fin, zona: tu.zona || "", plazas: Number(tu.plazas) || 0, grupo: !!tu.grupo, reunionEnZona: !!tu.reunionEnZona, enc: "", hs: [] });
+            mes.salidas.push({ id: id(), turno: tu.id, tipo: "salida_congregacion", f, ini: tu.hora, fin: "", zona: tu.lugar, plazas: 0, grupo: false, enc: "", hs: [] });
+        }
+        for (const tu of P.turnos.filter((x) => Number(x.dia) === L.diaSemana(f))) {
+            if (mes.salidas.some((s) => s.f === f && s.turno === tu.id && s.tipo !== "salida_congregacion"))
+                continue;
+            if (soloHuecos && mes.quitadas && mes.quitadas.includes(`${f}|${tu.id}`))
+                continue;
+            mes.salidas.push({ id: id(), turno: tu.id, f, ini: tu.ini, fin: tu.fin, zona: tu.zona || "", plazas: Number(tu.plazas) || 0, grupo: !!tu.grupo, reunionEnZona: !!tu.reunionEnZona, salidaCongregacion: tu.salidaCongregacion, enc: "", hs: [] });
         }
     }
     mes.salidas.sort(ordenSalidas);
@@ -172,7 +189,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
                 x.dias.add(s.f);
                 x.semanas.add(lunes(s.f));
             };
-            apunta(s.enc, !!s.grupo || !!s.reunionEnZona);
+            apunta(s.enc, !!s.grupo || !!s.reunionEnZona || s.tipo === "salida_congregacion");
             for (const n of s.hs || [])
                 apunta(n, false);
         }
@@ -191,15 +208,23 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
         }
         else if (s.n_grupo)
             sig = s.n_grupo % (G.n || 1) + 1;
-        if (!s.enc && s.n_grupo)
+        if (!s.enc && s.n_grupo) {
             s.enc = responsable(cfg, hermanos, s.n_grupo);
+            if (s.enc && P.salidasCongregacion.length) {
+                const x = u(s.enc);
+                x.nEnc++;
+                x.ultEnc = s.f;
+                x.dias.add(s.f);
+                x.semanas.add(lunes(s.f));
+            }
+        }
         if (P.juntos && G.n >= 2 && !s.juntos)
             s.juntos = parejasGrupos(G.n, k);
         k++;
     }
     // 4) encargados y hermanos de los carritos
-    const elegir = (cands, f, enc) => cands
-        .filter((h) => !fuera(h, f) && !u(h.nombre).dias.has(f))
+    const elegir = (cands, f, enc, compartido = () => false) => cands
+        .filter((h) => !fuera(h, f) && (!u(h.nombre).dias.has(f) || compartido(h)))
         .map((h) => ({ h, x: u(h.nombre) }))
         .sort((p, q) => {
         const sp = p.x.semanas.has(lunes(f)) ? 1 : 0, sq = q.x.semanas.has(lunes(f)) ? 1 : 0;
@@ -213,11 +238,35 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
             return up < uq ? -1 : 1;
         return p.h.nombre.localeCompare(q.h.nombre);
     }).map((p) => p.h);
+    // Las salidas se asignan primero, incluso cuando ese día no hay carrito.
+    for (const s of mes.salidas) {
+        if (s.tipo !== "salida_congregacion" || s.enc || (desde && s.f < desde))
+            continue;
+        const compartido = (h) => mes.salidas.some((carro) => carro.grupo && salidaVinculada(mes, carro) === s && L.clave(carro.enc || "") === L.clave(h.nombre));
+        const h = elegir(hs.filter((x) => quiereDirigirSalida(x, L.diaSemana(s.f), s.ini)), s.f, true, compartido)[0];
+        if (h) {
+            s.enc = h.nombre;
+            const x = u(h.nombre);
+            x.nEnc++;
+            x.ultEnc = s.f;
+            x.dias.add(s.f);
+            x.semanas.add(lunes(s.f));
+        }
+    }
     for (const s of mes.salidas) {
         if (desde && s.f < desde)
             continue;
+        if (s.tipo === "salida_congregacion")
+            continue;
         const dia = L.diaSemana(s.f);
-        if (!s.grupo && s.reunionEnZona && !s.enc) {
+        const salida = salidaVinculada(mes, s);
+        if (!s.grupo && salida?.enc && participantes(s) < (Number(s.plazas) || 0) && ![s.enc, ...(s.hs || [])].some((n) => L.clave(n || "") === L.clave(salida.enc))) {
+            const h = hs.find((x) => L.clave(x.nombre) === L.clave(salida.enc));
+            const ocupado = mes.salidas.some((otra) => otra !== s && otra !== salida && otra.f === s.f && [otra.enc, ...(otra.hs || [])].some((n) => L.clave(n || "") === L.clave(salida.enc)));
+            if (h && !ocupado && quiere(h, dia, s.ini) && !fuera(h, s.f))
+                (s.hs ||= []).push(h.nombre);
+        }
+        if (!s.grupo && !salida && s.reunionEnZona && !s.enc) {
             const h = elegir(hs.filter((x) => quiereEncargarse(x, dia, s.ini)), s.f, true)[0];
             if (h) {
                 s.enc = h.nombre;
@@ -263,19 +312,22 @@ export function avisos(P, a, m) {
     const r = [];
     const vistos = {};
     for (const s of mes.salidas) {
-        if (!s.enc && !s.grupo && s.reunionEnZona)
+        if (!s.enc && (s.tipo === "salida_congregacion" || (!s.grupo && s.reunionEnZona && !salidaVinculada(mes, s))))
             r.push({ f: s.f, tipo: "sin_enc", s });
         if (!s.grupo && (s.plazas || 0) > participantes(s))
             r.push({ f: s.f, tipo: "faltan", s, n: s.plazas - participantes(s) });
         for (const n of [s.enc, ...(s.hs || [])].filter(Boolean)) {
             const kk = L.clave(n);
-            for (const f of vistos[kk] || []) {
-                if (f === s.f)
+            for (const anterior of vistos[kk] || []) {
+                const vinculadas = salidaVinculada(mes, s) === anterior || salidaVinculada(mes, anterior) === s;
+                if (vinculadas && (s.tipo === "salida_congregacion" ? s : anterior).enc && L.clave((s.tipo === "salida_congregacion" ? s : anterior).enc) === kk)
+                    continue;
+                if (anterior.f === s.f)
                     r.push({ f: s.f, tipo: "mismo_dia", nombre: n });
-                else if (lunes(f) === lunes(s.f) && !s.grupo)
+                else if (lunes(anterior.f) === lunes(s.f) && !s.grupo)
                     r.push({ f: s.f, tipo: "misma_semana", nombre: n });
             }
-            (vistos[kk] ||= []).push(s.f);
+            (vistos[kk] ||= []).push(s);
         }
     }
     return r;
@@ -285,10 +337,11 @@ export function cuentas(P, a, m) {
     const mes = mesDe(normalizar(P), a, m);
     const c = {};
     for (const s of mes.salidas) {
-        if (s.enc)
-            (c[L.clave(s.enc)] ||= { enc: 0, hs: 0 })[s.grupo || s.reunionEnZona ? "enc" : "hs"]++;
+        const vinculada = salidaVinculada(mes, s);
+        if (s.enc && !(vinculada && L.clave(vinculada.enc || "") === L.clave(s.enc)))
+            (c[L.clave(s.enc)] ||= { enc: 0, hs: 0 })[s.grupo || s.reunionEnZona || s.tipo === "salida_congregacion" ? "enc" : "hs"]++;
         for (const n of s.hs || [])
-            if (n)
+            if (n && !(vinculada && L.clave(vinculada.enc || "") === L.clave(n)))
                 (c[L.clave(n)] ||= { enc: 0, hs: 0 }).hs++;
     }
     return c;
