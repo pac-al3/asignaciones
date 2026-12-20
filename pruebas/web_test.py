@@ -1899,6 +1899,12 @@ async def quien_sale_tabla(b):
                 {id:'b',dia:1,ini:'18:00',fin:'20:00'}],meses:{}};
               S.guardar('hermanos','cfg');S.guardarYa();return [h.nombre,m.nombre];}""")
             await pg.goto(WEB + 'index.html#ppoc/hermanos')
+            await expect(pg.locator('.ppoc-dia-boton')).to_have_count(2)
+            fila_dia = pg.locator('.ppoc-qfila').filter(has_text=nombres[0])
+            await expect(fila_dia.get_by_role('checkbox', name=f'Participa: {nombres[0]}, Mar mañana')).to_be_checked()
+            await pg.locator('.ppoc-dia-boton').filter(has_text='Mar tarde').click()
+            await expect(fila_dia.get_by_role('checkbox', name=f'Dirige: {nombres[0]}, Mar tarde')).not_to_be_checked()
+            await pg.locator('[data-v=tabla]').click()
             fila = pg.locator('.ppoc-qfila').filter(has_text=nombres[0])
             manana = fila.get_by_role('checkbox', name=f'Participa: {nombres[0]}, Mar mañana')
             tarde = fila.get_by_role('checkbox', name=f'Participa: {nombres[0]}, Mar tarde')
@@ -1914,6 +1920,7 @@ async def quien_sale_tabla(b):
             await expect(mujer.get_by_role('checkbox', name=f'Participa: {nombres[1]}, Mar mañana')).not_to_be_checked()
             await expect(mujer.get_by_role('checkbox', name='Dirige:', exact=False)).to_have_count(0)
             await pg.reload()
+            await pg.locator('[data-v=tabla]').click()
             fila = pg.locator('.ppoc-qfila').filter(has_text=nombres[0])
             await expect(fila.get_by_role('checkbox', name=f'Participa: {nombres[0]}, Mar tarde')).to_be_checked()
             await expect(fila.get_by_role('checkbox', name=f'Dirige: {nombres[0]}, Mar tarde')).to_be_checked()
@@ -1923,6 +1930,12 @@ async def quien_sale_tabla(b):
             assert estado == [['1m','1t'], ['1m','1t'], True], estado
             await pg.locator('.ppoc-hfiltro input').fill(nombres[0])
             await expect(pg.locator('.ppoc-qfila')).to_have_count(1)
+            await pg.locator('[data-v=dia]').click()
+            await pg.locator('.ppoc-dia-boton').filter(has_text='Mar mañana').click()
+            await pg.get_by_role('button', name='Quitar participación', exact=True).click()
+            await pg.locator('.velo').last.get_by_role('button', name='Sí', exact=True).click()
+            await expect(pg.locator('.ppoc-qfila').get_by_role('checkbox', name=f'Participa: {nombres[0]}, Mar mañana')).not_to_be_checked()
+            await expect(pg.locator('.ppoc-qfila').get_by_role('checkbox', name=f'Dirige: {nombres[0]}, Mar mañana')).to_be_checked()
             assert not errores, errores
             print(f"  ✓ {ancho}px: conserva los días, cambia cada casilla y filtra por nombre")
         finally:

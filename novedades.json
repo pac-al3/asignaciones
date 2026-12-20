@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.121": {
+   "es": ["«Quién sale» permite seleccionar por día, ver las disponibilidades y mantener la tabla como vista general."],
+   "va": ["«Qui ix» permet seleccionar per dia, vore les disponibilitats i mantindre la taula com a vista general."]
+  },
   "1.0.120": {
    "es": ["Mejorado el icono de Deshacer y añadido a los avisos de cambio."],
    "va": ["Millorada la icona de Desfer i afegida als avisos de canvi."]

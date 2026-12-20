@@ -9,7 +9,7 @@ import { t, idiomaActual } from "../i18n.js";
 import { el, esc, ico, $, $$, toast, dialogo, confirmar, menuOpciones, esMovil } from "../ui.js";
 import { refrescar, ir } from "../app.js";
 import { verPdf } from "../hojitas.js";
-const estado = { a: 0, m: 0, pest: "mes", q: "", g: "" };
+const estado = { a: 0, m: 0, pest: "mes", q: "", g: "", franja: "", vista: "dia" };
 let deshacer = null;
 export const COLOR = "#c2410c";
 export const datos = () => X.normalizar(S.datos.cfg.ppoc);
@@ -578,23 +578,99 @@ function vistaHermanos(cont, P) {
     const G = X.grupos(S.datos.cfg);
     const [a, m] = mesActual();
     const cuentas = X.cuentas(P, a, m);
-    const top = el(`<div class="barra ppoc-hfiltro"><input type="search" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
+    const top = el(`<div class="barra ppoc-hfiltro"><input type="search" aria-label="${esc(t("Buscar"))}" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
     ${G.n ? `<select class="g"><option value="">${esc(t("Todos los grupos"))}</option>${[...Array(G.n).keys()].map((i) => `<option value="${i + 1}" ${String(i + 1) === estado.g ? "selected" : ""}>${esc(t("Grupo {n}", { n: i + 1 }))}</option>`).join("")}</select>` : ""}</div>`);
     cont.appendChild(el(`<p class="suave peq" style="margin:0 0 8px">${esc(P.salidasCongregacion.length ? t("Marca si participa en el carrito y si puede dirigir la salida. Son disponibilidades independientes.") : t("En cada día, marca si participa y si también puede dirigir. Para dirigir debe tener ambas casillas marcadas."))}</p>`));
     if (!fr.length) {
         cont.appendChild(el(`<div class="carta pad ppoc-aviso">${esc(P.salidasCongregacion.length ? t("Primero completa una salida o un turno en «Turnos y zonas».") : t("Primero pon los turnos con carritos en «Turnos y zonas»."))}</div>`));
         return;
     }
+    const vista = el(`<div class="segmento ppoc-vista"><button data-v="dia">${esc(t("Por día"))}</button><button data-v="tabla">${esc(t("Vista general"))}</button></div>`);
+    cont.appendChild(vista);
     cont.appendChild(top);
-    cont.appendChild(el(`<p class="suave peq ppoc-deslizar">${esc(t("Desliza la tabla para ver todos los días."))}</p>`));
+    const resumen = el(`<div class="ppoc-resumen-dias"></div>`);
+    const acciones = el(`<div class="ppoc-acciones-dia"></div>`);
+    const deslizar = el(`<p class="suave peq ppoc-deslizar">${esc(t("Desliza la tabla para ver todos los días."))}</p>`);
+    cont.appendChild(resumen);
+    cont.appendChild(acciones);
+    cont.appendChild(deslizar);
     const lista = el(`<div class="carta ppoc-quien"></div>`);
     cont.appendChild(lista);
+    const cambiarParticipa = (h, k, si) => {
+        // Fijar primero la disponibilidad antigua de dirección para que no cambie al editar la participación.
+        if (h.sexo === "H" && !Array.isArray(h.ppoc_dias_enc))
+            h.ppoc_dias_enc = [...X.diasEncargado(h, frEnc)];
+        h.ppoc = si ? [...new Set([...X.disponibilidad(h), k])].sort() : X.disponibilidad(h).filter((x) => x !== k);
+    };
+    const cambiarDirige = (h, k, si) => {
+        const dias = X.diasEncargado(h, frEnc);
+        h.ppoc_dias_enc = si ? [...new Set([...dias, k])].sort() : dias.filter((x) => x !== k);
+    };
     const pintar = () => {
         lista.innerHTML = "";
+        resumen.innerHTML = "";
+        acciones.innerHTML = "";
+        $$("[data-v]", vista).forEach((b) => { b.classList.toggle("activa", b.dataset.v === estado.vista); b.setAttribute("aria-pressed", String(b.dataset.v === estado.vista)); });
+        resumen.hidden = acciones.hidden = estado.vista !== "dia";
+        deslizar.hidden = estado.vista !== "tabla";
         const q = L.clave(estado.q);
-        const hs = hermanosDentro().filter((h) => (!q || L.clave(h.nombre).includes(q)) && (!estado.g || String(X.grupoDe(h)) === estado.g));
+        const todos = hermanosDentro().filter((h) => h.activo !== false);
+        const hs = todos.filter((h) => (!q || L.clave(h.nombre).includes(q)) && (!estado.g || String(X.grupoDe(h)) === estado.g));
+        const repintarCasilla = (entrada) => {
+            const nombre = entrada.getAttribute("aria-label");
+            pintar();
+            $$("input", lista).find((x) => x.getAttribute("aria-label") === nombre)?.focus({ preventScroll: true });
+        };
+        if (estado.vista === "dia") {
+            if (!fr.includes(estado.franja))
+                estado.franja = fr[0];
+            for (const k of fr) {
+                const n = frCarros.includes(k) ? todos.filter((h) => X.disponibilidad(h).includes(k)).length : 0;
+                const d = todos.filter((h) => X.puedeEncargarse(h) && X.diasEncargado(h, frEnc).includes(k)).length;
+                const b = el(`<button class="ppoc-dia-boton ${k === estado.franja ? "activa" : ""}" aria-pressed="${k === estado.franja}"><b>${esc(turnoTxt(k))}</b><small>${esc(frCarros.includes(k) ? t("{n} pueden participar", { n }) + " · " : "")}${esc(t("{n} pueden dirigir", { n: d }))}</small></button>`);
+                b.onclick = () => { estado.franja = k; pintar(); $(".activa", resumen)?.focus({ preventScroll: true }); };
+                resumen.appendChild(b);
+            }
+            const k = estado.franja;
+            if (frCarros.includes(k) && hs.length) {
+                const marcar = el(`<button class="btn peq">${esc(t("Marcar participación"))}</button>`);
+                const quitar = el(`<button class="btn peq">${esc(t("Quitar participación"))}</button>`);
+                const aplicar = async (si) => {
+                    if (!await confirmar(si ? t("Marcar participación") : t("Quitar participación"), t("Se cambiará la participación de las {n} personas de la lista para {dia}.", { n: hs.length, dia: turnoTxt(k) })))
+                        return;
+                    for (const h of hs)
+                        cambiarParticipa(h, k, si);
+                    S.guardar("hermanos");
+                    pintar();
+                };
+                marcar.onclick = () => aplicar(true);
+                quitar.onclick = () => aplicar(false);
+                acciones.append(marcar, quitar);
+            }
+        }
         if (!hs.length) {
             lista.appendChild(el(`<p class="suave ppoc-sin-personas">${esc(t("No hay nadie con ese filtro."))}</p>`));
+            return;
+        }
+        if (estado.vista === "dia") {
+            const k = estado.franja;
+            for (const h of hs) {
+                const c = cuentas[L.clave(h.nombre)];
+                const n = c ? c.enc + c.hs : 0;
+                const fila = el(`<div class="ppoc-persona-dia ppoc-qfila"><div><b>${esc(h.nombre)}</b><small>${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(n === 1 ? t("1 salida este mes") : t("{n} salidas este mes", { n }))}</small></div><div class="ppoc-op-dia"></div></div>`);
+                const ops = $(".ppoc-op-dia", fila);
+                if (frCarros.includes(k)) {
+                    const l = el(`<label><input type="checkbox" aria-label="${esc(t("Participa: {n}, {dia}", { n: h.nombre, dia: turnoTxt(k) }))}" ${X.disponibilidad(h).includes(k) ? "checked" : ""}>${esc(t("Participa"))}</label>`);
+                    $("input", l).onchange = (e) => { const i = e.target; cambiarParticipa(h, k, i.checked); S.guardar("hermanos"); repintarCasilla(i); };
+                    ops.appendChild(l);
+                }
+                if (X.puedeEncargarse(h)) {
+                    const l = el(`<label class="ppoc-dirige"><input type="checkbox" aria-label="${esc(t("Dirige: {n}, {dia}", { n: h.nombre, dia: turnoTxt(k) }))}" ${X.diasEncargado(h, frEnc).includes(k) ? "checked" : ""}>${esc(t("Dirige"))}</label>`);
+                    $("input", l).onchange = (e) => { const i = e.target; cambiarDirige(h, k, i.checked); S.guardar("hermanos"); repintarCasilla(i); };
+                    ops.appendChild(l);
+                }
+                lista.appendChild(fila);
+            }
             return;
         }
         const tabla = el(`<table class="ppoc-quien-tabla"><thead><tr><th scope="col">${esc(t("Nombre"))}</th>${fr.map((k) => `<th scope="col">${esc(turnoTxt(k))}</th>`).join("")}</tr></thead><tbody></tbody></table>`);
@@ -610,9 +686,7 @@ function vistaHermanos(cont, P) {
                 if (frCarros.includes(k)) {
                     const participa = el(`<label><input type="checkbox" ${si ? "checked" : ""} aria-label="${esc(t("Participa: {n}, {dia}", { n: h.nombre, dia: turnoTxt(k) }))}"> <span>${esc(t("Participa"))}</span></label>`);
                     $("input", participa).onchange = (e) => {
-                        if (h.sexo === "H" && !Array.isArray(h.ppoc_dias_enc))
-                            h.ppoc_dias_enc = [...X.diasEncargado(h, frEnc)];
-                        h.ppoc = e.target.checked ? [...new Set([...X.disponibilidad(h), k])].sort() : X.disponibilidad(h).filter((x) => x !== k);
+                        cambiarParticipa(h, k, e.target.checked);
                         S.guardar("hermanos");
                     };
                     casillas.appendChild(participa);
@@ -621,8 +695,7 @@ function vistaHermanos(cont, P) {
                     const marcado = X.diasEncargado(h, frEnc).includes(k);
                     const dirige = el(`<label><input type="checkbox" ${marcado ? "checked" : ""} aria-label="${esc(t("Dirige: {n}, {dia}", { n: h.nombre, dia: turnoTxt(k) }))}"> <span>${esc(t("Dirige"))}</span></label>`);
                     $("input", dirige).onchange = (e) => {
-                        const dias = X.diasEncargado(h, frEnc);
-                        h.ppoc_dias_enc = e.target.checked ? [...new Set([...dias, k])].sort() : dias.filter((x) => x !== k);
+                        cambiarDirige(h, k, e.target.checked);
                         S.guardar("hermanos");
                     };
                     casillas.appendChild(dirige);
@@ -633,6 +706,7 @@ function vistaHermanos(cont, P) {
         }
         lista.appendChild(tabla);
     };
+    $$("[data-v]", vista).forEach((b) => { b.onclick = () => { estado.vista = b.dataset.v === "tabla" ? "tabla" : "dia"; pintar(); }; });
     $("input", top).oninput = (e) => { estado.q = e.target.value; pintar(); };
     if ($(".g", top))
         $(".g", top).onchange = (e) => { estado.g = e.target.value; pintar(); };
