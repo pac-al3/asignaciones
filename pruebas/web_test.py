@@ -1055,6 +1055,22 @@ async def reunion_modo(b):
     for ancho in (1300, 390):
         ctx, pg, err = await pagina(b, ancho)
         await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
+        # Inicio abre la semana de la próxima reunión. En domingo puede ser
+        # distinta de la que Reunión muestra inicialmente.
+        anio, mes, indice = await pg.evaluate("""async () => {
+          const L = await import('./js/logica.js'), S = await import('./js/store.js');
+          const Sem = await import('./js/reunion/semanas.js');
+          const hoy = L.hoyIso(); let mier = Sem.miercolesDe(hoy);
+          for (let i = 0; i < 4; i++, mier = L.masDias(mier, 7)) {
+            if (!Sem.asamblea(mier) && L.diaFinde(mier, Number(S.datos.cfg.dia_finde ?? 5)) >= hoy) break;
+          }
+          const [a, m] = L.mesDeSemana(mier);
+          return [a, m, S.programa(a, m).semanas.findIndex(s => s.fecha === mier)];
+        }""")
+        assert indice >= 0
+        await pg.locator("select.mes").select_option(f"{anio}-{mes}")
+        for _ in range(indice):
+            await pg.click('[data-a=sig]')
         await pg.fill(".anuncios", "Limpieza general el sábado"); await pg.wait_for_timeout(300)
         await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(700)
         if ancho < 500: await pg.click(".ini-detalle summary"); await pg.wait_for_timeout(200)
