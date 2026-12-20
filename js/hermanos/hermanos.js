@@ -494,11 +494,31 @@ export function ficha(h) {
             if (nG)
                 zona.appendChild(grupoPildoras(t("Grupo"), [[0, t("Sin grupo")], ...Array.from({ length: nG }, (_, i) => [i + 1, String(i + 1)])], PP.grupoDe(x), (v) => { x.grupo_campo = v || ""; }));
             zona.appendChild(grupoPildoras(t("Asignaciones"), [["si", t("Disponible")], ["no", t("De momento no")]], x.activo === false ? "no" : "si", (v) => { x.activo = v === "si"; }));
-            zona.appendChild(bloqueFuera());
-            zona.appendChild(bloqueDisponible());
-            zona.appendChild(grupoPildoras(t("Sala"), [["no", t("Ambas salas")], ["si", t("Solo sala auxiliar")]], x.solo_auxiliar ? "si" : "no", (v) => { x.solo_auxiliar = v === "si"; }));
+            if (x.activo !== false) {
+                zona.appendChild(bloqueFuera());
+                zona.appendChild(bloqueDisponible());
+                zona.appendChild(grupoPildoras(t("Sala"), [["no", t("Ambas salas")], ["si", t("Solo sala auxiliar")]], x.solo_auxiliar ? "si" : "no", (v) => { x.solo_auxiliar = v === "si"; }));
+            }
             zona.appendChild(grupoPildoras(t("Situación"), [["", t("En la congregación")], ["se_fue", t("Se ha ido")],
                 ["censurado", t("Censurado")], ["sacado", t("Sacado")]], x.situacion || "", (v) => { x.situacion = v; }));
+            if (!nuevo) {
+                const b = el(`<button class="btn enlace peligro peq" data-a="borrar-hermano">${esc(t("Eliminar de la lista"))}</button>`);
+                b.onclick = async () => {
+                    if (!(await confirmar(t("Eliminar hermano"), t("¿Eliminar a {n} de la lista? Podrás recuperarlo en la papelera de este dispositivo durante 30 días. Las asignaciones ya guardadas conservarán su nombre.", { n: x.nombre }), { si: t("Eliminar"), peligro: true })))
+                        return;
+                    const anteriores = new Set(S.papelera().map((elemento) => elemento.id));
+                    S.aPapelera("hermano", x.nombre, x);
+                    if (!S.papelera().some((elemento) => !anteriores.has(elemento.id) && elemento.tipo === "hermano")) {
+                        mensaje(t("Eliminar hermano"), t("No se ha podido guardar en la papelera. No se ha eliminado a nadie."));
+                        return;
+                    }
+                    S.datos.hermanos.lista = S.datos.hermanos.lista.filter((y) => y !== x);
+                    S.guardar("hermanos");
+                    d.cerrar();
+                    refrescar();
+                };
+                zona.appendChild(b);
+            }
         }
         else if (pest === "partes") {
             const bloque = (titulo, roles) => {
@@ -576,17 +596,6 @@ export function ficha(h) {
                     .sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).slice(0, 5);
                 zona.appendChild(el(`<div class="suave peq" style="margin:6px 0 10px">${hist.length ? esc(t("Últimas asignaciones de estudiante")) + "<br>" +
                     hist.map((y) => esc(`${L.fechaCorta(y.fecha, idiomaActual())} · ${y.intervencion || ""}`)).join("<br>") : esc(t("Sin asignaciones de estudiante registradas."))}</div>`));
-                const b = el(`<button class="btn enlace peligro peq">${esc(t("Borrar (solo si lo añadiste por error)"))}</button>`);
-                b.onclick = async () => {
-                    if (!(await confirmar(t("Borrar"), t("¿Borrar a {n} de la lista?\nSi se ha ido de la congregación, mejor márcalo en «Datos › Situación».", { n: x.nombre }), { si: t("Borrar"), peligro: true })))
-                        return;
-                    S.aPapelera("hermano", x.nombre, x);
-                    S.datos.hermanos.lista = S.datos.hermanos.lista.filter((y) => y !== x);
-                    S.guardar("hermanos");
-                    d.cerrar();
-                    refrescar();
-                };
-                zona.appendChild(b);
             }
         }
     };

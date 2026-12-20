@@ -1784,6 +1784,52 @@ async def ppoc(b):
         comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
         await ctx.close()
 
+async def ficha_hermano(b):
+    print("Ficha de hermanos: disponibilidad y eliminación")
+    for ancho in (1300, 390):
+        ctx, pg, errores = await pagina(b, ancho, aislada=True)
+        try:
+            nombre = await pg.evaluate("""async()=>{const S=await import('./js/store.js');
+              const h=S.datos.hermanos.lista[0]; h.activo=true; h.fuera=[['2099-01-01','2099-01-04']];
+              h.semanas_mes=[2,4]; h.solo_auxiliar=true; S.guardar('hermanos'); S.guardarYa(); return h.nombre;}""")
+            await pg.goto(WEB + "index.html#hermanos")
+            await pg.locator('.h-tarj').filter(has_text=nombre).first.click()
+            ficha = pg.locator('.velo').last
+            await expect(ficha.get_by_text('Estará fuera', exact=True)).to_be_visible()
+            await expect(ficha.get_by_text('Qué semanas puede', exact=True)).to_be_visible()
+            await ficha.get_by_role('button', name='De momento no', exact=True).click()
+            await expect(ficha.get_by_text('Estará fuera', exact=True)).to_have_count(0)
+            await expect(ficha.get_by_text('Qué semanas puede', exact=True)).to_have_count(0)
+            await expect(ficha.get_by_text('Sala', exact=True)).to_have_count(0)
+            await expect(ficha.get_by_text('Situación', exact=True)).to_be_visible()
+            await ficha.get_by_role('button', name='Disponible', exact=True).click()
+            await expect(ficha.get_by_text('Estará fuera', exact=True)).to_be_visible()
+            await expect(ficha.get_by_text('Qué semanas puede', exact=True)).to_be_visible()
+            valores = await pg.evaluate("""async n=>{const S=await import('./js/store.js');
+              const h=S.datos.hermanos.lista.find(x=>x.nombre===n); return [h.fuera,h.semanas_mes,h.solo_auxiliar];}""", nombre)
+            assert valores == [[['2099-01-01', '2099-01-04']], [2, 4], True], valores
+            historial = await pg.evaluate("async()=>JSON.stringify((await import('./js/store.js')).datos.historial)")
+            await ficha.get_by_role('button', name='Eliminar de la lista', exact=True).click()
+            confirmacion = pg.locator('.velo').last
+            await expect(confirmacion.get_by_text('¿Eliminar a', exact=False)).to_be_visible()
+            await confirmacion.get_by_role('button', name='Cancelar', exact=True).click()
+            assert await pg.evaluate("async n=>(await import('./js/store.js')).datos.hermanos.lista.some(h=>h.nombre===n)", nombre)
+            await ficha.get_by_role('button', name='Eliminar de la lista', exact=True).click()
+            await pg.locator('.velo').last.get_by_role('button', name='Eliminar', exact=True).click()
+            assert not await pg.evaluate("async n=>(await import('./js/store.js')).datos.hermanos.lista.some(h=>h.nombre===n)", nombre)
+            assert await pg.evaluate("async()=>JSON.stringify((await import('./js/store.js')).datos.historial)") == historial
+            await pg.goto(WEB + 'index.html#mas')
+            await pg.locator('[data-op=papelera]').click()
+            await pg.locator('.velo .at-fila').filter(has_text=nombre).get_by_role('button', name='Recuperar').click()
+            recuperado = await pg.evaluate("""async n=>{const S=await import('./js/store.js');
+              const h=S.datos.hermanos.lista.find(x=>x.nombre===n); return h && [h.fuera,h.semanas_mes,h.solo_auxiliar];}""", nombre)
+            assert recuperado == valores, recuperado
+            assert not errores, errores
+            print(f"  ✓ {ancho}px: conserva los ajustes, confirma la eliminación y recupera la ficha")
+        finally:
+            await ctx.close()
+
+
 async def copia_mapas(b):
     print("Copia de seguridad con imágenes de mapas")
     origen, pg, errores = await pagina(b)
@@ -1820,7 +1866,7 @@ async def main(que):
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

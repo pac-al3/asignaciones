@@ -45,6 +45,8 @@ export const GUIA = [
     titulo: "Equilibrio", texto: "Aquí decides cuánto sale cada uno: por ejemplo, que en La Atalaya lean más los siervos que los ancianos. Lo vemos en su propio tema." },
   { desde: "1.0.0", pagina: "hermanos", sel: [".h-tarj"],
     titulo: "La ficha de cada uno", texto: "Toca un nombre para ver su ficha: privilegio, si de momento no quiere asignaciones, su teléfono…" },
+  { desde: "1.0.115", pagina: "hermanos", sel: [".h-tarj"],
+    titulo: "Disponibilidad y eliminación", texto: "En la ficha, «De momento no» oculta los ajustes de disponibilidad hasta que vuelva a estar disponible. También puedes eliminar a alguien de la lista y recuperarlo desde la papelera de este dispositivo." },
   { desde: "1.0.7", pagina: "hermanos", antes: siNoHay(".velo .pildoras", pulsar(".lista li.toca:not(.grupo)")), sel: [".velo .dialogo"],
     despues: cerrarVentanas, titulo: "Así es una ficha",
     texto: "Arriba eliges si es hermano o hermana, su privilegio, si de momento no quiere asignaciones y su situación. En «Qué puede hacer» marcas sus partes y en «Contacto», su teléfono." },

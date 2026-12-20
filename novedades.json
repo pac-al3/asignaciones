@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.115": {
+   "es": ["La ficha de cada hermano permite eliminarlo de la lista con confirmación y recuperarlo desde la papelera. Al marcar «De momento no», se ocultan los ajustes de disponibilidad hasta que vuelva a estar disponible."],
+   "va": ["La fitxa de cada germà permet eliminar-lo de la llista amb confirmació i recuperar-lo des de la paperera. En marcar «De moment no», s'amaguen els ajustos de disponibilitat fins que torne a estar disponible."]
+  },
   "1.0.114": {
    "es": ["Las copias manuales incluyen las imágenes de mapas guardadas en el dispositivo para poder recuperarlas al cambiar de dirección o dispositivo.", "Los enlaces para compartir e invitar utilizan la dirección desde la que has abierto Atril."],
    "va": ["Les còpies manuals inclouen les imatges de mapes guardades en el dispositiu per a poder recuperar-les en canviar de direcció o dispositiu.", "Els enllaços per a compartir i convidar utilitzen la direcció des d'on has obert Atril."]
