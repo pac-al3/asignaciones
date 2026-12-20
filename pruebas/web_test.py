@@ -1435,13 +1435,15 @@ async def discursos(b):
             comprobar(next(x for x in d["lista"] if x["n"] == 31)["t"].startswith("TÍTULO INVENTADO"), "el título del rtf con acentos")
         else:
             print("  (sin archivos de prueba en", fx, "se salta la lectura de archivos)")
-            await pg.evaluate("""(async()=>{const S=await import('./js/store.js');S.datos.cfg.discursos={lista:[1,2,3,4,5,12].map(n=>({n,t:'Tema '+n})),
+            await pg.evaluate("""(async()=>{const S=await import('./js/store.js'), L=await import('./js/logica.js');S.datos.cfg.discursos={lista:[1,2,3,4,5,12].map(n=>({n,t:'Tema '+n})),
               oradores:[{id:'a',nombre:'Orador Uno Prueba',cong:'',nums:[1,5,12]},{id:'b',nombre:'Orador Dos Prueba',cong:'',nums:[5]}],
-              dados:[{id:'x',f:'2026-03-08',n:5,o:'Orador Dos Prueba'},{id:'y',f:'2025-01-19',n:12,o:'Orador Uno Prueba'}]};S.guardar('cfg');})()""")
+              dados:[{id:'x',f:L.masDias(L.hoyIso(),-90),n:5,o:'Orador Dos Prueba'},{id:'y',f:L.masDias(L.hoyIso(),-700),n:12,o:'Orador Uno Prueba'}]};S.guardar('cfg');})()""")
         await pg.goto(WEB + "index.html#discursos/oradores"); await pg.wait_for_timeout(600)
         comprobar(await pg.locator(".disc-ofila").count() >= 2, "la lista de oradores")
         await pg.goto(WEB + "index.html#discursos/programa"); await pg.wait_for_timeout(600)
         await pg.click("[data-a=programar]"); await pg.wait_for_timeout(300)
+        futura = await pg.evaluate("async()=>{const L=await import('./js/logica.js');return L.masDias(L.hoyIso(),7)}")
+        await pg.locator(".disc-prog [data-c=f]").fill(futura)
         await pg.fill(".disc-prog [data-c=o]", "Orador Uno Prueba"); await pg.dispatch_event(".disc-prog [data-c=o]", "change"); await pg.wait_for_timeout(300)
         rec = await pg.locator(".disc-prog .disc-recs .disc-chip b").all_inner_texts()
         comprobar(len(rec) >= 2 and rec[-1] == "5", f"recomienda primero el que hace más que no se da; el 5, que se dio hace poco, al final ({rec})")
