@@ -2376,7 +2376,7 @@ html[data-tema="oscuro"] .nav button[data-pag=ppoc] svg, html[data-tema="oscuro"
 .ppoc-avisos { margin-top: 12px; } .ppoc-avisos ul { margin: 6px 0 0; padding-left: 18px; }
 .ppoc-ayuda { margin-top: 10px; }
 .ppoc-zonas, .ppoc-turnos, .ppoc-sab, .ppoc-notas { margin-bottom: 12px; }
-.ppoc-zonas, .ppoc-turnos, .ppoc-sab, .ppoc-notas, .ppoc-quien { padding: 16px 18px; }
+.ppoc-zonas, .ppoc-turnos, .ppoc-sab, .ppoc-notas { padding: 16px 18px; }
 .ppoc .carta h2 { margin: 0 0 4px; font-size: 17px; }
 .ppoc-nueva { display: flex; gap: 8px; margin-top: 10px; max-width: 420px; }
 .ppoc-nueva input { flex: 1; min-width: 0; }
@@ -2387,9 +2387,8 @@ html[data-tema="oscuro"] .nav button[data-pag=ppoc] svg, html[data-tema="oscuro"
 .ppoc-turno .check input { width: auto; min-height: 0; }
 .ppoc-turno .reunion { grid-column: 1 / -1; padding-bottom: 0; }
 .ppoc-turno .quitar { width: 40px; height: 40px; }
-.ppoc .zl, .ppoc-qfila .pildoras, .h-ppoc .pildoras { display: flex; flex-wrap: wrap; gap: 6px; }
-.ppoc .zl .pildora, .ppoc-qfila .pildora, .h-ppoc .pildora { flex: 0 0 auto; }
-.ppoc-qfila .pildora.enc.activa { color: #fff; }
+.ppoc .zl, .h-ppoc .pildoras { display: flex; flex-wrap: wrap; gap: 6px; }
+.ppoc .zl .pildora, .h-ppoc .pildora { flex: 0 0 auto; }
 .ppoc-editar label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--tinta); font-size: 14.5px; }
 .ppoc-editar label.check input { width: auto; min-height: 0; }
 .ppoc-turno .pl.oculto { visibility: hidden; display: flex !important; }
@@ -2397,14 +2396,20 @@ html[data-tema="oscuro"] .nav button[data-pag=ppoc] svg, html[data-tema="oscuro"
 .ppoc-sab .btn { margin-top: 10px; }
 .ppoc-notas textarea { width: 100%; border: 1px solid var(--linea-2); border-radius: 10px; padding: 8px 10px; font: inherit; background: var(--carta); color: inherit; }
 .ppoc-hfiltro { gap: 8px; }
-.ppoc-qfila { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--linea); }
-.ppoc-qfila:first-child { border-top: 0; }
-.ppoc-qfila .nom { display: flex; flex-direction: column; width: 230px; flex: none; }
-.ppoc-qfila .nom b { overflow-wrap: anywhere; }
-.ppoc-disponibilidad { display: grid; gap: 7px; min-width: 0; }
-.ppoc-dias { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
-.ppoc-dias > span { min-width: 130px; color: var(--suave); font-size: 13px; }
-.ppoc-qfila .pildora.enc.activa { background: #1f5fa8; border-color: #1f5fa8; }
+.ppoc-quien { overflow-x: auto; }
+.ppoc-quien-tabla { border-collapse: separate; border-spacing: 0; width: 100%; }
+.ppoc-quien-tabla th, .ppoc-quien-tabla td { padding: 10px 12px; border-bottom: 1px solid var(--linea); text-align: left; vertical-align: middle; }
+.ppoc-quien-tabla thead th { color: var(--suave); font-size: 13px; white-space: nowrap; }
+.ppoc-quien-tabla th:first-child { position: sticky; left: 0; z-index: 1; background: var(--carta); min-width: 190px; }
+.ppoc-quien-tabla thead th:first-child { z-index: 2; }
+.ppoc-quien-tabla tbody tr:last-child > * { border-bottom: 0; }
+.ppoc-quien-tabla .nom { font-weight: normal; }
+.ppoc-quien-tabla .nom b, .ppoc-quien-tabla .nom span { display: block; overflow-wrap: anywhere; }
+.ppoc-casillas { display: grid; gap: 5px; min-width: 110px; }
+.ppoc-casillas label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+.ppoc-casillas input { flex: none; margin: 0; }
+.ppoc-sin-personas { margin: 0; padding: 16px 18px; }
+.ppoc-deslizar { display: none; }
 .ppoc-fila2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ppoc-editar select, .ppoc-editar input[type=time] { width: 100%; min-height: 40px; }
 .ppoc-hfila { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--linea); }
@@ -2469,13 +2474,13 @@ html[data-tema="oscuro"] .ppoc-juntos { color: #c7a6f0; }
   .ppoc-sal { font-size: 14px; align-items: flex-start; text-align: left; padding: 8px 10px; }
   .ppoc-hora { font-size: 13.5px; }
   .ppoc-juntos { flex-direction: row; flex-wrap: wrap; gap: 0 8px; }
-  .ppoc-zonas, .ppoc-turnos, .ppoc-sab, .ppoc-notas, .ppoc-quien { padding: 14px; }
+  .ppoc-zonas, .ppoc-turnos, .ppoc-sab, .ppoc-notas { padding: 14px; }
   .ppoc-turno { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ppoc-turno label:first-child { grid-column: 1 / -1; }
   .ppoc-turno .quitar { justify-self: end; }
   .ppoc-turno .gr { grid-column: 1 / -1; padding-bottom: 0; }
-  .ppoc-qfila { flex-direction: column; align-items: stretch; gap: 6px; }
-  .ppoc-qfila .nom { width: auto; }
+  .ppoc-quien-tabla th:first-child { min-width: 132px; }
+  .ppoc-deslizar { display: block; margin: 0 0 8px; }
   .ppoc-publicaciones { padding: 14px; }
   .ppoc-publicaciones-cab, .ppoc-carro-cab { flex-wrap: wrap; }
   .ppoc-bandas { grid-template-columns: 1fr; }

@@ -220,6 +220,8 @@ export const GUIA = [
         titulo: "Oradores desde Excel o CSV", texto: "En «Añadir oradores › Desde un archivo» ahora se lee bien la tabla: nombre y apellidos por separado, títulos encima, varias hojas y las tildes. Antes de importar ves cada orador con su congregación y sus bosquejos y quitas a quien sobre." },
     { desde: "1.0.99", pagina: "servicios", sel: [".barra .mas-movil", ".barra [data-a=opciones]"],
         titulo: "Diseño de la tabla de servicios", texto: "En «⋯ › Diseño de la tabla» eliges cuántos acomodadores, micros o plataformas hacen falta, en qué orden van las columnas y cómo se llama cada una. Se ve igual en la tabla, en el móvil, al rellenar y en el PDF (también en vuestra propia plantilla)." },
+    { desde: "1.0.117", pagina: "ppoc", sel: ["[data-p=hermanos]", ".ppoc-seg"],
+        titulo: "Quién sale por días", texto: "En «Quién sale», cada fila es una persona y cada columna es un día y franja. Marca «Participa» y, si puede llevar la salida, también «Dirige». En el móvil desliza la tabla para ver los demás días." },
     { desde: "1.0.116", pagina: "ppoc", sel: [".ppoc-avisos"],
         titulo: "Avisos para revisar", texto: "Debajo del mes, «Para revisar» avisa cuando una persona aparece más de una vez el mismo día o la misma semana." },
     { desde: "1.0.113", pagina: "ppoc", sel: [".ppoc-seg", ".barra"],

@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.117": {
+   "es": ["En Predicación pública, «Quién sale» muestra una tabla por personas y días para marcar quién participa y quién puede dirigir la salida."],
+   "va": ["En Predicació pública, «Qui ix» mostra una taula per persones i dies per a marcar qui participa i qui pot dirigir l'eixida."]
+  },
   "1.0.116": {
    "es": ["Mejorado el espaciado de los avisos para revisar en Predicación pública."],
    "va": ["Millorat l'espaiat dels avisos per a revisar en Predicació pública."]

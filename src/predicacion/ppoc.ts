@@ -392,40 +392,52 @@ function vistaHermanos(cont: HTMLElement, P: Predicacion) {
   const cuentas = X.cuentas(P, a, m);
   const top = el(`<div class="barra ppoc-hfiltro"><input type="search" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
     ${G.n ? `<select class="g"><option value="">${esc(t("Todos los grupos"))}</option>${[...Array(G.n).keys()].map((i) => `<option value="${i + 1}" ${String(i + 1) === estado.g ? "selected" : ""}>${esc(t("Grupo {n}", { n: i + 1 }))}</option>`).join("")}</select>` : ""}</div>`);
-  cont.appendChild(el(`<p class="suave peq" style="margin:0 0 8px">${esc(t("Marca los días para participar en la predicación pública y para dirigir la salida. Quien tenga ambos marcados el mismo día puede encargarse de esa salida."))}</p>`));
+  cont.appendChild(el(`<p class="suave peq" style="margin:0 0 8px">${esc(t("En cada día, marca si participa y si también puede dirigir. Para dirigir debe tener ambas casillas marcadas."))}</p>`));
+  if (!fr.length) {
+    cont.appendChild(el(`<div class="carta pad ppoc-aviso">${esc(t("Primero pon los turnos con carritos en «Turnos y zonas»."))}</div>`));
+    return;
+  }
   cont.appendChild(top);
-  if (!fr.length) cont.appendChild(el(`<div class="carta ppoc-aviso">${esc(t("Primero pon los turnos con carritos en «Turnos y zonas»."))}</div>`));
+  cont.appendChild(el(`<p class="suave peq ppoc-deslizar">${esc(t("Desliza la tabla para ver todos los días."))}</p>`));
   const lista = el(`<div class="carta ppoc-quien"></div>`);
   cont.appendChild(lista);
   const pintar = () => {
     lista.innerHTML = "";
     const q = L.clave(estado.q);
     const hs = hermanosDentro().filter((h) => (!q || L.clave(h.nombre).includes(q)) && (!estado.g || String(X.grupoDe(h)) === estado.g));
-    if (!hs.length) lista.appendChild(el(`<p class="suave">${esc(t("No hay nadie con ese filtro."))}</p>`));
+    if (!hs.length) { lista.appendChild(el(`<p class="suave ppoc-sin-personas">${esc(t("No hay nadie con ese filtro."))}</p>`)); return; }
+    const tabla = el(`<table class="ppoc-quien-tabla"><thead><tr><th scope="col">${esc(t("Nombre"))}</th>${fr.map((k) => `<th scope="col">${esc(turnoTxt(k))}</th>`).join("")}</tr></thead><tbody></tbody></table>`);
+    const tbody = $("tbody", tabla);
     for (const h of hs) {
       const c = cuentas[L.clave(h.nombre)];
       const n = c ? c.enc + c.hs : 0;
-      const r = el(`<div class="ppoc-qfila"><div class="nom"><b>${esc(h.nombre)}</b><span class="suave peq">${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(n === 1 ? t("1 salida este mes") : t("{n} salidas este mes", { n }))}</span></div>
-        <div class="ppoc-disponibilidad"><div class="ppoc-dias"><span>${esc(t("Predicación pública"))}</span><div class="pildoras carros"></div></div>${h.sexo === "H" ? `<div class="ppoc-dias"><span>${esc(t("Dirigir la salida"))}</span><div class="pildoras encargados"></div></div>` : ""}</div></div>`);
-      const pil = $(".carros", r);
+      const r = el(`<tr class="ppoc-qfila"><th scope="row" class="nom"><b>${esc(h.nombre)}</b><span class="suave peq">${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(n === 1 ? t("1 salida este mes") : t("{n} salidas este mes", { n }))}</span></th></tr>`);
       for (const k of fr) {
         const si = X.disponibilidad(h).includes(k);
-        const b = el(`<button class="pildora ${si ? "activa" : ""}" aria-pressed="${si}">${si ? "✓ " : ""}${esc(turnoTxt(k))}</button>`);
-        b.onclick = () => { if (h.sexo === "H" && !Array.isArray(h.ppoc_dias_enc)) h.ppoc_dias_enc = [...X.diasEncargado(h, frEnc)]; h.ppoc = si ? X.disponibilidad(h).filter((x) => x !== k) : [...X.disponibilidad(h), k].sort(); S.guardar("hermanos"); pintar(); };
-        pil.appendChild(b);
-      }
-      if (h.sexo === "H") {
-        const enc = $(".encargados", r);
-        for (const k of frEnc) {
-          const dias = X.diasEncargado(h, frEnc);
-          const marcado = dias.includes(k);
-          const dia = el(`<button class="pildora enc ${marcado ? "activa" : ""}" aria-pressed="${marcado}">${marcado ? "✓ " : ""}${esc(turnoTxt(k))}</button>`);
-          dia.onclick = () => { h.ppoc_dias_enc = marcado ? dias.filter((x) => x !== k) : [...new Set([...dias, k])].sort(); S.guardar("hermanos"); pintar(); };
-          enc.appendChild(dia);
+        const celda = el(`<td><div class="ppoc-casillas"></div></td>`);
+        const casillas = $(".ppoc-casillas", celda);
+        const participa = el(`<label><input type="checkbox" ${si ? "checked" : ""} aria-label="${esc(t("Participa: {n}, {dia}", { n: h.nombre, dia: turnoTxt(k) }))}"> <span>${esc(t("Participa"))}</span></label>`);
+        $("input", participa).onchange = (e: Event) => {
+          if (h.sexo === "H" && !Array.isArray(h.ppoc_dias_enc)) h.ppoc_dias_enc = [...X.diasEncargado(h, frEnc)];
+          h.ppoc = (e.target as HTMLInputElement).checked ? [...new Set([...X.disponibilidad(h), k])].sort() : X.disponibilidad(h).filter((x) => x !== k);
+          S.guardar("hermanos");
+        };
+        casillas.appendChild(participa);
+        if (h.sexo === "H") {
+          const marcado = X.diasEncargado(h, frEnc).includes(k);
+          const dirige = el(`<label><input type="checkbox" ${marcado ? "checked" : ""} aria-label="${esc(t("Dirige: {n}, {dia}", { n: h.nombre, dia: turnoTxt(k) }))}"> <span>${esc(t("Dirige"))}</span></label>`);
+          $("input", dirige).onchange = (e: Event) => {
+            const dias = X.diasEncargado(h, frEnc);
+            h.ppoc_dias_enc = (e.target as HTMLInputElement).checked ? [...new Set([...dias, k])].sort() : dias.filter((x) => x !== k);
+            S.guardar("hermanos");
+          };
+          casillas.appendChild(dirige);
         }
+        r.appendChild(celda);
       }
-      lista.appendChild(r);
+      tbody.appendChild(r);
     }
+    lista.appendChild(tabla);
   };
   $("input", top).oninput = (e) => { estado.q = (e.target as HTMLInputElement).value; pintar(); };
   if ($(".g", top)) $(".g", top).onchange = (e) => { estado.g = (e.target as HTMLInputElement).value; pintar(); };

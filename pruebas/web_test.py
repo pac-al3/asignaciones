@@ -1784,6 +1784,49 @@ async def ppoc(b):
         comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
         await ctx.close()
 
+async def quien_sale_tabla(b):
+    print("Predicación pública: tabla de disponibilidad")
+    for ancho in (1300, 390):
+        ctx, pg, errores = await pagina(b, ancho, aislada=True)
+        try:
+            nombres = await pg.evaluate("""async()=>{const S=await import('./js/store.js');
+              const h=S.datos.hermanos.lista.find(x=>x.sexo==='H' && !x.situacion && x.activo!==false && x.privilegio!=='estudiante');
+              const m=S.datos.hermanos.lista.find(x=>x.sexo==='M' && !x.situacion && x.activo!==false && x.privilegio!=='estudiante');
+              h.ppoc=['1m']; h.ppoc_enc=true; delete h.ppoc_dias_enc; m.ppoc=[];
+              S.datos.cfg.ppoc={zonas:[],turnos:[{id:'a',dia:1,ini:'10:00',fin:'12:00'},
+                {id:'b',dia:1,ini:'18:00',fin:'20:00'}],meses:{}};
+              S.guardar('hermanos','cfg');S.guardarYa();return [h.nombre,m.nombre];}""")
+            await pg.goto(WEB + 'index.html#ppoc/hermanos')
+            fila = pg.locator('.ppoc-qfila').filter(has_text=nombres[0])
+            manana = fila.get_by_role('checkbox', name=f'Participa: {nombres[0]}, Mar mañana')
+            tarde = fila.get_by_role('checkbox', name=f'Participa: {nombres[0]}, Mar tarde')
+            dirigir_manana = fila.get_by_role('checkbox', name=f'Dirige: {nombres[0]}, Mar mañana')
+            dirigir_tarde = fila.get_by_role('checkbox', name=f'Dirige: {nombres[0]}, Mar tarde')
+            await expect(manana).to_be_checked()
+            await expect(dirigir_manana).to_be_checked()
+            await expect(dirigir_tarde).not_to_be_checked()
+            await tarde.check()
+            await expect(dirigir_tarde).not_to_be_checked()
+            await dirigir_tarde.check()
+            mujer = pg.locator('.ppoc-qfila').filter(has_text=nombres[1])
+            await expect(mujer.get_by_role('checkbox', name=f'Participa: {nombres[1]}, Mar mañana')).not_to_be_checked()
+            await expect(mujer.get_by_role('checkbox', name='Dirige:', exact=False)).to_have_count(0)
+            await pg.reload()
+            fila = pg.locator('.ppoc-qfila').filter(has_text=nombres[0])
+            await expect(fila.get_by_role('checkbox', name=f'Participa: {nombres[0]}, Mar tarde')).to_be_checked()
+            await expect(fila.get_by_role('checkbox', name=f'Dirige: {nombres[0]}, Mar tarde')).to_be_checked()
+            estado = await pg.evaluate("""async n=>{const S=await import('./js/store.js');
+              const P=await import('./js/ppoc-logica.js');const h=S.datos.hermanos.lista.find(x=>x.nombre===n);
+              return [h.ppoc,h.ppoc_dias_enc,P.quiereEncargarse(h,1,'18:00')];}""", nombres[0])
+            assert estado == [['1m','1t'], ['1m','1t'], True], estado
+            await pg.locator('.ppoc-hfiltro input').fill(nombres[0])
+            await expect(pg.locator('.ppoc-qfila')).to_have_count(1)
+            assert not errores, errores
+            print(f"  ✓ {ancho}px: conserva los días, cambia cada casilla y filtra por nombre")
+        finally:
+            await ctx.close()
+
+
 async def ficha_hermano(b):
     print("Ficha de hermanos: disponibilidad y eliminación")
     for ancho in (1300, 390):
@@ -1866,7 +1909,7 @@ async def main(que):
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()
