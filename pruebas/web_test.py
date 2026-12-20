@@ -1784,6 +1784,72 @@ async def ppoc(b):
         comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
         await ctx.close()
 
+async def salidas_congregacion(b):
+    print("Salidas de la congregación con y sin carritos")
+    for ancho in (1300, 390):
+        ctx, pg, errores = await pagina(b, ancho, aislada=True)
+        try:
+            nombre = await pg.evaluate("""async()=>{const S=await import('./js/store.js');
+              const h=S.datos.hermanos.lista.find(x=>x.sexo==='H' && !x.situacion && x.activo!==false && x.privilegio!=='estudiante');
+              for(const x of S.datos.hermanos.lista){x.ppoc=[];x.ppoc_dias_enc=[];}
+              h.ppoc=['1m'];h.ppoc_dias_enc=['1m','3m'];S.datos.cfg.ppoc={zonas:[],turnos:[],meses:{}};
+              S.guardar('hermanos','cfg');S.guardarYa();return h.nombre;}""")
+            await pg.goto(WEB + 'index.html#ppoc/turnos')
+            await pg.locator('.ppoc-zonas input').fill('Plaza de prueba')
+            await pg.locator('.ppoc-zonas .ppoc-nueva button').click()
+            await pg.locator('[data-a=nueva-salida]').click()
+            await pg.locator('.ppoc-salida-semanal .lugar').fill('Plaza de prueba')
+            await pg.locator('.ppoc-salida-semanal .lugar').dispatch_event('change')
+            await pg.locator('[data-a=nueva-salida]').click()
+            segunda = pg.locator('.ppoc-salida-semanal').last
+            await segunda.locator('.lugar').fill('Salón de prueba')
+            await segunda.locator('.lugar').dispatch_event('change')
+            await pg.locator('.ppoc-salida-semanal').last.locator('.dia').select_option('3')
+            await pg.locator('.ppoc-turnos [data-a=nuevo]').click()
+            turno = pg.locator('.ppoc-turno').first
+            await turno.locator('.salida').select_option(label='Martes 10:00 · Plaza de prueba')
+            await expect(turno.locator('.reunion input')).to_be_disabled()
+            await pg.goto(WEB + 'index.html#ppoc/hermanos')
+            fila = pg.locator('.ppoc-qfila').filter(has_text=nombre)
+            await expect(fila.get_by_role('checkbox', name=f'Dirige: {nombre}, Jue mañana')).to_be_checked()
+            await expect(fila.get_by_role('checkbox', name=f'Participa: {nombre}, Jue mañana')).to_have_count(0)
+            await pg.goto(WEB + 'index.html#ppoc/mes')
+            await pg.locator('[data-a=rellenar]').click()
+            await expect(pg.locator('.ppoc-salida-congregacion').first).to_be_visible()
+            datos = await pg.evaluate("""async()=>{const S=await import('./js/store.js');const P=await import('./js/ppoc-logica.js');
+              const D=S.datos.cfg.ppoc;const mes=Object.values(D.meses)[0];
+              const salida=mes.salidas.find(x=>x.tipo==='salida_congregacion' && x.zona==='Plaza de prueba');
+              const sola=mes.salidas.find(x=>x.tipo==='salida_congregacion' && x.zona==='Salón de prueba');
+              const carro=mes.salidas.find(x=>x.f===salida.f && x.tipo!=='salida_congregacion');
+              return {salida,sola,carro,vinculada:P.salidaVinculada(mes,carro)?.id};}""")
+            assert datos['salida']['enc'] == nombre and datos['sola']['enc'] == nombre, datos
+            assert datos['vinculada'] == datos['salida']['id'], datos
+            dia = pg.locator('.ppoc-dia').filter(has_text='Plaza de prueba').first
+            tarjeta = dia.locator('.ppoc-sal')
+            assert await tarjeta.count() == 1, 'el carrito y la salida vinculada aparecen en un solo bloque'
+            await expect(tarjeta.locator('.ppoc-enc')).to_have_text(nombre)
+            await tarjeta.click()
+            await pg.locator('.velo .salida-vinculada').select_option('')
+            await pg.locator('.velo .pie').get_by_role('button', name='Guardar', exact=True).click()
+            assert await dia.locator('.ppoc-sal').count() == 2, 'se puede desvincular solo ese día'
+            await dia.locator('.ppoc-sal:not(.ppoc-salida-congregacion)').click()
+            await pg.locator('.velo .salida-vinculada').select_option(label='10:00 · Plaza de prueba')
+            await pg.locator('.velo .pie').get_by_role('button', name='Guardar', exact=True).click()
+            await expect(dia.locator('.ppoc-sal')).to_have_count(1)
+            await dia.locator('.ppoc-sal').click()
+            await pg.get_by_role('button', name='Editar la salida de la congregación').click()
+            await expect(pg.locator('.velo .enc')).to_have_value(nombre)
+            await pg.locator('.velo .cerrar').click()
+            pdf = await pg.evaluate("""async()=>{const M=await import('./js/ppoc.js');const PDF=await import('./js/pdfs.js');const P=M.datos();
+              const [a,m]=Object.keys(P.meses)[0].split('-').map(Number);const bytes=await M.pdfPpoc(P,a,m);
+              return {size:bytes.length,texto:(await PDF.textoDePdf(bytes)).texto};}""")
+            assert pdf['size'] > 1000 and 'SALIDA DE LA CONGREGACIÓN' in pdf['texto'] and 'SALÓN DE PRUEBA' in pdf['texto'], pdf
+            assert not errores, errores
+            print(f"  ✓ {ancho}px: salida independiente, carrito vinculado, encargado en azul y PDF")
+        finally:
+            await ctx.close()
+
+
 async def quien_sale_tabla(b):
     print("Predicación pública: tabla de disponibilidad")
     for ancho in (1300, 390):
@@ -1909,7 +1975,7 @@ async def main(que):
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

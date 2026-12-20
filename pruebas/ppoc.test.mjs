@@ -19,6 +19,59 @@ const turnos = [
 ];
 const cfg = { grupos_campo: { n: 3, resp: { 2: "Siervo Dos" } } };
 
+test("ppoc: una salida de congregación sin carrito se dirige con su propia disponibilidad", () => {
+  const persona = h("Director", { ppoc: [], ppoc_dias_enc: ["1m"] });
+  const P = X.repartirMes({ salidasCongregacion: [{ id: "salida", dia: 1, hora: "10:00", lugar: "Salón" }] }, [persona], {}, 2026, 12);
+  const mes = P.meses["2026-12"];
+  assert.equal(mes.salidas.length, 5);
+  assert.ok(mes.salidas.every((s) => s.tipo === "salida_congregacion" && s.enc === "Director" && s.zona === "Salón"));
+  assert.equal(X.quiereEncargarse(persona, 1, "10:00"), false, "la regla antigua para carritos se conserva");
+  assert.equal(X.quiereDirigirSalida(persona, 1, "10:00"), true);
+  assert.equal(X.repartirMes(P, [persona], {}, 2026, 12).meses["2026-12"].salidas.length, 5, "rellenar no duplica salidas");
+  assert.deepEqual(X.normalizar({}).salidasCongregacion, [], "la configuración nueva es opcional");
+});
+
+test("ppoc: el carrito vinculado al mismo lugar muestra al director y solo lo cuenta si participa", () => {
+  const salida = { id: "salida", dia: 1, hora: "10:00", lugar: "Plaza" };
+  const turno = { id: "carro", dia: 1, ini: "10:00", fin: "12:00", zona: "Plaza", plazas: 2, salidaCongregacion: "salida" };
+  const director = h("Director", { ppoc: ["1m"], ppoc_dias_enc: ["1m"] });
+  const otra = { nombre: "Participante", sexo: "M", privilegio: "bautizado", ppoc: ["1m"] };
+  const P = X.repartirMes({ salidasCongregacion: [salida], turnos: [turno] }, [director, otra], {}, 2026, 12);
+  const mes = P.meses["2026-12"];
+  const reunion = mes.salidas.find((s) => s.tipo === "salida_congregacion");
+  const carrito = mes.salidas.find((s) => s.turno === "carro");
+  assert.equal(reunion.enc, "Director");
+  assert.equal(X.salidaVinculada(mes, carrito), reunion);
+  assert.deepEqual(carrito.hs.sort(), ["Director", "Participante"]);
+  assert.equal(X.participantes(carrito), 2);
+  assert.ok(!X.avisos(P, 2026, 12).some((a) => a.f === reunion.f && a.tipo === "mismo_dia"));
+  assert.equal(X.cuentas(P, 2026, 12)["director"].enc, 5);
+  assert.equal(X.cuentas(P, 2026, 12)["director"].hs, 0, "no cuenta dos veces la misma salida");
+  carrito.zona = "Mercado";
+  assert.equal(X.salidaVinculada(mes, carrito), undefined, "otro lugar no se muestra como vinculado");
+  const soloDirige = { ...director, ppoc: [] };
+  const Q = X.repartirMes({ salidasCongregacion: [salida], turnos: [turno] }, [soloDirige, otra], {}, 2026, 12);
+  const carro2 = Q.meses["2026-12"].salidas.find((s) => s.turno === "carro");
+  assert.equal(X.salidaVinculada(Q.meses["2026-12"], carro2).enc, "Director");
+  assert.deepEqual(carro2.hs, ["Participante"]);
+  assert.equal(X.avisos(Q, 2026, 12).find((a) => a.s?.id === carro2.id && a.tipo === "faltan").n, 1);
+});
+
+test("ppoc: una salida vinculada al turno de grupo puede compartir responsable sin duplicar avisos", () => {
+  const persona = h("Responsable", { privilegio: "anciano", grupo_campo: 1, ppoc_dias_enc: ["5m"], ppoc: [] });
+  const salida = { id: "salida", dia: 5, hora: "10:00", lugar: "Plaza" };
+  const turno = { id: "grupo", dia: 5, ini: "10:00", fin: "12:00", zona: "Plaza", plazas: 0, grupo: true, salidaCongregacion: "salida" };
+  const P = X.repartirMes({ salidasCongregacion: [salida], turnos: [turno] }, [persona], { grupos_campo: { n: 1, resp: { 1: "Responsable" } } }, 2026, 12);
+  const mes = P.meses["2026-12"];
+  const reunion = mes.salidas.find((s) => s.tipo === "salida_congregacion");
+  const grupo = mes.salidas.find((s) => s.grupo);
+  assert.equal(reunion.enc, "Responsable");
+  assert.equal(grupo.enc, "Responsable");
+  assert.equal(X.salidaVinculada(mes, grupo), reunion);
+  assert.ok(!X.avisos(P, 2026, 12).some((a) => a.f === reunion.f && a.tipo === "mismo_dia"));
+  assert.equal(X.cuentas(P, 2026, 12)["responsable"].enc, 4);
+});
+
 test("ppoc: las semanas del mes empiezan en lunes", () => {
   const s = X.semanasDelMes(2026, 12);
   assert.equal(s[0][0], null, "el 1 de diciembre de 2026 es martes");

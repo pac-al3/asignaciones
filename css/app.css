@@ -2375,8 +2375,8 @@ html[data-tema="oscuro"] .nav button[data-pag=ppoc] svg, html[data-tema="oscuro"
 .ppoc-juntos { display: flex; flex-direction: column; margin-top: 3px; color: #6b3fa0; font-size: 11.5px; font-weight: 600; }
 .ppoc-avisos { margin-top: 12px; } .ppoc-avisos ul { margin: 6px 0 0; padding-left: 18px; }
 .ppoc-ayuda { margin-top: 10px; }
-.ppoc-zonas, .ppoc-turnos, .ppoc-sab, .ppoc-notas { margin-bottom: 12px; }
-.ppoc-zonas, .ppoc-turnos, .ppoc-sab, .ppoc-notas { padding: 16px 18px; }
+.ppoc-zonas, .ppoc-turnos, .ppoc-salidas, .ppoc-sab, .ppoc-notas { margin-bottom: 12px; }
+.ppoc-zonas, .ppoc-turnos, .ppoc-salidas, .ppoc-sab, .ppoc-notas { padding: 16px 18px; }
 .ppoc .carta h2 { margin: 0 0 4px; font-size: 17px; }
 .ppoc-nueva { display: flex; gap: 8px; margin-top: 10px; max-width: 420px; }
 .ppoc-nueva input { flex: 1; min-width: 0; }
@@ -2386,6 +2386,11 @@ html[data-tema="oscuro"] .nav button[data-pag=ppoc] svg, html[data-tema="oscuro"
 .ppoc-turno input, .ppoc-turno select { min-height: 40px; min-width: 0; width: 100%; }
 .ppoc-turno .check input { width: auto; min-height: 0; }
 .ppoc-turno .reunion { grid-column: 1 / -1; padding-bottom: 0; }
+.ppoc-turno .salida-vinculada { grid-column: 1 / -1; max-width: 430px; }
+.ppoc-salida-semanal { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(100px, .7fr) minmax(160px, 2fr) 40px; gap: 8px; align-items: end; padding: 10px 0; border-top: 1px solid var(--linea); }
+.ppoc-salida-semanal label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--suave); min-width: 0; }
+.ppoc-salida-semanal input, .ppoc-salida-semanal select { min-width: 0; width: 100%; min-height: 40px; }
+.ppoc-salida-congregacion { border-left: 3px solid #1f5fa8; }
 .ppoc-turno .quitar { width: 40px; height: 40px; }
 .ppoc .zl, .h-ppoc .pildoras { display: flex; flex-wrap: wrap; gap: 6px; }
 .ppoc .zl .pildora, .h-ppoc .pildora { flex: 0 0 auto; }
@@ -2474,7 +2479,10 @@ html[data-tema="oscuro"] .ppoc-juntos { color: #c7a6f0; }
   .ppoc-sal { font-size: 14px; align-items: flex-start; text-align: left; padding: 8px 10px; }
   .ppoc-hora { font-size: 13.5px; }
   .ppoc-juntos { flex-direction: row; flex-wrap: wrap; gap: 0 8px; }
-  .ppoc-zonas, .ppoc-turnos, .ppoc-sab, .ppoc-notas { padding: 14px; }
+  .ppoc-zonas, .ppoc-turnos, .ppoc-salidas, .ppoc-sab, .ppoc-notas { padding: 14px; }
+  .ppoc-salida-semanal { grid-template-columns: 1fr 1fr; }
+  .ppoc-salida-semanal label:nth-child(3) { grid-column: 1 / -1; }
+  .ppoc-salida-semanal .quitar { justify-self: end; grid-column: 2; }
   .ppoc-turno { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ppoc-turno label:first-child { grid-column: 1 / -1; }
   .ppoc-turno .quitar { justify-self: end; }

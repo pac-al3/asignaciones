@@ -406,7 +406,7 @@ export function ficha(h: any) {
   const bloquePpoc = () => {
     const P = PP.normalizar(S.datos.cfg.ppoc);
     const fr = [...new Set(P.turnos.map((tu) => PP.claveTurno(tu.dia, tu.ini)))].sort();
-    const frEnc = fr;
+    const frEnc = [...new Set([...fr, ...P.salidasCongregacion.filter((salida) => salida.hora && salida.lugar?.trim()).map((salida) => PP.claveTurno(salida.dia, salida.hora))])].sort();
     const g = el(`<div class="h-ppoc" style="margin:14px 0 12px"><div style="font-weight:600;margin-bottom:6px">${esc(t("Predicación pública"))}</div><div class="pildoras"></div>
       <p class="suave peq" style="margin:6px 0 0">${esc(fr.length ? t("Los días que quiere salir a los carritos. Atril lo pone esos días, sin repetir.") : t("Cuando pongas los turnos en Predicación pública, aquí marcas qué días quiere salir."))}</p></div>`);
     const pil = $(".pildoras", g);
