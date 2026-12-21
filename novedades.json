@@ -1,6 +1,10 @@
 {
- "versiones": {
-  "1.0.125": {
+  "versiones": {
+   "1.0.126": {
+    "es": ["En Predicación pública, «Más opciones» reúne en una sola lista las acciones de la barra y las del apartado."],
+    "va": ["En Predicació pública, «Més opcions» reunix en una sola llista les accions de la barra i les de l'apartat."]
+   },
+   "1.0.125": {
    "es": ["«Discursos» y «Predicación pública» pasan al grupo «Preparar» del menú."],
    "va": ["«Discursos» i «Predicació pública» passen al grup «Preparar» del menú."]
   },

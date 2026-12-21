@@ -64,13 +64,13 @@ export function paginaPpoc(cont: HTMLElement, sub = "") {
     ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
     <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar el mes"))}</span></button>
     <button class="btn" data-a="pdf" title="${esc(t("Imprimir o compartir"))}">${ico("imprimir")}<span>${esc(t("PDF"))}</span></button>
-    <button class="btn icono-solo" data-a="op" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
+    <button class="btn icono-solo" data-a="opciones" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
   $("[data-a=ant]", barra).onclick = () => { moverMes(-1); refrescar(); };
   $("[data-a=sig]", barra).onclick = () => { moverMes(1); refrescar(); };
   if ($("[data-a=deshacer]", barra)) $("[data-a=deshacer]", barra).onclick = () => { guardar(deshacer); deshacer = null; refrescar(); toast(t("Deshecho.")); };
   $("[data-a=rellenar]", barra).onclick = () => rellenar(true);
   $("[data-a=pdf]", barra).onclick = verProgramaPdf;
-  $("[data-a=op]", barra).onclick = opciones;
+  $("[data-a=opciones]", barra).onclick = opciones;
   cont.appendChild(barra);
 
   const seg = el(`<div class="segmento ppoc-seg"><button data-p="mes">${esc(t("Mes"))}</button>

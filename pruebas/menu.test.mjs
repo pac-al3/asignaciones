@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
 const mas = readFileSync(new URL("../js/aplicacion/mas.js", import.meta.url), "utf8");
 const nube = readFileSync(new URL("../js/datos/nube.js", import.meta.url), "utf8");
+const ppoc = readFileSync(new URL("../js/predicacion/ppoc.js", import.meta.url), "utf8");
+const ui = readFileSync(new URL("../js/comun/ui.js", import.meta.url), "utf8");
 const esquema = readFileSync(new URL("../nube/esquema.sql", import.meta.url), "utf8");
 
 const claves = (txt, desde, hasta) => {
@@ -22,6 +24,12 @@ test("Coordinación y Estadísticas van las últimas, justo encima de «Más» (
 test("…y también en «Todos los apartados»", () => {
   const l = claves(mas, "const APARTADOS = [", "].filter");
   assert.deepEqual(l.slice(-2), ["coordinacion", "estadisticas"]);
+});
+
+test("Predicación pública integra su menú con las opciones de la barra", () => {
+  const accion = ppoc.match(/class="btn icono-solo" data-a="([^"]+)" title="\$\{esc\(t\("Más opciones"\)/)?.[1];
+  assert.ok(accion, "no se encuentra el botón «Más opciones» de Predicación pública");
+  assert.ok(ui.includes(`b.dataset.a === "${accion}"`), `el menú común no recoge la acción «${accion}»`);
 });
 
 test("Discursos y Predicación pública son permisos aparte, también en el servidor", () => {

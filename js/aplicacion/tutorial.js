@@ -18,6 +18,8 @@ const cerrarVentanas = () => document.querySelectorAll("#capas .velo .cerrar").f
 // ---------------------------------------------------------------- los pasos
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+    { desde: "1.0.126", pagina: "ppoc", sel: [".barra .mas-movil"],
+        titulo: "Una sola lista de opciones", texto: "En Predicación pública, «Más opciones» abre una sola lista con las acciones de la barra y las del apartado." },
     { desde: "1.0.75", pagina: "inicio", sel: [".sem-hero"],
         titulo: "Esta semana", texto: "Al abrir la app ves la próxima reunión y, debajo, los pasos de la semana: programa, servicios, hojitas, recordatorios y territorios. Cada uno dice si está al día o cuánto falta." },
     { desde: "1.0.75", pagina: "inicio", sel: [".sem-sig"],

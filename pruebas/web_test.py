@@ -1731,6 +1731,11 @@ async def ppoc(b):
         comprobar(await pg.locator(".ppoc-vacio").count() == 1, f"{ancho}px: sin turnos sale cómo empezar")
         if ancho == 1300:
             comprobar(await pg.locator(".nav [data-pag=ppoc]").count() == 1, "Predicación pública está en el menú")
+        await pg.locator(".barra .mas-movil").click()
+        for accion in ("salida", "wa", "nuevo", "vaciar"):
+            comprobar(await pg.locator(f".velo .opcion[data-v={accion}]").count() == 1,
+                      f"{ancho}px: «Más opciones» muestra directamente {accion}")
+        await pg.locator(".velo .cerrar").click()
         # grupos en Hermanos
         await pg.goto(WEB + "index.html#hermanos/grupos"); await pg.wait_for_timeout(600)
         await pg.fill(".h-gr-n input", "4"); await pg.dispatch_event(".h-gr-n input", "change"); await pg.wait_for_timeout(500)

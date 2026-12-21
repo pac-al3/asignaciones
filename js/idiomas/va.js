@@ -3153,6 +3153,8 @@ export const VA = {
     "Turnos y zonas de los carritos, quién sale cada día y el PDF del mes.": "Torns i zones dels carrets, qui ix cada dia i el PDF del mes.",
     "Discursos y predicación en Preparar": "Discursos i predicació en Preparar",
     "En el menú, «Discursos» y «Predicación pública» están ahora en «Preparar». En el móvil también aparecen ahí dentro de «Más › Todos los apartados».": "En el menú, «Discursos» i «Predicació pública» estan ara en «Preparar». En el mòbil també apareixen allí dins de «Més › Tots els apartats».",
+    "Una sola lista de opciones": "Una sola llista d'opcions",
+    "En Predicación pública, «Más opciones» abre una sola lista con las acciones de la barra y las del apartado.": "En Predicació pública, «Més opcions» obri una sola llista amb les accions de la barra i les de l'apartat.",
     "1 turno": "1 torn",
     "{n} turnos": "{n} torns",
     "1 salida": "1 eixida",
