@@ -1,6 +1,6 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
 const VERSION = "1.0.129";
-const CACHE = "asignaciones-" + VERSION;
+const CACHE = "asignaciones-" + VERSION + "-mudanza";
 const ARCHIVOS = [
   "js/servicios/servicios-base.js", "js/servicios/servicios-ajustes.js", "js/servicios/servicios-pdf.js",
   "js/territorios/territorios-base.js", "js/territorios/territorios-mapas.js", "js/territorios/territorios-s13.js",
@@ -10,7 +10,7 @@ const ARCHIVOS = [
   "js/datos/nube-cripto.js", "js/predicacion/modelo.js", "js/predicacion/ppoc.js", "js/predicacion/ppoc-logica.js", "js/ppoc.js", "js/ppoc-logica.js",
   // Módulos organizados por función; las rutas antiguas siguen disponibles.
   "js/aplicacion/atajos.js", "js/aplicacion/buscar.js", "js/aplicacion/calendario.js", "js/aplicacion/ejemplo.js", "js/aplicacion/eventos.js",
-  "js/aplicacion/inicio.js", "js/aplicacion/mas.js", "js/aplicacion/perfil.js", "js/aplicacion/preparar.js", "js/aplicacion/tema.js",
+  "js/aplicacion/inicio.js", "js/aplicacion/mas.js", "js/aplicacion/mudanza.js", "js/aplicacion/perfil.js", "js/aplicacion/preparar.js", "js/aplicacion/tema.js",
   "js/aplicacion/tutorial.js", "js/aplicacion/yo.js", "js/comun/comprobar.js", "js/comun/editor-plantilla.js", "js/comun/leer-archivo.js",
   "js/comun/logica.js", "js/comun/ocr.js", "js/comun/pdfs.js", "js/comun/plantillas.js", "js/comun/tablas.js",
   "js/comun/ui.js", "js/datos/admin.js", "js/datos/avisos.js", "js/datos/enlinea.js", "js/datos/nube-fusion.js",

@@ -2656,3 +2656,9 @@ html[data-tema="oscuro"] .lat-op:not(.principal) .lat-ico { background: color-mi
   .lateral-abrir { bottom: calc(76px + var(--abajo)); }
   .lat-op { min-height: 44px; }
 }
+
+/* ---------------------------------------------------------------- solo en la web antigua: aviso de mudanza */
+.mudanza { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; width: calc(100% - 44px); max-width: 1136px; margin: 16px auto 0; padding: 12px 16px; border: 1px solid #e0a526; border-radius: 12px; background: #fdf4dc; color: #3a2a00; }
+.mudanza div { flex: 1 1 220px; }
+.mudanza b, .mudanza span { display: block; }
+@media (max-width: 860px) { .mudanza { width: calc(100% - 28px); margin-top: 12px; } }
