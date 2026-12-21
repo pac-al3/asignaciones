@@ -5,7 +5,7 @@ import { el, esc, ico, $, dialogo, toast } from "../comun/ui.js";
 import { refrescar } from "../app.js";
 import { dialogoLimpieza } from "../servicios/servicios.js";
 import { chipPerfil, elegirPersona, rankingPersonas } from "./reunion.js";
-const estado = { sel: null, hueco: 0 };
+const estado = { sel: null, hueco: 0, masAbierto: false };
 let ctx = null;
 let hoja = null;
 const conHoja = () => window.matchMedia("(max-width: 1080px)").matches;
@@ -48,6 +48,11 @@ function filas(s) {
     return { inicio, tesoros, maestros, vida };
 }
 const buscarFila = (s, id) => Object.values(filas(s)).flat().find((f) => f.id === id);
+/** Cuántos nombres hacen falta esa semana y cuántos quedan por poner. */
+export function contarHuecos(s) {
+    const hs = Object.values(filas(s)).flat().flatMap((f) => f.huecos).filter((h) => h.hace_falta);
+    return { vacios: hs.filter((h) => !lleno(h)).length, total: hs.length };
+}
 const primeroVacio = (f) => f.huecos.findIndex((h) => h.hace_falta && !lleno(h));
 // ---------------------------------------------------------------- el programa
 function nombresFila(f) {
@@ -170,24 +175,32 @@ const cabecera = (titulo, sub, cerrar) => {
         $(".lat-cerrar", c).onclick = () => { soltarParte(); refrescar(); };
     return c;
 };
+const pulsarOpcion = (o) => () => {
+    if (!hoja)
+        return o.fn();
+    hoja.d.cerrar(null);
+    setTimeout(o.fn, 30); // la ventana siguiente, cuando esta ya se ha cerrado
+};
+function botonOpcion(o) {
+    const b = el(`<button type="button" class="lat-op" data-a="${o.a}" style="--c:${o.color}" ${o.texto ? `title="${esc(o.texto)}"` : ""}>
+    <span class="lat-ico">${ico(o.icono)}</span><span><b>${esc(o.titulo)}</b></span></button>`);
+    b.onclick = pulsarOpcion(o);
+    return b;
+}
 function panelOpciones(c) {
+    const { ahora, cerca, resto } = c.opciones;
     const res = [cabecera(t("¿Qué quieres hacer?"), t("Toca una parte del programa para cambiarla."), false)];
-    for (const g of c.grupos) {
-        if (!g.opciones.length)
-            continue;
-        res.push(el(`<h3 class="lat-grupo">${esc(g.titulo)}</h3>`));
-        for (const o of g.opciones) {
-            const b = el(`<button type="button" class="lat-op ${o.principal ? "principal" : ""}" data-a="${o.a}" style="--c:${g.color}" ${o.texto ? `title="${esc(o.texto)}"` : ""}>
-        <span class="lat-ico">${ico(o.icono)}</span><span><b>${esc(o.titulo)}</b>${o.principal && o.texto ? `<small>${esc(o.texto)}</small>` : ""}</span></button>`);
-            b.onclick = () => {
-                if (!hoja)
-                    return o.fn();
-                hoja.d.cerrar(null);
-                setTimeout(o.fn, 30); // la ventana siguiente, cuando esta ya se ha cerrado
-            };
-            res.push(b);
-        }
+    if (ahora) {
+        const a = el(`<div class="lat-ahora"><small>${esc(t("Ahora toca"))}</small><b>${esc(ahora.titulo)}</b><p>${esc(ahora.texto)}</p>
+      <button type="button" class="btn acento" data-a="${ahora.opcion.a}">${ico(ahora.opcion.icono)}<span>${esc(ahora.opcion.titulo)}</span></button></div>`);
+        $("button", a).onclick = pulsarOpcion(ahora.opcion);
+        res.push(a);
     }
+    res.push(el(`<h3 class="lat-grupo">${esc(t("También puedes"))}</h3>`), ...cerca.map(botonOpcion));
+    const mas = el(`<details class="lat-mas" ${estado.masAbierto ? "open" : ""}><summary><span><b>${esc(t("Más opciones"))}</b><small>${esc(t("Plantillas, diseño del PDF, borrar…"))}</small></span>${ico("abajo")}</summary></details>`);
+    mas.append(...resto.map(botonOpcion));
+    mas.ontoggle = () => { estado.masAbierto = mas.open; };
+    res.push(mas);
     return res;
 }
 const campo = (etq, nodo) => { const c = el(`<label class="campo"><span>${esc(etq)}</span></label>`); c.appendChild(nodo); return c; };

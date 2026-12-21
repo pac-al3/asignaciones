@@ -13,15 +13,16 @@ type Dic = Record<string, any>;
 /** Un sitio donde va un nombre. «con» es la clave del estudiante al que ayuda. */
 type Hueco = { dic: Dic; k: string; rol: string; sala: string; etq: string; con?: string; hace_falta: boolean };
 type Fila = { id: string; titulo: string; num?: number; min?: number; parte?: Dic; lista?: Dic[]; huecos: Hueco[] };
-export type Opcion = { a: string; icono: string; titulo: string; fn: () => unknown; texto?: string; principal?: boolean };
-export type GrupoOpciones = { titulo: string; color: string; opciones: Opcion[] };
+export type Opcion = { a: string; icono: string; color: string; titulo: string; fn: () => unknown; texto?: string };
+/** «Ahora toca» (un botón grande), «También puedes» y lo que se usa poco, plegado. */
+export type OpcionesLateral = { ahora: { titulo: string; texto: string; opcion: Opcion } | null; cerca: Opcion[]; resto: Opcion[] };
 type Contexto = {
-  p: Dic; s: Dic; grupos: GrupoOpciones[];
+  p: Dic; s: Dic; opciones: OpcionesLateral;
   /** Antes de cambiar algo: un mes con el visto bueno pide confirmarlo. */
   puedoCambiar: () => Promise<boolean>;
 };
 
-const estado: { sel: string | null; hueco: number } = { sel: null, hueco: 0 };
+const estado: { sel: string | null; hueco: number; masAbierto: boolean } = { sel: null, hueco: 0, masAbierto: false };
 let ctx: Contexto | null = null;
 let hoja: { d: Dialogo; pintar: () => void } | null = null;
 const conHoja = () => window.matchMedia("(max-width: 1080px)").matches;
@@ -65,6 +66,11 @@ function filas(s: Dic) {
   return { inicio, tesoros, maestros, vida };
 }
 const buscarFila = (s: Dic, id: string) => (Object.values(filas(s)).flat() as Fila[]).find((f) => f.id === id);
+/** Cuántos nombres hacen falta esa semana y cuántos quedan por poner. */
+export function contarHuecos(s: Dic) {
+  const hs = (Object.values(filas(s)).flat() as Fila[]).flatMap((f) => f.huecos).filter((h) => h.hace_falta);
+  return { vacios: hs.filter((h) => !lleno(h)).length, total: hs.length };
+}
 const primeroVacio = (f: Fila) => f.huecos.findIndex((h) => h.hace_falta && !lleno(h));
 
 // ---------------------------------------------------------------- el programa
@@ -173,22 +179,31 @@ const cabecera = (titulo: string, sub: string, cerrar: boolean) => {
   if (cerrar) $(".lat-cerrar", c).onclick = () => { soltarParte(); refrescar(); };
   return c;
 };
+const pulsarOpcion = (o: Opcion) => () => {
+  if (!hoja) return o.fn();
+  hoja.d.cerrar(null);
+  setTimeout(o.fn, 30);     // la ventana siguiente, cuando esta ya se ha cerrado
+};
+function botonOpcion(o: Opcion) {
+  const b = el(`<button type="button" class="lat-op" data-a="${o.a}" style="--c:${o.color}" ${o.texto ? `title="${esc(o.texto)}"` : ""}>
+    <span class="lat-ico">${ico(o.icono)}</span><span><b>${esc(o.titulo)}</b></span></button>`);
+  b.onclick = pulsarOpcion(o);
+  return b;
+}
 function panelOpciones(c: Contexto) {
+  const { ahora, cerca, resto } = c.opciones;
   const res: HTMLElement[] = [cabecera(t("¿Qué quieres hacer?"), t("Toca una parte del programa para cambiarla."), false)];
-  for (const g of c.grupos) {
-    if (!g.opciones.length) continue;
-    res.push(el(`<h3 class="lat-grupo">${esc(g.titulo)}</h3>`));
-    for (const o of g.opciones) {
-      const b = el(`<button type="button" class="lat-op ${o.principal ? "principal" : ""}" data-a="${o.a}" style="--c:${g.color}" ${o.texto ? `title="${esc(o.texto)}"` : ""}>
-        <span class="lat-ico">${ico(o.icono)}</span><span><b>${esc(o.titulo)}</b>${o.principal && o.texto ? `<small>${esc(o.texto)}</small>` : ""}</span></button>`);
-      b.onclick = () => {
-        if (!hoja) return o.fn();
-        hoja.d.cerrar(null);
-        setTimeout(o.fn, 30);     // la ventana siguiente, cuando esta ya se ha cerrado
-      };
-      res.push(b);
-    }
+  if (ahora) {
+    const a = el(`<div class="lat-ahora"><small>${esc(t("Ahora toca"))}</small><b>${esc(ahora.titulo)}</b><p>${esc(ahora.texto)}</p>
+      <button type="button" class="btn acento" data-a="${ahora.opcion.a}">${ico(ahora.opcion.icono)}<span>${esc(ahora.opcion.titulo)}</span></button></div>`);
+    $("button", a).onclick = pulsarOpcion(ahora.opcion);
+    res.push(a);
   }
+  res.push(el(`<h3 class="lat-grupo">${esc(t("También puedes"))}</h3>`), ...cerca.map(botonOpcion));
+  const mas = el(`<details class="lat-mas" ${estado.masAbierto ? "open" : ""}><summary><span><b>${esc(t("Más opciones"))}</b><small>${esc(t("Plantillas, diseño del PDF, borrar…"))}</small></span>${ico("abajo")}</summary></details>`) as HTMLDetailsElement;
+  mas.append(...resto.map(botonOpcion));
+  mas.ontoggle = () => { estado.masAbierto = mas.open; };
+  res.push(mas);
   return res;
 }
 const campo = (etq: string, nodo: HTMLElement) => { const c = el(`<label class="campo"><span>${esc(etq)}</span></label>`); c.appendChild(nodo); return c; };

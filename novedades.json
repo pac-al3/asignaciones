@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.130": {
+   "es": ["Añadir el mes es más fácil: en Reunión, junto a los meses, sale el que falta («+ Enero y febrero»). Lo tocas y Atril busca esa Guía en jw.org.", "Los botones del lateral cambian según lo que toca: rellenar si faltan nombres, ir a la semana que falta, el PDF si el mes está completo o el Modo reunión si es hoy.", "«Alguien no puede» también está en Reunión. Lo que se usa poco queda plegado en «Más opciones»."],
+   "va": ["Afegir el mes és més fàcil: en Reunió, al costat dels mesos, ix el que falta («+ Gener i febrer»). El toques i Atril busca eixe Quadern en jw.org.", "Els botons del lateral canvien segons el que toca: omplir si falten noms, anar a la setmana que falta, el PDF si el mes està complet o el Mode reunió si és hui.", "«Algú no pot» també està en Reunió. El que s'usa poc queda plegat en «Més opcions»."]
+  },
   "1.0.129": {
    "es": ["Reunión es más sencilla: el programa de la semana se lee en limpio, sin casillas, y se ve enseguida lo que falta.", "Todas las opciones están en un lateral. Al tocar una parte, el lateral enseña solo lo de esa parte y te recomienda a quién poner.", "En el móvil, las opciones se abren con el botón «¿Qué quieres hacer?». Las semanas del mes se eligen arriba con un toque."],
    "va": ["Reunió és més senzilla: el programa de la setmana es llig en net, sense caselles, i es veu de seguida el que falta.", "Totes les opcions estan en un lateral. En tocar una part, el lateral mostra només el d'eixa part i et recomana a qui posar.", "En el mòbil, les opcions s'obrin amb el botó «Què vols fer?». Les setmanes del mes es trien dalt amb un toc."]

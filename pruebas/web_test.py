@@ -520,7 +520,7 @@ async def movil(b):
     comprobar(await pg.locator(".velo").count() >= 1, "una opción del menú abre su ventana")
     await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
     await pg.click("[data-a=opciones-semana]"); await pg.wait_for_timeout(400)
-    comprobar(await pg.is_visible(".velo .lateral [data-a=rellenar]") and await pg.is_visible(".velo .lateral [data-a=pdf]"), "Reunión: «¿Qué quieres hacer?» abre Rellenar, PDF y lo demás")
+    comprobar(await pg.is_visible(".velo .lateral .lat-ahora .btn") and await pg.is_visible(".velo .lateral .lat-mas"), "Reunión: «¿Qué quieres hacer?» abre «Ahora toca» y lo demás")
     await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
     await pg.goto(WEB + "index.html#servicios"); await pg.reload(); await pg.wait_for_timeout(1200)
     comprobar(await pg.locator(".serv-progs .serv-prog").count() >= 1, "Servicios: el programa de la reunión, a la vista")
@@ -1110,6 +1110,57 @@ async def reunion_lateral(b):
         await ctx.close()
 
 
+async def reunion_ahora(b):
+    print("Reunión: «Ahora toca» y añadir el mes que falta (1.0.130)")
+    J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const Sem=await import('./js/semanas.js');" + c + "})()"
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        pedidos = []
+        async def guia(ruta):
+            pedidos.append(ruta.request.url)
+            await ruta.fulfill(json={"files": {"S": {"PDF": [{"file": {"url": "https://cfp2.jw-cdn.org/a/mwb_S.pdf"}}]}}}, headers={"access-control-allow-origin": "*"})
+        await ctx.route("https://b.jw-cdn.org/**", guia)
+        # el mes de ahora, completo y sin meses detrás; el reloj, en el lunes de su primera semana
+        dias = await pg.evaluate(J("""const h=S.datos.hermanos.lista[0].nombre;const [a,m]=L.mesDeSemana(Sem.miercolesDe(L.hoyIso()));S.datos.cfg.eventos=[];
+          for(const [k,p] of Object.entries(S.datos.programas)){if(p.anio*12+p.mes>a*12+m)delete S.datos.programas[k];
+            else for(const s of p.semanas){s.visita=false;for(const [d,c] of L.huecos(s,true))d[c]=d[c]||h;}}
+          S.guardar('programas','cfg');S.guardarYa();const p=S.programa(a,m);const u=p.semanas.at(-1).fecha;
+          return [L.masDias(p.semanas[0].fecha,-2),L.diaReunion(u,false,Number(S.datos.cfg.dia_reunion??2)),L.masDias(u,4)];"""))
+        lat = ".velo .lateral" if ancho < 500 else ".reunion-dos .lateral"
+        async def el_dia(dia):
+            await pg.clock.set_fixed_time(dia + "T10:00:00")
+            await pg.goto(WEB + "index.html#reunion"); await pg.reload(); await pg.wait_for_timeout(900)
+            if ancho < 500: await pg.click("[data-a=opciones-semana]"); await pg.wait_for_timeout(300)
+        async def ahora():
+            return await pg.locator(f"{lat} .lat-ahora .btn").get_attribute("data-a")
+        await el_dia(dias[0])
+        comprobar(await ahora() == "pdf", f"{ancho}px: mes completo → el PDF")
+        await pg.evaluate(J("const p=S.todosLosProgramas().at(-1);p.semanas.at(-1).presidente='';S.guardar('programas');S.guardarYa();"))
+        await el_dia(dias[0])
+        comprobar(await ahora() == "ir-semana", f"{ancho}px: falta alguien en otra semana → ir a esa semana")
+        await pg.click(f"{lat} [data-a=ir-semana]"); await pg.wait_for_timeout(500)
+        if ancho < 500: await pg.click("[data-a=opciones-semana]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".semana-nav button").last.get_attribute("aria-current") == "true" and await ahora() == "rellenar" and "Falta 1 nombre" in await pg.inner_text(f"{lat} .lat-ahora"), f"{ancho}px: y allí, rellenar el que falta")
+        await pg.evaluate(J("const p=S.todosLosProgramas().at(-1);p.semanas.at(-1).presidente=S.datos.hermanos.lista[0].nombre;S.guardar('programas');S.guardarYa();"))
+        await el_dia(dias[1])
+        comprobar(await ahora() == "modo-reunion", f"{ancho}px: el día de la reunión → el Modo reunión")
+        await el_dia(dias[2])
+        comprobar(await ahora() == "anadir-siguiente", f"{ancho}px: ya no quedan semanas → añadir el mes que falta")
+        # todas las opciones siguen estando, sin repetir
+        ops = await pg.locator(f"{lat} [data-a]").evaluate_all("e=>e.map(x=>x.dataset.a)")
+        comprobar(len(ops) == len(set(ops)) and {"rellenar", "pdf", "whatsapp", "modo-reunion", "no-puede", "suplentes", "mover", "plantillas", "importar", "diseno-pdf", "limpiar", "borrar-meses"} <= set(ops), f"{ancho}px: están todas, sin repetir ({len(ops)})")
+        if ancho < 500: await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
+        await pg.click(".meses-nav [data-a=anadir-mes]"); await pg.wait_for_timeout(600)
+        comprobar(await pg.locator(".velo [data-a=descargar]").is_enabled() and "issue=" in pedidos[-1], f"{ancho}px: «+» busca directamente la Guía que falta")
+        await pg.locator(".velo .otras .lat-op", has_text="Mes vacío").click(); await pg.wait_for_timeout(400)
+        n = await pg.evaluate(J("return S.meses().length"))
+        await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(500)
+        comprobar(await pg.evaluate(J("return S.meses().length")) == n + 1, f"{ancho}px: o crea ese mes vacío")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: los meses caben")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
 async def reunion_modo(b):
     print("Modo reunión, anuncios y lecciones (1.0.77)")
     for ancho in (1300, 390):
@@ -1446,7 +1497,7 @@ async def modos(b):
         await pg.evaluate("localStorage.setItem('asig.modo','normal')"); await pg.reload(); await pg.wait_for_timeout(900)
         if ancho > 500:   # 1.0.86 botones más sencillos en los apartados
             await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
-            comprobar(await pg.locator(".lateral [data-a=importar]").is_visible() and await pg.locator(".lateral [data-a=modo-reunion]").is_visible(), "Reunión: «Añadir programa» y «Modo reunión» en el lateral")
+            comprobar(await pg.locator(".meses-nav [data-a=anadir-mes]").is_visible() and await pg.locator(".lateral .lat-ahora .btn").is_visible(), "Reunión: añadir el mes, arriba; «Ahora toca», en el lateral")
             comprobar(await pg.locator(".banda").filter(has_text="recordatorios").count() == 0, "sin la banda verde fuera de Hojitas")
         if ancho > 500:
             comprobar(await pg.locator(".nav [data-pag=coordinacion]").count() == 0 and await pg.locator(".nav [data-pag=reunion]").count() == 1, "normal: Coordinación pasa a «Más»")
@@ -2147,7 +2198,7 @@ async def main(que):
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
             if not que or "iconos_deshacer" in que:
                 await iconos_deshacer(b)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("ahora", reunion_ahora), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

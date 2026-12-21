@@ -19,10 +19,12 @@ const cerrarVentanas = () => document.querySelectorAll("#capas .velo .cerrar").f
 // Reunión (1.0.129): las opciones y cada parte están en el lateral (en el móvil, en una hoja que se abre)
 const seVe = (sel: string) => [...document.querySelectorAll(sel)].some((x) => x.getBoundingClientRect().width > 0);
 const opcionesReunion = async () => {
-  if (seVe(".lateral [data-a=rellenar]")) return;
+  if (seVe(".lateral .lat-mas[open] .lat-op")) return;
   if (document.querySelector("#capas .velo")) { cerrarVentanas(); await esperar(80); }
   pulsar(".reunion-dos .lat-cerrar")();
-  if (!seVe(".lateral [data-a=rellenar]")) pulsar("[data-a=opciones-semana]")();
+  if (!seVe(".lateral .lat-mas")) pulsar("[data-a=opciones-semana]")();
+  await esperar(60);
+  document.querySelectorAll<HTMLDetailsElement>(".lat-mas").forEach((x) => { x.open = true; });
 };
 const parteReunion = (id: string) => async () => {
   if (document.querySelector("#capas .velo")) { cerrarVentanas(); await esperar(80); }
@@ -72,8 +74,10 @@ export const GUIA = [
     titulo: "Qué puede hacer cada uno", texto: "En «Responsabilidades» ves una tabla con todas las partes. Toca una casilla para marcarla o quitarla." },
   { desde: "1.0.0", pagina: "reunion", sel: ["#pestanas [data-pag=reunion]", "#nav [data-pag=reunion]"],
     titulo: "Reunión", texto: "Aquí preparas el programa de cada mes." },
-  { desde: "1.0.0", pagina: "reunion", antes: opcionesReunion, sel: [".lateral [data-a=importar]", ".pantalla-inicio [data-a=preparar]"],
+  { desde: "1.0.0", pagina: "reunion", sel: [".meses-nav [data-a=anadir-mes]", ".pantalla-inicio [data-a=preparar]"],
     titulo: "Importa la Guía", texto: "Aquí empieza cada mes. Mira las opciones:" },
+  { desde: "1.0.130", pagina: "reunion", sel: [".meses-nav [data-a=anadir-mes]"],
+    titulo: "Añade el mes que falta", texto: "Junto a los meses sale el que falta, por ejemplo «+ Enero y febrero». Tócalo y Atril busca esa Guía en jw.org: solo tienes que añadirla." },
   { desde: "1.0.7", pagina: "reunion", antes: importarReunion, sel: [".opcion[data-v=jw]"],
     titulo: "Buscar la Guía en jw.org", texto: "Ves los números publicados en jw.org y eliges el del mes." },
   { desde: "1.0.7", pagina: "reunion", antes: importarReunion, sel: [".opcion[data-v=pdf]"],
@@ -89,7 +93,9 @@ export const GUIA = [
   { desde: "1.0.129", pagina: "reunion", sel: [".prog-semana"],
     titulo: "El programa, en limpio", texto: "La semana se lee de un vistazo: cada parte, sus minutos y quién la hace. Si falta alguien, sale «Falta elegir». Toca una parte para cambiarla." },
   { desde: "1.0.129", pagina: "reunion", antes: opcionesReunion, sel: [".reunion-dos > .lateral", ".velo .lateral"], despues: cerrarVentanas,
-    titulo: "Todas las opciones, en el lateral", texto: "Aquí está todo lo que puedes hacer: preparar, compartir, cambiar o borrar. En el móvil se abre con el botón «¿Qué quieres hacer?» de abajo." },
+    titulo: "Todas las opciones, en el lateral", texto: "Aquí está todo lo que puedes hacer con la semana. En el móvil se abre con el botón «¿Qué quieres hacer?» de abajo." },
+  { desde: "1.0.130", pagina: "reunion", antes: opcionesReunion, sel: [".lateral .lat-ahora", ".lateral .lat-grupo"], despues: cerrarVentanas,
+    titulo: "Ahora toca", texto: "El botón grande es lo que sigue: rellenar si faltan nombres, ir a la semana que falta, el PDF si el mes está completo o el Modo reunión si es hoy. Lo que se usa poco está en «Más opciones»." },
   { desde: "1.0.129", pagina: "reunion", antes: parteReunion("maestros:0"), sel: [".lat-sitios", ".lat-persona"],
     titulo: "Solo lo de la parte que tocas", texto: "Al tocar una parte, el lateral enseña solo lo suyo: el estudiante, el ayudante y la sala auxiliar. Al elegir a uno, pasa solo al siguiente que falta." },
   { desde: "1.0.0", pagina: "reunion", antes: parteReunion("tesoros:0"), sel: [".lat-persona", ".prog-fila"],
