@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.125": {
+   "es": ["«Discursos» y «Predicación pública» pasan al grupo «Preparar» del menú."],
+   "va": ["«Discursos» i «Predicació pública» passen al grup «Preparar» del menú."]
+  },
   "1.0.124": {
    "es": ["En «Quién sale», las hermanas muestran únicamente el contador de turnos."],
    "va": ["En «Qui ix», les germanes mostren únicament el comptador de torns."]

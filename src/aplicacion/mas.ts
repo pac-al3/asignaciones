@@ -3,7 +3,7 @@ import type { Hermanos } from "../../tipos/dominio.js";
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, descargar, compartir, b64, mensaje, menuOpciones, esMovil } from "../comun/ui.js";
-import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, textoTareas, misTareas, pestanasMovil, enMenu, elegirModo, TEXTO_MODOS } from "../app.js";
+import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, textoTareas, misTareas, pestanasMovil, enMenu, elegirModo, TEXTO_MODOS, grupoMenu } from "../app.js";
 import { anadirPlantilla } from "../reunion/hojitas.js";
 import { VERSION } from "../config.js";
 import * as L from "../comun/logica.js";
@@ -39,18 +39,24 @@ export function paginaMas(cont: any, sub: any) {
     ["hojitas", "hojitas", "#2c7a4b", t("Hojitas"), t("Mandar las hojitas y los recordatorios.")],
     ["servicios", "servicios", "#a8770f", t("Servicios"), t("Acomodadores, micros, vídeo, sonido y plataforma.")],
     ["territorios", "mapa", "#6b4f2a", t("Territorios"), t("Entregar y recoger territorios, mapas por WhatsApp y el S-13.")],
+    ["discursos", "discurso", "#6d2e5b", t("Discursos"), t("Bosquejos, quién los tiene preparados y cuándo se dio cada uno.")],
+    ["ppoc", "carrito", "#c2410c", t("Predicación pública"), t("Las salidas con los carritos de todo el mes (PPOC)")],
     ["hermanos", "hermanos", "#5b3a99", t("Hermanos"), t("La lista de hermanos y lo que puede hacer cada uno.")],
     ["eventos", "estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…")],
     ["equilibrio", "balanza", "#8b3a2b", t("Equilibrio"), t("Cuánto sale cada hermano y ajustarlo.")],
-    ["discursos", "discurso", "#6d2e5b", t("Discursos"), t("Bosquejos, quién los tiene preparados y cuándo se dio cada uno.")],
-    ["ppoc", "carrito", "#c2410c", t("Predicación pública"), t("Las salidas con los carritos de todo el mes (PPOC)")],
     // Coordinación y Estadísticas, siempre las últimas (un apartado nuevo va encima de ellas)
     ["coordinacion", "grafica", "#0f766e", t("Coordinación"), t("Revisión del mes, resumen, asistencia y cambios.")],
     ["estadisticas", "barras", "#4f6b2a", t("Estadísticas"), t("Quién ha tenido partes, cuántas y quién repite.")],
   ].filter(([k]) => veo(k) && !yaEnMenu(k) && !(esMovil() && k === "equilibrio"));
   if (APARTADOS.length) {
     const g0 = el(`<div class="carta todos-apartados"><div class="ta-tit">${esc(t("Todos los apartados"))}</div></div>`);
-    for (const [k, icono, color, tit, txt] of APARTADOS) g0.appendChild(opcion(icono, color, tit, txt, () => ir(k)));
+    let grupoAnterior = "";
+    for (const [k, icono, color, tit, txt] of APARTADOS) {
+      const grupo = grupoMenu(k);
+      if (grupo && grupo !== grupoAnterior) g0.appendChild(el(`<div class="ta-tit">${esc(t(grupo))}</div>`));
+      grupoAnterior = grupo;
+      g0.appendChild(opcion(icono, color, tit, txt, () => ir(k)));
+    }
     menu.appendChild(g0);
   }
   // 1.0.87: «Idioma» va dentro de «Cómo se ve Atril» (modo, idioma y apariencia juntos)

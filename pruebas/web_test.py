@@ -1350,6 +1350,19 @@ async def modos(b):
         ctx, pg, err = await pagina(b, ancho)
         menu = ".nav [data-pag]" if ancho > 500 else ".pestanas [data-pag]"
         n_av = await pg.locator(menu).count()
+        if ancho > 500:
+            grupos = await pg.evaluate("""()=>Object.fromEntries(['discursos','ppoc'].map(k=>{
+              let b=document.querySelector(`#nav [data-pag=${k}]`);while(b && !b.classList.contains('nav-grupo')) b=b.previousElementSibling;
+              return [k,b?.textContent.trim()];}))""")
+            comprobar(grupos == {'discursos': 'Preparar', 'ppoc': 'Preparar'}, "Discursos y Predicación pública en Preparar")
+        else:
+            await pg.goto(WEB + 'index.html#mas')
+            grupos = await pg.evaluate("""()=>Object.fromEntries(['discurso','carrito'].map(k=>{
+              let b=document.querySelector(`.todos-apartados [data-op=${k}]`)?.previousElementSibling;
+              while(b && !b.classList.contains('ta-tit')) b=b.previousElementSibling;
+              return [k,b?.textContent.trim()];}))""")
+            comprobar(grupos == {'discurso': 'Preparar', 'carrito': 'Preparar'}, "Más muestra ambos apartados en Preparar")
+            await pg.goto(WEB + 'index.html#inicio')
         comprobar(await pg.evaluate("document.documentElement.dataset.modo") == "avanzado", f"{ancho}px: quien ya usaba Atril sigue en avanzado")
         await pg.evaluate("(async()=>{const A=await import('./js/app.js');A.elegirModo()})()"); await pg.wait_for_timeout(400)
         await pg.click(".velo [data-modo=sencillo]"); await pg.wait_for_timeout(600)

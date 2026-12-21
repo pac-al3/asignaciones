@@ -59,11 +59,11 @@ const PAGINAS = {
   hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
   servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
   territorios: { titulo: "Territorios", icono: "mapa", fn: paginaTerritorios },
+  discursos: { titulo: "Discursos", icono: "discurso", fn: paginaDiscursos, movil: false },
+  ppoc: { titulo: "Predicación pública", corto: "PPOC", icono: "carrito", fn: paginaPpoc, movil: false },
   hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
   eventos: { titulo: "Eventos", icono: "estrella", fn: paginaEventos },
   equilibrio: { titulo: "Equilibrio", icono: "balanza", fn: paginaEquilibrio, movil: false },
-  discursos: { titulo: "Discursos", icono: "discurso", fn: paginaDiscursos, movil: false },
-  ppoc: { titulo: "Predicación pública", corto: "PPOC", icono: "carrito", fn: paginaPpoc, movil: false },
   // Coordinación y Estadísticas van SIEMPRE las últimas, justo encima de «Más» (lo pidió el dueño):
   // un apartado nuevo se pone encima de ellas, aquí y en «Todos los apartados» de mas.ts.
   coordinacion: { titulo: "Coordinación", icono: "grafica", fn: paginaCoordinacion, movil: false },
@@ -320,17 +320,21 @@ export function pestanasMovil() {
   const l = [...new Set(orden)].filter((k) => (PAGINAS as Record<string, any>)[k] && ((PAGINAS as Record<string, any>)[k].movil !== false || misTareas().includes(k)) && k !== "mas" && veo(k));
   return [...l.slice(0, 5), "mas"];
 }
+/** Grupo de cada apartado en el menú lateral y en «Todos los apartados». */
+export function grupoMenu(k: string) {
+  if (["reunion", "hojitas", "servicios", "territorios", "discursos", "ppoc"].includes(k)) return "Preparar";
+  if (["hermanos", "eventos", "equilibrio", "coordinacion", "estadisticas"].includes(k)) return "Congregación";
+  return "";
+}
 function montarNavegacion() {
   const nav = document.getElementById("nav"), pest = document.getElementById("pestanas");
   nav!.innerHTML = "";
   pest!.innerHTML = "";
   const vis = Object.entries(PAGINAS).filter(([k]) => (N.esperando() ? k === "mas" : veo(k) && enMenu(k)));
   // 1.0.75: en el ordenador, el menú va a la izquierda, por grupos
-  const grupo = { reunion: "Preparar", hermanos: "Congregación" };
   let puesto = {};
   for (const [k, p] of vis) {
-    const gk = (grupo as Record<string, any>)[k] || (k === "hojitas" || k === "servicios" || k === "territorios" ? (vis.some(([x]) => x === "reunion") ? null : "Preparar")
-      : k === "eventos" || k === "equilibrio" || k === "coordinacion" || k === "estadisticas" || k === "discursos" || k === "ppoc" ? (vis.some(([x]) => x === "hermanos") ? null : "Congregación") : null);
+    const gk = grupoMenu(k);
     if (gk && !(puesto as Record<string, any>)[gk]) { (puesto as Record<string, any>)[gk] = 1; nav!.appendChild(el(`<div class="nav-grupo">${esc(t(gk))}</div>`)); }
     const b1 = el(`<button data-pag="${k}" title="${esc(t(p.titulo))}" class="${k === "mas" ? "derecha" : ""}"><span class="nav-ico">${ico(p.icono)}</span><span>${esc(t(p.titulo))}</span><span class="nav-n oculto"></span></button>`);
     b1.addEventListener("click", () => ir(k));
