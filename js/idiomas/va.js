@@ -3151,6 +3151,8 @@ export const VA = {
     "Bosquejos, oradores de la congregación y de fuera, y quién da cada discurso.": "Esquemes, oradors de la congregació i de fora, i qui fa cada discurs.",
     "Organizo la predicación pública": "Organitze la predicació pública",
     "Turnos y zonas de los carritos, quién sale cada día y el PDF del mes.": "Torns i zones dels carrets, qui ix cada dia i el PDF del mes.",
+    "Salidas sin carrito": "Eixides sense carret",
+    "Si una franja solo tiene salida de la congregación, en «Quién sale» se muestran los hermanos que pueden dirigirla. Las hermanas vuelven a aparecer en las franjas con carrito.": "Si una franja només té eixida de la congregació, en «Qui ix» es mostren els germans que poden dirigir-la. Les germanes tornen a aparéixer en les franges amb carret.",
     "Por día": "Per dia",
     "Vista general": "Vista general",
     "{n} pueden participar": "{n} poden participar",

@@ -615,15 +615,16 @@ function vistaHermanos(cont, P) {
         deslizar.hidden = estado.vista !== "tabla";
         const q = L.clave(estado.q);
         const todos = hermanosDentro().filter((h) => h.activo !== false);
-        const hs = todos.filter((h) => (!q || L.clave(h.nombre).includes(q)) && (!estado.g || String(X.grupoDe(h)) === estado.g));
+        if (estado.vista === "dia" && !fr.includes(estado.franja))
+            estado.franja = fr[0];
+        const soloSalida = estado.vista === "dia" ? !frCarros.includes(estado.franja) : !frCarros.length;
+        const hs = todos.filter((h) => (!soloSalida || h.sexo !== "M") && (!q || L.clave(h.nombre).includes(q)) && (!estado.g || String(X.grupoDe(h)) === estado.g));
         const repintarCasilla = (entrada) => {
             const nombre = entrada.getAttribute("aria-label");
             pintar();
             $$("input", lista).find((x) => x.getAttribute("aria-label") === nombre)?.focus({ preventScroll: true });
         };
         if (estado.vista === "dia") {
-            if (!fr.includes(estado.franja))
-                estado.franja = fr[0];
             for (const k of fr) {
                 const n = frCarros.includes(k) ? todos.filter((h) => X.disponibilidad(h).includes(k)).length : 0;
                 const d = todos.filter((h) => X.puedeEncargarse(h) && X.diasEncargado(h, frEnc).includes(k)).length;

@@ -1936,6 +1936,20 @@ async def quien_sale_tabla(b):
             await pg.locator('.velo').last.get_by_role('button', name='Sí', exact=True).click()
             await expect(pg.locator('.ppoc-qfila').get_by_role('checkbox', name=f'Participa: {nombres[0]}, Mar mañana')).not_to_be_checked()
             await expect(pg.locator('.ppoc-qfila').get_by_role('checkbox', name=f'Dirige: {nombres[0]}, Mar mañana')).to_be_checked()
+            await pg.evaluate("""async()=>{const S=await import('./js/store.js');const p=S.datos.cfg.ppoc;
+              p.salidasCongregacion=[{id:'c',dia:2,hora:'10:00',lugar:'Salón'},{id:'d',dia:1,hora:'10:00',lugar:'Salón'}];
+              S.guardar('cfg');S.guardarYa();}""")
+            await pg.reload()
+            await pg.locator('.ppoc-dia-boton').filter(has_text='Mié mañana').click()
+            await expect(pg.locator('.ppoc-qfila').filter(has_text=nombres[1])).to_have_count(0)
+            await expect(pg.locator('.ppoc-qfila').filter(has_text=nombres[0])).to_have_count(1)
+            await pg.locator('.ppoc-dia-boton').filter(has_text='Mar mañana').click()
+            await expect(pg.locator('.ppoc-qfila').filter(has_text=nombres[1])).to_have_count(1)
+            await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.ppoc.turnos=[];
+              S.guardar('cfg');S.guardarYa();}""")
+            await pg.reload()
+            await pg.locator('[data-v=tabla]').click()
+            await expect(pg.locator('.ppoc-qfila').filter(has_text=nombres[1])).to_have_count(0)
             assert not errores, errores
             print(f"  ✓ {ancho}px: conserva los días, cambia cada casilla y filtra por nombre")
         finally:
