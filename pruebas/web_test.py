@@ -1829,6 +1829,7 @@ async def salidas_congregacion(b):
             await turno.locator('.salida').select_option(label='Martes 10:00 · Plaza de prueba')
             await expect(turno.locator('.reunion input')).to_be_disabled()
             await pg.goto(WEB + 'index.html#ppoc/hermanos')
+            await pg.locator('.ppoc-dia-boton').filter(has_text='Jue mañana').click()
             fila = pg.locator('.ppoc-qfila').filter(has_text=nombre)
             await expect(fila.get_by_role('checkbox', name=f'Dirige: {nombre}, Jue mañana')).to_be_checked()
             await expect(fila.get_by_role('checkbox', name=f'Participa: {nombre}, Jue mañana')).to_have_count(0)
