@@ -3,7 +3,7 @@ import type { Hermanos } from "../tipos/dominio.js";
 // Arranque de la app: datos, idioma, navegación, actualizaciones y avisos de errores.
 import * as S from "./store.js";
 import { t, ponerIdioma } from "./i18n.js";
-import { el, esc, ico, toast, dialogo, $, $$, esMovil, compactarBarra } from "./ui.js";
+import { el, esc, ico, toast, dialogo, $, $$, esMovil, compactarBarra, trasAtras } from "./ui.js";
 import { CONTACTO, VERSION, ACCESO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
 import { paginaHojitas } from "./hojitas.js";
@@ -20,7 +20,7 @@ import { paginaTerritorios } from "./territorios.js";
 import { bandaRecordatorios } from "./recordatorios.js";
 import { aplicarTema, modoElegido, hayModo, ponerModo, MODOS } from "./tema.js";
 import { sincronizar } from "./semanas.js";
-import { paginaMas } from "./mas.js";
+import { paginaMas, abrirApartados } from "./mas.js";
 import { paginaInicio, pendientesPorPagina } from "./inicio.js";
 import * as Tutorial from "./tutorial.js";
 import * as N from "./nube.js";
@@ -212,9 +212,11 @@ export function elegirModo({ primeraVez = false }: { primeraVez?: boolean; } = {
 }
 
 export function ir(nombre: any, sub: string = "") {
-  const h = "#" + nombre + (sub ? "/" + sub : "");
-  if (location.hash !== h) location.hash = h;
-  else pintar();
+  trasAtras(() => {
+    const h = "#" + nombre + (sub ? "/" + sub : "");
+    if (location.hash !== h) location.hash = h;
+    else pintar();
+  });
 }
 function pintar() {
   window.__nPinta = (window.__nPinta || 0) + 1;      // 1.0.79: para lo que se calcula una vez por pantalla
@@ -229,6 +231,7 @@ function pintar() {
   const p = (PAGINAS as Record<string, any>)[nombre] || PAGINAS.inicio;
   for (const b of document.querySelectorAll("[data-pag]")) b.classList.toggle("activa", /** @type {HTMLElement} */ (b as HTMLElement).dataset.pag === ((PAGINAS as Record<string, any>)[nombre] ? nombre : "inicio"));
   document.body.dataset.pag = (PAGINAS as Record<string, any>)[nombre] ? nombre : "inicio";
+  marcarPestanaMas((PAGINAS as Record<string, any>)[nombre] ? nombre : "inicio");
   const cont = document.getElementById("pagina");
   cont!.innerHTML = "";
   bandaActualizacion(cont);
@@ -314,11 +317,41 @@ export function enMenu(k: any) {
 /** Las pestañas de abajo en el móvil (como mucho 6, con «Más» al final). */
 export function pestanasMovil() {
   if (N.esperando()) return ["mas"];
+  // 1.0.126: los que eligió para la barra de abajo («Cambiar la barra de abajo», en la hoja de «Más»)
+  const elegidas = pestanasElegidas();
+  if (elegidas) return ["inicio", ...elegidas.filter((k) => k !== "inicio" && k !== "mas" && (PAGINAS as Record<string, any>)[k] && veo(k))
+    .slice(0, modoElegido() === "sencillo" ? 2 : 4), "mas"];
   // 1.0.85 en «sencillo», como mucho 4 pestañas grandes: Semana, lo tuyo y Más
   if (modoElegido() === "sencillo") return [...new Set(["inicio", ...misTareas()])].filter((k) => (PAGINAS as Record<string, any>)[k] && veo(k)).slice(0, 3).concat("mas");
   const orden = ["inicio", ...misTareas(), "hermanos", "eventos"];
   const l = [...new Set(orden)].filter((k) => (PAGINAS as Record<string, any>)[k] && ((PAGINAS as Record<string, any>)[k].movil !== false || misTareas().includes(k)) && k !== "mas" && veo(k));
   return [...l.slice(0, 5), "mas"];
+}
+/** 1.0.126 Los apartados que eligió para la barra de abajo del móvil (sin Semana ni Más), o null si no ha elegido. */
+export function pestanasElegidas(): string[] | null {
+  try { const l = JSON.parse(localStorage.getItem("asig.pestanas") || "null"); return Array.isArray(l) ? l.filter((k) => typeof k === "string") : null; } catch { return null; }
+}
+export function elegirPestanas(l: string[] | null) {
+  if (l) localStorage.setItem("asig.pestanas", JSON.stringify(l)); else localStorage.removeItem("asig.pestanas");
+  montarNavegacion();
+  pintar();
+}
+/** 1.0.126 En el móvil, si el apartado abierto no está abajo (Discursos, Predicación pública…), «Más» se pone con su nombre. */
+function marcarPestanaMas(nombre: string) {
+  const b = document.querySelector("#pestanas [data-pag=mas]") as HTMLElement | null;
+  if (!b) return;
+  const P = PAGINAS as Record<string, any>;
+  const fuera = !!P[nombre] && nombre !== "mas" && !document.querySelector(`#pestanas [data-pag="${nombre}"]`);
+  if ((b.dataset.actual || "") === (fuera ? nombre : "")) { if (fuera) b.classList.add("activa"); return; }
+  const p = fuera ? P[nombre] : P.mas;
+  const n = b.querySelector(".nav-n");
+  b.innerHTML = `${ico(p.icono)}<span class="pest-txt">${esc(t(p.corto || p.titulo))}</span>`;
+  if (n) b.appendChild(n);
+  b.dataset.actual = fuera ? nombre : "";
+  // con el color de ese apartado (lo tiene <body data-pag>)
+  const cs = getComputedStyle(document.body);
+  for (const v of ["--pc", "--pcl"]) { if (fuera) b.style.setProperty(v, cs.getPropertyValue(v)); else b.style.removeProperty(v); }
+  if (fuera) b.classList.add("activa");
 }
 /** Grupo de cada apartado en el menú lateral y en «Todos los apartados». */
 export function grupoMenu(k: string) {
@@ -343,8 +376,9 @@ function montarNavegacion() {
   // en el móvil caben 6: Inicio, tus tareas y, si queda sitio, Hermanos y Eventos; lo demás, en «Más»
   for (const k of pestanasMovil()) {
     const p = (PAGINAS as Record<string, any>)[k];
-    const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span>${esc(t(p.corto || p.titulo))}</span><span class="nav-n oculto"></span></button>`);
-    b2.addEventListener("click", () => ir(k));
+    const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span class="pest-txt">${esc(t(p.corto || p.titulo))}</span><span class="nav-n oculto"></span></button>`);
+    // 1.0.126: «Más» abre la hoja con todos los apartados (Discursos, Predicación pública…) a un toque
+    b2.addEventListener("click", () => (k === "mas" && !N.esperando() ? abrirApartados() : ir(k)));
     pest!.appendChild(b2);
   }
   document!.getElementById("congre")!.textContent = S.datos.cfg.congregacion

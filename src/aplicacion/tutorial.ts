@@ -221,6 +221,8 @@ export const GUIA = [
     titulo: "Oradores desde Excel o CSV", texto: "En «Añadir oradores › Desde un archivo» ahora se lee bien la tabla: nombre y apellidos por separado, títulos encima, varias hojas y las tildes. Antes de importar ves cada orador con su congregación y sus bosquejos y quitas a quien sobre." },
   { desde: "1.0.99", pagina: "servicios", sel: [".barra .mas-movil", ".barra [data-a=opciones]"],
     titulo: "Diseño de la tabla de servicios", texto: "En «⋯ › Diseño de la tabla» eliges cuántos acomodadores, micros o plataformas hacen falta, en qué orden van las columnas y cómo se llama cada una. Se ve igual en la tabla, en el móvil, al rellenar y en el PDF (también en vuestra propia plantilla)." },
+  { desde: "1.0.126", pagina: "inicio", sel: ["#pestanas [data-pag=mas]"],
+    titulo: "Todos los apartados abajo", texto: "En el móvil, «Más» abre todos los apartados: Discursos, Predicación pública, Hermanos… Si estás en uno de ellos, abajo sale con su nombre. En «Cambiar la barra de abajo» eliges los que quieres siempre a mano. Las ventanas se cierran con la ×, arrastrándolas hacia abajo o con «atrás»." },
   { desde: "1.0.125", pagina: "ppoc", sel: [".ppoc-seg", ".barra"],
     titulo: "Discursos y predicación en Preparar", texto: "En el menú, «Discursos» y «Predicación pública» están ahora en «Preparar». En el móvil también aparecen ahí dentro de «Más › Todos los apartados»." },
   { desde: "1.0.124", pagina: "ppoc", sel: [".ppoc-qfila", ".ppoc-vista"],

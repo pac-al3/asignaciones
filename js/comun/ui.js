@@ -101,6 +101,7 @@ export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alC
         if (!velo.isConnected)
             return;
         velo.remove();
+        quitarDelHistorial(d);
         const i = pila.indexOf(d);
         if (i >= 0)
             pila.splice(i, 1);
@@ -116,16 +117,82 @@ export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alC
     if (!pie.length)
         pieEl.remove();
     $(".cerrar", velo).addEventListener("click", () => cerrar(null));
+    // 1.0.126: en el móvil, la hoja se cierra también arrastrando su parte de arriba hacia abajo
+    if (esMovil()) {
+        const caja = $(".dialogo", velo), cab = $(".cab", velo);
+        let y0 = 0, dy = 0;
+        cab.addEventListener("touchstart", (e) => { y0 = e.touches[0].clientY; dy = 0; caja.style.transition = "none"; }, { passive: true });
+        cab.addEventListener("touchmove", (e) => { dy = Math.max(0, e.touches[0].clientY - y0); caja.style.transform = dy ? `translateY(${dy}px)` : ""; }, { passive: true });
+        cab.addEventListener("touchend", () => { caja.style.transition = "transform .18s ease-out"; if (dy > 90)
+            cerrar(null);
+        else
+            caja.style.transform = ""; });
+    }
     velo.addEventListener("mousedown", (e) => { if (e.target === velo)
         cerrar(null); });
     document.getElementById("capas").appendChild(velo);
     pila.push(d);
+    ponerEnHistorial(d);
     setTimeout(() => { const f = $("input, select, textarea", cuerpoEl); if (f && window.innerWidth > 860)
         f.focus(); }, 30);
     return d;
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pila.length)
     pila[pila.length - 1].cerrar(null); });
+// 1.0.126: en el móvil, el gesto o botón «atrás» cierra la ventana abierta (antes salía del apartado o de Atril)
+let atrasPropios = 0;
+function ponerEnHistorial(d) {
+    if (!esMovil())
+        return;
+    try {
+        history.pushState({ ...(history.state || {}), atrilVentana: pila.length }, "");
+        d.enHistorial = true;
+    }
+    catch { /* sin historial (vista previa) */ }
+}
+function quitarDelHistorial(d) {
+    if (!d.enHistorial)
+        return;
+    d.enHistorial = false;
+    // se cerró con la × o un botón: se quita su paso del historial para que «atrás» no se quede «vacío»
+    if (history.state?.atrilVentana) {
+        atrasPropios++;
+        history.back();
+        // por si el navegador no avisa del «atrás»: no se queda nada esperando
+        setTimeout(() => { if (atrasPropios) {
+            atrasPropios = 0;
+            const l = esperandoAtras;
+            esperandoAtras = [];
+            for (const fn of l)
+                fn();
+        } }, 800);
+    }
+}
+let esperandoAtras = [];
+/** Si una ventana acaba de cerrarse y su «atrás» aún no ha llegado, espera a que llegue (si no, desharía este cambio de apartado). */
+export function trasAtras(fn) {
+    if (atrasPropios)
+        esperandoAtras.push(fn);
+    else
+        fn();
+}
+window.addEventListener("popstate", () => {
+    if (atrasPropios) {
+        atrasPropios--;
+        if (!atrasPropios) {
+            const l = esperandoAtras;
+            esperandoAtras = [];
+            for (const fn of l)
+                fn();
+        }
+        return;
+    }
+    const d = pila[pila.length - 1];
+    if (d?.enHistorial) {
+        d.enHistorial = false;
+        d.cerrar(null);
+    }
+});
 export function confirmar(titulo, texto, { si = t("Sí"), no = t("Cancelar"), peligro = false } = {}) {
     return new Promise((ok) => {
         dialogo({ titulo, cuerpo: `<p style="margin:0 0 6px">${esc(texto).replace(/\n/g, "<br>")}</p>`,

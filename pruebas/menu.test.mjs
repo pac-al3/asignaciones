@@ -20,7 +20,7 @@ test("Coordinación y Estadísticas van las últimas, justo encima de «Más» (
 });
 
 test("…y también en «Todos los apartados»", () => {
-  const l = claves(mas, "const APARTADOS = [", "].filter");
+  const l = claves(mas, "function apartados", "export function abrirApartados");
   assert.deepEqual(l.slice(-2), ["coordinacion", "estadisticas"]);
 });
 

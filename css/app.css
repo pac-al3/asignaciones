@@ -2558,3 +2558,39 @@ html[data-tema="oscuro"] .carta .btn.peq.acento[data-a=hojita] { color: var(--pc
   .pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
   .pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) button { flex: none; }
 }
+
+/* ---------------------------------------------------------------- 1.0.126 móvil */
+@media (max-width: 860px) {
+  /* las ventanas no se salen por arriba (en el móvil, 92vh era más alto que lo que se ve con la barra del navegador
+     y la × de cerrar quedaba fuera de la pantalla) */
+  .dialogo, .dialogo.ancho { max-height: calc(100vh - 16px); max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px)); }
+  .dialogo .cab { flex: none; }
+  .dialogo .cab h2 { min-width: 0; overflow-wrap: anywhere; }
+  .dialogo .cerrar { flex: none; width: 40px; height: 40px; font-size: 22px; }
+  .dialogo .pie { flex: none; gap: 8px; padding: 10px 14px calc(10px + var(--abajo)); }
+  .dialogo .pie .btn { flex: 1 1 auto; }
+  /* pestañas de abajo: todas a la misma altura (la elegida ya no baja el texto) */
+  .pestanas button svg, .pestanas button.activa svg { box-sizing: border-box; width: 54px; height: 28px; padding: 2px 15px; border-radius: 12px; }
+  .pestanas button:not(.activa) svg { background: none; }
+  .pestanas button { position: relative; min-width: 0; }
+  .pestanas .pest-txt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* botones anchos de las pantallas vacías (p. ej. el plano de territorios) */
+  .vacio .btn { max-width: 100%; white-space: normal; }
+  /* historial del territorio: las fechas ya no empujan la fila fuera de la ventana */
+  .terr-reg { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .terr-reg label { min-width: 0; }
+  .terr-reg input { width: 100%; min-width: 0; box-sizing: border-box; }
+  .terr-reg-bot { flex-direction: column; }
+}
+/* hoja «Apartados» (el botón «Más» de abajo) */
+.ha-rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.ha-op { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px 12px; border: 1px solid var(--linea); border-radius: 14px;
+  background: var(--carta); color: var(--tinta); font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.25; text-align: center; cursor: pointer; }
+.ha-op:active { background: var(--selec); }
+.ha-op .ico { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+.ha-op .ico svg { width: 22px; height: 22px; }
+.ha-pie { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.cb-lista { display: flex; flex-direction: column; gap: 4px; }
+.cb-op.activa { background: var(--selec); }
+.cb-marca { width: 24px; height: 24px; color: var(--acento); flex: none; }
+.cb-marca svg { width: 24px; height: 24px; }
