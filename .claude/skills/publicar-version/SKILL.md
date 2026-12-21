@@ -23,8 +23,12 @@ description: Publica una versión nueva de la web de Atril (número de versión,
    git -c user.name="pac-al3" -c user.email="pac-al3@users.noreply.github.com" commit -m "1.0.44: <resumen>"
    git push
    ```
-10. **Publicación**: `gh run list -R pac-al3/asignaciones -L 1` hasta `completed success`. Si falla con
-    «Request timeout»/«Failed to get ID Token» es GitHub: vuelve a lanzar con un commit vacío
-    (`git commit --allow-empty -m "Volver a publicar"` y push).
+10. **Publicación** en https://mi-atril.github.io/ (el push a `main` no publica por sí solo). Si no hay otra en marcha:
+    ```bash
+    gh api -X POST repos/mi-atril/mi-atril.github.io/actions/workflows/publicar.yml/dispatches -f ref=main
+    gh api "repos/mi-atril/mi-atril.github.io/actions/runs?per_page=1" --jq '.workflow_runs[0]|[.status,.conclusion]'
+    ```
+    Tarda unos 15 minutos. Está publicada cuando pone `completed` y `success`; si falla, la web sigue con la versión
+    anterior: mira el registro y arréglalo. La rama `web-antigua` no se toca.
 11. **Cuéntaselo al dueño del proyecto** en pocas líneas: qué cambia, cómo verlo y si tiene que hacer algo
     (las apps se actualizan solas al abrirlas).
