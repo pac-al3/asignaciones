@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.133": {
+   "es": ["Al elegir una Guía por su portada, Atril la trae de jw.org y la añade sola. Ya no hay que buscar el PDF en Descargas.", "Si quieres guardar también el PDF en tu dispositivo, marca la casilla de debajo de las portadas."],
+   "va": ["En triar un Quadern per la portada, Atril el porta de jw.org i l'afig a soles. Ja no cal buscar el PDF en Baixades.", "Si vols guardar també el PDF en el teu dispositiu, marca la casella de davall de les portades."]
+  },
   "1.0.132": {
    "es": ["Al añadir un mes ves las Guías de jw.org con su portada y sus meses, y puedes elegir varias a la vez.", "Se ven en castellano o en valenciano, y Atril recuerda el idioma que elegiste la última vez.", "Al terminar de descargarse, eliges todos los PDF juntos y se añaden de una vez."],
    "va": ["En afegir un mes veus els Quaderns de jw.org amb la portada i els mesos, i en pots triar uns quants a la vegada.", "Es veuen en castellà o en valencià, i Atril recorda l'idioma que vas triar l'última vegada.", "Quan acaben de descarregar-se, tries tots els PDF junts i s'afigen d'una vegada."]

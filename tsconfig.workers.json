@@ -15,7 +15,6 @@
     "types": []
   },
   "include": [
-    "sw.js",
-    "herramientas/cloudflare-worker.js"
+    "sw.js"
   ]
 }

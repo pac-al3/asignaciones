@@ -2699,6 +2699,7 @@ html[data-tema="oscuro"] .lat-ahora .btn.acento { color: #fff; }
 .guia-jw-marca svg { width: 18px; height: 18px; }
 .guia-jw b { display: block; font-size: 14.5px; line-height: 1.25; }
 .guia-jw small { color: var(--suave); font-size: 13px; }
+.guias > .check { margin-top: 14px; }
 .guias h3 { margin: 18px 0 8px; color: var(--suave); font-size: 13px; }
 .guias-otras { display: flex; flex-wrap: wrap; gap: 8px; }
 .guias-bajar p { margin: 0 0 12px; }

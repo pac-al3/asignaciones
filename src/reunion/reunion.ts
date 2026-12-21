@@ -543,7 +543,7 @@ const portada = (numero: string, idioma: string) => {
   return `https://cms-imgp.jw-cdn.org/img/p/mwb/${numero}/${lang}/pt/mwb_${lang}_${numero}_lg.jpg`;
 };
 // el idioma de la última vez (en este dispositivo), mientras no se cambie el de Atril
-const CLAVE_IDIOMA = "asig.idioma_guia";
+const CLAVE_IDIOMA = "asig.idioma_guia", CLAVE_GUARDAR = "asig.guardar_guia";
 function idiomaDeGuias() {
   try {
     const [app, guia] = (localStorage.getItem(CLAVE_IDIOMA) || "").split(":");
@@ -560,8 +560,12 @@ function elegirGuias() {
     <div class="segmento"><button type="button" data-i="es">Castellano</button><button type="button" data-i="va">Valencià</button></div>
     <p class="estado suave" role="status"></p>
     <div class="guias-rejilla"></div>
+    <label class="check"><input type="checkbox" data-a="guardar-pdf"> ${esc(t("Guardar también el PDF en este dispositivo"))}</label>
     <h3>${esc(t("O de otra forma"))}</h3><div class="guias-otras"></div></div>`);
   const est = $(".estado", cuerpo), rejilla = $(".guias-rejilla", cuerpo);
+  const guardar = $("[data-a=guardar-pdf]", cuerpo) as HTMLInputElement;
+  try { guardar.checked = localStorage.getItem(CLAVE_GUARDAR) === "1"; } catch { /* sin almacenamiento: sin marcar */ }
+  guardar.onchange = () => { try { localStorage.setItem(CLAVE_GUARDAR, guardar.checked ? "1" : "0"); } catch { /* solo se recuerda si se puede */ } };
   const nombreDe = (numero: string) => {
     const [[a, m], [, m2]] = mesesDelNumero(numero);
     return { meses: L.may(`${L.mesTxt(m, idioma)} ${idioma === "va" ? "i" : "y"} ${L.mesTxt(m2, idioma)}`), anio: a };
@@ -570,7 +574,7 @@ function elegirGuias() {
   const ponerBoton = () => {
     const n = marcadas().length, b = $(".btn.acento", d.pie) as HTMLButtonElement;
     b.disabled = !n;
-    b.textContent = n > 1 ? t("Descargar {n} Guías", { n }) : t("Descargar la Guía");
+    b.textContent = n > 1 ? t("Añadir {n} Guías", { n }) : t("Añadir la Guía");
   };
   const pintar = () => {
     rejilla.innerHTML = "";
@@ -622,33 +626,40 @@ function elegirGuias() {
   }
   const d = dialogo({ titulo: t("Añadir Guías de jw.org"), cuerpo, ancho: true, pie: [
     { texto: t("Abrir jw.org"), clase: "enlace", accion: () => window.open((PAGINA_JW as Record<string, string>)[idioma], "_blank") },
-    { texto: t("Descargar la Guía"), clase: "acento", accion: async () => {
+    { texto: t("Añadir la Guía"), clase: "acento", accion: async () => {
       const guias = marcadas().map((g) => { const { meses, anio } = nombreDe(g.numero); return { ...g, nombre: `${meses} ${anio}` }; });
       if (!guias.length) return;
       d.cerrar(null);
-      await bajarGuias(guias);
+      await traerGuias(guias, guardar.checked);
     } },
   ] });
   buscar();
 }
-async function bajarGuias(guias: (GuiaJw & { nombre: string })[]) {
+type GuiaElegida = GuiaJw & { nombre: string };
+/** 1.0.133 Trae las Guías elegidas y las añade; si se pide, guarda también los PDF en el dispositivo. */
+async function traerGuias(guias: GuiaElegida[], guardar: boolean) {
+  let leidas: { bytes: Uint8Array; nombre: string }[] = [];
   if (PROXY_JW) {
     const fin = cargando(t("Descargando de jw.org…"));
     try {
-      const leidas = await Promise.all(guias.map(async (g) => {
+      leidas = await Promise.all(guias.map(async (g) => {
         const r = await fetch(`${PROXY_JW}?url=${encodeURIComponent(g.url)}`);
         if (!r.ok) throw new Error("descarga " + r.status);
         return { bytes: new Uint8Array(await r.arrayBuffer()), nombre: g.archivo };
       }));
-      fin();
-      await importarGuias(leidas);
-      return;
     } catch (e) {
-      fin();
+      leidas = [];
       S.registrarError(e, "descargar guía");
+    } finally {
+      fin();
     }
   }
-  // jw.org no deja que una web lea sus PDF: se descargan en el dispositivo y se eligen con un toque
+  if (!leidas.length) { bajarGuias(guias); return; }
+  await importarGuias(leidas);
+  if (guardar) for (const g of leidas) descargar(g.bytes, g.nombre);
+}
+/** Sin la función de Supabase: los PDF se descargan en el dispositivo y se eligen con un toque. */
+function bajarGuias(guias: GuiaElegida[]) {
   const varias = guias.length > 1;
   const cuerpo = el(`<div class="guias-bajar"><p>${esc(varias ? t("Se están descargando {n} Guías en este dispositivo:", { n: guias.length }) : t("Se está descargando la Guía en este dispositivo:"))}</p><ul></ul>
     <p>${esc(varias ? t("Cuando terminen, toca «Elegir los PDF» y márcalos todos. Están en Descargas.") : t("Cuando termine, toca «Elegir el PDF». Está en Descargas."))}</p></div>`);

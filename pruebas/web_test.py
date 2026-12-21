@@ -1110,6 +1110,21 @@ async def reunion_lateral(b):
         await ctx.close()
 
 
+def guia_de_prueba():
+    """Un PDF pequeño, inventado, con una semana como la de la Guía."""
+    lineas = ["MARZO Y ABRIL DE 2031", "3-9 DE MARZO SALMOS 1, 2", "TESOROS DE LA BIBLIA", "1. Parte de prueba (10 mins.)", "2. Busquemos perlas escondidas (10 mins.)"]
+    texto = "BT /F1 12 Tf 24 TL 60 780 Td " + " ".join("(" + x.replace("(", "\\(").replace(")", "\\)") + ") Tj T*" for x in lineas) + " ET"
+    objetos = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+               "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+               f"<< /Length {len(texto)} >>\nstream\n{texto}\nendstream", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    pdf, sitios = "%PDF-1.4\n", []
+    for n, x in enumerate(objetos, 1):
+        sitios.append(len(pdf)); pdf += f"{n} 0 obj\n{x}\nendobj\n"
+    tabla = len(pdf)
+    pdf += "xref\n0 6\n0000000000 65535 f \n" + "".join(f"{x:010d} 00000 n \n" for x in sitios) + f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{tabla}\n%%EOF"
+    return pdf.encode("latin-1")
+
+
 async def reunion_ahora(b):
     print("Reunión: «Ahora toca» y añadir el mes que falta (1.0.130)")
     J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const Sem=await import('./js/semanas.js');" + c + "})()"
@@ -1165,7 +1180,18 @@ async def reunion_ahora(b):
         await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(400)
         comprobar(await pg.locator(".velo .guias-bajar li").count() == 1 and await pg.locator(".velo .guias-bajar iframe").count() == 1, f"{ancho}px: descarga la Guía y pide el PDF")
         await pg.click(".velo .cerrar"); await pg.wait_for_timeout(400)
+        # 1.0.133 con la función de Supabase entra sola, y el PDF se guarda si se marca la casilla
+        await ctx.route(SUPABASE + "/functions/v1/guia-jw**", lambda r: r.fulfill(content_type="application/pdf", body=guia_de_prueba(), headers={"access-control-allow-origin": "*"}))
+        antes = await pg.evaluate(J("return S.meses().length"))
         await pg.click(".meses-nav [data-a=anadir-mes]"); await pg.wait_for_timeout(500)
+        await pg.check(".velo [data-a=guardar-pdf]")
+        async with pg.expect_download() as bajada: await pg.click(".velo .pie .btn.acento")
+        nombre = (await bajada.value).suggested_filename; await pg.wait_for_timeout(500)
+        comprobar(await pg.evaluate(J("const p=S.programa(2031,3);return S.meses().length+'|'+p.semanas[0].tesoros[0].titulo")) == f"{antes + 1}|Parte de prueba" and nombre == "mwb_VLC.pdf", f"{ancho}px: la Guía se añade sola y se guarda el PDF ({nombre})")
+        await pg.evaluate(J("S.borrarPrograma(2031,3)")); await pg.reload(); await pg.wait_for_timeout(900)
+        if await pg.locator(".velo").count(): await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+        await pg.click(".meses-nav [data-a=anadir-mes]"); await pg.wait_for_timeout(500)
+        comprobar(await pg.is_checked(".velo [data-a=guardar-pdf]"), f"{ancho}px: recuerda si se guarda el PDF")
         await pg.locator(".velo .guias-otras .btn", has_text="Mes vacío").click(); await pg.wait_for_timeout(400)
         n = await pg.evaluate(J("return S.meses().length"))
         await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(500)
