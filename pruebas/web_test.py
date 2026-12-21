@@ -1901,6 +1901,7 @@ async def quien_sale_tabla(b):
             await pg.goto(WEB + 'index.html#ppoc/hermanos')
             await expect(pg.locator('.ppoc-dia-boton')).to_have_count(2)
             fila_dia = pg.locator('.ppoc-qfila').filter(has_text=nombres[0])
+            await expect(fila_dia.get_by_text('0 turnos y 0 salidas este mes')).to_be_visible()
             await expect(fila_dia.get_by_role('checkbox', name=f'Participa: {nombres[0]}, Mar mañana')).to_be_checked()
             await pg.locator('.ppoc-dia-boton').filter(has_text='Mar tarde').click()
             await expect(fila_dia.get_by_role('checkbox', name=f'Dirige: {nombres[0]}, Mar tarde')).not_to_be_checked()

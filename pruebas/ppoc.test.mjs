@@ -19,6 +19,21 @@ const turnos = [
 ];
 const cfg = { grupos_campo: { n: 3, resp: { 2: "Siervo Dos" } } };
 
+test("ppoc: separa los turnos de carrito de las salidas de cada persona", () => {
+  const P = X.normalizar({ meses: {
+    "2026-12": { festivos: [], salidas: [
+      { tipo: "salida_congregacion", enc: "Ana", hs: [] },
+      { enc: "Ana", hs: ["Ana", "Luis"], salidaCongregacion: "vinculada" },
+      { enc: "Luis", hs: [] },
+    ] },
+    "2027-01": { festivos: [], salidas: [{ enc: "Ana", hs: [] }] },
+  } });
+  assert.deepEqual(X.cuentasPorTipo(P, 2026, 12), {
+    ana: { turnos: 1, salidas: 1 }, luis: { turnos: 2, salidas: 0 },
+  });
+  assert.deepEqual(X.cuentasPorTipo(P, 2027, 1).ana, { turnos: 1, salidas: 0 });
+});
+
 test("ppoc: una salida de congregación sin carrito se dirige con su propia disponibilidad", () => {
   const persona = h("Director", { ppoc: [], ppoc_dias_enc: ["1m"] });
   const P = X.repartirMes({ salidasCongregacion: [{ id: "salida", dia: 1, hora: "10:00", lugar: "Salón" }] }, [persona], {}, 2026, 12);

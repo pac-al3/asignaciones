@@ -270,3 +270,14 @@ export function cuentas(P: Predicacion, a: number, m: number) {
   }
   return c;
 }
+
+/** Cuenta por separado los turnos de carrito y las salidas de la congregación. */
+export function cuentasPorTipo(P: Predicacion, a: number, m: number) {
+  const c: Record<string, { turnos: number; salidas: number }> = {};
+  for (const s of mesDe(P, a, m).salidas) {
+    const tipo = s.tipo === "salida_congregacion" ? "salidas" : "turnos";
+    const nombres = new Set([s.enc, ...(s.hs || [])].filter(Boolean).map(L.clave));
+    for (const n of nombres) (c[n] ||= { turnos: 0, salidas: 0 })[tipo]++;
+  }
+  return c;
+}

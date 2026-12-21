@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.123": {
+   "es": ["«Quién sale» distingue los turnos de carrito y las salidas de la congregación de cada persona."],
+   "va": ["«Qui ix» distingix els torns de carret i les eixides de la congregació de cada persona."]
+  },
   "1.0.122": {
    "es": ["«Quién sale» oculta a las hermanas en las franjas con salida de la congregación y sin carrito."],
    "va": ["«Qui ix» oculta les germanes en les franges amb eixida de la congregació i sense carret."]

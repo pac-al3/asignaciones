@@ -577,7 +577,13 @@ function vistaHermanos(cont, P) {
     const fr = [...new Set([...frCarros, ...frEnc])].sort();
     const G = X.grupos(S.datos.cfg);
     const [a, m] = mesActual();
-    const cuentas = X.cuentas(P, a, m);
+    const cuentas = X.cuentasPorTipo(P, a, m);
+    const resumenPersona = (nombre) => {
+        const c = cuentas[L.clave(nombre)] || { turnos: 0, salidas: 0 };
+        const turnos = c.turnos === 1 ? t("1 turno") : t("{n} turnos", { n: c.turnos });
+        const salidas = c.salidas === 1 ? t("1 salida") : t("{n} salidas", { n: c.salidas });
+        return t("{turnos} y {salidas} este mes", { turnos, salidas });
+    };
     const top = el(`<div class="barra ppoc-hfiltro"><input type="search" aria-label="${esc(t("Buscar"))}" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
     ${G.n ? `<select class="g"><option value="">${esc(t("Todos los grupos"))}</option>${[...Array(G.n).keys()].map((i) => `<option value="${i + 1}" ${String(i + 1) === estado.g ? "selected" : ""}>${esc(t("Grupo {n}", { n: i + 1 }))}</option>`).join("")}</select>` : ""}</div>`);
     cont.appendChild(el(`<p class="suave peq" style="margin:0 0 8px">${esc(P.salidasCongregacion.length ? t("Marca si participa en el carrito y si puede dirigir la salida. Son disponibilidades independientes.") : t("En cada día, marca si participa y si también puede dirigir. Para dirigir debe tener ambas casillas marcadas."))}</p>`));
@@ -656,9 +662,7 @@ function vistaHermanos(cont, P) {
         if (estado.vista === "dia") {
             const k = estado.franja;
             for (const h of hs) {
-                const c = cuentas[L.clave(h.nombre)];
-                const n = c ? c.enc + c.hs : 0;
-                const fila = el(`<div class="ppoc-persona-dia ppoc-qfila"><div><b>${esc(h.nombre)}</b><small>${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(n === 1 ? t("1 salida este mes") : t("{n} salidas este mes", { n }))}</small></div><div class="ppoc-op-dia"></div></div>`);
+                const fila = el(`<div class="ppoc-persona-dia ppoc-qfila"><div><b>${esc(h.nombre)}</b><small>${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(resumenPersona(h.nombre))}</small></div><div class="ppoc-op-dia"></div></div>`);
                 const ops = $(".ppoc-op-dia", fila);
                 if (frCarros.includes(k)) {
                     const l = el(`<label><input type="checkbox" aria-label="${esc(t("Participa: {n}, {dia}", { n: h.nombre, dia: turnoTxt(k) }))}" ${X.disponibilidad(h).includes(k) ? "checked" : ""}>${esc(t("Participa"))}</label>`);
@@ -677,9 +681,7 @@ function vistaHermanos(cont, P) {
         const tabla = el(`<table class="ppoc-quien-tabla"><thead><tr><th scope="col">${esc(t("Nombre"))}</th>${fr.map((k) => `<th scope="col">${esc(turnoTxt(k))}</th>`).join("")}</tr></thead><tbody></tbody></table>`);
         const tbody = $("tbody", tabla);
         for (const h of hs) {
-            const c = cuentas[L.clave(h.nombre)];
-            const n = c ? c.enc + c.hs : 0;
-            const r = el(`<tr class="ppoc-qfila"><th scope="row" class="nom"><b>${esc(h.nombre)}</b><span class="suave peq">${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(n === 1 ? t("1 salida este mes") : t("{n} salidas este mes", { n }))}</span></th></tr>`);
+            const r = el(`<tr class="ppoc-qfila"><th scope="row" class="nom"><b>${esc(h.nombre)}</b><span class="suave peq">${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(resumenPersona(h.nombre))}</span></th></tr>`);
             for (const k of fr) {
                 const si = X.disponibilidad(h).includes(k);
                 const celda = el(`<td><div class="ppoc-casillas"></div></td>`);
