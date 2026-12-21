@@ -383,7 +383,8 @@ function cajaAtencion(hoy: any, mier: any) {
   const progs = S.todosLosProgramas();
   if (s) {
     const avisos = L.avisosSemana(s, usoC(progs), S.datos.hermanos,
-      { serv: S.datos.servicios[mier] || {}, roles: rolesC(progs), idioma: id });
+      { serv: S.datos.servicios[mier] || {}, roles: rolesC(progs), idioma: id,
+        oracion_final_en_reunion: !!S.datos.cfg.oracion_final_en_reunion });
     for (const [, nombre, texto] of avisos.slice(0, 3)) filas.push({ ico: "persona", color: "#2c5aa0", tit: nombre, txt: texto, boton: t("Revisar"), fn: () => ir(veo("reunion") ? "reunion" : "hojitas") });
     if (avisos.length > 3) filas.push({ ico: "reunion", color: "#2c5aa0", tit: t("{n} avisos más esta semana", { n: avisos.length - 3 }), txt: t("Los tienes todos en «Revisa esta semana»."), boton: t("Ver"), fn: () => ir(veo("reunion") ? "reunion" : "hojitas") });
   }

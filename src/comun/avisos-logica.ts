@@ -42,7 +42,7 @@ const AV = {
 };
 /** Minutos de las partes (Tesoros + Maestros + Vida cristiana + Estudio) en una reunión de 1 h 45 min. */
 export const MINUTOS_PARTES = 84;
-export function avisosSemana(s: any, uso: any, hs: any, { dias = 27, serv = {}, roles = null, idioma = "es" }: { dias?: number; serv?: {}; roles?: any; idioma?: string; } = {}) {
+export function avisosSemana(s: any, uso: any, hs: any, { dias = 27, serv = {}, roles = null, idioma = "es", oracion_final_en_reunion = false }: { dias?: number; serv?: {}; roles?: any; idioma?: string; oracion_final_en_reunion?: boolean; } = {}) {
   const T = (AV as Record<string, any>)[idioma] || AV.es;
   const [nada, micros] = limitesServicio(serv);
   const res = [];
@@ -54,6 +54,7 @@ export function avisosSemana(s: any, uso: any, hs: any, { dias = 27, serv = {}, 
     return T.semanas(sem, f < fecha);
   };
   for (const [dic, k, rol, sala] of huecos(s, true)) {
+    if (oracion_final_en_reunion && dic === s && k === "oracion_inicial") continue;
     const n = (dic[k] || "").trim();
     if (!n) continue;
     const kk = clave(n);

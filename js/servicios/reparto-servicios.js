@@ -24,15 +24,18 @@ export function semanasPendientesServicios(meses, hoy = L.hoyIso()) {
     return [...new Set(meses.flatMap(([a, m]) => L.miercolesServicios(a, m)))].filter((f) => L.diaFinde(f, diaFinde) >= hoy);
 }
 /** La oración de entre semana también se guarda en el programa. */
-export function vaciarTurnos(servicios, semana, conservarPresidente = false) {
+export function vaciarTurnos(servicios, semana, conservarPresidente = false, oracionEnReunion = false) {
     if (servicios) {
         const presidente = conservarPresidente && servicios.finde?.oracion?.[0];
         for (const puesto of L.ORDEN_PUESTOS)
-            delete servicios[puesto];
+            if (!(oracionEnReunion && puesto === "oracion"))
+                delete servicios[puesto];
         delete servicios.finde;
         if (presidente)
             servicios.finde = { oracion: [presidente, ""] };
     }
+    if (oracionEnReunion)
+        return false;
     if (!semana || !(semana.oracion_inicial || semana.oracion_final))
         return false;
     semana.oracion_inicial = "";
@@ -61,7 +64,7 @@ export function aplicarRepartoServicios(fechas, { deNuevo = false, mes = null } 
     }
     if (deNuevo)
         for (const fecha of fechas)
-            vaciarTurnos(borrador.servicios[fecha], semanaBorrador(fecha), true);
+            vaciarTurnos(borrador.servicios[fecha], semanaBorrador(fecha), true, !!borrador.cfg.oracion_final_en_reunion);
     Sem.sincronizarEstado(borrador);
     L.aprenderPuestos(borrador.hermanos, borrador.servicios);
     const puestos = L.rellenarServiciosVariado(fechas, borrador.servicios, semanaBorrador, borrador.hermanos, borrador.cfg, fechas.length > 6 ? 25 : 40);

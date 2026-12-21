@@ -3,7 +3,7 @@ import type { Hermanos } from "../../tipos/dominio.js";
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, descargar, compartir, b64, mensaje, menuOpciones, esMovil } from "../comun/ui.js";
-import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, textoTareas, misTareas, pestanasMovil, enMenu, elegirModo, TEXTO_MODOS, grupoMenu, elegirPestanas } from "../app.js";
+import { ir, refrescar, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, textoTareas, misTareas, pestanasMovil, enMenu, elegirModo, TEXTO_MODOS, grupoMenu, elegirPestanas } from "../app.js";
 import { anadirPlantilla } from "../reunion/hojitas.js";
 import { VERSION } from "../config.js";
 import * as L from "../comun/logica.js";
@@ -210,6 +210,9 @@ function ajustes(cont: any) {
     <div class="fila"><span>${esc(t("Nombre de la congregación"))}</span><input type="text" data-k="congregacion" value="${esc(c.congregacion || "")}"></div>
     <div class="fila"><span>${esc(t("Reunión entre semana el"))}</span><select data-k="dia_reunion"></select></div>
     <div class="fila"><span>${esc(t("Reunión del fin de semana el"))}</span><select data-k="dia_finde"></select></div>
+    <div class="fila"><span>${esc(t("La oración final entre semana se asigna en"))}</span><select data-k="oracion_final_en_reunion">
+      <option value="servicios">${esc(t("En Servicios"))}</option><option value="reunion">${esc(t("En el programa de la reunión"))}</option>
+    </select></div>
     <div class="fila"><span>${esc(t("Plantilla de las hojitas (castellano)"))}</span><div class="archivo-fila" data-f="plantilla_es"></div></div>
     <div class="fila"><span>${esc(t("Plantilla de las hojitas (valenciano)"))}</span><div class="archivo-fila" data-f="plantilla_va"></div></div>
     <div class="fila"><span>${esc(t("Logotipo para el programa en valenciano"))}</span><div class="archivo-fila" data-f="logo"></div></div>
@@ -220,6 +223,34 @@ function ajustes(cont: any) {
   const sel = /** @type {ControlFormulario} */ ($("[data-k=dia_reunion]", f) as ControlFormulario);
   L.DIAS.slice(0, 5).forEach((d, i) => sel.appendChild(el(`<option value="${i}" ${Number(c.dia_reunion ?? 2) === i ? "selected" : ""}>${esc(L.may(idiomaActual() === "va" ? L.DIAS_VA[i] : d))}</option>`)));
   sel.onchange = () => { c.dia_reunion = Number(sel.value); S.guardar("cfg"); toast(t("Guardado.")); };
+  const oracionFinal = /** @type {ControlFormulario} */ ($("[data-k=oracion_final_en_reunion]", f) as ControlFormulario);
+  oracionFinal.value = c.oracion_final_en_reunion ? "reunion" : "servicios";
+  oracionFinal.onchange = () => {
+    const activar = oracionFinal.value === "reunion";
+    if (!!c.oracion_final_en_reunion === activar) return;
+    c.oracion_final_en_reunion = activar;
+    if (activar) {
+      let cambioServicios = false;
+      for (const p of S.todosLosProgramas()) {
+        let cambioPrograma = false;
+        for (const s of p.semanas) {
+          cambioPrograma = L.migrarOracionFinal(s, S.datos.servicios[s.fecha]) || cambioPrograma;
+          cambioPrograma = L.sincronizarOracionInicial(s, c) || cambioPrograma;
+          const sv = (S.datos.servicios[s.fecha] ||= {});
+          const oraciones = [s.oracion_inicial || "", s.oracion_final || ""];
+          if (JSON.stringify(sv.oracion || []) !== JSON.stringify(oraciones)) {
+            sv.oracion = oraciones;
+            cambioServicios = true;
+          }
+        }
+        if (cambioPrograma) S.guardarPrograma(p);
+      }
+      if (cambioServicios) S.guardar("servicios");
+    }
+    S.guardar("cfg");
+    refrescar();
+    toast(t("Guardado."));
+  };
   const congre = /** @type {ControlFormulario} */ ($("[data-k=congregacion]", f) as ControlFormulario);
   congre.onchange = () => { c.congregacion = congre.value.trim(); S.guardar("cfg"); rehacerCabecera(); toast(t("Guardado.")); };
   for (const caja of $$("[data-f]", f)) {

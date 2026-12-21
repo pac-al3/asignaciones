@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import * as L from "../js/logica.js";
 import * as S from "../js/store.js";
 import { aplicarRepartoServicios } from "../js/reparto-servicios.js";
+import * as R from "../js/comun/reparto-reunion.js";
 import { datosPrueba } from "./datos.mjs";
 
 function prepararDatos() {
@@ -12,6 +13,7 @@ function prepararDatos() {
   const programa = L.programaVacio(2099, 3);
   const [semana, otraSemana] = programa.semanas;
   const presidente = hermanos.lista[1].nombre;
+  semana.presidente = presidente;
   semana.oracion_inicial = "Oración ficticia de inicio";
   semana.oracion_final = "Oración ficticia de cierre";
   Object.assign(S.datos, {
@@ -61,4 +63,39 @@ test("deshacer restaura las oraciones del programa y los turnos, respetando otra
   const programas = JSON.parse(localStorage.getItem("asig.programas"));
   assert.deepEqual(guardados[fecha], antes);
   assert.equal(programas["2099-03"].semanas[0].oracion_final, antes.oracion[1]);
+});
+
+test("al volver a repartir Servicios en modo Reunión conserva las oraciones entre semana", () => {
+  const { programa, fecha } = prepararDatos();
+  S.datos.cfg.oracion_final_en_reunion = true;
+  const antes = JSON.parse(JSON.stringify(S.datos.servicios[fecha].oracion));
+  const inicio = programa.semanas[0].oracion_inicial;
+  const final = programa.semanas[0].oracion_final;
+  const inicialEsperada = programa.semanas[0].presidente;
+
+  aplicarRepartoServicios([fecha], { deNuevo: true });
+
+  assert.equal(S.datos.servicios[fecha].oracion[0], inicialEsperada);
+  assert.equal(S.datos.servicios[fecha].oracion[1], antes[1]);
+  assert.equal(programa.semanas[0].oracion_inicial, inicialEsperada);
+  assert.equal(programa.semanas[0].oracion_final, final);
+  S.guardarYa();
+});
+
+test("al repartir la reunión, la oración inicial sigue al presidente que se acaba de asignar", () => {
+  const { programa } = prepararDatos();
+  const semana = programa.semanas[1];
+  semana.presidente = "";
+  semana.oracion_inicial = "Oración ficticia anterior";
+  S.datos.cfg.oracion_final_en_reunion = true;
+
+  R.rellenar(programa, [1], S.datos.hermanos, {}, {
+    cfg: S.datos.cfg,
+    servicios: S.datos.servicios,
+    azar: () => 0,
+  });
+
+  assert.ok(semana.presidente);
+  assert.equal(semana.oracion_inicial, semana.presidente);
+  S.guardarYa();
 });

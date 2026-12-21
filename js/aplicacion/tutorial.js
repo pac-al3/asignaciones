@@ -230,6 +230,8 @@ export const GUIA = [
         titulo: "Modo oscuro", texto: "En tu perfil (arriba a la derecha) › Editar perfil › Apariencia: clara, oscura o como tenga el móvil." },
     { desde: "1.0.0", pagina: "mas", sel: ["[data-op=copia]"],
         titulo: "Copia de seguridad", texto: "Tus datos están solo en este dispositivo. Haz copias de vez en cuando y úsalas para pasarlos a otro móvil u ordenador." },
+    { desde: "1.0.134", pagina: "mas/ajustes", sel: [".ajustes [data-k=oracion_final_en_reunion]"],
+        titulo: "Oración final entre semana", texto: "En Ajustes eliges si la oración final se asigna en Servicios o en el programa de la reunión. Si eliges el programa, el presidente hace la oración inicial y la oración final se pone al final del programa." },
     { desde: "1.0.114", pagina: "mas", sel: ["[data-op=copia]"],
         titulo: "Copia con mapas", texto: "Al guardar una copia manual se incluyen las imágenes de mapas que tienes en este dispositivo. Puedes abrirla en otra instalación de Atril." },
     { desde: "1.0.8", pagina: "mas", sel: ["[data-op=movil]"],

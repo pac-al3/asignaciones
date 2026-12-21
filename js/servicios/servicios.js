@@ -624,8 +624,9 @@ function semanasMovil(a, m) {
                 const nombre = sin ? "" : (nombres(mier, cual, pu)[i] || "").trim();
                 const ch = nombre && (cual !== "finde" || pu === "atalaya") && pu !== "oracion" ? L.choqueConReunion(nombre, s, pu) : null;
                 const vec = nombre && !sin ? vecina(nombre, mier, cual, pu) : null;
-                const b = el(`<button type="button" ${sin ? "disabled" : ""}><span class="${nombre ? (ch && ch.duro ? "choca" : vec ? "vecina" : "") : "vacio-n"}">${sin || nombre ? esc(sin || nombre) : "＋"}</span>${etq ? `<span class="sm-etq">${esc(etq)}</span>` : ""}</button>`);
-                if (!sin)
+                const soloLectura = cual === "entre" && pu === "oracion" && !!cfg().oracion_final_en_reunion;
+                const b = el(`<button type="button" ${sin || soloLectura ? "disabled" : ""} ${soloLectura ? `title="${esc(t("Se elige en el programa de la reunión"))}"` : ""}><span class="${nombre ? (ch && ch.duro ? "choca" : vec ? "vecina" : "") : "vacio-n"}">${sin || nombre ? esc(sin || nombre) : "＋"}</span>${etq ? `<span class="sm-etq">${esc(etq)}</span>` : ""}</button>`);
+                if (!sin && !soloLectura)
                     b.onclick = () => elegir(mier, cual, pu, i);
                 $(".sm-quien", f).appendChild(b);
             }
@@ -683,6 +684,7 @@ function tablaMes(a, m) {
             orden.reverse(); // vídeo arriba, sonido abajo
         for (const i of orden) {
             const nombre = (lista[i] || "").trim();
+            const soloLectura = cual === "entre" && pu === "oracion" && !!cfg().oracion_final_en_reunion;
             let choque = nombre && (cual !== "finde" || pu === "atalaya") ? L.choqueConReunion(nombre, s, pu) : null;
             const hh = nombre && pu === "acomodador" ? L.buscarHermano(S.datos.hermanos, nombre) : null;
             const noAcomoda = hh && !L.puedeSerPuesto(hh, "acomodador");
@@ -695,12 +697,13 @@ function tablaMes(a, m) {
             // el sábado, la de inicio la hace el presidente
             const presi = L.esPresidente(cual, pu, i);
             const tras = pu === "oracion" && !(presi && !nombre) ? `<span class="tras ${presi ? "presi" : ""}">${esc(presi ? t("presidente") : i === 0 ? t("inicio") : t("conclusión"))}</span>` : "";
-            const b = el(`<button type="button" class="n ${nombre ? "" : "vacia"} ${presi ? "presi" : ""} ${choque && choque.duro ? "choque" : vec ? "vecina" : ""}">${etq}${nombre ? esc(nombre) : presi ? "+ " + esc(t("Presidente")) : "+"}${tras}</button>`);
-            b.title = noAcomoda && !choque.rol ? t("Acomodador: solo varones bautizados, siervos ministeriales y ancianos")
+            const b = el(`<button type="button" class="n ${nombre ? "" : "vacia"} ${presi ? "presi" : ""} ${choque && choque.duro ? "choque" : vec ? "vecina" : ""}" ${soloLectura ? "disabled" : ""}>${etq}${nombre ? esc(nombre) : presi ? "+ " + esc(t("Presidente")) : "+"}${tras}</button>`);
+            b.title = soloLectura ? t("Se elige en el programa de la reunión") : noAcomoda && !choque.rol ? t("Acomodador: solo varones bautizados, siervos ministeriales y ancianos")
                 : choque ? t("{n} tiene «{r}» esta semana", { n: nombre, r: L.rolTxt(choque.rol, idiomaActual()) })
                     : vec ? t("{n} ya está en la reunión del {f}", { n: nombre, f: textoFecha(vec[0], vec[1], m) })
                         : `${nombre ? nombre + " · " : ""}${PT(L.capacidad(pu, i), true)} · ${textoFecha(mier, cual === "semana" ? "entre" : cual, m)}`;
-            b.onclick = () => elegir(mier, cual, pu, i);
+            if (!soloLectura)
+                b.onclick = () => elegir(mier, cual, pu, i);
             td.appendChild(b);
         }
         return td;
@@ -960,6 +963,8 @@ function candidatos(mier, cual, pu, i) {
     return lista;
 }
 function elegir(mier, cual, pu, i) {
+    if (cual === "entre" && pu === "oracion" && cfg().oracion_final_en_reunion)
+        return;
     const actual = (nombres(mier, cual, pu)[i] || "").trim();
     const presi = L.esPresidente(cual, pu, i);
     const cap = L.capacidad(pu, i);
@@ -1179,6 +1184,8 @@ function comprobarServicios() {
                 }
             }
             for (const cual of TURNOS_REUNION) {
+                if (cual === "entre" && cfg().oracion_final_en_reunion)
+                    continue;
                 if (Sem.sinReunion(mier, cual))
                     continue;
                 const ns = nombres(mier, cual, "oracion");

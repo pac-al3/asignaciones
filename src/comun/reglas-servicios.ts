@@ -235,6 +235,7 @@ export function rellenarServicios(miercoles: any, servicios: any, semanaDe: any,
   const n = cuantos(cfg);
   const diaF = Number((cfg as any).dia_finde ?? 5), diaE = Number((cfg as any).dia_reunion ?? 2);
   const cada = cadaReunion(cfg);
+  const oracionFinalEnReunion = !!(cfg as any).oracion_final_en_reunion;
   const uso = usoServicios(servicios, diaF, diaE, cada);
   // «Equilibrio» por grupos (ancianos, siervos, los demás): qué parte de cada puesto le toca a cada grupo,
   // para que cada mes haya de todos (más del que está en «Más», pero no solo de ese)
@@ -249,7 +250,10 @@ export function rellenarServicios(miercoles: any, servicios: any, semanaDe: any,
     if (sv.asamblea) continue;
     sv.finde ||= {};
     const s = semanaDe(mier);
-    if (s) {                                               // la oración de entre semana viene del programa
+    if (s && oracionFinalEnReunion) {
+      s.oracion_inicial = s.presidente || "";
+      sv.oracion = [s.oracion_inicial, s.oracion_final || ""];
+    } else if (s) {                                        // la oración de entre semana viene del programa
       const ors = [s.oracion_inicial || "", s.oracion_final || ""];
       if (ors.some(Boolean)) sv.oracion = ors.map((x, i) => x || (sv.oracion || [])[i] || "");
     }
@@ -265,6 +269,7 @@ export function rellenarServicios(miercoles: any, servicios: any, semanaDe: any,
       } else tareas.push(["semana", pu, sv, mier]);
     }
     for (const cual of ["entre", "finde"]) {
+      if (cual === "entre" && oracionFinalEnReunion) continue;
       const r = reunionServicio(sv, cual);
       const fecha = cual === "entre" ? masDias(mier, diaE - 2) : diaFinde(mier, diaF);
       if (sv["sin_" + cual]) continue;                            // ese día no hay reunión (p. ej., Conmemoración)

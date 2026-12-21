@@ -26,6 +26,7 @@ export function pasos(a: any, m: any) {
   if (p) for (const s of p.semanas) {
     if (s.asamblea || Sem.asamblea(s.fecha) || Sem.sinReunion(s.fecha, "entre")) continue;
     vacios += L.huecos(s, conAux).filter(([dic, k, rol]) => rol !== "oracion" && !(dic[k] || "").trim()).length;
+    if (cfg().oracion_final_en_reunion && !(s.oracion_final || "").trim()) vacios++;
   }
   const res: Array<{ k: string; tit: string; hecho: boolean; txt: string; boton: string; espera?: boolean }> = [{ k: "guia", tit: t("La Guía"), hecho: guia, txt: guia ? t("Añadida") : t("Falta añadirla"), boton: t("Añadir la Guía") },
     { k: "partes", tit: t("Las partes"), hecho: guia && !vacios, txt: !guia ? "" : vacios ? t("{n} sin nadie", { n: vacios }) : t("Todas puestas"), boton: t("Rellenar") }];

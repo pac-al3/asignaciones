@@ -8,7 +8,29 @@ export function nuncaCon(a, b) {
         return false;
     return (a.no_con || []).some((n) => clave(n) === clave(b.nombre));
 }
-export function ponerOraciones(s, serv) {
+export function sincronizarOracionInicial(s, cfg = {}) {
+    if (!cfg.oracion_final_en_reunion)
+        return false;
+    const inicial = s.presidente || "";
+    if (s.oracion_inicial === inicial)
+        return false;
+    s.oracion_inicial = inicial;
+    return true;
+}
+export function migrarOracionFinal(s, serv) {
+    if ((s.oracion_final || "").trim())
+        return false;
+    const final = String(serv?.oracion?.[1] || "").trim();
+    if (!final || /circuit/i.test(final))
+        return false;
+    s.oracion_final = final;
+    return true;
+}
+export function ponerOraciones(s, serv, cfg = {}) {
+    if (cfg.oracion_final_en_reunion) {
+        sincronizarOracionInicial(s, cfg);
+        return;
+    }
     const ors = ((serv || {}).oracion || []).filter((n) => n && !n.toLowerCase().includes("circuito"));
     ["oracion_inicial", "oracion_final"].forEach((k, i) => { if (ors[i] && !s[k])
         s[k] = ors[i]; });
@@ -30,7 +52,7 @@ export function esNuevo(h, fecha, suyas) {
         return false;
     return (suyas || []).filter(([f, g]) => f >= h.nuevo_desde && f < fecha && (g === "estudiante" || g === "ayudante")).length < 2;
 }
-export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}, roles = null, detalle = null, azar = Math.random, frec = null } = {}) {
+export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}, roles = null, detalle = null, azar = Math.random, frec = null, cfg = {} } = {}) {
     const hechos = [];
     for (const i of indices) {
         const s = prog.semanas[i];
@@ -38,7 +60,7 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
         const serv = servicios[s.fecha] || {};
         if (s.asamblea || serv.asamblea)
             continue; // semana de asamblea: no hay reunión
-        ponerOraciones(s, serv);
+        ponerOraciones(s, serv, cfg);
         const enSemana = new Set(nombresSemana(s).map(clave));
         for (const [dic, k, rol, sala, comp] of huecos(s, conAux)) {
             if (rol === "oracion")
@@ -162,6 +184,7 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
             }
             hechos.push([s.fecha, rol, sala, mejor.nombre]);
         }
+        sincronizarOracionInicial(s, cfg);
     }
     return hechos;
 }

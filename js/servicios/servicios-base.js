@@ -57,7 +57,7 @@ export function textoFecha(mier, cual, mesTabla) {
 export function guardar() { S.guardar("servicios"); }
 /** Vacía los servicios de una semana, también la oración del miércoles (que está en el programa de la reunión). */
 export function vaciarSemana(mier) {
-    if (vaciarTurnos(S.datos.servicios[mier], semanaDe(mier)))
+    if (vaciarTurnos(S.datos.servicios[mier], semanaDe(mier), false, !!cfg().oracion_final_en_reunion))
         S.guardarPrograma(programaDe(mier));
 }
 /** En pantalla, los nombres largos se acortan («S. Guillem»), sin cambiar el nombre guardado. */
@@ -101,6 +101,8 @@ export function nombres(mier, cual, pu) {
     const sv = S.datos.servicios[mier] || {};
     if (cual === "entre" && pu === "oracion") {
         const s = semanaDe(mier);
+        if (S.datos.cfg.oracion_final_en_reunion)
+            return s ? [s.presidente || "", s.oracion_final || ""] : (sv.oracion || []);
         const ors = s ? [s.oracion_inicial || "", s.oracion_final || ""] : [];
         const guardadas = sv.oracion || [];
         return [0, 1].map((i) => ors[i] || guardadas[i] || "");
@@ -109,6 +111,8 @@ export function nombres(mier, cual, pu) {
     return r[pu] || [];
 }
 export function poner(mier, cual, pu, i, v) {
+    if (cual === "entre" && pu === "oracion" && S.datos.cfg.oracion_final_en_reunion)
+        return;
     const sv = (S.datos.servicios[mier] ||= {});
     let r = sv;
     if (cual === "finde")

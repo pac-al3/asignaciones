@@ -7,7 +7,7 @@ const PREFIJO = "asig.";
 const CLAVES: (keyof typeof datos)[] = ["cfg", "hermanos", "programas", "historial", "servicios", "archivos", "territorios"];
 
 export interface Datos {
-  cfg: { congregacion: string; idioma: string; dia_reunion: number; sala_auxiliar: boolean; por_hoja: number; ultima_copia: string; [clave: string]: any };
+  cfg: { congregacion: string; idioma: string; dia_reunion: number; sala_auxiliar: boolean; por_hoja: number; ultima_copia: string; oracion_final_en_reunion?: boolean; [clave: string]: any };
   hermanos: import("../../tipos/dominio.js").Hermanos;
   programas: Record<string, import("../../tipos/dominio.js").Programa>;
   historial: any[];

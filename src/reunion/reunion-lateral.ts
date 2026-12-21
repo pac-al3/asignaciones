@@ -7,6 +7,7 @@ import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo, toast } from "../comun/ui.js";
 import { refrescar } from "../app.js";
 import { dialogoLimpieza } from "../servicios/servicios.js";
+import { sincronizarOracionInicial } from "../comun/reparto-reunion.js";
 import { chipPerfil, elegirPersona, rankingPersonas } from "./reunion.js";
 
 type Dic = Record<string, any>;
@@ -63,6 +64,8 @@ function filas(s: Dic) {
   const vida: Fila[] = s.vida.map((x: Dic, i: number) => parte("vida", x, i, [uno(x, "p", L.esNecesidades(x.titulo) ? "necesidades" : "vida", "")]));
   if (!s.visita) vida.push({ id: "estudio", titulo: s.estudio.titulo || t("Estudio bíblico de la congregación"), parte: s.estudio,
     huecos: [uno(s.estudio, "conductor", "conductor", t("Conductor")), uno(s.estudio, "lector", "lector", t("Lector"))] });
+  if (S.datos.cfg.oracion_final_en_reunion) vida.push({ id: "oracion-final", titulo: t("Oración final"),
+    huecos: [uno(s, "oracion_final", "oracion", t("Oración de conclusión"))] });
   return { inicio, tesoros, maestros, vida };
 }
 const buscarFila = (s: Dic, id: string) => (Object.values(filas(s)).flat() as Fila[]).find((f) => f.id === id);
@@ -83,6 +86,13 @@ function nombresFila(f: Fila) {
   if (h2?.rol === "ayudante") extra = v(h2) ? esc(t("con {n}", { n: v(h2) })) : `<span class="falta">${esc(t("Falta el ayudante"))}</span>`;
   if (h2?.rol === "lector") extra = v(h2) ? esc(t("Lector: {n}", { n: v(h2) })) : `<span class="falta">${esc(t("Falta el lector"))}</span>`;
   return `${esc(v(h1))}${extra ? `<small>${extra}</small>` : ""}`;
+}
+function reflejarOracionesServicios(s: Dic) {
+  const sv = (S.datos.servicios[s.fecha] ||= {});
+  const oraciones = [s.oracion_inicial || "", s.oracion_final || ""];
+  if (JSON.stringify(sv.oracion || []) === JSON.stringify(oraciones)) return;
+  sv.oracion = oraciones;
+  S.guardar("servicios");
 }
 function textoAuxiliar(f: Fila) {
   const aux = f.huecos.filter((h) => h.sala === "A");
@@ -109,6 +119,12 @@ async function abrirParte(id: string) {
 }
 export function programaSemana(c: Contexto, fecha: string, va: string) {
   const { s, p } = c;
+  if (S.datos.cfg.oracion_final_en_reunion) {
+    const cambioFinal = L.migrarOracionFinal(s, S.datos.servicios[s.fecha]);
+    const cambioInicial = sincronizarOracionInicial(s, S.datos.cfg);
+    if (cambioFinal || cambioInicial) S.guardarPrograma(p);
+    reflejarOracionesServicios(s);
+  }
   const f = filas(s);
   const caja = el(`<section class="carta prog-semana"><h2>${esc(fecha)}</h2></section>`);
   const canciones = (s.canciones || []).filter(Boolean).join(", ");
@@ -262,6 +278,10 @@ function quien(c: Contexto, f: Fila, h: Hueco) {
   const sexo = h.con && h.dic[h.con] ? L.buscarHermano(S.datos.hermanos, h.dic[h.con])?.sexo : null;
   const poner = (nombre: string) => {
     h.dic[h.k] = nombre;
+    if (S.datos.cfg.oracion_final_en_reunion && h.dic === s && (h.k === "presidente" || h.k === "oracion_final")) {
+      sincronizarOracionInicial(s, S.datos.cfg);
+      reflejarOracionesServicios(s);
+    }
     S.guardarPrograma(p);
     const siguiente = nombre ? primeroVacio(f) : -1;
     if (siguiente >= 0) estado.hueco = siguiente;

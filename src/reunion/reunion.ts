@@ -288,7 +288,8 @@ const TIPOS_AVISO = { doble: "Dos cosas", servicio: "Servicios", ficha: "Su fich
 function revisa(p: any, s: any) {
   const progs = S.todosLosProgramas();
   const avisos = L.avisosSemana(s, L.usoPorPersona(progs, S.datos.historial), S.datos.hermanos,
-    { serv: S.datos.servicios[s.fecha] || {}, roles: L.rolesPorPersona(progs, S.datos.historial), idioma: idiomaActual() });
+    { serv: S.datos.servicios[s.fecha] || {}, roles: L.rolesPorPersona(progs, S.datos.historial), idioma: idiomaActual(),
+      oracion_final_en_reunion: !!S.datos.cfg.oracion_final_en_reunion });
   if (!avisos.length) {
     if (!L.nombresSemana(s).length) return el("<div></div>");
     return el(`<div class="revisa ok">✓ ${esc(t("Esta semana está todo en orden"))}</div>`);
@@ -712,6 +713,7 @@ export function rellenarMesEntero(p: any) {
   const hist = S.datos.historial;
   const hechos = L.rellenar(p, p.semanas.map((_: any, i: any) => i), S.datos.hermanos, L.usoPorPersona(progs, hist), { conAux,
     servicios: S.datos.servicios, roles: L.rolesPorPersona(progs, hist), detalle: L.detallePorPersona(progs, hist),
+    cfg: S.datos.cfg,
     frec: (h: any, rol: any) => L.frecuencia(h, rol === "presidente" ? "presidente_entre" : "reunion", S.datos.cfg) });
   S.guardarPrograma(p);
   return hechos.length;
@@ -736,6 +738,7 @@ function rellenar(p: any) {
     const indices = que === "mes" ? p.semanas.map((_: any, i: any) => i) : [estado.i];
     const hechos = L.rellenar(p, indices, S.datos.hermanos, L.usoPorPersona(progs, hist), { conAux,
       servicios: S.datos.servicios, roles: L.rolesPorPersona(progs, hist), detalle: L.detallePorPersona(progs, hist),
+      cfg: S.datos.cfg,
       frec: (h: any, rol: any) => L.frecuencia(h, rol === "presidente" ? "presidente_entre" : "reunion", S.datos.cfg) });
     S.guardarPrograma(p);
     const vacios = indices.reduce((n: any, i: any) => n + L.huecos(p.semanas[i], conAux).filter(([dic, k, rol]) => rol !== "oracion" && !(dic[k] || "").trim()).length, 0);

@@ -8,7 +8,25 @@ export function nuncaCon(a: any, b: any) {
   if (!a || !b) return false;
   return (a.no_con || []).some((n: any) => clave(n) === clave(b.nombre));
 }
-export function ponerOraciones(s: any, serv: any) {
+export function sincronizarOracionInicial(s: any, cfg: { oracion_final_en_reunion?: boolean } = {}) {
+  if (!cfg.oracion_final_en_reunion) return false;
+  const inicial = s.presidente || "";
+  if (s.oracion_inicial === inicial) return false;
+  s.oracion_inicial = inicial;
+  return true;
+}
+export function migrarOracionFinal(s: any, serv: any) {
+  if ((s.oracion_final || "").trim()) return false;
+  const final = String(serv?.oracion?.[1] || "").trim();
+  if (!final || /circuit/i.test(final)) return false;
+  s.oracion_final = final;
+  return true;
+}
+export function ponerOraciones(s: any, serv: any, cfg: { oracion_final_en_reunion?: boolean } = {}) {
+  if (cfg.oracion_final_en_reunion) {
+    sincronizarOracionInicial(s, cfg);
+    return;
+  }
   const ors = ((serv || {}).oracion || []).filter((n: any) => n && !n.toLowerCase().includes("circuito"));
   ["oracion_inicial", "oracion_final"].forEach((k, i) => { if (ors[i] && !s[k]) s[k] = ors[i]; });
 }
@@ -30,14 +48,14 @@ export function esNuevo(h: any, fecha: any, suyas: any) {
   if (!h || !h.nuevo_desde || fecha < h.nuevo_desde || diasEntre(h.nuevo_desde, fecha) > 183) return false;
   return (suyas || []).filter(([f, g]: any) => f >= h.nuevo_desde && f < fecha && (g === "estudiante" || g === "ayudante")).length < 2;
 }
-export function rellenar(prog: any, indices: any, hs: any, uso: any, { conAux = true, servicios = {}, roles = null, detalle = null, azar = Math.random, frec = null }: { conAux?: boolean; servicios?: {}; roles?: any; detalle?: any; azar?: () => number; frec?: any; } = {}) {
+export function rellenar(prog: any, indices: any, hs: any, uso: any, { conAux = true, servicios = {}, roles = null, detalle = null, azar = Math.random, frec = null, cfg = {} }: { conAux?: boolean; servicios?: {}; roles?: any; detalle?: any; azar?: () => number; frec?: any; cfg?: { oracion_final_en_reunion?: boolean }; } = {}) {
   const hechos = [];
   for (const i of indices) {
     const s = prog.semanas[i];
     const fecha = s.fecha;
     const serv = (servicios as Record<string, any>)[s.fecha] || {};
     if (s.asamblea || serv.asamblea) continue;                   // semana de asamblea: no hay reunión
-    ponerOraciones(s, serv);
+    ponerOraciones(s, serv, cfg);
     const enSemana = new Set(nombresSemana(s).map(clave));
     for (const [dic, k, rol, sala, comp] of huecos(s, conAux)) {
       if (rol === "oracion") continue;                       // las oraciones se ponen en Servicios
@@ -132,6 +150,7 @@ export function rellenar(prog: any, indices: any, hs: any, uso: any, { conAux = 
       }
       hechos.push([s.fecha, rol, sala, mejor.nombre]);
     }
+    sincronizarOracionInicial(s, cfg);
   }
   return hechos;
 }

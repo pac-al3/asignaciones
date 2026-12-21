@@ -38,7 +38,8 @@ export function comprobarPrograma(p: any) {
         if (est && ayu && est.sexo && ayu.sexo && est.sexo !== ayu.sexo) res.push({ f: s.fecha, nivel: "aviso", semana, quien: n, texto: t("es ayudante de {e} (hermano y hermana): ¿son familia?", { e: est.nombre }) });
       }
     }
-    for (const [tipo, n, texto] of L.avisosSemana(s, uso, S.datos.hermanos, { serv: S.datos.servicios[s.fecha] || {}, roles, idioma: id })) {
+    for (const [tipo, n, texto] of L.avisosSemana(s, uso, S.datos.hermanos, { serv: S.datos.servicios[s.fecha] || {}, roles, idioma: id,
+      oracion_final_en_reunion: !!S.datos.cfg.oracion_final_en_reunion })) {
       res.push({ f: s.fecha, nivel: ["doble", "servicio"].includes(tipo) ? "error" : "aviso", semana, quien: n, texto });
     }
   }

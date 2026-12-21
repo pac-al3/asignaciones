@@ -308,7 +308,8 @@ function guardarProg(p) {
 const TIPOS_AVISO = { doble: "Dos cosas", servicio: "Servicios", ficha: "Su ficha", repite: "Repite parte", seguido: "Muy seguido", tiempo: "Tiempo" };
 function revisa(p, s) {
     const progs = S.todosLosProgramas();
-    const avisos = L.avisosSemana(s, L.usoPorPersona(progs, S.datos.historial), S.datos.hermanos, { serv: S.datos.servicios[s.fecha] || {}, roles: L.rolesPorPersona(progs, S.datos.historial), idioma: idiomaActual() });
+    const avisos = L.avisosSemana(s, L.usoPorPersona(progs, S.datos.historial), S.datos.hermanos, { serv: S.datos.servicios[s.fecha] || {}, roles: L.rolesPorPersona(progs, S.datos.historial), idioma: idiomaActual(),
+        oracion_final_en_reunion: !!S.datos.cfg.oracion_final_en_reunion });
     if (!avisos.length) {
         if (!L.nombresSemana(s).length)
             return el("<div></div>");
@@ -833,6 +834,7 @@ export function rellenarMesEntero(p) {
     const hist = S.datos.historial;
     const hechos = L.rellenar(p, p.semanas.map((_, i) => i), S.datos.hermanos, L.usoPorPersona(progs, hist), { conAux,
         servicios: S.datos.servicios, roles: L.rolesPorPersona(progs, hist), detalle: L.detallePorPersona(progs, hist),
+        cfg: S.datos.cfg,
         frec: (h, rol) => L.frecuencia(h, rol === "presidente" ? "presidente_entre" : "reunion", S.datos.cfg) });
     S.guardarPrograma(p);
     return hechos.length;
@@ -857,6 +859,7 @@ function rellenar(p) {
                     const indices = que === "mes" ? p.semanas.map((_, i) => i) : [estado.i];
                     const hechos = L.rellenar(p, indices, S.datos.hermanos, L.usoPorPersona(progs, hist), { conAux,
                         servicios: S.datos.servicios, roles: L.rolesPorPersona(progs, hist), detalle: L.detallePorPersona(progs, hist),
+                        cfg: S.datos.cfg,
                         frec: (h, rol) => L.frecuencia(h, rol === "presidente" ? "presidente_entre" : "reunion", S.datos.cfg) });
                     S.guardarPrograma(p);
                     const vacios = indices.reduce((n, i) => n + L.huecos(p.semanas[i], conAux).filter(([dic, k, rol]) => rol !== "oracion" && !(dic[k] || "").trim()).length, 0);

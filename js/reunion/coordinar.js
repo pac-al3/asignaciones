@@ -45,7 +45,8 @@ export function repasoRapido(p) {
     const cuerpo = el(`<div class="repaso"><div class="rp-cab"></div><div class="rp-lista"></div></div>`);
     const pinta = () => {
         const s = sems[i];
-        const av = L.avisosSemana(s, uso, S.datos.hermanos, { serv: S.datos.servicios[s.fecha] || {}, roles, idioma: id() });
+        const av = L.avisosSemana(s, uso, S.datos.hermanos, { serv: S.datos.servicios[s.fecha] || {}, roles, idioma: id(),
+            oracion_final_en_reunion: !!S.datos.cfg.oracion_final_en_reunion });
         const conAviso = new Set(av.map((x) => L.clave(x[1])));
         const vacios = filas(s).filter((f) => !f.nombre && f.rol !== "oracion").length;
         $(".rp-cab", cuerpo).innerHTML = `<b>${esc(L.rangoSemana(s.fecha, id()))}</b> <span class="suave peq">${esc(t("Semana {n} de {t}", { n: i + 1, t: sems.length }))}</span>

@@ -12,6 +12,15 @@ const dia = () => Number(cfg().dia_reunion ?? 2);
 const conAux = () => cfg().sala_auxiliar !== false;
 const ROLES_HOJITA = ["lectura", "demostracion", "discurso", "diria", "ayudante"];
 let elegida: any = null;
+function reflejarOraciones(s: any) {
+  if (!cfg().oracion_final_en_reunion) return;
+  L.sincronizarOracionInicial(s, cfg());
+  const sv = (S.datos.servicios[s.fecha] ||= {});
+  const oraciones = [s.oracion_inicial || "", s.oracion_final || ""];
+  if (JSON.stringify(sv.oracion || []) === JSON.stringify(oraciones)) return;
+  sv.oracion = oraciones;
+  S.guardar("servicios");
+}
 
 /** Las semanas con programa desde la de esta reunión en adelante. */
 function semanasProximas() {
@@ -62,7 +71,8 @@ export function paginaSustituciones(cont: any) {
     [t("Seamos mejores maestros"), (rol: any) => ["demostracion", "discurso", "diria", "ayudante"].includes(rol)],
     [t("Nuestra vida cristiana"), (rol: any) => ["vida", "necesidades", "conductor", "lector"].includes(rol)],
   ];
-  const hs = L.huecos(s, conAux()).filter(([dic, k]) => (dic[k] || "").trim());
+  const hs = L.huecos(s, conAux()).filter(([dic, k]) =>
+    !(cfg().oracion_final_en_reunion && dic === s && k === "oracion_inicial") && (dic[k] || "").trim());
   for (const [titulo, es] of grupos) {
     const deEste = hs.filter(([, , rol]) => es(rol));
     if (!deEste.length) continue;
@@ -95,6 +105,7 @@ function sexoDe(dic: any, k: any, rol: any) {
 }
 function cambiar(p: any, s: any, dic: any, k: any, rol: any, antes: any, nuevo: any) {
   dic[k] = nuevo;
+  if (dic === s && (k === "presidente" || k === "oracion_final")) reflejarOraciones(s);
   S.guardarPrograma(p);
   const lista = (cfg().sustituciones ||= []);
   lista.push({ fecha: s.fecha, antes, despues: nuevo, que: etiqueta(dic, k, rol, s) });
@@ -190,7 +201,8 @@ export function posiblesCambios(s: any, rol: any, sala: any, nombre: any) {
     if ((s2 as any).fecha === s.fecha) continue;
     for (const [dic2, k2, rol2, sala2] of L.huecos(s2, conAux())) {
       const otro = (dic2[k2] || "").trim();
-      if (!otro || rol2 !== rol || L.clave(otro) === L.clave(nombre)) continue;
+      const oracionInicialDerivada = cfg().oracion_final_en_reunion && dic2 === s2 && k2 === "oracion_inicial";
+      if (!otro || oracionInicialDerivada || rol2 !== rol || L.clave(otro) === L.clave(nombre)) continue;
       const h2 = L.buscarHermano(S.datos.hermanos, otro);
       if (h2 && !L.puede(h2, rol, sala)) continue;
       if (yo && !L.puede(yo, rol2, sala2)) continue;
@@ -211,6 +223,8 @@ function intercambio(p: any, s: any, dic: any, k: any, rol: any, sala: any, nomb
       d.cerrar();
       dic[k] = x.otro;
       x.dic2[x.k2] = nombre;
+      if (dic === s && (k === "presidente" || k === "oracion_final")) reflejarOraciones(s);
+      if (x.dic2 === x.s2 && (x.k2 === "presidente" || x.k2 === "oracion_final")) reflejarOraciones(x.s2);
       S.guardarPrograma(p);
       if (x.p2 !== p) S.guardarPrograma(x.p2);
       const lista = (cfg().sustituciones ||= []);
@@ -231,7 +245,8 @@ export function alguienNoPuede(mier: any) {
   const par = semanasProximas().find(([, s]) => s.fecha === mier) || semanasProximas()[0];
   if (!par) { toast(t("Aún no hay programa para esta semana."), { error: true }); return; }
   const [p, s] = par;
-  const hs = L.huecos(s, conAux()).filter(([dic, k]) => (dic[k] || "").trim());
+  const hs = L.huecos(s, conAux()).filter(([dic, k]) =>
+    !(cfg().oracion_final_en_reunion && dic === s && k === "oracion_inicial") && (dic[k] || "").trim());
   const cuerpo = el(`<div class="anp"><p class="suave" style="margin-top:0">${esc(t("¿Quién ha avisado de que no puede?"))}</p><div class="anp-lista"></div></div>`);
   let d: any;
   for (const [dic, k, rol, sala] of hs) {

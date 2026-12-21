@@ -28,13 +28,14 @@ export function semanasPendientesServicios(meses: [number, number][], hoy: strin
 }
 
 /** La oración de entre semana también se guarda en el programa. */
-export function vaciarTurnos(servicios: any, semana: any, conservarPresidente: boolean = false) {
+export function vaciarTurnos(servicios: any, semana: any, conservarPresidente: boolean = false, oracionEnReunion: boolean = false) {
   if (servicios) {
     const presidente = conservarPresidente && servicios.finde?.oracion?.[0];
-    for (const puesto of L.ORDEN_PUESTOS) delete servicios[puesto];
+    for (const puesto of L.ORDEN_PUESTOS) if (!(oracionEnReunion && puesto === "oracion")) delete servicios[puesto];
     delete servicios.finde;
     if (presidente) servicios.finde = { oracion: [presidente, ""] };
   }
+  if (oracionEnReunion) return false;
   if (!semana || !(semana.oracion_inicial || semana.oracion_final)) return false;
   semana.oracion_inicial = "";
   semana.oracion_final = "";
@@ -58,7 +59,7 @@ export function aplicarRepartoServicios(fechas: string[], { deNuevo = false, mes
     if (!Array.isArray(borrador.cfg.serv_lista)) borrador.cfg.serv_lista = mesesInicialesServicios(borrador);
     if (!borrador.cfg.serv_lista.includes(mes)) borrador.cfg.serv_lista.push(mes);
   }
-  if (deNuevo) for (const fecha of fechas) vaciarTurnos(borrador.servicios[fecha], semanaBorrador(fecha), true);
+  if (deNuevo) for (const fecha of fechas) vaciarTurnos(borrador.servicios[fecha], semanaBorrador(fecha), true, !!borrador.cfg.oracion_final_en_reunion);
   Sem.sincronizarEstado(borrador);
   L.aprenderPuestos(borrador.hermanos, borrador.servicios);
   const puestos = L.rellenarServiciosVariado(fechas, borrador.servicios, semanaBorrador, borrador.hermanos,

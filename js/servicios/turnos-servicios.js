@@ -2,7 +2,7 @@
 /** @typedef {"semana" | "entre" | "finde"} TurnoServicio */
 /** @typedef {Partial<Record<PuestoServicio, (string | null)[]>>} PuestosAsignados */
 /** @typedef {PuestosAsignados & { finde?: PuestosAsignados | null, asamblea?: string | boolean, sin_entre?: string | boolean, sin_finde?: string | boolean, sin_atalaya?: string | boolean }} SemanaServicios */
-/** @typedef {{ puestos2?: Partial<Record<PuestoServicio, number>>, serv_cada_reunion?: boolean, dia_reunion?: number, dia_finde?: number }} ConfiguracionServicios */
+/** @typedef {{ puestos2?: Partial<Record<PuestoServicio, number>>, serv_cada_reunion?: boolean, dia_reunion?: number, dia_finde?: number, oracion_final_en_reunion?: boolean }} ConfiguracionServicios */
 export const CUANTOS = { oracion: 2, acomodador: 2, micros: 2, audio: 2, plataforma: 1, atalaya: 1 };
 /** @type {PuestoServicio[]} */
 export const PUESTOS_SEMANA = ["acomodador", "micros", "audio", "plataforma", "atalaya"];

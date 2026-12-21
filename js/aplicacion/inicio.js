@@ -452,7 +452,8 @@ function cajaAtencion(hoy, mier) {
     const s = Sem.semanaDe(mier);
     const progs = S.todosLosProgramas();
     if (s) {
-        const avisos = L.avisosSemana(s, usoC(progs), S.datos.hermanos, { serv: S.datos.servicios[mier] || {}, roles: rolesC(progs), idioma: id });
+        const avisos = L.avisosSemana(s, usoC(progs), S.datos.hermanos, { serv: S.datos.servicios[mier] || {}, roles: rolesC(progs), idioma: id,
+            oracion_final_en_reunion: !!S.datos.cfg.oracion_final_en_reunion });
         for (const [, nombre, texto] of avisos.slice(0, 3))
             filas.push({ ico: "persona", color: "#2c5aa0", tit: nombre, txt: texto, boton: t("Revisar"), fn: () => ir(veo("reunion") ? "reunion" : "hojitas") });
         if (avisos.length > 3)

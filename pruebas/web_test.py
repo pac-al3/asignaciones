@@ -1436,6 +1436,163 @@ async def flujos_servicios(b):
             await ctx.close()
 
 
+async def oracion_final_reunion(b):
+    print("Oración final configurable entre Servicios y el programa")
+    for ancho in (1300, 390):
+        ctx, pg, errores = await pagina(b, ancho, aislada=True)
+        try:
+            datos = await pg.evaluate("""async () => {
+                const S = await import('./js/store.js'), L = await import('./js/logica.js');
+                const p = S.todosLosProgramas().at(-1), s = p.semanas[0];
+                const presidentes = S.datos.hermanos.lista.filter(h => L.puede(h, 'presidente', 'P'));
+                if (presidentes.length < 2) throw Error('La prueba necesita dos presidentes ficticios');
+                s.presidente = presidentes[0].nombre;
+                s.oracion_inicial = 'Oración inicial antigua';
+                s.oracion_final = '';
+                const modoInicial = !!S.datos.cfg.oracion_final_en_reunion;
+                S.datos.servicios[s.fecha] = {
+                    oracion: ['Oración inicial antigua', 'Oración final guardada en Servicios'],
+                    finde: { oracion: ['Presidente ficticio del fin de semana', 'Oración final ficticia del fin de semana'] }
+                };
+                S.guardarPrograma(p); S.guardar('cfg', 'servicios'); S.guardarYa();
+                return { anio: p.anio, mes: p.mes, fecha: s.fecha, presidente: s.presidente,
+                    otro: presidentes[1].nombre, modoInicial };
+            }""")
+
+            await pg.goto(WEB + "index.html#mas/ajustes"); await pg.wait_for_timeout(500)
+            ajuste = pg.locator("[data-k=oracion_final_en_reunion]")
+            assert datos["modoInicial"] is False
+            await expect(ajuste).to_have_value("servicios")
+            await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(600)
+            if ancho > 1080:
+                inicial = pg.locator(".tabla-serv tbody tr.semana-ini td.nombre-c").filter(has_text="inicio").locator("button").first
+            else:
+                inicial = pg.locator(".serv-movil .sm-fila").filter(has_text="Oración").locator(".sm-quien button").first
+            await expect(inicial).to_be_enabled()
+
+            await pg.goto(WEB + "index.html#mas/ajustes"); await pg.wait_for_timeout(400)
+            await pg.locator("[data-k=oracion_final_en_reunion]").select_option("reunion")
+            estado = await pg.evaluate("""async ({fecha}) => {
+                const S = await import('./js/store.js'), p = S.todosLosProgramas().at(-1);
+                const s = p.semanas.find(x => x.fecha === fecha);
+                return { modo: S.datos.cfg.oracion_final_en_reunion, inicial: s.oracion_inicial,
+                    final: s.oracion_final, servicios: S.datos.servicios[fecha].oracion,
+                    finde: S.datos.servicios[fecha].finde.oracion };
+            }""", datos)
+            assert estado["modo"] is True and estado["inicial"] == datos["presidente"], estado
+            assert estado["final"] == "Oración final guardada en Servicios", estado
+            assert estado["servicios"] == [datos["presidente"], estado["final"]], estado
+
+            await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(600)
+            if ancho > 1080:
+                inicial = pg.locator(".tabla-serv tbody tr.semana-ini td.nombre-c").filter(has_text="inicio").locator("button").first
+            else:
+                inicial = pg.locator(".serv-movil .sm-fila").filter(has_text="Oración").locator(".sm-quien button").first
+            await expect(inicial).to_be_disabled()
+            if ancho > 1080:
+                finde = pg.locator(".tabla-serv tbody tr.fin-semana td.nombre-c button").last
+            else:
+                finde = pg.locator(".serv-movil .sm-fila").filter(has_text="Oración").locator(".sm-quien button").last
+            await expect(finde).to_be_enabled()
+            assert estado["finde"] == [
+                "Presidente ficticio del fin de semana",
+                "Oración final ficticia del fin de semana",
+            ], estado
+
+            await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(700)
+            await pg.locator("select.mes").select_option(f"{datos['anio']}-{datos['mes']}")
+            await pg.wait_for_timeout(300)
+            final = pg.locator('[data-sel="oracion-final"]')
+            await expect(final).to_be_visible()
+            filas = await pg.locator(".prog-semana .prog-fila").all_inner_texts()
+            assert filas[-1].strip().startswith("Oración final"), filas
+            await expect(final).to_contain_text(estado["final"])
+
+            await pg.locator('[data-sel="presidente"]').click(); await pg.wait_for_timeout(300)
+            lateral = ".reunion-dos .lateral" if ancho > 1080 else ".velo .lateral"
+            elegido = await pg.locator(f"{lateral} .lat-persona").first.locator("b").inner_text()
+            await pg.locator(f"{lateral} .lat-persona").first.click(); await pg.wait_for_timeout(400)
+            presidente_actual = await pg.evaluate("""async fecha => {
+                const S = await import('./js/store.js'), p = S.todosLosProgramas().at(-1);
+                const s = p.semanas.find(x => x.fecha === fecha);
+                return [s.presidente, s.oracion_inicial];
+            }""", datos["fecha"])
+            assert presidente_actual == [elegido, elegido], presidente_actual
+
+            proxima = await pg.evaluate("""async () => {
+                const S = await import('./js/store.js'), L = await import('./js/logica.js');
+                const Sem = await import('./js/semanas.js');
+                const candidatas = S.todosLosProgramas().flatMap(p => p.semanas.map(s => ({ p, s,
+                    fecha: L.diaReunion(s.fecha, s.visita, Number(S.datos.cfg.dia_reunion ?? 2)) })))
+                    .filter(x => x.fecha >= L.hoyIso() && !x.s.asamblea && !Sem.asamblea(x.s.fecha))
+                    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+                const { p, s } = candidatas[0];
+                if (!s) throw Error('La prueba necesita una semana futura');
+                const presidente = S.datos.hermanos.lista.find(h => L.puede(h, 'presidente', 'P')).nombre;
+                for (const [dic, k] of L.huecos(s, true)) if (k !== 'presidente') dic[k] = '';
+                s.presidente = presidente;
+                s.oracion_inicial = presidente;
+                S.guardarPrograma(p); S.guardarYa();
+                return { fecha: s.fecha, presidente };
+            }""")
+            en_sustituciones = await pg.evaluate("""async presidente => {
+                const M = await import('./js/reunion/sustituciones.js');
+                const cont = document.createElement('div');
+                M.paginaSustituciones(cont);
+                return [...cont.querySelectorAll('.sus-fila')]
+                    .filter(f => f.querySelector('.esp b')?.textContent.trim() === presidente).length;
+            }""", proxima["presidente"])
+            assert en_sustituciones == 1, en_sustituciones
+            await pg.evaluate("""async fecha => {
+                const S = await import('./js/reunion/sustituciones.js');
+                S.alguienNoPuede(fecha);
+            }""", proxima["fecha"])
+            await pg.wait_for_timeout(200)
+            sustituciones = await pg.locator(".velo .anp-lista .es-boton").all_inner_texts()
+            veces = sum(proxima["presidente"] in fila for fila in sustituciones)
+            assert veces == 1, sustituciones
+
+            migracion_tardia = await pg.evaluate("""async () => {
+                const S = await import('./js/store.js'), L = await import('./js/logica.js');
+                const R = await import('./js/reunion/reunion-lateral.js');
+                const p = L.programaVacio(2099, 3, 'es'), s = p.semanas[0];
+                s.presidente = 'Presidente ficticio'; s.oracion_inicial = ''; s.oracion_final = '';
+                S.datos.cfg.oracion_final_en_reunion = true;
+                S.datos.programas = {};
+                S.datos.servicios = { [s.fecha]: { oracion: ['Inicio antiguo', 'Final guardada antes del programa'] } };
+                S.guardar('cfg', 'servicios'); S.guardarPrograma(p);
+                R.programaSemana({ p, s }, s.fecha, 'es');
+                return [s.oracion_final, S.datos.servicios[s.fecha].oracion[1]];
+            }""")
+            assert migracion_tardia == [
+                "Final guardada antes del programa",
+                "Final guardada antes del programa",
+            ], migracion_tardia
+            cambios_oracion = await pg.evaluate("""async () => {
+                const S = await import('./js/store.js'), L = await import('./js/logica.js');
+                const M = await import('./js/reunion/sustituciones.js');
+                const p = L.programaVacio(2099, 3, 'es'), [actual, otra] = p.semanas;
+                actual.oracion_final = 'Hermano ficticio de la oración final';
+                otra.presidente = 'Presidente ficticio de otra semana';
+                otra.oracion_inicial = otra.presidente;
+                otra.oracion_final = 'Otro hermano ficticio de oración final';
+                S.datos.cfg.oracion_final_en_reunion = true;
+                S.datos.programas = { '2099-03': p };
+                S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
+                const enReunion = M.posiblesCambios(actual, 'oracion', '', actual.oracion_final).map(x => x.k2);
+                S.datos.cfg.oracion_final_en_reunion = false;
+                const enServicios = M.posiblesCambios(actual, 'oracion', '', actual.oracion_final).map(x => x.k2);
+                return { enReunion, enServicios };
+            }""")
+            assert "oracion_inicial" not in cambios_oracion["enReunion"], cambios_oracion
+            assert "oracion_final" in cambios_oracion["enReunion"], cambios_oracion
+            assert "oracion_inicial" in cambios_oracion["enServicios"], cambios_oracion
+            assert not errores, errores
+            print(f"  ✓ {ancho}px: valor predeterminado, migración, oración final al final y presidente sincronizado")
+        finally:
+            await ctx.close()
+
+
 async def pwa(b):
     await actualizacion_pwa(b, pagina)
 
@@ -2238,7 +2395,7 @@ async def main(que):
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
             if not que or "iconos_deshacer" in que:
                 await iconos_deshacer(b)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("ahora", reunion_ahora), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("ahora", reunion_ahora), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

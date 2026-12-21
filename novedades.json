@@ -1,6 +1,10 @@
 {
- "versiones": {
-  "1.0.133": {
+  "versiones": {
+   "1.0.134": {
+    "es": ["Puedes elegir si la oración final entre semana se asigna en Servicios o en el programa de la reunión. Si eliges el programa, el presidente hace la oración inicial."],
+    "va": ["Pots triar si l'oració final entre setmana s'assigna en Serveis o en el programa de la reunió. Si tries el programa, el president fa l'oració inicial."]
+   },
+   "1.0.133": {
    "es": ["Al elegir una Guía por su portada, Atril la trae de jw.org y la añade sola. Ya no hay que buscar el PDF en Descargas.", "Si quieres guardar también el PDF en tu dispositivo, marca la casilla de debajo de las portadas."],
    "va": ["En triar un Quadern per la portada, Atril el porta de jw.org i l'afig a soles. Ja no cal buscar el PDF en Baixades.", "Si vols guardar també el PDF en el teu dispositiu, marca la casella de davall de les portades."]
   },

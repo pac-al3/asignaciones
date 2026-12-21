@@ -41,7 +41,7 @@ const AV = {
 };
 /** Minutos de las partes (Tesoros + Maestros + Vida cristiana + Estudio) en una reunión de 1 h 45 min. */
 export const MINUTOS_PARTES = 84;
-export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, idioma = "es" } = {}) {
+export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, idioma = "es", oracion_final_en_reunion = false } = {}) {
     const T = AV[idioma] || AV.es;
     const [nada, micros] = limitesServicio(serv);
     const res = [];
@@ -54,6 +54,8 @@ export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, i
         return T.semanas(sem, f < fecha);
     };
     for (const [dic, k, rol, sala] of huecos(s, true)) {
+        if (oracion_final_en_reunion && dic === s && k === "oracion_inicial")
+            continue;
         const n = (dic[k] || "").trim();
         if (!n)
             continue;
