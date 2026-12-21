@@ -25,8 +25,11 @@ export function juntarTildes(t: string) {
   });
   t = t.replace(/ ?[´˜¨`ˆ˘˙]\s*\n/g, "");
   t = t.replace(/ ?[´˜¨`ˆ˙](?=\S)/g, "");
-  return t.replace(/ı/g, "i");
+  return t.replace(/ı/g, "i").replace(RE_PEGADAS, "$1 $2");
 }
+// al juntar la tilde se pierde el espacio de delante si la palabra empieza por ella: «por ´el» -> «porél»
+const RE_PEGADAS = new RegExp("(?<!\\p{L})(al?|del?|el|las?|los|una?|en|con|por|para|sin|que|y|sus?|tus?|mis?|es|son|como|sobre|entre|adoran)"
+  + "(él|ídolos?|ángel(?:es)?|últim[oa]s?|únic[oa]s?|épocas?|éxito|ánimo|árbol(?:es)?|íntim[oa]s?|áreas?|útil(?:es)?)(?!\\p{L})", "gu");
 export function limpiarTextoGuia(t: string) {
   t = juntarTildes(t.replace(/\r/g, ""));
   t = t.replace(/(?<=[a-zñ])\n(?=[áéíóúüñ])/g, "");

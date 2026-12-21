@@ -283,6 +283,10 @@ test("Guía valenciana de jw.org: encuentra las semanas aunque el PDF separe let
   assert.deepEqual(semanas.map((s) => s.fecha), ["2026-11-04", "2026-12-02"]);
 });
 
+test("Guía (1.0.132): una palabra que empieza por tilde no se pega a la de delante", () => {
+  assert.equal(L.limpiarTextoGuia("lo que hacemos por ´\nel, los que adoran ´ıdolos y un disc ´ıpulo sin des ´\nanimo"), "lo que hacemos por él, los que adoran ídolos y un discípulo sin desánimo");
+});
+
 test("Guía en castellano de jw.org (1.0.131): encuentra las semanas aunque el PDF separe letras y cifras", () => {
   const texto = L.limpiarTextoGuia([
     "2 - 8 D E N OVI EMB RE J E R E M ´IAS 49, 5 0",

@@ -2673,9 +2673,6 @@ html[data-tema="oscuro"] .lat-op .lat-ico { background: color-mix(in srgb, var(-
 .lat-mas summary small { display: block; color: var(--suave); font-size: 13px; }
 .lat-mas summary svg { flex: none; width: 18px; height: 18px; transition: transform .15s; }
 .lat-mas[open] summary svg { transform: rotate(180deg); }
-.anadir-mes .btn.grande { width: 100%; }
-.anadir-mes .estado { margin: 12px 0; }
-.anadir-mes h3 { margin: 18px 0 6px; color: var(--suave); font-size: 13px; }
 html[data-tema="oscuro"] .meses-nav button.nuevo { color: var(--pcl); border-color: var(--pcl); }
 html[data-tema="oscuro"] .meses-nav button.activa { background: #e8ecf5; border-color: #e8ecf5; color: #14294f; }
 html[data-tema="oscuro"] .lat-ahora small { color: var(--pcl); }
@@ -2685,4 +2682,31 @@ html[data-tema="oscuro"] .lat-ahora .btn.acento { color: #fff; }
   .meses-nav button { flex: 1 1 auto; min-height: 42px; padding: 6px 8px; }
   .meses-nav button.nuevo { justify-content: center; }
   .barra .meses-nav select.mes { flex: 1 1 96px; width: auto; min-width: 0; min-height: 42px; padding: 0 8px; font-size: 14.5px; }
+}
+
+/* 1.0.132 Guías de jw.org con su portada */
+.guias .estado { margin: 12px 0; }
+.guias-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
+.guia-jw { display: block; padding: 8px 8px 10px; border: 2px solid var(--linea); border-radius: 12px; background: var(--carta); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.guia-jw:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.guia-jw[aria-pressed="true"] { border-color: var(--acento); background: var(--selec); }
+.guia-jw-portada { position: relative; display: block; margin-bottom: 8px; }
+.guia-jw-portada img, .guia-jw-sin { display: block; width: 100%; aspect-ratio: 300 / 386; border-radius: 6px; background: var(--linea); object-fit: cover; }
+.guia-jw-sin { display: grid; place-items: center; color: var(--suave); }
+.guia-jw-sin svg { width: 34px; height: 34px; }
+.guia-jw-marca { position: absolute; top: 6px; right: 6px; display: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--acento); color: #fff; }
+.guia-jw[aria-pressed="true"] .guia-jw-marca { display: grid; }
+.guia-jw-marca svg { width: 18px; height: 18px; }
+.guia-jw b { display: block; font-size: 14.5px; line-height: 1.25; }
+.guia-jw small { color: var(--suave); font-size: 13px; }
+.guias h3 { margin: 18px 0 8px; color: var(--suave); font-size: 13px; }
+.guias-otras { display: flex; flex-wrap: wrap; gap: 8px; }
+.guias-bajar p { margin: 0 0 12px; }
+.guias-bajar ul { margin: 0 0 14px; padding: 0; list-style: none; }
+.guias-bajar li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+.guias-bajar li b, .guias-bajar li small { display: block; }
+.guias-bajar li small { color: var(--suave); font-size: 13px; overflow-wrap: anywhere; }
+.guias-bajar li .btn { flex: none; }
+@media (max-width: 860px) {
+  .guias-rejilla { grid-template-columns: repeat(2, 1fr); gap: 10px; }
 }

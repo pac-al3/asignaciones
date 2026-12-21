@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.132": {
+   "es": ["Al añadir un mes ves las Guías de jw.org con su portada y sus meses, y puedes elegir varias a la vez.", "Se ven en castellano o en valenciano, y Atril recuerda el idioma que elegiste la última vez.", "Al terminar de descargarse, eliges todos los PDF juntos y se añaden de una vez."],
+   "va": ["En afegir un mes veus els Quaderns de jw.org amb la portada i els mesos, i en pots triar uns quants a la vegada.", "Es veuen en castellà o en valencià, i Atril recorda l'idioma que vas triar l'última vegada.", "Quan acaben de descarregar-se, tries tots els PDF junts i s'afigen d'una vegada."]
+  },
   "1.0.131": {
    "es": ["Arreglado: la Guía de noviembre y diciembre en castellano decía «No he encontrado ninguna semana en ese PDF». Ahora se añaden todas sus semanas.", "La lectura semanal y los títulos se leen mejor en castellano y en valenciano: sin letras separadas ni guiones a mitad de palabra."],
    "va": ["Arreglat: la Guia de novembre i desembre en castellà deia «No he trobat cap setmana en eixe PDF». Ara s'afigen totes les seues setmanes.", "La lectura setmanal i els títols es lligen millor en castellà i en valencià: sense lletres separades ni guionets a mitat de paraula."]

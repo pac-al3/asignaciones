@@ -171,7 +171,7 @@ function botonesMeses(caja) {
     }
     const mas = el(falta ? `<button type="button" class="nuevo" data-a="anadir-mes" aria-label="${esc(t("Añadir {m}", { m: nombreMeses(falta.meses) }))}">${ico("mas1")}<span>${esc(nombreMeses(falta.meses, esMovil()))}</span></button>`
         : `<button type="button" class="nuevo" data-a="anadir-mes" aria-label="${esc(t("Añadir otro mes"))}" title="${esc(t("Añadir otro mes"))}">${ico("mas1")}</button>`);
-    mas.onclick = () => (falta ? anadirMeses(falta) : menuImportar());
+    mas.onclick = elegirGuias;
     caja.appendChild(mas);
 }
 // ---- lo que se puede hacer, en el orden que sirve ahora (sale en el lateral)
@@ -213,7 +213,7 @@ function loQueToca(p, s, O) {
         titulo: t("Ir a la semana del {s}", { s: L.rangoSemana(S.programa(a, m).semanas[k].fecha, idiomaActual()) }), fn: () => irASemana(a, m, k) });
     const falta = mesesQueFaltan();
     const anadir = falta && { titulo: t("Falta añadir {m}", { m: nombreMeses(falta.meses).toLowerCase() }), texto: t("Atril busca la Guía en jw.org y pone todas las partes."),
-        opcion: { a: "anadir-siguiente", icono: "mas1", color: "#2c5aa0", titulo: t("Añadir {m}", { m: nombreMeses(falta.meses).toLowerCase() }), fn: () => anadirMeses(falta) } };
+        opcion: { a: "anadir-siguiente", icono: "mas1", color: "#2c5aa0", titulo: t("Añadir {m}", { m: nombreMeses(falta.meses).toLowerCase() }), fn: elegirGuias } };
     if (Sem.sinReunion(s.fecha, "entre"))
         return { ahora: otra === undefined ? null
                 : { titulo: t("Esta semana no hay reunión"), texto: t("En otra semana del mes faltan nombres."), opcion: irA(p.anio, p.mes, otra) }, tambien: ["mover", "pdf"] };
@@ -489,65 +489,19 @@ export function elegirPersona(p, s, dic, k, rol, sala, sexo) {
 // ---------------------------------------------------------------- importar
 async function menuImportar() {
     const v = await menuOpciones(t("Añadir programa"), [
-        { valor: "jw", icono: "descargar", color: "#2c5aa0", titulo: t("Buscar la Guía en jw.org"), texto: t("Elige el número y se descarga e importa sola.") },
+        { valor: "jw", icono: "descargar", color: "#2c5aa0", titulo: t("Buscar la Guía en jw.org"), texto: t("Ves las portadas y eliges una o varias.") },
         { valor: "pdf", icono: "pdf", color: "#2e6b78", titulo: t("Tengo el PDF de la Guía"), texto: t("Si ya la has descargado de jw.org.") },
         { valor: "hecho", icono: "hecho", color: "#a8770f", titulo: t("Programa ya hecho"), texto: t("El PDF del mes con los nombres puestos: para sacar las hojitas.") },
         { valor: "vacio", icono: "mas1", color: "#5c6b73", titulo: t("Mes vacío"), texto: t("Para rellenarlo todo a mano.") },
     ]);
     if (v === "jw")
-        buscarEnJw();
+        elegirGuias();
     else if (v === "pdf")
         importarPdf();
     else if (v === "vacio")
         mesVacio();
     else if (v === "hecho")
         programaHecho();
-}
-/** 1.0.130 «+ Enero y febrero»: una sola ventana, con la Guía de esos meses ya buscada. */
-function anadirMeses({ numero, meses }) {
-    let idioma = idiomaActual(), guia = null;
-    const cuerpo = el(`<div class="anadir-mes">
-    <div class="segmento"><button data-i="es">Castellano</button><button data-i="va">Valencià</button></div>
-    <p class="estado" role="status"></p>
-    <button type="button" class="btn acento grande" data-a="descargar" disabled>${ico("descargar")}<span>${esc(t("Descargar y añadir"))}</span></button>
-    <h3>${esc(t("O de otra forma"))}</h3><div class="otras"></div></div>`);
-    const est = $(".estado", cuerpo), bajar = $("[data-a=descargar]", cuerpo);
-    const buscar = async () => {
-        $$("[data-i]", cuerpo).forEach((b) => b.classList.toggle("activa", b.dataset.i === idioma));
-        const yo = idioma;
-        guia = null;
-        bajar.disabled = true;
-        est.textContent = t("Buscando en jw.org…");
-        try {
-            const g = await infoNumero(numero, yo);
-            if (yo !== idioma)
-                return;
-            guia = g;
-            bajar.disabled = !g;
-            est.textContent = g ? t("La Guía de {m} está en jw.org. Atril pone todas las semanas y sus partes.", { m: nombreMeses(mesesDelNumero(numero)).toLowerCase() })
-                : t("La Guía de esos meses aún no está en jw.org.");
-        }
-        catch (e) {
-            if (yo !== idioma)
-                return;
-            S.registrarError(e, "jw.org");
-            est.textContent = t("No he podido conectar con jw.org. Puedes añadir el PDF si ya lo tienes.");
-        }
-    };
-    $$("[data-i]", cuerpo).forEach((b) => b.onclick = () => { idioma = b.dataset.i; buscar(); });
-    bajar.onclick = () => { if (guia)
-        descargarGuia(guia, est, () => d.cerrar(null)); };
-    const otras = [
-        ["pdf", t("Tengo el PDF de la Guía"), importarPdf], ["hecho", t("Programa ya hecho"), programaHecho],
-        ["mas1", t("Mes vacío"), () => mesVacio(meses[0])], ["calendario", t("Elegir otros meses"), buscarEnJw]
-    ];
-    for (const [icono, titulo, fn] of otras) {
-        const b = el(`<button type="button" class="lat-op" style="--c:var(--acento)"><span class="lat-ico">${ico(icono)}</span><span><b>${esc(titulo)}</b></span></button>`);
-        b.onclick = () => { d.cerrar(null); setTimeout(fn, 30); };
-        $(".otras", cuerpo).appendChild(b);
-    }
-    const d = dialogo({ titulo: t("Añadir {m}", { m: nombreMeses(meses).toLowerCase() }), cuerpo });
-    buscar();
 }
 const mesesDelNumero = (numero) => { const a = Number(numero.slice(0, 4)), m = Number(numero.slice(4)); return [[a, m], [a, m + 1]]; };
 async function programaHecho() {
@@ -560,51 +514,60 @@ async function programaHecho() {
     toast(t("Programa guardado: {m}.", { m: meses.map(([a, m]) => etiquetaMes(a, m)).join(", ") }), { accion: { texto: t("Ver hojitas"), fn: () => { location.hash = "#hojitas"; } }, ms: 8000 });
 }
 async function importarPdf() {
-    const f = await elegirArchivo("application/pdf,.pdf");
-    if (!f)
-        return;
-    await importarBytes(await leerBytes(f), f.name);
+    const archivos = await elegirArchivo("application/pdf,.pdf", true);
+    if (archivos.length)
+        await importarGuias(await Promise.all(archivos.map(async (f) => ({ bytes: await leerBytes(f), nombre: f.name }))));
 }
-async function importarBytes(bytes, nombre) {
-    const fin = cargando(t("Leyendo la Guía…"));
-    let leido;
+/** Una o varias Guías en PDF: pone todas sus semanas y va al primer mes. */
+async function importarGuias(guias) {
+    const fin = cargando(guias.length > 1 ? t("Leyendo las Guías…") : t("Leyendo la Guía…"));
+    const hechos = [], claves = [], malos = [];
     try {
-        leido = await PDF.leerGuia(bytes, nombre);
-    }
-    catch (e) {
-        S.registrarError(e, "leer guía");
-        leido = { semanas: [] };
+        for (const { bytes, nombre } of guias) {
+            let leido = { semanas: [] };
+            try {
+                leido = await PDF.leerGuia(bytes, nombre);
+            }
+            catch (e) {
+                S.registrarError(e, "leer guía");
+            }
+            if (!leido.semanas.length) {
+                malos.push(nombre);
+                continue;
+            }
+            const porMes = {};
+            for (const s of leido.semanas) {
+                const [a, m] = L.mesDeSemana(s.fecha);
+                (porMes[`${a}-${m}`] ||= []).push(s);
+            }
+            for (const [k, semanas] of Object.entries(porMes)) {
+                const [a, m] = k.split("-").map(Number);
+                let p = S.programa(a, m);
+                const nuevo = !p;
+                if (!p)
+                    p = L.programaVacio(a, m, leido.idioma);
+                if (leido.idioma)
+                    p.idioma = leido.idioma;
+                L.aplicarGuia(p, semanas);
+                S.guardarPrograma(p);
+                claves.push([a, m]);
+                hechos.push(`${etiquetaMes(a, m)}: ${t("{n} semanas", { n: semanas.length })}${nuevo ? "" : " " + t("(se han conservado los nombres que ya tenías)")}`);
+            }
+        }
     }
     finally {
         fin();
     }
-    if (!leido.semanas.length) {
-        mensaje(t("Importar la Guía"), t("No he encontrado ninguna semana en ese PDF. Tiene que ser la «Guía de actividades para la reunión Vida y Ministerio Cristianos» descargada en PDF desde jw.org."));
-        return;
+    if (claves.length) {
+        [estado.a, estado.m] = claves.sort((x, y) => x[0] - y[0] || x[1] - y[1])[0];
+        estado.i = 0;
+        refrescar();
+        toast((guias.length - malos.length > 1 ? t("Guías importadas.") : t("Guía importada.")) + " " + hechos.join("; "), { ms: 6000 });
     }
-    const porMes = {};
-    for (const s of leido.semanas) {
-        const [a, m] = L.mesDeSemana(s.fecha);
-        (porMes[`${a}-${m}`] ||= []).push(s);
+    if (malos.length) {
+        mensaje(t("Importar la Guía"), (guias.length > 1 ? malos.join(", ") + "\n\n" : "")
+            + t("No he encontrado ninguna semana en ese PDF. Tiene que ser la «Guía de actividades para la reunión Vida y Ministerio Cristianos» descargada en PDF desde jw.org."));
     }
-    const hechos = [];
-    for (const [k, semanas] of Object.entries(porMes)) {
-        const [a, m] = k.split("-").map(Number);
-        let p = S.programa(a, m);
-        const nuevo = !p;
-        if (!p)
-            p = L.programaVacio(a, m, leido.idioma);
-        if (leido.idioma)
-            p.idioma = leido.idioma;
-        L.aplicarGuia(p, semanas);
-        S.guardarPrograma(p);
-        hechos.push(`${etiquetaMes(a, m)}: ${t("{n} semanas", { n: semanas.length })}${nuevo ? "" : " " + t("(se han conservado los nombres que ya tenías)")}`);
-    }
-    const primero = Object.keys(porMes).sort()[0].split("-").map(Number);
-    [estado.a, estado.m] = primero;
-    estado.i = 0;
-    refrescar();
-    toast(t("Guía importada.") + " " + hechos.join("; "), { ms: 6000 });
 }
 async function mesVacio(cual) {
     const hoy = L.partes(L.hoyIso());
@@ -658,86 +621,141 @@ async function infoNumero(numero, idioma) {
     const url = f.file.url;
     return { numero, url, archivo: url.split("/").pop().split("?")[0] || `mwb_${lang}_${numero}.pdf` };
 }
-async function descargarGuia(g, est, cerrar) {
-    est.textContent = t("Descargando de jw.org…");
-    const intentos = PROXY_JW ? [`${PROXY_JW}?url=${encodeURIComponent(g.url)}`, g.url] : [g.url];
-    for (const url of intentos) {
-        try {
-            const r = await fetch(url);
-            if (!r.ok)
-                throw new Error("descarga " + r.status);
-            const bytes = new Uint8Array(await r.arrayBuffer());
-            cerrar();
-            await importarBytes(bytes, g.archivo);
-            return;
-        }
-        catch (e) {
-            if (url === intentos.at(-1) && PROXY_JW)
-                S.registrarError(e, "descargar guía");
-        }
+const portada = (numero, idioma) => {
+    const lang = LANG_JW[idioma];
+    return `https://cms-imgp.jw-cdn.org/img/p/mwb/${numero}/${lang}/pt/mwb_${lang}_${numero}_lg.jpg`;
+};
+// el idioma de la última vez (en este dispositivo), mientras no se cambie el de Atril
+const CLAVE_IDIOMA = "asig.idioma_guia";
+function idiomaDeGuias() {
+    try {
+        const [app, guia] = (localStorage.getItem(CLAVE_IDIOMA) || "").split(":");
+        if (app === idiomaActual() && (guia === "es" || guia === "va"))
+            return guia;
     }
-    // jw.org no deja descargarlo desde la app: se abre el PDF y se añade con un toque
-    window.open(g.url, "_blank");
-    cerrar();
-    const cuerpo2 = el(`<div><p style="margin-top:0">${esc(t("Te he abierto la Guía de jw.org en otra pestaña."))}</p>
-    <ol style="margin:0;padding-left:20px;display:grid;gap:6px"><li>${esc(t("Descárgala (botón de descargar o «Guardar»)."))}</li>
-    <li>${esc(t("Vuelve aquí y toca «Añadir la Guía descargada»."))}</li></ol></div>`);
-    dialogo({ titulo: t("Guía de actividades en jw.org"), cuerpo: cuerpo2, pie: [{ texto: t("Cancelar") },
-            { texto: t("Añadir la Guía descargada"), clase: "acento", accion: (dd) => { dd.cerrar(); importarPdf(); } }] });
+    catch { /* sin almacenamiento: el de Atril */ }
+    return idiomaActual();
 }
-function buscarEnJw() {
-    let idioma = idiomaActual();
-    const cuerpo = el(`<div>
-    <p class="suave" style="margin:0 0 10px">${esc(t("Elige el número y se descarga e importa sola."))}</p>
-    <div class="segmento" style="margin-bottom:12px"><button data-i="es">Castellano</button><button data-i="va">Valencià</button></div>
-    <div class="res carta" style="box-shadow:none"></div>
-    <p class="estado suave peq" style="margin:10px 0 0"></p></div>`);
-    const res = $(".res", cuerpo), est = $(".estado", cuerpo);
-    let elegido = null;
+/** 1.0.132 Las Guías de jw.org con su portada y sus meses: se eligen una o varias. */
+function elegirGuias() {
+    const falta = mesesQueFaltan();
+    let idioma = idiomaDeGuias(), lista = [];
+    const elegidas = new Set(falta ? [falta.numero] : []);
+    const cuerpo = el(`<div class="guias">
+    <div class="segmento"><button type="button" data-i="es">Castellano</button><button type="button" data-i="va">Valencià</button></div>
+    <p class="estado suave" role="status"></p>
+    <div class="guias-rejilla"></div>
+    <h3>${esc(t("O de otra forma"))}</h3><div class="guias-otras"></div></div>`);
+    const est = $(".estado", cuerpo), rejilla = $(".guias-rejilla", cuerpo);
+    const nombreDe = (numero) => {
+        const [[a, m], [, m2]] = mesesDelNumero(numero);
+        return { meses: L.may(`${L.mesTxt(m, idioma)} ${idioma === "va" ? "i" : "y"} ${L.mesTxt(m2, idioma)}`), anio: a };
+    };
+    const marcadas = () => lista.filter((g) => elegidas.has(g.numero));
+    const ponerBoton = () => {
+        const n = marcadas().length, b = $(".btn.acento", d.pie);
+        b.disabled = !n;
+        b.textContent = n > 1 ? t("Descargar {n} Guías", { n }) : t("Descargar la Guía");
+    };
+    const pintar = () => {
+        rejilla.innerHTML = "";
+        for (const g of lista) {
+            const { meses, anio } = nombreDe(g.numero), ya = mesesDelNumero(g.numero).every(([a, m]) => S.programa(a, m));
+            const b = el(`<button type="button" class="guia-jw" data-n="${g.numero}" aria-pressed="${elegidas.has(g.numero)}">
+        <span class="guia-jw-portada"><img alt="" loading="lazy" referrerpolicy="no-referrer" src="${esc(portada(g.numero, idioma))}"><i class="guia-jw-marca">${ico("hecho")}</i></span>
+        <b>${esc(meses)}</b><small>${anio}${ya ? ` · ${esc(t("ya añadida"))}` : ""}</small></button>`);
+            const img = $("img", b);
+            img.onerror = () => img.replaceWith(el(`<span class="guia-jw-sin">${ico("pdf")}</span>`));
+            b.onclick = () => {
+                if (!elegidas.delete(g.numero))
+                    elegidas.add(g.numero);
+                b.setAttribute("aria-pressed", String(elegidas.has(g.numero)));
+                ponerBoton();
+            };
+            rejilla.appendChild(b);
+        }
+        ponerBoton();
+    };
     const buscar = async () => {
         $$("[data-i]", cuerpo).forEach((b) => b.classList.toggle("activa", b.dataset.i === idioma));
-        res.innerHTML = "";
-        est.textContent = t("Buscando en jw.org…");
-        elegido = null;
         const yo = idioma;
+        lista = [];
+        pintar();
+        est.textContent = t("Buscando en jw.org…");
         try {
-            const lista = (await Promise.all(numerosCercanos().map((n) => infoNumero(n, yo).catch((e) => { if (e.message && e.message.startsWith("jw"))
-                return null; throw e; })))).filter((x) => x !== null);
+            const todas = await Promise.all(numerosCercanos().map((n) => infoNumero(n, yo).catch((e) => { if (e.message?.startsWith("jw"))
+                return null; throw e; })));
             if (yo !== idioma)
                 return;
-            const hoy = L.partes(L.hoyIso());
-            const actual = `${hoy.a}${String(Math.floor((hoy.m - 1) / 2) * 2 + 1).padStart(2, "0")}`;
-            const ya = new Set(S.meses().map(([a, m]) => `${a}${String(m).padStart(2, "0")}`));
-            const ul = el(`<ul class="lista"></ul>`);
-            for (const g of lista) {
-                const a = Number(g.numero.slice(0, 4)), m = Number(g.numero.slice(4));
-                const tit = `${L.may(L.mesTxt(m, idiomaActual()))} ${idiomaActual() === "va" ? "i" : "y"} ${L.mesTxt(m % 12 + 1, idiomaActual())} ${a}`;
-                const marca = ya.has(g.numero) ? t("ya importada") : g.numero === actual ? t("la de ahora") : "";
-                const li = el(`<li class="toca"><input type="radio" name="num"><div class="princ"><div class="t">${esc(tit)}</div></div><span class="marca-dcha">${esc(marca)}</span></li>`);
-                li.onclick = () => { $$("li", ul).forEach((x) => x.classList.remove("sel")); li.classList.add("sel"); $("input", li).checked = true; elegido = g; };
-                ul.appendChild(li);
-            }
-            res.appendChild(ul);
-            const pendiente = [...lista].sort((x, y) => (x.numero < y.numero ? -1 : 1)).find((g) => g.numero >= actual && !ya.has(g.numero));
-            const i = lista.indexOf(pendiente || lista.find((g) => g.numero === actual) || lista[0]);
-            if (i >= 0)
-                $$("li", ul)[i].click();
-            est.textContent = lista.length ? t("{n} números publicados.", { n: lista.length }) : t("No he encontrado ninguna Guía publicada.");
+            lista = todas.filter((x) => x !== null).sort((x, y) => (x.numero < y.numero ? -1 : 1));
+            est.textContent = lista.length ? t("Toca las que quieras añadir. Puedes elegir varias.") : t("No he encontrado ninguna Guía publicada.");
+            pintar();
         }
         catch (e) {
+            if (yo !== idioma)
+                return;
             S.registrarError(e, "jw.org");
-            est.innerHTML = esc(t("No he podido conectar con jw.org desde aquí. Abre la página de jw.org, descarga el PDF y luego usa «Tengo el PDF de la Guía»."));
+            est.textContent = t("No he podido conectar con jw.org. Puedes añadir el PDF si ya lo tienes.");
         }
     };
-    $$("[data-i]", cuerpo).forEach((b) => b.onclick = () => { idioma = b.dataset.i; buscar(); });
-    const d = dialogo({ titulo: t("Guía de actividades en jw.org"), cuerpo, pie: [
+    $$("[data-i]", cuerpo).forEach((b) => b.onclick = () => {
+        idioma = b.dataset.i;
+        try {
+            localStorage.setItem(CLAVE_IDIOMA, `${idiomaActual()}:${idioma}`);
+        }
+        catch { /* solo se recuerda si se puede */ }
+        buscar();
+    });
+    const otras = [["pdf", t("Ya tengo el PDF"), importarPdf], ["hecho", t("Programa ya hecho"), programaHecho],
+        ["mas1", t("Mes vacío"), () => mesVacio(falta?.meses[0])]];
+    for (const [icono, titulo, fn] of otras) {
+        const b = el(`<button type="button" class="btn">${ico(icono)}<span>${esc(titulo)}</span></button>`);
+        b.onclick = () => { d.cerrar(null); setTimeout(fn, 30); };
+        $(".guias-otras", cuerpo).appendChild(b);
+    }
+    const d = dialogo({ titulo: t("Añadir Guías de jw.org"), cuerpo, ancho: true, pie: [
             { texto: t("Abrir jw.org"), clase: "enlace", accion: () => window.open(PAGINA_JW[idioma], "_blank") },
-            { texto: t("Descargar e importar"), clase: "acento", accion: async () => {
-                    if (elegido)
-                        await descargarGuia(elegido, est, () => d.cerrar());
+            { texto: t("Descargar la Guía"), clase: "acento", accion: async () => {
+                    const guias = marcadas().map((g) => { const { meses, anio } = nombreDe(g.numero); return { ...g, nombre: `${meses} ${anio}` }; });
+                    if (!guias.length)
+                        return;
+                    d.cerrar(null);
+                    await bajarGuias(guias);
                 } },
         ] });
     buscar();
+}
+async function bajarGuias(guias) {
+    if (PROXY_JW) {
+        const fin = cargando(t("Descargando de jw.org…"));
+        try {
+            const leidas = await Promise.all(guias.map(async (g) => {
+                const r = await fetch(`${PROXY_JW}?url=${encodeURIComponent(g.url)}`);
+                if (!r.ok)
+                    throw new Error("descarga " + r.status);
+                return { bytes: new Uint8Array(await r.arrayBuffer()), nombre: g.archivo };
+            }));
+            fin();
+            await importarGuias(leidas);
+            return;
+        }
+        catch (e) {
+            fin();
+            S.registrarError(e, "descargar guía");
+        }
+    }
+    // jw.org no deja que una web lea sus PDF: se descargan en el dispositivo y se eligen con un toque
+    const varias = guias.length > 1;
+    const cuerpo = el(`<div class="guias-bajar"><p>${esc(varias ? t("Se están descargando {n} Guías en este dispositivo:", { n: guias.length }) : t("Se está descargando la Guía en este dispositivo:"))}</p><ul></ul>
+    <p>${esc(varias ? t("Cuando terminen, toca «Elegir los PDF» y márcalos todos. Están en Descargas.") : t("Cuando termine, toca «Elegir el PDF». Está en Descargas."))}</p></div>`);
+    for (const g of guias) {
+        $("ul", cuerpo).appendChild(el(`<li><span><b>${esc(g.nombre)}</b><small>${esc(g.archivo)}</small></span>
+      <a class="btn peq" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer">${esc(t("Descargar otra vez"))}</a></li>`));
+    }
+    dialogo({ titulo: varias ? t("Añadir las Guías") : t("Añadir la Guía"), cuerpo, pie: [{ texto: t("Cancelar") },
+            { texto: varias ? t("Elegir los PDF") : t("Elegir el PDF"), clase: "acento", accion: (dd) => { dd.cerrar(); importarPdf(); } }] });
+    for (const g of guias)
+        cuerpo.appendChild(el(`<iframe hidden title="" src="${esc(g.url)}"></iframe>`));
 }
 // ---------------------------------------------------------------- limpiar, borrar, rellenar
 async function limpiarMes(p) {
@@ -798,7 +816,7 @@ export function rellenarMesEntero(p) {
     return hechos.length;
 }
 /** Añadir programa: directo a los meses que faltan o, si no falta ninguno cercano, a elegir. */
-export function abrirImportar() { const falta = mesesQueFaltan(); return falta ? anadirMeses(falta) : menuImportar(); }
+export function abrirImportar() { return elegirGuias(); }
 function rellenar(p) {
     const cuerpo = el(`<div>
     <p class="suave" style="margin:0 0 10px">${esc(t("Pongo a quien lleva más tiempo sin parte, sin repetir la misma asignación ni la misma pareja, y respetando quién puede hacer cada cosa. No toco lo que ya está puesto."))}</p>

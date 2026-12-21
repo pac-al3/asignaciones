@@ -1118,8 +1118,10 @@ async def reunion_ahora(b):
         pedidos = []
         async def guia(ruta):
             pedidos.append(ruta.request.url)
-            await ruta.fulfill(json={"files": {"S": {"PDF": [{"file": {"url": "https://cfp2.jw-cdn.org/a/mwb_S.pdf"}}]}}}, headers={"access-control-allow-origin": "*"})
+            await ruta.fulfill(json={"files": {k: {"PDF": [{"file": {"url": f"https://cfp2.jw-cdn.org/a/mwb_{k}.pdf"}}]} for k in ("S", "VLC")}}, headers={"access-control-allow-origin": "*"})
         await ctx.route("https://b.jw-cdn.org/**", guia)
+        await ctx.route("https://cms-imgp.jw-cdn.org/**", lambda r: r.fulfill(content_type="image/svg+xml", body='<svg xmlns="http://www.w3.org/2000/svg" width="300" height="386"/>'))
+        await ctx.route("https://cfp2.jw-cdn.org/**", lambda r: r.abort())
         # el mes de ahora, completo y sin meses detrás; el reloj, en el lunes de su primera semana
         dias = await pg.evaluate(J("""const h=S.datos.hermanos.lista[0].nombre;const [a,m]=L.mesDeSemana(Sem.miercolesDe(L.hoyIso()));S.datos.cfg.eventos=[];
           for(const [k,p] of Object.entries(S.datos.programas)){if(p.anio*12+p.mes>a*12+m)delete S.datos.programas[k];
@@ -1151,8 +1153,20 @@ async def reunion_ahora(b):
         comprobar(len(ops) == len(set(ops)) and {"rellenar", "pdf", "whatsapp", "modo-reunion", "no-puede", "suplentes", "mover", "plantillas", "importar", "diseno-pdf", "limpiar", "borrar-meses"} <= set(ops), f"{ancho}px: están todas, sin repetir ({len(ops)})")
         if ancho < 500: await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
         await pg.click(".meses-nav [data-a=anadir-mes]"); await pg.wait_for_timeout(600)
-        comprobar(await pg.locator(".velo [data-a=descargar]").is_enabled() and "issue=" in pedidos[-1], f"{ancho}px: «+» busca directamente la Guía que falta")
-        await pg.locator(".velo .otras .lat-op", has_text="Mes vacío").click(); await pg.wait_for_timeout(400)
+        comprobar(await pg.locator(".velo .pie .btn.acento").is_enabled() and await pg.locator(".velo .guia-jw[aria-pressed=true]").count() == 1, f"{ancho}px: «+» enseña las portadas con la que falta ya marcada")
+        # 1.0.132 varias a la vez, y el idioma se recuerda
+        await pg.locator(".velo .guia-jw[aria-pressed=false]").first.click()
+        comprobar("2" in await pg.inner_text(".velo .pie .btn.acento"), f"{ancho}px: se pueden elegir varias")
+        await pg.click(".velo [data-i=va]"); await pg.wait_for_timeout(500)
+        comprobar("langwritten=VLC" in pedidos[-1] and "_VLC_" in await pg.locator(".velo .guia-jw img").first.get_attribute("src"), f"{ancho}px: en valenciano, portadas en valenciano")
+        await pg.click(".velo .cerrar"); await pg.wait_for_timeout(400)
+        await pg.click(".meses-nav [data-a=anadir-mes]"); await pg.wait_for_timeout(500)
+        comprobar(await pg.locator(".velo [data-i=va].activa").count() == 1, f"{ancho}px: recuerda el idioma elegido")
+        await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(400)
+        comprobar(await pg.locator(".velo .guias-bajar li").count() == 1 and await pg.locator(".velo .guias-bajar iframe").count() == 1, f"{ancho}px: descarga la Guía y pide el PDF")
+        await pg.click(".velo .cerrar"); await pg.wait_for_timeout(400)
+        await pg.click(".meses-nav [data-a=anadir-mes]"); await pg.wait_for_timeout(500)
+        await pg.locator(".velo .guias-otras .btn", has_text="Mes vacío").click(); await pg.wait_for_timeout(400)
         n = await pg.evaluate(J("return S.meses().length"))
         await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(500)
         comprobar(await pg.evaluate(J("return S.meses().length")) == n + 1, f"{ancho}px: o crea ese mes vacío")
