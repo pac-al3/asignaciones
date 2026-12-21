@@ -12,9 +12,31 @@ const pulsar = (sel) => () => {
     if (e)
         e.click();
 };
-const siNoHay = (hay, fn) => () => { if (!document.querySelector(hay))
-    fn(); };
+const siNoHay = (hay, fn) => () => (document.querySelector(hay) ? undefined : fn());
 const cerrarVentanas = () => document.querySelectorAll("#capas .velo .cerrar").forEach((b) => /** @type {HTMLElement} */ b.click());
+// Reunión (1.0.129): las opciones y cada parte están en el lateral (en el móvil, en una hoja que se abre)
+const seVe = (sel) => [...document.querySelectorAll(sel)].some((x) => x.getBoundingClientRect().width > 0);
+const opcionesReunion = async () => {
+    if (seVe(".lateral [data-a=rellenar]"))
+        return;
+    if (document.querySelector("#capas .velo")) {
+        cerrarVentanas();
+        await esperar(80);
+    }
+    pulsar(".reunion-dos .lat-cerrar")();
+    if (!seVe(".lateral [data-a=rellenar]"))
+        pulsar("[data-a=opciones-semana]")();
+};
+const parteReunion = (id) => async () => {
+    if (document.querySelector("#capas .velo")) {
+        cerrarVentanas();
+        await esperar(80);
+    }
+    pulsar(`.prog-fila[data-sel="${id}"]`)();
+    await esperar(80);
+};
+const importarReunion = siNoHay(".opcion[data-v]", async () => { await opcionesReunion(); pulsar(".lateral [data-a=importar]")(); await esperar(80); });
+const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion("tesoros:0")(); pulsar(".lateral [data-a=ver-todos]")(); });
 // ---------------------------------------------------------------- los pasos
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
@@ -55,40 +77,46 @@ export const GUIA = [
         titulo: "Qué puede hacer cada uno", texto: "En «Responsabilidades» ves una tabla con todas las partes. Toca una casilla para marcarla o quitarla." },
     { desde: "1.0.0", pagina: "reunion", sel: ["#pestanas [data-pag=reunion]", "#nav [data-pag=reunion]"],
         titulo: "Reunión", texto: "Aquí preparas el programa de cada mes." },
-    { desde: "1.0.0", pagina: "reunion", sel: ["[data-a=importar]", ".pantalla-inicio [data-a=preparar]"],
+    { desde: "1.0.0", pagina: "reunion", antes: opcionesReunion, sel: [".lateral [data-a=importar]", ".pantalla-inicio [data-a=preparar]"],
         titulo: "Importa la Guía", texto: "Aquí empieza cada mes. Mira las opciones:" },
-    { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=jw]"],
+    { desde: "1.0.7", pagina: "reunion", antes: importarReunion, sel: [".opcion[data-v=jw]"],
         titulo: "Buscar la Guía en jw.org", texto: "Ves los números publicados en jw.org y eliges el del mes." },
-    { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=pdf]"],
+    { desde: "1.0.7", pagina: "reunion", antes: importarReunion, sel: [".opcion[data-v=pdf]"],
         titulo: "Tengo el PDF de la Guía", texto: "Si ya la descargaste, elige el PDF y se ponen solas todas las semanas: lectura, canciones, partes y minutos." },
-    { desde: "1.0.128", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=pdf]"],
+    { desde: "1.0.128", pagina: "reunion", antes: importarReunion, sel: [".opcion[data-v=pdf]"],
         titulo: "PDF en valenciano", texto: "Aunque la fecha aparezca con espacios entre letras, Atril reconoce la semana y pone el programa en su fecha correcta." },
-    { desde: "1.0.8", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=hecho]"],
+    { desde: "1.0.8", pagina: "reunion", antes: importarReunion, sel: [".opcion[data-v=hecho]"],
         titulo: "Programa ya hecho", texto: "¿Ya tienes el PDF del mes con los nombres puestos? Añádelo aquí y la app lee todos los nombres: así sacas las hojitas directamente." },
-    { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".opcion[data-v]", pulsar("[data-a=importar]")), sel: [".opcion[data-v=vacio]"],
+    { desde: "1.0.7", pagina: "reunion", antes: importarReunion, sel: [".opcion[data-v=vacio]"],
         despues: cerrarVentanas, titulo: "Mes vacío", texto: "Crea un mes con las semanas vacías para escribir tú las partes y los nombres a mano." },
     { desde: "1.0.0", pagina: "reunion", sel: [".semana-nav"],
-        titulo: "Cambia de semana", texto: "Con las flechas pasas de una semana a otra. Arriba eliges el mes." },
-    { desde: "1.0.0", pagina: "reunion", sel: [".carta .elegir"],
-        titulo: "Elige quién hace cada parte", texto: "Toca una casilla y sale la lista de los que pueden hacer esa parte." },
-    { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".velo .leyenda", pulsar(".carta .elegir")), sel: [".velo .leyenda"],
+        titulo: "Cambia de semana", texto: "Arriba eliges el mes y, al lado, la semana: toca la que quieras ver." },
+    { desde: "1.0.129", pagina: "reunion", sel: [".prog-semana"],
+        titulo: "El programa, en limpio", texto: "La semana se lee de un vistazo: cada parte, sus minutos y quién la hace. Si falta alguien, sale «Falta elegir». Toca una parte para cambiarla." },
+    { desde: "1.0.129", pagina: "reunion", antes: opcionesReunion, sel: [".reunion-dos > .lateral", ".velo .lateral"], despues: cerrarVentanas,
+        titulo: "Todas las opciones, en el lateral", texto: "Aquí está todo lo que puedes hacer: preparar, compartir, cambiar o borrar. En el móvil se abre con el botón «¿Qué quieres hacer?» de abajo." },
+    { desde: "1.0.129", pagina: "reunion", antes: parteReunion("maestros:0"), sel: [".lat-sitios", ".lat-persona"],
+        titulo: "Solo lo de la parte que tocas", texto: "Al tocar una parte, el lateral enseña solo lo suyo: el estudiante, el ayudante y la sala auxiliar. Al elegir a uno, pasa solo al siguiente que falta." },
+    { desde: "1.0.0", pagina: "reunion", antes: parteReunion("tesoros:0"), sel: [".lat-persona", ".prog-fila"],
+        titulo: "Elige quién hace cada parte", texto: "Salen primero los que están libres y llevan más tiempo sin parte. En «Ver todos o escribir un nombre» está la lista entera." },
+    { desde: "1.0.7", pagina: "reunion", antes: listaReunion, sel: [".velo .leyenda"],
         titulo: "Los puntos de colores", texto: "Verde: libre · naranja: tiene parte 1 o 2 semanas antes o después · rojo: ya tiene algo esa semana. Los libres salen primero." },
-    { desde: "1.0.7", pagina: "reunion", antes: siNoHay(".velo .leyenda", pulsar(".carta .elegir")), sel: [".velo .persona"],
+    { desde: "1.0.7", pagina: "reunion", antes: listaReunion, sel: [".velo .persona"],
         despues: cerrarVentanas, titulo: "Su última y su próxima parte",
         texto: "Debajo de cada nombre ves cuándo fue su última parte y cuál es la próxima. Tócalo para ponerlo." },
     { desde: "1.0.13", pagina: "reunion", sel: [".opciones-semana"],
         titulo: "Visita y eventos", texto: "Aquí ves si esa semana hay visita del superintendente, asamblea o Conmemoración. Se apuntan en Eventos y todo se adapta solo." },
-    { desde: "1.0.13", pagina: "reunion", sel: ["[data-a=grupos]"],
+    { desde: "1.0.13", pagina: "reunion", antes: parteReunion("semana"), sel: ["[data-a=grupos]"], despues: cerrarVentanas,
         titulo: "Grupos de limpieza", texto: "Di qué grupos limpian una semana y la app pone los siguientes solos, de 2 en 2. Las semanas de asamblea no cuentan." },
-    { desde: "1.0.22", pagina: "reunion", sel: [".barra [data-a=mas-op]"],
-        titulo: "Más opciones", texto: "Lo que se usa menos está aquí: añadir un programa ya hecho, compartir la semana, limpiar o borrar meses." },
-    { desde: "1.0.9", pagina: "reunion", sel: [".mic"],
-        titulo: "Partes con micrófonos", texto: "En Vida cristiana, el micrófono indica que en esa parte se usan micrófonos. Tócalo si no se usan. Quien lleva micrófonos no hace esas partes." },
-    { desde: "1.0.0", pagina: "reunion", sel: ["[data-a=rellenar]"],
+    { desde: "1.0.22", pagina: "reunion", antes: opcionesReunion, sel: [".lateral [data-a=whatsapp]"],
+        titulo: "Compartir la semana", texto: "Manda el programa de la semana por WhatsApp, saca el PDF o abre el Modo reunión para el presidente." },
+    { desde: "1.0.9", pagina: "reunion", antes: parteReunion("vida:0"), sel: [".lat-mic"], despues: cerrarVentanas,
+        titulo: "Partes con micrófonos", texto: "En las partes de Vida cristiana, marca si se usan micrófonos. Quien lleva micrófonos no hace esas partes." },
+    { desde: "1.0.0", pagina: "reunion", antes: opcionesReunion, sel: [".lateral [data-a=rellenar]"], despues: cerrarVentanas,
         titulo: "O que la app lo rellene", texto: "Pone primero a quien lleva más tiempo sin parte, sin repetir la misma asignación ni la misma pareja. Tiene en cuenta lo que pongas en «Equilibrio». Si no te gusta, «Deshacer»." },
     { desde: "1.0.0", pagina: "reunion", sel: [".revisa"],
         titulo: "Revisa esta semana", texto: "Te avisa si alguien tiene dos cosas, repite parte o va muy seguido. Si todo está bien, sale en verde." },
-    { desde: "1.0.38", pagina: "reunion", sel: [".barra [data-a=pdf]"],
+    { desde: "1.0.38", pagina: "reunion", antes: opcionesReunion, sel: [".lateral [data-a=pdf]"], despues: cerrarVentanas,
         titulo: "El PDF del programa", texto: "Vista previa con 1 o 2 semanas por hoja. A la derecha te digo si hay algo mal puesto (alguien con dos cosas, una hermana donde no toca…). Luego lo descargas, imprimes o compartes." },
     { desde: "1.0.1", pagina: "hojitas", sel: ["#pestanas [data-pag=hojitas]", "#nav [data-pag=hojitas]"],
         titulo: "Hojitas", texto: "Aquí salen los estudiantes del mes con sus hojitas S-89, que ya vienen incluidas en castellano y valenciano." },
@@ -212,7 +240,7 @@ export const GUIA = [
         titulo: "Hermanos en bloques", texto: "Arriba, cada grupo es un bloque con cuántos hay: tócalo para ver solo a esos. Debajo, cada hermano en su tarjeta con su última parte y sus etiquetas." },
     { desde: "1.0.88", pagina: "hermanos", sel: [".h-etiquetas", ".h-tarj"],
         titulo: "Etiquetas: padre, madre, joven…", texto: "En la ficha de cada hermano, en «Datos › Etiquetas», marca si es padre o madre, casado, joven, mayor o precursor. Aquí arriba ves a los de cada etiqueta." },
-    { desde: "1.0.88", pagina: "reunion", sel: [".perfil-parte.si", ".perfil-parte", ".barra"],
+    { desde: "1.0.88", pagina: "reunion", antes: parteReunion("vida:0"), sel: [".perfil-parte.si", ".perfil-parte", ".barra"], despues: cerrarVentanas,
         titulo: "Partes para padres, jóvenes o ancianos", texto: "Al leer la Guía miro de qué trata cada parte. Si habla de hijos, al rellenar se la doy a padres o madres; si es un tema delicado, como la sangre, a ancianos o siervos ministeriales. Toca «Para…» para cambiarlo." },
     { desde: "1.0.95", pagina: "territorios", sel: ["[data-a=mapas]", "[data-b=mapas]", "[data-a=mas-op]"],
         titulo: "Mapas que ocupan poco", texto: "Con En línea, los mapas se suben en tamaño reducido para que ocupen poco en la congregación (en tu dispositivo se queda la original). Las imágenes que quitas de «Mapas» se borran también de En línea a los pocos días." },
@@ -288,7 +316,7 @@ export const GUIA = [
         titulo: "Congregación nueva al momento", texto: "En «Mi congregación no está en Atril» cualquiera crea su cuenta, escribe el nombre o el número de su congregación y entra ya como responsable. No hace falta ningún código ni esperar a nadie." },
     { desde: "1.0.91", pagina: "enlinea", sel: [".miembros", ".enlinea-estado"],
         titulo: "Congregación nueva y quitar hermanos", texto: "Quien no tiene su congregación en Atril ya no necesita ningún código: crea su cuenta, escribe el nombre o el número de su congregación y, cuando el administrador de Atril lo aprueba, entra como responsable. Aquí, «Quitar» saca al hermano y «Permisos» cambia lo que puede hacer cuantas veces quieras." },
-    { desde: "1.0.89", pagina: "reunion", sel: [".perfil-parte.si", ".perfil-parte", ".barra"],
+    { desde: "1.0.89", pagina: "reunion", antes: parteReunion("vida:0"), sel: [".perfil-parte.si", ".perfil-parte", ".barra"], despues: cerrarVentanas,
         titulo: "Leo lo que dice cada parte", texto: "Para saber para quién es una parte, leo también lo que la Guía dice que hay que hacer, no solo el título. Debajo de la parte ves la palabra que lo decidió." },
     { desde: "1.0.92", pagina: "discursos", sel: ["[data-a=orador]", ".mas-movil", ".barra"],
         titulo: "Añadir oradores", texto: "Primero los de tu congregación: marca qué ancianos y siervos dan discursos aquí y quiénes también fuera (también en la ficha de cada uno). Los de otras congregaciones los puedes escribir, pegar o traer de un Excel, PDF o Word." },
@@ -300,15 +328,15 @@ export const GUIA = [
         titulo: "Poner un discurso", texto: "Elige la fecha y el orador: te recomiendo los bosquejos que hace más tiempo que no se dan y te aviso si ya está programado, si se dio hace menos de un año o si otro hermano también lo tiene preparado." },
     { desde: "1.0.88", pagina: "estadisticas", sel: [".est-kpis"],
         titulo: "Estadísticas", texto: "Quién ha tenido partes y cuántas, de qué tipo, quién repite la misma parte o la misma pareja y quién se ha quedado sin nada. Elige 3, 6 o 12 meses." },
-    { desde: "1.0.87", pagina: "reunion", sel: [".mas-movil", ".barra"],
+    { desde: "1.0.87", pagina: "servicios", sel: [".mas-movil", ".barra"],
         titulo: "Menos botones repetidos", texto: "«Más opciones» abre una sola lista con todo (antes había un menú dentro de otro). Si aún no has dicho qué hermano eres, se elige en el botón con tu nombre. El idioma está en «Más › Cómo se ve Atril»." },
-    { desde: "1.0.86", pagina: "reunion", sel: [".mas-movil", ".barra"],
-        titulo: "Más opciones", texto: "Arriba de cada apartado están solo los botones principales. Lo que se usa menos (por ejemplo, «Añadir programa») está en «Más opciones»." },
+    { desde: "1.0.86", pagina: "servicios", sel: [".mas-movil", ".barra"],
+        titulo: "Más opciones", texto: "Arriba de cada apartado están solo los botones principales. Lo que se usa menos está en «Más opciones»." },
     { desde: "1.0.85", pagina: "mas", sel: ["[data-op=ojo]", ".menu-mas"],
         titulo: "Sencillo, Normal o Avanzado", texto: "En «Más › Cómo se ve Atril» eliges cuántas cosas ves a la vez. Sencillo: letra grande y pocos botones. Normal: lo de cada día. Avanzado: todo. Los tres hacen lo mismo." },
     { desde: "1.0.84", pagina: "mas", sel: [".barra"],
         titulo: "Apariencia y letra", texto: "En tu perfil › Editar perfil › Apariencia puedes elegir «Oscura por la noche» y la letra más grande (solo en este dispositivo)." },
-    { desde: "1.0.84", pagina: "reunion", sel: ["[data-a=pdf]", ".barra"],
+    { desde: "1.0.84", pagina: "reunion", antes: opcionesReunion, sel: [".lateral [data-a=pdf]", ".barra"], despues: cerrarVentanas,
         titulo: "Nombres cortos en el PDF", texto: "En el PDF del programa puedes marcar «Nombres cortos» para quitar el segundo apellido y que quepa mejor." },
     { desde: "1.0.84", pagina: "inicio", sel: [".sem-hero"],
         titulo: "Atajos de teclado", texto: "En el ordenador, pulsa «?» para ver los atajos: 1 a 7 para cambiar de apartado, las flechas para cambiar de semana y Ctrl Z para deshacer." },
@@ -320,8 +348,8 @@ export const GUIA = [
         titulo: "Excel", texto: "En «Más opciones» descargas el programa del mes en un archivo que se abre con Excel." },
     { desde: "1.0.83", pagina: "coordinacion/mes", sel: [".coord-relevo"],
         titulo: "Pasar el relevo", texto: "Aquí se ve quién prepara cada cosa. Si otro hermano toma el relevo, lo apuntas y le mandas por WhatsApp lo que queda pendiente." },
-    { desde: "1.0.83", pagina: "reunion", sel: [".barra"],
-        titulo: "Plantillas y semanas canceladas", texto: "En «Más opciones» puedes guardar una semana especial como plantilla y pasar los nombres a otra semana. Si una reunión se cancela, apúntalo en Eventos como «Reunión cancelada»." },
+    { desde: "1.0.83", pagina: "reunion", antes: opcionesReunion, sel: [".lateral [data-a=plantillas]", ".barra"], despues: cerrarVentanas,
+        titulo: "Plantillas y semanas canceladas", texto: "En las opciones de Reunión puedes guardar una semana especial como plantilla y pasar los nombres a otra semana. Si una reunión se cancela, apúntalo en Eventos como «Reunión cancelada»." },
     { desde: "1.0.83", pagina: "inicio", sel: [".ini-cambios", ".sem-hero"],
         titulo: "Cambios recientes", texto: "En «Esta semana» ves los últimos cambios de nombres y quién los hizo." },
     { desde: "1.0.82", pagina: "coordinacion/reparto", sel: [".rep-aus"],
@@ -336,8 +364,8 @@ export const GUIA = [
         titulo: "Partes que no caben", texto: "Si las partes de una semana suman más tiempo del que hay en la reunión, te aviso en «Revisa esta semana»." },
     { desde: "1.0.81", pagina: "inicio", sel: [".prep", ".sem-hero"],
         titulo: "Preparar el mes en un paso", texto: "En «Esta semana» tienes los pasos del mes que viene: la Guía, las partes, los servicios, la revisión y las hojitas. «Hacer lo que falta» rellena las partes y los servicios y pide la revisión de una vez." },
-    { desde: "1.0.81", pagina: "reunion", sel: [".barra"],
-        titulo: "Suplentes de reserva", texto: "En «Más opciones › Suplentes de reserva» Atril apunta un hermano libre para cada parte. Si alguien avisa de que no puede, en «Alguien no puede» te lo propone primero." },
+    { desde: "1.0.81", pagina: "reunion", antes: opcionesReunion, sel: [".lateral [data-a=suplentes]", ".barra"], despues: cerrarVentanas,
+        titulo: "Suplentes de reserva", texto: "En «Suplentes de reserva» Atril apunta un hermano libre para cada parte. Si alguien avisa de que no puede, en «Alguien no puede» te lo propone primero." },
     { desde: "1.0.81", pagina: "mas", sel: ["[data-op=campana]"],
         titulo: "Avisos en el móvil", texto: "Activa los avisos y Atril te manda una notificación cuando falta algo: el programa, partes sin nadie o hojitas por mandar." },
     { desde: "1.0.81", pagina: "mas", sel: ["[data-op=copia]"],
@@ -374,7 +402,7 @@ export const GUIA = [
         titulo: "Cambiar con otro hermano", texto: "En «Alguien no puede» también puedes hacer un intercambio: quien no puede esta semana hace la parte de otro hermano otra semana, y el otro hace esta." },
     { desde: "1.0.77", pagina: "inicio", sel: ["[data-a=modo]", ".sem-hero"],
         titulo: "Modo reunión", texto: "Para el presidente: cada parte en grande, quién la hace y su tiempo. Se pone amarillo al final y rojo si se pasa. Está aquí y en Reunión › «⋯». En el ordenador también va con las flechas y la barra espaciadora." },
-    { desde: "1.0.77", pagina: "reunion", sel: [".anuncios"],
+    { desde: "1.0.77", pagina: "reunion", antes: parteReunion("semana"), sel: [".anuncios"], despues: cerrarVentanas,
         titulo: "Anuncios", texto: "Escribe aquí los anuncios de la semana, uno por línea. En el Modo reunión el presidente los ve y los va marcando." },
     { desde: "1.0.77", pagina: "hermanos", sel: [".h-tarj", "[data-a=nuevo]"],
         titulo: "Parejas y lecciones", texto: "En la ficha, en «Qué puede hacer»: con quién va mejor de ayudante y con quién nunca (al rellenar se respeta), y las lecciones que ha trabajado como estudiante. Al elegir a mano te digo qué lección le toca." },
@@ -574,7 +602,7 @@ function recorrido(pasos, { novedades = false } = {}) {
                 await esperar(150);
             }
             if (p.antes) {
-                p.antes();
+                await p.antes();
                 await esperar(120);
             }
             const e = await buscar(p.sel);

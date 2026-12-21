@@ -519,7 +519,9 @@ async def movil(b):
     await pg.locator(".mm-op").first.click(); await pg.wait_for_timeout(600)
     comprobar(await pg.locator(".velo").count() >= 1, "una opción del menú abre su ventana")
     await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
-    comprobar(await pg.is_visible(".barra [data-a=rellenar]") and await pg.is_visible(".barra [data-a=pdf]"), "Reunión: Rellenar y PDF a la vista")
+    await pg.click("[data-a=opciones-semana]"); await pg.wait_for_timeout(400)
+    comprobar(await pg.is_visible(".velo .lateral [data-a=rellenar]") and await pg.is_visible(".velo .lateral [data-a=pdf]"), "Reunión: «¿Qué quieres hacer?» abre Rellenar, PDF y lo demás")
+    await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
     await pg.goto(WEB + "index.html#servicios"); await pg.reload(); await pg.wait_for_timeout(1200)
     comprobar(await pg.locator(".serv-progs .serv-prog").count() >= 1, "Servicios: el programa de la reunión, a la vista")
     await pg.locator(".serv-progs .serv-prog").first.click()
@@ -1068,6 +1070,46 @@ async def semana(b):
         await ctx.close()
 
 
+async def reunion_lateral(b):
+    print("Reunión: programa en limpio y lateral (1.0.129)")
+    J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const p=S.todosLosProgramas().at(-1);const s=p.semanas[0];" + c + "})()"
+    for ancho in (1300, 1000, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        hoja = ancho <= 1080
+        lat = ".velo .lateral" if hoja else ".reunion-dos .lateral"
+        await pg.evaluate(J("s.maestros[0].titulo='Empiece conversaciones';for(const k of ['p','p2'])s.maestros[0][k]='';s.vida=[L.parte('Una',5),L.parte('Dos',10)];S.guardarPrograma(p);S.guardarYa();"))
+        await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(700)
+        await pg.locator("select.mes").select_option(await pg.evaluate(J("return `${p.anio}-${p.mes}`"))); await pg.wait_for_timeout(300)
+        fila = pg.locator('[data-sel="maestros:0"]')
+        comprobar("Falta elegir" in await fila.inner_text(), f"{ancho}px: se ve lo que falta")
+        if hoja: await pg.click("[data-a=opciones-semana]"); await pg.wait_for_timeout(300)
+        n = await pg.locator(f"{lat} .lat-op").count()
+        comprobar(n >= 11, f"{ancho}px: todas las opciones en el lateral ({n})")
+        if hoja: await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+        await fila.click(); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(f"{lat} .lat-op").count() == 0 and await pg.locator(f"{lat} .lat-persona").count() > 0, f"{ancho}px: al tocar una parte, solo lo suyo")
+        await pg.locator(f"{lat} .lat-persona").first.click(); await pg.wait_for_timeout(300)
+        comprobar("Ayudante" in await pg.locator(f"{lat} .lat-sitio.activa").inner_text(), f"{ancho}px: pasa solo al ayudante")
+        await pg.click(f"{lat} [data-a=ver-todos]"); await pg.wait_for_timeout(300)
+        await pg.locator(".velo .persona").first.click(); await pg.wait_for_timeout(500)
+        r = await pg.evaluate(J("return [s.maestros[0].p, s.maestros[0].p2]"))
+        comprobar(r[0] and r[1] and r[0] != r[1] and r[0] in await fila.inner_text() and r[1] in await fila.inner_text(), f"{ancho}px: los dos nombres, puestos y a la vista")
+        comprobar(await pg.locator(".velo").count() == 0, f"{ancho}px: la hoja se cierra al completar la parte")
+        await pg.click('[data-sel="vida:0"]'); await pg.wait_for_timeout(300)
+        await pg.locator(f"{lat} .lat-campos input[type=text]").fill("Otro título"); await pg.wait_for_timeout(200)
+        comprobar("Otro título" in await pg.locator('[data-sel="vida:0"]').inner_text(), f"{ancho}px: el título cambia mientras se escribe")
+        await pg.click(f"{lat} [data-a=quitar-parte]"); await pg.wait_for_timeout(400)
+        comprobar(await pg.evaluate(J("return s.vida.map(x=>x.titulo).join()")) == "Dos", f"{ancho}px: quitar esa parte")
+        await pg.locator(".toast-deshacer").last.click(); await pg.wait_for_timeout(400)
+        comprobar(await pg.evaluate(J("return s.vida.length")) == 2, f"{ancho}px: y deshacerlo")
+        # con el visto bueno, primero pregunta
+        await pg.evaluate(J("p.revision={estado:'aprobado',por:'Prueba',fecha:L.hoyIso()};S.guardarPrograma(p);(await import('./js/app.js')).refrescar();")); await pg.wait_for_timeout(300)
+        await fila.click(); await pg.wait_for_timeout(300)
+        comprobar("visto bueno" in await pg.inner_text(".velo .cab h2") and await pg.locator(".lat-persona:visible").count() == 0, f"{ancho}px: un mes aprobado pide confirmarlo")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
 async def reunion_modo(b):
     print("Modo reunión, anuncios y lecciones (1.0.77)")
     for ancho in (1300, 390):
@@ -1089,7 +1131,9 @@ async def reunion_modo(b):
         await pg.locator("select.mes").select_option(f"{anio}-{mes}")
         for _ in range(indice):
             await pg.click('[data-a=sig]')
-        await pg.fill(".anuncios", "Limpieza general el sábado"); await pg.wait_for_timeout(300)
+        await pg.click('[data-sel="semana"]'); await pg.wait_for_timeout(300)
+        await pg.fill(".anuncios:visible", "Limpieza general el sábado"); await pg.wait_for_timeout(300)
+        if ancho < 500: await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
         await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(700)
         if ancho < 500: await pg.click(".ini-detalle summary"); await pg.wait_for_timeout(200)
         await pg.click("[data-a=modo]"); await pg.wait_for_timeout(400)
@@ -1398,16 +1442,12 @@ async def modos(b):
         await pg.click(".todos-apartados [data-op=grafica]"); await pg.wait_for_timeout(800)
         comprobar("#coordinacion" in pg.url, f"{ancho}px: se puede entrar en Coordinación")
         await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
-        comprobar(await pg.locator(".barra .mas-movil").is_visible(), f"{ancho}px: «Más opciones» en Reunión")
+        comprobar(await pg.locator("[data-a=opciones-semana]" if ancho < 500 else ".reunion-dos .lateral").is_visible(), f"{ancho}px: las opciones de Reunión")
         await pg.evaluate("localStorage.setItem('asig.modo','normal')"); await pg.reload(); await pg.wait_for_timeout(900)
         if ancho > 500:   # 1.0.86 botones más sencillos en los apartados
             await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
-            comprobar(not await pg.locator(".barra [data-a=importar]").is_visible() and await pg.locator(".barra .mas-movil").is_visible(), "Reunión: «Añadir programa» dentro de «Más opciones»")
+            comprobar(await pg.locator(".lateral [data-a=importar]").is_visible() and await pg.locator(".lateral [data-a=modo-reunion]").is_visible(), "Reunión: «Añadir programa» y «Modo reunión» en el lateral")
             comprobar(await pg.locator(".banda").filter(has_text="recordatorios").count() == 0, "sin la banda verde fuera de Hojitas")
-            await pg.locator(".barra .mas-movil").click(); await pg.wait_for_timeout(400)
-            comprobar(await pg.locator(".velo .opcion").filter(has_text="Añadir programa").count() == 1, "y se puede usar desde ahí")
-            comprobar(await pg.locator(".velo .opcion").filter(has_text="Modo reunión").count() == 1 and await pg.locator(".velo").filter(has_text="Otras opciones").count() == 0, "1.0.87: una sola lista, sin menú dentro de otro")
-            await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
         if ancho > 500:
             comprobar(await pg.locator(".nav [data-pag=coordinacion]").count() == 0 and await pg.locator(".nav [data-pag=reunion]").count() == 1, "normal: Coordinación pasa a «Más»")
         comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
@@ -2107,7 +2147,7 @@ async def main(que):
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
             if not que or "iconos_deshacer" in que:
                 await iconos_deshacer(b)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

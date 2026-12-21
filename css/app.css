@@ -117,21 +117,12 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acento); }
 .check { display: flex; align-items: center; gap: 9px; cursor: pointer; padding: 5px 0; }
 
 /* ---------------------------------------------------------------- Reunión */
-.semana-nav { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; }
-.semana-nav .info { flex: 1; min-width: 0; }
-.semana-nav .fecha { font-weight: 600; font-size: 17px; }
 .seccion {
   display: flex; align-items: center; gap: 10px; margin: 22px 0 10px; padding: 7px 12px; border-left: 5px solid var(--c);
   background: color-mix(in srgb, var(--c) 11%, white); color: var(--c); font-weight: 600; border-radius: 0 8px 8px 0;
   letter-spacing: .02em;
 }
 .rejilla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 22px; }
-.parte { display: grid; grid-template-columns: 26px minmax(0, 1fr) 62px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: start; padding: 6px 0; border-bottom: 1px dashed var(--linea); }
-.parte:last-child { border-bottom: 0; }
-.parte .num { padding-top: 10px; color: var(--suave); font-weight: 600; }
-.parte .nombres { display: flex; flex-direction: column; gap: 6px; }
-.cab-partes { display: grid; grid-template-columns: 26px minmax(0, 1fr) 62px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; color: var(--suave); font-size: 13px; padding: 0 0 4px; }
-.etq { font-size: 12px; color: var(--suave); margin: 0 0 -3px 2px; }
 
 .elegir {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 7px 11px; border: 1px solid var(--linea-2);
@@ -264,10 +255,6 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acento); }
 
 @media (max-width: 860px) {
   .rejilla { grid-template-columns: 1fr; }
-  .cab-partes { display: none; }
-  .parte { grid-template-columns: 22px minmax(0, 1fr) 58px; }
-  .parte .nombres { grid-column: 2 / 4; }
-  .parte .nombres.aux { grid-column: 2 / 4; }
   .solo-escritorio { display: none !important; }
 }
 @media (min-width: 861px) { .solo-movil { display: none !important; } }
@@ -362,15 +349,6 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acento); }
   font-weight: 600; font-size: 13px; padding: 5px 14px; border-radius: 0 0 10px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.15); white-space: nowrap; }
 
 /* micrófonos en las partes de Vida cristiana */
-.tit-mic { display: flex; gap: 6px; align-items: center; min-width: 0; }
-.tit-mic input { flex: 1; min-width: 0; }
-.mic { flex: none; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--linea); background: var(--carta);
-  color: var(--acento); display: grid; place-items: center; cursor: pointer; padding: 0; }
-.mic svg { width: 18px; height: 18px; }
-.mic.no { color: var(--suave); opacity: .55; background: transparent; }
-.mic.no svg { position: relative; }
-.mic.no::after { content: ""; position: absolute; width: 22px; height: 2px; background: currentColor; transform: rotate(-45deg); }
-.mic { position: relative; }
 
 /* servicios */
 .info-serv { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; font-size: 13.5px; color: var(--suave); }
@@ -2157,7 +2135,6 @@ html[data-tema="oscuro"] .h-est { background: rgba(255, 180, 60, .15); }
 }
 
 /* 1.0.88 para quién es la parte */
-.tit-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .perfil-parte { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; border: 1px dashed var(--linea-2); background: transparent;
   color: var(--tenue); border-radius: 99px; padding: 1px 9px; font-size: 12px; cursor: pointer; max-width: 100%; }
 .perfil-parte span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2594,3 +2571,88 @@ html[data-tema="oscuro"] .carta .btn.peq.acento[data-a=hojita] { color: var(--pc
 .cb-op.activa { background: var(--selec); }
 .cb-marca { width: 24px; height: 24px; color: var(--acento); flex: none; }
 .cb-marca svg { width: 24px; height: 24px; }
+
+/* ---------------------------------------------------------------- 1.0.129 Reunión: programa en limpio y lateral */
+.semana-nav { display: flex; gap: 6px; margin-left: auto; }
+.semana-nav button { min-height: 40px; padding: 6px 12px; border: 1px solid var(--linea-2); border-radius: 10px; background: var(--carta); font-weight: 600;
+  font-size: 14px; white-space: nowrap; cursor: pointer; }
+.semana-nav button.activa { background: var(--pc); border-color: var(--pc); color: #fff; }
+body[data-pag=reunion] .barra select.mes { width: auto; min-width: 150px; }
+.reunion-dos { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 18px; align-items: start; }
+.prog-semana { padding: 16px 18px; }
+.prog-semana > h2 { margin: 0 8px 4px; font-size: 18px; }
+.prog-sec { margin: 16px 0 2px; padding: 0 8px 5px; border-bottom: 2px solid var(--c); color: var(--c); font-size: 14px; font-weight: 700; }
+.prog-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 190px) 16px; gap: 12px; align-items: center; width: 100%; min-height: 44px; padding: 8px;
+  border: 0; border-bottom: 1px solid var(--linea); background: none; text-align: left; cursor: pointer; }
+.prog-fila.pf-datos { grid-template-columns: minmax(0, 1fr) 16px; }
+.prog-fila:focus-visible, .lat-op:focus-visible, .lat-persona:focus-visible, .lat-sitio:focus-visible, .semana-nav button:focus-visible { outline: 2px solid var(--pc); outline-offset: 1px; }
+.prog-fila.sel { background: var(--selec); border-color: transparent; border-radius: 10px; box-shadow: inset 0 0 0 2px var(--pc); }
+.prog-fila span { min-width: 0; overflow-wrap: anywhere; }
+.prog-fila small { display: block; color: var(--suave); font-size: 13px; font-weight: 400; }
+.prog-fila > svg { width: 16px; height: 16px; color: var(--tenue); }
+.pf-q { font-weight: 600; }
+.pf-q .suave { font-weight: 400; }
+.reunion-dos .falta, .lateral .falta { color: #a63d00; font-weight: 600; }
+.lateral { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; padding: 14px; }
+.lat-cab { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.lat-cab h2 { overflow-wrap: anywhere; }
+.lat-cab p { margin: 2px 0 0; }
+.lat-cerrar { flex: none; width: 36px; height: 36px; border: 0; border-radius: 10px; background: var(--hover); font-size: 20px; line-height: 1; cursor: pointer; }
+.lat-grupo { margin: 14px 4px 5px; color: var(--suave); font-size: 13px; font-weight: 700; }
+.lat-op { display: flex; gap: 11px; align-items: center; width: 100%; padding: 6px; border: 0; border-radius: 10px; background: none; text-align: left; cursor: pointer; }
+.lat-op b { display: block; font-weight: 600; line-height: 1.25; }
+.lat-op small { display: block; font-size: 13px; }
+.lat-ico { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, var(--c) 13%, var(--carta)); color: var(--c); }
+.lat-ico svg { width: 18px; height: 18px; }
+.lat-op.principal { padding: 10px; background: var(--pc); color: #fff; }
+.lat-op.principal .lat-ico { background: rgba(255, 255, 255, .18); color: #fff; }
+.lat-sitios { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
+.lat-sitio { min-width: 0; padding: 8px 10px; border: 1px solid var(--linea-2); border-radius: 10px; background: var(--carta); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.lat-sitio small { display: block; color: var(--suave); font-size: 12.5px; line-height: 1.25; }
+.lat-sitio b { font-weight: 600; font-size: 14px; }
+.lat-sitio.activa { background: var(--selec); border-color: var(--pc); box-shadow: inset 0 0 0 1px var(--pc); }
+.lat-actual { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; margin-bottom: 7px; border-radius: 10px; background: var(--hover); }
+.lat-actual small { display: block; color: var(--suave); font-size: 13px; }
+.lat-persona { display: flex; gap: 10px; align-items: flex-start; width: 100%; margin-top: 7px; padding: 9px 11px; border: 1px solid var(--linea-2); border-radius: 11px; background: var(--carta);
+  text-align: left; cursor: pointer; }
+.lat-persona .punto { margin-top: 6px; }
+.lat-persona > span:not(.lat-chip) { flex: 1; min-width: 0; }
+.lat-persona b { display: block; font-weight: 600; }
+.lat-persona small { display: block; color: var(--suave); font-size: 13px; line-height: 1.3; }
+.lat-persona.recomendada { border-color: var(--verde); box-shadow: inset 0 0 0 1px var(--verde); }
+.lat-chip { flex: none; padding: 3px 7px; border-radius: 7px; background: color-mix(in srgb, var(--verde) 14%, var(--carta)); color: var(--verde); font-size: 12px; font-weight: 700; }
+.lat-campos { display: grid; gap: 10px; justify-items: start; }
+.lat-campos > .campo { width: 100%; }
+.lat-canciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.lat-limpieza { display: flex; gap: 6px; }
+.lat-limpieza input { flex: 1; min-width: 0; }
+.lateral-abrir { display: none; }
+body[data-pag=reunion] .revisa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 14px; }
+body[data-pag=reunion] .revisa h3 { flex: 1; flex-wrap: wrap; gap: 0 8px; margin: 0; }
+body[data-pag=reunion] .revisa .aviso-fila { flex-basis: 100%; }
+html[data-tema="oscuro"] .reunion-dos .falta, html[data-tema="oscuro"] .lateral .falta { color: #ffb088; }
+html[data-tema="oscuro"] .prog-sec { color: color-mix(in srgb, var(--c) 45%, white); }
+html[data-tema="oscuro"] .lat-op:not(.principal) .lat-ico { background: color-mix(in srgb, var(--c) 40%, var(--carta)); color: #fff; }
+@media (hover: hover) {
+  .semana-nav button:hover { background: var(--hover); }
+  .prog-fila:hover { background: var(--hover); }
+  .lat-op:hover { background: var(--hover); }
+  .lat-persona:hover { background: var(--hover); }
+}
+@media (max-width: 1080px) {
+  .reunion-dos { display: block; }
+  .reunion-dos > .lateral { display: none; }
+  .lateral.en-hoja { position: static; max-height: none; overflow: visible; padding: 0; }
+  .lateral.en-hoja .lat-cab h2, .lateral.en-hoja .lat-cerrar { display: none; }
+  .lateral-abrir { display: block; position: sticky; bottom: 16px; z-index: 15; margin-top: 14px; }
+  .lateral-abrir .btn { width: 100%; min-height: 50px; background: var(--pc); border-color: var(--pc); font-size: 17px; box-shadow: 0 3px 12px rgba(20, 40, 80, .25); }
+}
+@media (max-width: 860px) {
+  body[data-pag=reunion] .barra select.mes { flex: 1; }
+  .semana-nav { width: 100%; margin: 0; }
+  .semana-nav button { flex: 1; min-height: 42px; padding: 6px 2px; }
+  .prog-semana { padding: 14px 10px; }
+  .prog-fila { grid-template-columns: minmax(0, 1fr) 124px 14px; gap: 8px; padding: 10px 4px; }
+  .lateral-abrir { bottom: calc(76px + var(--abajo)); }
+  .lat-op { min-height: 44px; }
+}

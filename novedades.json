@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.129": {
+   "es": ["Reunión es más sencilla: el programa de la semana se lee en limpio, sin casillas, y se ve enseguida lo que falta.", "Todas las opciones están en un lateral. Al tocar una parte, el lateral enseña solo lo de esa parte y te recomienda a quién poner.", "En el móvil, las opciones se abren con el botón «¿Qué quieres hacer?». Las semanas del mes se eligen arriba con un toque."],
+   "va": ["Reunió és més senzilla: el programa de la setmana es llig en net, sense caselles, i es veu de seguida el que falta.", "Totes les opcions estan en un lateral. En tocar una part, el lateral mostra només el d'eixa part i et recomana a qui posar.", "En el mòbil, les opcions s'obrin amb el botó «Què vols fer?». Les setmanes del mes es trien dalt amb un toc."]
+  },
   "1.0.128": {
    "es": ["La Guía en valenciano de jw.org se importa aunque el PDF separe letras y cifras en las fechas, y cada programa queda en su semana."],
    "va": ["El Quadern en valencià de jw.org s'importa encara que el PDF separe lletres i xifres en les dates, i cada programa queda en la seua setmana."]

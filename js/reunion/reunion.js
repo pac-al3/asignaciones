@@ -10,10 +10,10 @@ import { refrescar } from "../app.js";
 import { importarHecho } from "./hecho.js";
 import { PROXY_JW } from "../config.js";
 import * as Sem from "./semanas.js";
-import { dialogoLimpieza } from "../servicios/servicios.js";
 import { chipsEventos } from "../aplicacion/eventos.js";
 import { avisoPlantilla } from "../comun/editor-plantilla.js";
 import { mesAnteriorTxt } from "./coordinar.js";
+import { alEscribir, lateral, ponerHojaAlDia, programaSemana, soltarParte } from "./reunion-lateral.js";
 const estado = { a: null, m: null, i: 0, deshacer: null };
 function progActual() {
     const meses = S.meses();
@@ -69,99 +69,89 @@ export function paginaReunion(cont) {
     }
     const s = p.semanas[estado.i];
     const va = idiomaProg(p);
-    // ---- barra superior
+    // ---- barra superior: mes y semanas (1.0.129: las opciones están en el lateral)
     const barra = el(`<div class="barra">
     <div class="titulo-pag"><h1>${esc(t("Reunión"))}</h1></div>
-    <select class="mes" style="width:auto;min-width:150px" aria-label="${esc(t("Mes"))}"></select>
-    <div class="esp"></div>
-    ${S.puedeDeshacer() ? `<button class="btn" data-a="deshacer" title="${esc(t("Vuelve atrás el último cambio"))}">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
-    <button class="btn" data-a="importar">${ico("subir")}<span>${esc(t("Añadir programa"))}</span></button>
-    <button class="btn" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar"))}</span></button>
-    <button class="btn acento" data-a="pdf">${ico("pdf")}<span>${esc(t("PDF"))}</span></button>
-    <button class="btn icono-solo" data-a="mas-op" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button>
+    <select class="mes" aria-label="${esc(t("Mes"))}"></select>
+    <div class="semana-nav" role="group" aria-label="${esc(t("Semana"))}"></div>
   </div>`);
     const sel = /** @type {ControlFormulario} */ $(".mes", barra);
     for (const [a, m] of S.meses())
         sel.appendChild(el(`<option value="${a}-${m}" ${a === estado.a && m === estado.m ? "selected" : ""}>${esc(etiquetaMes(a, m))}</option>`));
-    sel.onchange = () => { const [a, m] = sel.value.split("-").map(Number); estado.a = a; estado.m = m; estado.i = 0; refrescar(); };
-    $("[data-a=importar]", barra).onclick = menuImportar;
-    $("[data-a=pdf]", barra).onclick = () => menuPdf(p);
-    $("[data-a=rellenar]", barra).onclick = async () => { if (!bloqueado(p) || (await desbloquear(p)))
-        rellenar(p); };
-    const bd = $("[data-a=deshacer]", barra);
-    if (bd)
-        bd.onclick = deshacer;
-    $("[data-a=mas-op]", barra).onclick = async () => {
-        const v = await menuOpciones(t("Más opciones"), [
-            { valor: "modo", icono: "reloj", color: "#14294f", titulo: t("Modo reunión"), texto: t("Para el presidente: cada parte en grande, con su tiempo y los anuncios.") },
-            { valor: "wa", icono: "whatsapp", color: "#2c7a4b", titulo: t("Compartir la semana"), texto: t("El programa de esta semana por WhatsApp.") },
-            { valor: "plant", icono: "lista", color: "#2c5aa0", titulo: t("Plantillas de semana"), texto: t("Guarda una semana especial y ponla en otra con un toque.") },
-            { valor: "mover", icono: "calendario", color: "#0f766e", titulo: t("Pasar a otra semana"), texto: t("Los nombres de esta semana pasan a otra (o se cambian entre las dos).") },
-            { valor: "sup", icono: "hermanos", color: "#5b3a99", titulo: t("Suplentes de reserva"), texto: t("Un hermano libre para cada parte, por si alguien no puede.") },
-            { valor: "limpiar", icono: "escoba", color: "#a8770f", titulo: t("Limpiar mes"), texto: t("Quita los nombres del mes y deja el programa.") },
-            { valor: "borrar", icono: "papelera", color: "#8b2824", titulo: t("Borrar meses…"), texto: t("Borra meses enteros que ya no necesites.") },
-            { valor: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("La de ejemplo o la vuestra.") },
-        ]);
-        if (v === "modo")
-            import("./modo-reunion.js").then((M) => M.abrirModoReunion(p.semanas[estado.i].fecha));
-        else if (v === "wa")
-            compartirSemana(p, p.semanas[estado.i]);
-        else if (v === "plant")
-            import("./coordinar.js").then((X) => X.plantillasSemana(p, p.semanas[estado.i]));
-        else if (v === "mover")
-            import("./coordinar.js").then((X) => X.moverSemana(p, p.semanas[estado.i]));
-        else if (v === "sup")
-            import("./sustituciones.js").then((X) => X.verSuplentes(p));
-        else if (v === "limpiar") {
-            if (!bloqueado(p) || (await desbloquear(p)))
-                limpiarMes(p);
-        }
-        else if (v === "borrar")
-            borrarMeses();
-        else if (v === "plantilla")
-            import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("reunion", { datos: () => datosPrograma(p) }));
-    };
+    sel.onchange = () => { const [a, m] = sel.value.split("-").map(Number); estado.a = a; estado.m = m; estado.i = 0; soltarParte(); refrescar(); };
+    p.semanas.forEach((x, i) => {
+        // «ant» y «sig»: las flechas del teclado
+        const vecina = i === estado.i - 1 ? "ant" : i === estado.i + 1 ? "sig" : "";
+        const b = el(`<button type="button" class="${i === estado.i ? "activa" : ""}" ${vecina ? `data-a="${vecina}"` : ""} ${i === estado.i ? `aria-current="true"` : ""}
+      aria-label="${esc(L.rangoSemana(x.fecha, idiomaActual()))}">${L.partes(L.masDias(x.fecha, -2)).d}–${L.partes(L.masDias(x.fecha, 4)).d}</button>`);
+        b.onclick = () => { estado.i = i; soltarParte(); refrescar(); };
+        $(".semana-nav", barra).appendChild(b);
+    });
     cont.appendChild(barra);
-    // ---- semana
-    const nav = el(`<div class="semana-nav">
-    <button class="btn icono" data-a="ant" aria-label="${esc(t("Semana anterior"))}" ${estado.i === 0 ? "disabled" : ""}>${ico("izq")}</button>
-    <div class="info"><div class="fecha">${esc(L.rangoSemana(s.fecha, idiomaActual()))}</div>
-      <div class="suave peq">${esc(t("Semana {n} de {t}", { n: estado.i + 1, t: p.semanas.length }))} · ${esc(t("reunión el {d}", { d: L.textoDia(s.fecha, s.visita, { idioma: idiomaActual(), diaNormal: dia() }) }))}</div></div>
-    <button class="btn icono" data-a="sig" aria-label="${esc(t("Semana siguiente"))}" ${estado.i >= p.semanas.length - 1 ? "disabled" : ""}>${ico("der")}</button>
-  </div>`);
-    $("[data-a=ant]", nav).onclick = () => { estado.i--; refrescar(); };
-    $("[data-a=sig]", nav).onclick = () => { estado.i++; refrescar(); };
-    cont.appendChild(nav);
     const sinR = Sem.sinReunion(s.fecha, "entre");
+    const contexto = { p, s, grupos: opcionesSemana(p, s), puedoCambiar: async () => !bloqueado(p) || (await desbloquear(p)) };
+    const { aside, boton } = lateral(contexto, !sinR && !bloqueado(p));
+    const izq = el(`<div class="reunion-prog"></div>`);
+    const dos = el(`<div class="reunion-dos"></div>`);
+    dos.append(izq, aside);
+    cont.append(dos, boton);
     // 1.0.68: la visita se apunta en Eventos (antes había también aquí una casilla); aquí solo se ve lo que hay esa semana
     const chips = chipsEventos(s.fecha);
     if (chips)
-        cont.appendChild(el(`<div class="opciones-semana">${chips}</div>`));
+        izq.appendChild(el(`<div class="opciones-semana">${chips}</div>`));
     if (sinR) {
-        const c = Sem.conmemoracion(s.fecha);
-        cont.appendChild(el(`<div class="carta pad semana-asamblea">${ico("reunion")}<div><b>${esc(sinR)}</b>
+        izq.appendChild(el(`<div class="carta pad semana-asamblea">${ico("reunion")}<div><b>${esc(sinR)}</b>
       <div class="suave">${esc(!Sem.asamblea(s.fecha) ? t("Esta semana no hay reunión de entre semana: no se pone ninguna asignación.") : t("Esta semana no hay reuniones: no se pone ninguna asignación ni servicio, y la limpieza no cuenta."))}</div></div></div>`));
         // 1.0.83 si ya tenía nombres (por ejemplo, la reunión se cancela), se pueden pasar a otra semana
         if (L.huecos(s, true).some(([d, k, rol]) => rol !== "oracion" && (d[k] || "").trim())) {
             const b = el(`<button class="btn acento" style="margin-top:10px">${ico("calendario")}<span>${esc(t("Pasar los nombres a otra semana"))}</span></button>`);
             b.onclick = () => import("./coordinar.js").then((X) => X.moverSemana(p, s));
-            cont.appendChild(b);
+            izq.appendChild(b);
         }
+        ponerHojaAlDia();
         return;
     }
-    cont.appendChild(revisa(p, s));
-    const form = formulario(p, s, va);
     if (bloqueado(p)) {
         const rv = p.revision || {};
         const ban = el(`<div class="carta pad mes-bloqueado">${ico("candado")}<div class="esp"><b>${esc(t("Este mes tiene el visto bueno"))}</b>
       <div class="suave peq">${esc(t("{n} lo aprobó el {f}. Está bloqueado para que nadie lo cambie sin querer.", { n: rv.por || t("Alguien"), f: L.fechaCorta(rv.fecha || L.hoyIso(), idiomaActual()) }))}</div></div>
       <button class="btn">${esc(t("Cambiar algo"))}</button></div>`);
         $("button", ban).onclick = () => desbloquear(p);
-        cont.appendChild(ban);
-        form.classList.add("bloqueado");
-        form.setAttribute("inert", "");
+        izq.appendChild(ban);
     }
-    cont.appendChild(form);
+    const pintarPrograma = () => programaSemana(contexto, L.may(L.textoDia(s.fecha, s.visita, { idioma: idiomaActual(), diaNormal: dia() })), va);
+    let programa = pintarPrograma();
+    izq.append(revisa(p, s), programa);
+    alEscribir(() => { const n = pintarPrograma(); programa.replaceWith(n); programa = n; });
+    ponerHojaAlDia();
+}
+/** Todo lo que se puede hacer en Reunión, por grupos (sale en el lateral). */
+function opcionesSemana(p, s) {
+    const siPuedo = (fn) => async () => { if (!bloqueado(p) || (await desbloquear(p)))
+        fn(p); };
+    const azul = "#2c5aa0", verde = "#2c7a4b", turquesa = "#0f766e", rojo = "#8b2824";
+    return [
+        { titulo: t("Preparar"), color: azul, opciones: [
+                { a: "rellenar", icono: "varita", titulo: t("Rellenar los huecos"), texto: t("Atril propone a los hermanos"), principal: true, fn: siPuedo(rellenar) },
+                { a: "importar", icono: "subir", titulo: t("Añadir programa"), texto: t("La Guía de jw.org o un programa ya hecho."), fn: menuImportar },
+                { a: "suplentes", icono: "hermanos", titulo: t("Suplentes de reserva"), texto: t("Un hermano libre para cada parte, por si alguien no puede."), fn: () => import("./sustituciones.js").then((X) => X.verSuplentes(p)) },
+            ] },
+        { titulo: t("Compartir"), color: verde, opciones: [
+                { a: "pdf", icono: "pdf", titulo: t("PDF del programa"), fn: () => menuPdf(p) },
+                { a: "whatsapp", icono: "whatsapp", titulo: t("Mandar la semana por WhatsApp"), texto: t("El programa de esta semana por WhatsApp."), fn: () => compartirSemana(p, s) },
+                { a: "modo-reunion", icono: "reloj", titulo: t("Modo reunión"), texto: t("Para el presidente: cada parte en grande, con su tiempo y los anuncios."), fn: () => import("./modo-reunion.js").then((M) => M.abrirModoReunion(s.fecha)) },
+            ] },
+        { titulo: t("Cambiar"), color: turquesa, opciones: [
+                ...(S.puedeDeshacer() ? [{ a: "deshacer", icono: "deshacer", titulo: t("Deshacer el último cambio"), fn: deshacer }] : []),
+                { a: "mover", icono: "calendario", titulo: t("Pasar a otra semana"), texto: t("Los nombres de esta semana pasan a otra (o se cambian entre las dos)."), fn: () => import("./coordinar.js").then((X) => X.moverSemana(p, s)) },
+                { a: "plantillas", icono: "lista", titulo: t("Plantillas de semana"), texto: t("Guarda una semana especial y ponla en otra con un toque."), fn: () => import("./coordinar.js").then((X) => X.plantillasSemana(p, s)) },
+                { a: "diseno-pdf", icono: "ajustes", titulo: t("Diseño del PDF"), texto: t("La de ejemplo o la vuestra."), fn: () => import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("reunion", { datos: () => datosPrograma(p) })) },
+            ] },
+        { titulo: t("Borrar"), color: rojo, opciones: [
+                { a: "limpiar", icono: "escoba", titulo: t("Quitar los nombres del mes"), texto: t("Quita los nombres del mes y deja el programa."), fn: siPuedo(limpiarMes) },
+                { a: "borrar-meses", icono: "papelera", titulo: t("Borrar meses…"), texto: t("Borra meses enteros que ya no necesites."), fn: borrarMeses },
+            ] },
+    ];
 }
 const dia = () => Number(S.datos.cfg.dia_reunion ?? 2);
 // ---------------------------------------------------------------- toda la semana en un mensaje, para el grupo
@@ -243,7 +233,9 @@ function revisa(p, s) {
         n[tipo] = (n[tipo] || 0) + 1;
     const caja = el(`<div class="revisa"><h3>${esc(t("Revisa esta semana"))}
     <span class="suave peq" style="font-weight:400">${Object.entries(n).map(([k, v]) => `${v} ${esc(t(TIPOS_AVISO[k]).toLowerCase())}`).join(" · ")}</span></h3></div>`);
-    const max = esMovil() ? 1 : 3;
+    // 1.0.129: a la vista solo lo importante; «muy seguido», a un toque
+    avisos.sort((x, y) => Number(x[0] === "seguido") - Number(y[0] === "seguido"));
+    const max = avisos.length === 1 ? 1 : Math.min(esMovil() ? 1 : 3, avisos.filter(([tipo]) => tipo !== "seguido").length);
     avisos.forEach(([tipo, nombre, texto], i) => {
         const f = el(`<div class="aviso-fila ${i >= max ? "oculto mas-av" : ""}"><span class="chip ${tipo}">${esc(t(TIPOS_AVISO[tipo]))}</span>
       <b>${esc(nombre)}</b> <span class="suave">${esc(texto)}</span></div>`);
@@ -255,156 +247,6 @@ function revisa(p, s) {
         caja.appendChild(b);
     }
     return caja;
-}
-// ---------------------------------------------------------------- formulario de la semana
-function formulario(p, s, va) {
-    const f = el(`<div class="carta pad"></div>`);
-    const guardar = () => guardarProg(p);
-    const entrada = (dic, k, { tipo = "text", ancho = "" } = {}) => {
-        const i = el(`<input type="${tipo}" value="${esc(dic[k] ?? "")}" ${ancho ? `style="width:${ancho}"` : ""}>`);
-        i.oninput = () => { dic[k] = tipo === "number" ? Number(i.value || 0) : i.value; guardar(); };
-        return i;
-    };
-    // datos generales
-    const arriba = el(`<div class="rejilla"></div>`);
-    const campo = (etq, nodo) => { const c = el(`<label class="campo"><span>${esc(etq)}</span></label>`); c.appendChild(nodo); return c; };
-    arriba.appendChild(campo(t("Lectura semanal"), entrada(s, "lectura_semanal")));
-    arriba.appendChild(campo(t("Presidente"), elegir(p, s, s, "presidente", "presidente", "")));
-    arriba.appendChild(campo(t("Consejero de la sala auxiliar"), elegir(p, s, s, "consejero", "consejero", "")));
-    const can = el(`<div style="display:flex;gap:8px"></div>`);
-    ["inicio", "mitad", "final"].forEach((n, k) => {
-        const i = el(`<input type="text" inputmode="numeric" value="${esc(s.canciones[k] || "")}" placeholder="${esc(t(n))}" aria-label="${esc(t(n))}">`);
-        i.oninput = () => { s.canciones[k] = i.value.trim(); guardar(); };
-        can.appendChild(i);
-    });
-    arriba.appendChild(campo(t("Canciones (inicio, mitad y final)"), can));
-    const limp = el(`<div style="display:flex;gap:6px"></div>`);
-    const il = entrada(s, "limpieza");
-    il.addEventListener("input", () => { s.limpieza_auto = false; guardar(); });
-    const bl = el(`<button type="button" class="btn peq" data-a="grupos" title="${esc(t("Grupos de limpieza"))}">${ico("escoba")}<span>${esc(t("Grupos"))}</span></button>`);
-    bl.onclick = () => dialogoLimpieza(s.fecha);
-    limp.append(il, bl);
-    arriba.appendChild(campo(t("Limpieza"), limp));
-    // 1.0.77: anuncios de la semana (el presidente los ve en el Modo reunión)
-    const an = el(`<textarea rows="2" class="anuncios" placeholder="${esc(t("Uno por línea. Por ejemplo: el sábado hay limpieza general"))}"></textarea>`);
-    an.value = s.anuncios || "";
-    an.oninput = () => { s.anuncios = an.value; guardar(); };
-    arriba.appendChild(campo(t("Anuncios"), an));
-    f.appendChild(arriba);
-    const cabecera = () => el(`<div class="cab-partes"><span>Nº</span><span>${esc(t("Parte"))}</span><span>${esc(t("Min"))}</span>
-    <span>${esc(t("Auditorio principal"))}</span><span>${esc(t("Sala auxiliar"))}</span></div>`);
-    let num = 0;
-    const filaParte = (sec, part, rol, conAux, ayud) => {
-        num += 1;
-        const fila = el(`<div class="parte"><div class="num">${num}.</div></div>`);
-        const tit = el(`<input type="text" value="${esc(part.titulo)}" aria-label="${esc(t("Título"))}">`);
-        tit.oninput = () => { part.titulo = tit.value; guardar(); };
-        if (rol === "vida" || rol === "necesidades") {
-            // ¿se usan micrófonos en esta parte? (quien lleva micros no puede hacerla)
-            const caja = el(`<div class="tit-mic"></div>`);
-            const mic = el(`<button type="button" class="mic"></button>`);
-            const pintarMic = () => {
-                const si = L.usaMicros(rol, part);
-                mic.classList.toggle("no", !si);
-                mic.innerHTML = ico("micro");
-                mic.title = si ? t("Con micrófonos (análisis con el auditorio). Toca si no se usan.") : t("Sin micrófonos. Toca si se usan.");
-                mic.setAttribute("aria-label", mic.title);
-            };
-            pintarMic();
-            mic.onclick = () => { part.micro = !L.usaMicros(rol, part); guardar(); pintarMic(); };
-            caja.append(tit, mic);
-            fila.appendChild(caja);
-        }
-        else
-            fila.appendChild(tit);
-        // 1.0.88 para quién es la parte (lo dice la Guía según el tema, o lo eliges tú)
-        if (["demostracion", "discurso", "diria", "vida"].includes(rol)) {
-            const celda = fila.lastChild;
-            const col = el(`<div class="tit-col"></div>`);
-            fila.replaceChild(col, celda);
-            col.append(celda, chipPerfil(p, part));
-        }
-        const min = el(`<input type="number" min="0" value="${esc(part.min)}" aria-label="${esc(t("Minutos"))}">`);
-        min.oninput = () => { part.min = Number(min.value || 0); guardar(); };
-        fila.appendChild(min);
-        const colP = el(`<div class="nombres"></div>`);
-        if (esMovil() && conAux)
-            colP.appendChild(el(`<div class="etq">${esc(t("Auditorio principal"))}</div>`));
-        colP.appendChild(elegir(p, s, part, "p", rol, conAux ? "P" : ""));
-        if (ayud)
-            colP.appendChild(elegir(p, s, part, "p2", "ayudante", "P", "p"));
-        fila.appendChild(colP);
-        const colA = el(`<div class="nombres aux"></div>`);
-        if (conAux) {
-            if (esMovil())
-                colA.appendChild(el(`<div class="etq">${esc(t("Sala auxiliar"))}</div>`));
-            colA.appendChild(elegir(p, s, part, "a", rol, "A"));
-            if (ayud)
-                colA.appendChild(elegir(p, s, part, "a2", "ayudante", "A", "a"));
-        }
-        else if (esMovil())
-            colA.classList.add("oculto");
-        fila.appendChild(colA);
-        sec.appendChild(fila);
-    };
-    const seccion = (titulo, color) => {
-        f.appendChild(el(`<div class="seccion" style="--c:${color}">${esc(titulo)}</div>`));
-        if (!esMovil())
-            f.appendChild(cabecera());
-        const caja = el(`<div></div>`);
-        f.appendChild(caja);
-        return caja;
-    };
-    const tx = va === "va" ? { tes: "TRESORS DE LA PARAULA DE DÉU", mae: "MILLORA EN LA PREDICACIÓ", vida: "VISQUEM COM A CRISTIANS" }
-        : { tes: "TESOROS DE LA BIBLIA", mae: "SEAMOS MEJORES MAESTROS", vida: "NUESTRA VIDA CRISTIANA" };
-    const c1 = seccion(tx.tes, "var(--tes)");
-    for (const part of s.tesoros) {
-        const ti = L.sinAcentos(part.titulo).toLowerCase();
-        if (ti.includes("lectura"))
-            filaParte(c1, part, "lectura", true, false);
-        else
-            filaParte(c1, part, L.esPerlas(ti) ? "perlas" : "tesoros", false, false);
-    }
-    const c2 = seccion(tx.mae, "var(--mae)");
-    for (const part of s.maestros) {
-        const ayud = L.conAyudante(part.titulo);
-        const tipo = L.detectarTipo(part.titulo);
-        filaParte(c2, part, ayud ? "demostracion" : (tipo === "diria" ? "diria" : "discurso"), true, ayud);
-    }
-    const bm = el(`<div class="barra" style="margin:6px 0 0"><button class="btn peq enlace">${ico("mas1")}${esc(t("Añadir parte"))}</button>
-    ${s.maestros.length > 1 ? `<button class="btn peq enlace peligro">${esc(t("Quitar la última"))}</button>` : ""}</div>`);
-    $$("button", bm)[0].onclick = () => { s.maestros.push(L.parte("", 4)); guardar(); refrescar(); };
-    const bq = $$("button", bm)[1];
-    if (bq)
-        bq.onclick = () => { s.maestros.pop(); guardar(); refrescar(); };
-    c2.appendChild(bm);
-    const c3 = seccion(tx.vida, "var(--vida)");
-    for (const part of s.vida)
-        filaParte(c3, part, L.esNecesidades(part.titulo) ? "necesidades" : "vida", false, false);
-    const bv = el(`<div class="barra" style="margin:6px 0 0"><button class="btn peq enlace">${ico("mas1")}${esc(t("Añadir parte"))}</button>
-    ${s.vida.length > 1 ? `<button class="btn peq enlace peligro">${esc(t("Quitar la última"))}</button>` : ""}</div>`);
-    $$("button", bv)[0].onclick = () => { s.vida.push(L.parte("", 10)); guardar(); refrescar(); };
-    const bq2 = $$("button", bv)[1];
-    if (bq2)
-        bq2.onclick = () => { s.vida.pop(); guardar(); refrescar(); };
-    c3.appendChild(bv);
-    if (!s.visita) {
-        const e = s.estudio;
-        const est = el(`<div class="rejilla" style="margin-top:12px"></div>`);
-        const tit = el(`<input type="text" value="${esc(e.titulo)}">`);
-        tit.oninput = () => { e.titulo = tit.value; guardar(); };
-        est.appendChild(campo(t("Estudio bíblico de la congregación"), tit));
-        const mat = el(`<input type="text" value="${esc(e.material || "")}">`);
-        mat.oninput = () => { e.material = mat.value; guardar(); };
-        est.appendChild(campo(t("Material"), mat));
-        est.appendChild(campo(t("Conductor"), elegir(p, s, e, "conductor", "conductor", "")));
-        est.appendChild(campo(t("Lector"), elegir(p, s, e, "lector", "lector", "")));
-        f.appendChild(est);
-    }
-    else {
-        f.appendChild(el(`<p class="suave" style="margin:12px 0 0">${esc(t("Esta semana, en lugar del estudio, el superintendente de circuito da su discurso."))}</p>`));
-    }
-    return f;
 }
 // ---------------------------------------------------------------- elegir hermano (con símbolos e información)
 function candidatos(rol, sala, sexo) {
@@ -437,28 +279,8 @@ function infoPersona(info) {
         trozos.push(t("Próxima: {r} · {f}", { r: T(info.proxima[1]), f: fc(info.proxima[0]) }));
     return trozos.join(" · ");
 }
-function elegir(p, s, dic, k, rol, sala, compDe = null) {
-    const b = el(`<button type="button" class="elegir"></button>`);
-    const pintar = () => {
-        const n = dic[k] || "";
-        b.innerHTML = n ? `<span class="nom">${esc(n)}</span><span class="flecha">▾</span>`
-            : `<span class="nom vacio-txt">${esc(rol === "ayudante" ? t("Ayudante") : t("Elegir…"))}</span><span class="flecha">▾</span>`;
-    };
-    pintar();
-    b.onclick = () => {
-        const sexo = compDe && dic[compDe] ? (L.buscarHermano(S.datos.hermanos, dic[compDe]) || {}).sexo : null;
-        elegirPersona(p, s, dic, k, rol, sala, sexo).then((v) => {
-            if (v === undefined)
-                return;
-            dic[k] = v;
-            S.guardarPrograma(p);
-            refrescar();
-        });
-    };
-    return b;
-}
 // 1.0.88 «Para: padres y madres» debajo del título de la parte; tócalo para cambiarlo
-function chipPerfil(p, part) {
+export function chipPerfil(p, part) {
     const b = el(`<button type="button" class="perfil-parte ${part.perfil ? "si" : ""}"></button>`);
     b.innerHTML = part.perfil
         ? `${ico("hermanos")}<span>${esc(t("Para: {p}", { p: t(L.perfilTxt(part.perfil)) }))}${part.perfil_motivo && !part.perfil_mano ? ` <i>· ${esc(t("habla de «{m}»", { m: part.perfil_motivo }))}</i>` : ""}</span>`
