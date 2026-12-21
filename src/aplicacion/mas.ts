@@ -3,7 +3,7 @@ import type { Hermanos } from "../../tipos/dominio.js";
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, descargar, compartir, b64, mensaje, menuOpciones, esMovil } from "../comun/ui.js";
-import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, textoTareas, misTareas, pestanasMovil, enMenu, elegirModo, TEXTO_MODOS, grupoMenu } from "../app.js";
+import { ir, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, textoTareas, misTareas, pestanasMovil, enMenu, elegirModo, TEXTO_MODOS, grupoMenu, elegirPestanas } from "../app.js";
 import { anadirPlantilla } from "../reunion/hojitas.js";
 import { VERSION } from "../config.js";
 import * as L from "../comun/logica.js";
@@ -13,6 +13,72 @@ const RESUMEN_MODO = { sencillo: "letra grande y pocos botones.", normal: "lo de
 import * as N from "../datos/nube.js";
 import * as Mapas from "../territorios/mapas.js";
 import { textoEstado } from "../datos/enlinea.js";
+
+/** Todos los apartados con su icono, color y para qué sirve (en «Más» y en la hoja de abajo del móvil). */
+function apartados(): string[][] {
+  return [
+    ["reunion", "reunion", "#2c5aa0", t("Reunión"), t("El programa de cada semana y el PDF.")],
+    ["hojitas", "hojitas", "#2c7a4b", t("Hojitas"), t("Mandar las hojitas y los recordatorios.")],
+    ["servicios", "servicios", "#a8770f", t("Servicios"), t("Acomodadores, micros, vídeo, sonido y plataforma.")],
+    ["territorios", "mapa", "#6b4f2a", t("Territorios"), t("Entregar y recoger territorios, mapas por WhatsApp y el S-13.")],
+    ["discursos", "discurso", "#6d2e5b", t("Discursos"), t("Bosquejos, quién los tiene preparados y cuándo se dio cada uno.")],
+    ["ppoc", "carrito", "#c2410c", t("Predicación pública"), t("Las salidas con los carritos de todo el mes (PPOC)")],
+    ["hermanos", "hermanos", "#5b3a99", t("Hermanos"), t("La lista de hermanos y lo que puede hacer cada uno.")],
+    ["eventos", "estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…")],
+    ["equilibrio", "balanza", "#8b3a2b", t("Equilibrio"), t("Cuánto sale cada hermano y ajustarlo.")],
+    // Coordinación y Estadísticas, siempre las últimas (un apartado nuevo va encima de ellas)
+    ["coordinacion", "grafica", "#0f766e", t("Coordinación"), t("Revisión del mes, resumen, asistencia y cambios.")],
+    ["estadisticas", "barras", "#4f6b2a", t("Estadísticas"), t("Quién ha tenido partes, cuántas y quién repite.")],
+  ];
+}
+
+// 1.0.126: en el móvil, «Más» abre una hoja con todos los apartados que no caben abajo (Discursos, Predicación pública…)
+export function abrirApartados() {
+  const abajo = pestanasMovil();
+  const l = apartados().filter(([k]) => veo(k) && !abajo.includes(k));
+  const cuerpo = el(`<div class="hoja-apartados"><div class="ha-rejilla"></div>
+    <div class="ha-pie"><button class="btn" data-a="mas">${ico("ajustes")}<span>${esc(t("Ajustes y más"))}</span></button>
+    <button class="btn enlace" data-a="barra">${esc(t("Cambiar la barra de abajo"))}</button></div></div>`);
+  let d: any;
+  const rejilla = $(".ha-rejilla", cuerpo);
+  for (const [k, icono, color, tit] of l) {
+    const b = el(`<button class="ha-op" data-pag="${k}"><span class="ico" style="background:${color}">${ico(icono)}</span><span>${esc(tit)}</span></button>`);
+    b.onclick = () => { d.cerrar(null); ir(k); };
+    rejilla.appendChild(b);
+  }
+  if (!l.length) rejilla.remove();
+  $("[data-a=mas]", cuerpo).onclick = () => { d.cerrar(null); ir("mas"); };
+  $("[data-a=barra]", cuerpo).onclick = () => { d.cerrar(null); setTimeout(cambiarBarra, 30); };
+  d = dialogo({ titulo: t("Apartados"), cuerpo, clase: "dlg-apartados" });
+}
+/** 1.0.126 Elegir qué apartados van en la barra de abajo del móvil (junto a «Semana» y «Más»). */
+export function cambiarBarra() {
+  const max = modoElegido() === "sencillo" ? 2 : 4;
+  const todos = apartados().filter(([k]) => veo(k));
+  let elegidas = pestanasMovil().filter((k) => k !== "inicio" && k !== "mas");
+  const cuerpo = el(`<div class="cambiar-barra"><p class="suave" style="margin:0 0 10px">${esc(t("Elige hasta {n}. «Semana» y «Más» están siempre.", { n: max }))}</p><div class="cb-lista"></div></div>`);
+  const lista = $(".cb-lista", cuerpo);
+  const pintarLista = () => {
+    lista.innerHTML = "";
+    for (const [k, icono, color, tit] of todos) {
+      const si = elegidas.includes(k);
+      const b = el(`<button class="opcion cb-op ${si ? "activa" : ""}" data-k="${k}" aria-pressed="${si}"><span class="ico" style="background:${color}">${ico(icono)}</span>
+        <span class="t" style="flex:1">${esc(tit)}</span><span class="cb-marca">${si ? ico("hecho") : ""}</span></button>`);
+      b.onclick = () => {
+        if (si) elegidas = elegidas.filter((x) => x !== k);
+        else if (elegidas.length >= max) { toast(t("Caben {n}. Quita uno antes.", { n: max })); return; }
+        else elegidas = todos.map(([x]) => x).filter((x) => x === k || elegidas.includes(x));
+        pintarLista();
+      };
+      lista.appendChild(b);
+    }
+  };
+  pintarLista();
+  dialogo({ titulo: t("La barra de abajo"), cuerpo, pie: [
+    { texto: t("Como venía"), accion: (d) => { d.cerrar(null); elegirPestanas(null); toast(t("La barra de abajo está como venía.")); } },
+    { texto: t("Guardar"), clase: "acento", accion: (d) => { d.cerrar(null); elegirPestanas(elegidas); toast(t("Barra de abajo cambiada.")); } },
+  ] });
+}
 
 export function paginaMas(cont: any, sub: any) {
   if (sub === "ajustes") return ajustes(cont);
@@ -34,20 +100,7 @@ export function paginaMas(cont: any, sub: any) {
   // 1.0.85: según el modo, los apartados que no caben en el menú salen aquí («Todos los apartados»)
   const abajo = esMovil() ? pestanasMovil() : [];
   const yaEnMenu = (k: any) => (esMovil() ? abajo.includes(k) : enMenu(k));
-  const APARTADOS = [
-    ["reunion", "reunion", "#2c5aa0", t("Reunión"), t("El programa de cada semana y el PDF.")],
-    ["hojitas", "hojitas", "#2c7a4b", t("Hojitas"), t("Mandar las hojitas y los recordatorios.")],
-    ["servicios", "servicios", "#a8770f", t("Servicios"), t("Acomodadores, micros, vídeo, sonido y plataforma.")],
-    ["territorios", "mapa", "#6b4f2a", t("Territorios"), t("Entregar y recoger territorios, mapas por WhatsApp y el S-13.")],
-    ["discursos", "discurso", "#6d2e5b", t("Discursos"), t("Bosquejos, quién los tiene preparados y cuándo se dio cada uno.")],
-    ["ppoc", "carrito", "#c2410c", t("Predicación pública"), t("Las salidas con los carritos de todo el mes (PPOC)")],
-    ["hermanos", "hermanos", "#5b3a99", t("Hermanos"), t("La lista de hermanos y lo que puede hacer cada uno.")],
-    ["eventos", "estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…")],
-    ["equilibrio", "balanza", "#8b3a2b", t("Equilibrio"), t("Cuánto sale cada hermano y ajustarlo.")],
-    // Coordinación y Estadísticas, siempre las últimas (un apartado nuevo va encima de ellas)
-    ["coordinacion", "grafica", "#0f766e", t("Coordinación"), t("Revisión del mes, resumen, asistencia y cambios.")],
-    ["estadisticas", "barras", "#4f6b2a", t("Estadísticas"), t("Quién ha tenido partes, cuántas y quién repite.")],
-  ].filter(([k]) => veo(k) && !yaEnMenu(k) && !(esMovil() && k === "equilibrio"));
+  const APARTADOS = apartados().filter(([k]) => veo(k) && !yaEnMenu(k) && !(esMovil() && k === "equilibrio"));
   if (APARTADOS.length) {
     const g0 = el(`<div class="carta todos-apartados"><div class="ta-tit">${esc(t("Todos los apartados"))}</div></div>`);
     let grupoAnterior = "";

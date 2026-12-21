@@ -1,10 +1,14 @@
 {
-  "versiones": {
-   "1.0.126": {
-    "es": ["En Predicación pública, «Más opciones» reúne en una sola lista las acciones de la barra y las del apartado."],
-    "va": ["En Predicació pública, «Més opcions» reunix en una sola llista les accions de la barra i les de l'apartat."]
-   },
-   "1.0.125": {
+ "versiones": {
+  "1.0.127": {
+   "es": ["En Predicación pública, «Más opciones» reúne en una sola lista las acciones de la barra y las del apartado."],
+   "va": ["En Predicació pública, «Més opcions» reunix en una sola llista les accions de la barra i les de l'apartat."]
+  },
+  "1.0.126": {
+   "es": ["En el móvil, «Más» abre todos los apartados (Discursos, Predicación pública…) y puedes elegir cuáles van en la barra de abajo.", "En el móvil, las ventanas ya no se salen por arriba: la × de cerrar se ve siempre (por ejemplo, al abrir un territorio). También se cierran arrastrándolas hacia abajo o con «atrás»."],
+   "va": ["En el mòbil, «Més» obri tots els apartats (Discursos, Predicació pública…) i pots triar quins van en la barra de baix.", "En el mòbil, les finestres ja no ixen per dalt: la × de tancar es veu sempre (per exemple, en obrir un territori). També es tanquen arrossegant-les cap avall o amb «arrere»."]
+  },
+  "1.0.125": {
    "es": ["«Discursos» y «Predicación pública» pasan al grupo «Preparar» del menú."],
    "va": ["«Discursos» i «Predicació pública» passen al grup «Preparar» del menú."]
   },

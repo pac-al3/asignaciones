@@ -19,7 +19,7 @@ const cerrarVentanas = () => document.querySelectorAll("#capas .velo .cerrar").f
 // ---------------------------------------------------------------- los pasos
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
-  { desde: "1.0.126", pagina: "ppoc", sel: [".barra .mas-movil"],
+  { desde: "1.0.127", pagina: "ppoc", sel: [".barra .mas-movil"],
     titulo: "Una sola lista de opciones", texto: "En Predicación pública, «Más opciones» abre una sola lista con las acciones de la barra y las del apartado." },
   { desde: "1.0.75", pagina: "inicio", sel: [".sem-hero"],
     titulo: "Esta semana", texto: "Al abrir la app ves la próxima reunión y, debajo, los pasos de la semana: programa, servicios, hojitas, recordatorios y territorios. Cada uno dice si está al día o cuánto falta." },
@@ -223,6 +223,8 @@ export const GUIA = [
     titulo: "Oradores desde Excel o CSV", texto: "En «Añadir oradores › Desde un archivo» ahora se lee bien la tabla: nombre y apellidos por separado, títulos encima, varias hojas y las tildes. Antes de importar ves cada orador con su congregación y sus bosquejos y quitas a quien sobre." },
   { desde: "1.0.99", pagina: "servicios", sel: [".barra .mas-movil", ".barra [data-a=opciones]"],
     titulo: "Diseño de la tabla de servicios", texto: "En «⋯ › Diseño de la tabla» eliges cuántos acomodadores, micros o plataformas hacen falta, en qué orden van las columnas y cómo se llama cada una. Se ve igual en la tabla, en el móvil, al rellenar y en el PDF (también en vuestra propia plantilla)." },
+  { desde: "1.0.126", pagina: "inicio", sel: ["#pestanas [data-pag=mas]"],
+    titulo: "Todos los apartados abajo", texto: "En el móvil, «Más» abre todos los apartados: Discursos, Predicación pública, Hermanos… Si estás en uno de ellos, abajo sale con su nombre. En «Cambiar la barra de abajo» eliges los que quieres siempre a mano. Las ventanas se cierran con la ×, arrastrándolas hacia abajo o con «atrás»." },
   { desde: "1.0.125", pagina: "ppoc", sel: [".ppoc-seg", ".barra"],
     titulo: "Discursos y predicación en Preparar", texto: "En el menú, «Discursos» y «Predicación pública» están ahora en «Preparar». En el móvil también aparecen ahí dentro de «Más › Todos los apartados»." },
   { desde: "1.0.124", pagina: "ppoc", sel: [".ppoc-qfila", ".ppoc-vista"],
