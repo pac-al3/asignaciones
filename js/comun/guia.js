@@ -45,12 +45,16 @@ const MES_VA_SEPARAT = `(?:${MESES_VA.map(lletraSeparada).join("|")})`;
 const RE_FECHA_VA_SEPARADA = new RegExp(`^\\s*${lletraSeparada("SETMANA")}\\s+${lletraSeparada("DEL")}\\s*(\\d(?:\\s*\\d)?)\\s*` +
     `(?:${lletraSeparada("DE")}\\s*(${MES_VA_SEPARAT}))?\\s*${lletraSeparada("AL")}\\s*(\\d(?:\\s*\\d)?)\\s*` +
     `${lletraSeparada("DE")}\\s*(${MES_VA_SEPARAT})`, "i");
+// 1.0.131 lo mismo en castellano: «1 4 -2 0 D E D ICI E M B RE» o «3 0 D E N OVI E M B RE A 6 D E D ICI E M B RE»
+const MES_ES_SEPARADO = `(?:${MESES.map(lletraSeparada).join("|")})`;
+const RE_FECHA_ES_SEPARADA = new RegExp(`^\\s*(\\d(?:\\s*\\d)?)\\s*(?:(?:${lletraSeparada("DE")}\\s*)?(${MES_ES_SEPARADO})\\s*)?(?:[-‐‑‒–—−]|A\\s*L|A)\\s*(\\d(?:\\s*\\d)?)\\s*` +
+    `${lletraSeparada("DE")}\\s*(${MES_ES_SEPARADO})`, "i");
 const RE_PARTE = /^\s*(\d{1,2})\s*[.)]\s*(.+?)\s*\((\d+)\s*min[s]?\.?\)\s*[:.]?\s*(.*)$/i;
 const RE_CANCION = /\b(?:canci[oó]n|c[aà]ntic|song)\s+(\d{1,3})/gi;
 const RE_CITA = /([1-3]?\s?[A-ZÁÉÍÓÚ][a-záéíóúñ]{1,5}\.?\s*\d{1,3}:\d{1,3}(?:[-–]\d{1,3})?(?:,\s*\d{1,3})*)/;
 function fechaDeLinea(linea, anio, mesRef) {
     let diaIni, mesIni;
-    const m = linea.match(RE_FECHA_VA_SEPARADA) || linea.match(RE_FECHA_VA) || linea.match(RE_FECHA);
+    const m = linea.match(RE_FECHA_VA_SEPARADA) || linea.match(RE_FECHA_VA) || linea.match(RE_FECHA_ES_SEPARADA) || linea.match(RE_FECHA);
     if (m) {
         const mesFin = mesDeNombre(m[4]?.replace(/\s/g, ""));
         diaIni = m[1].replace(/\s/g, "");
@@ -76,12 +80,18 @@ function fechaDeLinea(linea, anio, mesRef) {
     return masDias(lunes, (2 - diaSemana(lunes) + 7) % 7);
 }
 function limpiarTitulo(t) {
-    t = t.replace(/\s+/g, " ").replace(/^[ :.\-–]+|[ :.\-–]+$/g, "");
+    t = t.replace(/\s+/g, " ").replace(/(?<=\p{Ll})- (?=\p{Ll})/gu, "").replace(/^[ :.\-–]+|[ :.\-–]+$/g, "");
     if (t.length > 3 && t === t.toUpperCase() && t !== t.toLowerCase())
         t = t[0] + t.slice(1).toLowerCase();
     return t;
 }
 const capPalabras = (s) => s.split(/\s+/).map((w) => (/^\p{L}+$/u.test(w) ? may(w.toLowerCase()) : w)).join(" ");
+// «J E R E MÍAS 5 1 , 5 2» -> «JEREMÍAS 51, 52»
+function juntarLectura(t) {
+    return t.replace(/\s+/g, "")
+        .replace(/CANTARDELOSCANTARES/i, "CANTAR DE LOS CANTARES").replace(/C[ÀA]NTICDELSC[ÀA]NTICS/i, "CÀNTIC DELS CÀNTICS")
+        .replace(/(?<=\p{L})(?=\d)|(?<=\d)(?=\p{L})|(?<=[,;])/gu, " ").trim();
+}
 export function leerGuia(texto, anio, mes) {
     const idioma = idiomaDeTexto(texto);
     const lineas = texto.split("\f").map((pagina) => {
@@ -132,9 +142,12 @@ export function leerGuia(texto, anio, mes) {
             if (m)
                 s.lectura_semanal = m[1].trim();
             else {
-                const fm = l.match(RE_FECHA_VA) || l.match(RE_FECHA);
+                const fm = l.match(RE_FECHA_VA_SEPARADA) || l.match(RE_FECHA_VA) || l.match(RE_FECHA_ES_SEPARADA) || l.match(RE_FECHA);
                 let resto = fm ? l.slice((fm.index ?? 0) + fm[0].length).replace(/^[ |]+|[ |]+$/g, "") : "";
-                resto = resto.replace(/(?<=\d)\s+\d{1,3}$/, "");
+                if (/\bD E\b/i.test(l))
+                    resto = juntarLectura(resto);
+                else
+                    resto = resto.replace(/(?<=\d)\s+\d{1,3}$/, "");
                 if (/^[0-9]?\s?[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ ]+\s+\d/.test(resto))
                     s.lectura_semanal = capPalabras(resto);
             }

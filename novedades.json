@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.131": {
+   "es": ["Arreglado: la Guía de noviembre y diciembre en castellano decía «No he encontrado ninguna semana en ese PDF». Ahora se añaden todas sus semanas.", "La lectura semanal y los títulos se leen mejor en castellano y en valenciano: sin letras separadas ni guiones a mitad de palabra."],
+   "va": ["Arreglat: la Guia de novembre i desembre en castellà deia «No he trobat cap setmana en eixe PDF». Ara s'afigen totes les seues setmanes.", "La lectura setmanal i els títols es lligen millor en castellà i en valencià: sense lletres separades ni guionets a mitat de paraula."]
+  },
   "1.0.130": {
    "es": ["Añadir el mes es más fácil: en Reunión, junto a los meses, sale el que falta («+ Enero y febrero»). Lo tocas y Atril busca esa Guía en jw.org.", "Los botones del lateral cambian según lo que toca: rellenar si faltan nombres, ir a la semana que falta, el PDF si el mes está completo o el Modo reunión si es hoy.", "«Alguien no puede» también está en Reunión. Lo que se usa poco queda plegado en «Más opciones»."],
    "va": ["Afegir el mes és més fàcil: en Reunió, al costat dels mesos, ix el que falta («+ Gener i febrer»). El toques i Atril busca eixe Quadern en jw.org.", "Els botons del lateral canvien segons el que toca: omplir si falten noms, anar a la setmana que falta, el PDF si el mes està complet o el Mode reunió si és hui.", "«Algú no pot» també està en Reunió. El que s'usa poc queda plegat en «Més opcions»."]

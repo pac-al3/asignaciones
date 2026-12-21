@@ -283,6 +283,26 @@ test("Guía valenciana de jw.org: encuentra las semanas aunque el PDF separe let
   assert.deepEqual(semanas.map((s) => s.fecha), ["2026-11-04", "2026-12-02"]);
 });
 
+test("Guía en castellano de jw.org (1.0.131): encuentra las semanas aunque el PDF separe letras y cifras", () => {
+  const texto = L.limpiarTextoGuia([
+    "2 - 8 D E N OVI EMB RE J E R E M ´IAS 49, 5 0",
+    "9 -1 5 D E N OVI EMB RE J E R E M ´IAS 5 1 , 5 2",
+    "2 3 - 2 9 D E N OVI EMB RE LAM E NTAC I O N E S 3 - 5",
+    "3 0 D E N OVI EMB RE A 6 D E D I C I EMB RE E Z EQ U I E L 1 , 2",
+    "7-1 3 D E D I C I EMB RE E Z EQ U I E L 3 , 4",
+    "1. Tenemos motivos para predicar sin mie-",
+    "do (10 mins.)",
+    "28 D E D I C I EMB RE A 3 D E EN ERO E Z EQ U I E L 9, 10",
+  ].join("\n"));
+  const semanas = L.leerGuia(texto, 2026, 11);
+
+  assert.deepEqual(semanas.map((s) => [s.fecha, s.lectura_semanal]), [
+    ["2026-11-04", "Jeremías 49, 50"], ["2026-11-11", "Jeremías 51, 52"], ["2026-11-25", "Lamentaciones 3-5"],
+    ["2026-12-02", "Ezequiel 1, 2"], ["2026-12-09", "Ezequiel 3, 4"], ["2026-12-30", "Ezequiel 9, 10"],
+  ]);
+  assert.equal(semanas[4].tesoros[0].titulo, "Tenemos motivos para predicar sin miedo");
+});
+
 test("Guía valenciana de jw.org: una semana repetida en los apéndices no reemplaza el programa", () => {
   const texto = [
     "SETMANA D EL 9 AL 1 5 D E N OVEMB RE",
