@@ -1,5 +1,9 @@
 {
  "versiones": {
+  "1.0.124": {
+   "es": ["En «Quién sale», las hermanas muestran únicamente el contador de turnos."],
+   "va": ["En «Qui ix», les germanes mostren únicament el comptador de torns."]
+  },
   "1.0.123": {
    "es": ["«Quién sale» distingue los turnos de carrito y las salidas de la congregación de cada persona."],
    "va": ["«Qui ix» distingix els torns de carret i les eixides de la congregació de cada persona."]

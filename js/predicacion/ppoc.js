@@ -578,9 +578,11 @@ function vistaHermanos(cont, P) {
     const G = X.grupos(S.datos.cfg);
     const [a, m] = mesActual();
     const cuentas = X.cuentasPorTipo(P, a, m);
-    const resumenPersona = (nombre) => {
+    const resumenPersona = (nombre, hermana) => {
         const c = cuentas[L.clave(nombre)] || { turnos: 0, salidas: 0 };
         const turnos = c.turnos === 1 ? t("1 turno") : t("{n} turnos", { n: c.turnos });
+        if (hermana)
+            return t("{turnos} este mes", { turnos });
         const salidas = c.salidas === 1 ? t("1 salida") : t("{n} salidas", { n: c.salidas });
         return t("{turnos} y {salidas} este mes", { turnos, salidas });
     };
@@ -662,7 +664,7 @@ function vistaHermanos(cont, P) {
         if (estado.vista === "dia") {
             const k = estado.franja;
             for (const h of hs) {
-                const fila = el(`<div class="ppoc-persona-dia ppoc-qfila"><div><b>${esc(h.nombre)}</b><small>${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(resumenPersona(h.nombre))}</small></div><div class="ppoc-op-dia"></div></div>`);
+                const fila = el(`<div class="ppoc-persona-dia ppoc-qfila"><div><b>${esc(h.nombre)}</b><small>${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(resumenPersona(h.nombre, h.sexo === "M"))}</small></div><div class="ppoc-op-dia"></div></div>`);
                 const ops = $(".ppoc-op-dia", fila);
                 if (frCarros.includes(k)) {
                     const l = el(`<label><input type="checkbox" aria-label="${esc(t("Participa: {n}, {dia}", { n: h.nombre, dia: turnoTxt(k) }))}" ${X.disponibilidad(h).includes(k) ? "checked" : ""}>${esc(t("Participa"))}</label>`);
@@ -681,7 +683,7 @@ function vistaHermanos(cont, P) {
         const tabla = el(`<table class="ppoc-quien-tabla"><thead><tr><th scope="col">${esc(t("Nombre"))}</th>${fr.map((k) => `<th scope="col">${esc(turnoTxt(k))}</th>`).join("")}</tr></thead><tbody></tbody></table>`);
         const tbody = $("tbody", tabla);
         for (const h of hs) {
-            const r = el(`<tr class="ppoc-qfila"><th scope="row" class="nom"><b>${esc(h.nombre)}</b><span class="suave peq">${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(resumenPersona(h.nombre))}</span></th></tr>`);
+            const r = el(`<tr class="ppoc-qfila"><th scope="row" class="nom"><b>${esc(h.nombre)}</b><span class="suave peq">${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(resumenPersona(h.nombre, h.sexo === "M"))}</span></th></tr>`);
             for (const k of fr) {
                 const si = X.disponibilidad(h).includes(k);
                 const celda = el(`<td><div class="ppoc-casillas"></div></td>`);
