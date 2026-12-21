@@ -273,6 +273,59 @@ test("Guía de verdad (1.0.89): lee lo que tiene que hacer cada uno, no solo el 
   assert.equal(w.vida[0].perfil, "joven");
 });
 
+test("Guía valenciana de jw.org: encuentra las semanas aunque el PDF separe letras y cifras", () => {
+  const texto = [
+    "SETMANA D EL 2 AL 8 D E N OVEMB RE J E R E M I E S 49, 5 0",
+    "SETMANA D EL 3 0 D E N OVEMB RE AL 6 D E D ESEMB RE E Z EQ U I E L 1 , 2",
+  ].join("\n");
+  const semanas = L.leerGuia(texto, 2026, 11);
+
+  assert.deepEqual(semanas.map((s) => s.fecha), ["2026-11-04", "2026-12-02"]);
+});
+
+test("Guía valenciana de jw.org: una semana repetida en los apéndices no reemplaza el programa", () => {
+  const texto = [
+    "SETMANA D EL 9 AL 1 5 D E N OVEMB RE",
+    "TRESORS DE LA PARAULA DE DÉU",
+    "1. Part de tresors u (10 min)",
+    "2. Part de tresors dos (10 min)",
+    "3. Lectura de la Bíblia (4 min)",
+    "MILLORA EN LA PREDICACIÓ",
+    "4. Part de predicació u (3 min)",
+    "5. Part de predicació dos (4 min)",
+    "6. Discurs (5 min)",
+    "VISQUEM COM A CRISTIANS",
+    "7. Part de vida cristiana (15 min)",
+    "SETMANA D EL 9 AL 1 5 D E N OVEMB RE",
+    "1. Fragment de referència (15 min)",
+  ].join("\n");
+  const semanas = L.leerGuia(texto, 2026, 11);
+
+  assert.equal(semanas.length, 1);
+  assert.deepEqual(
+    [semanas[0].tesoros.length, semanas[0].maestros.length, semanas[0].vida.length],
+    [3, 3, 1],
+  );
+});
+
+test("Guía valenciana de jw.org: una fecha al final de página se aplica a su propio programa", () => {
+  const texto = [
+    "TRESORS DE LA PARAULA DE DÉU",
+    "1. Primera setmana (10 min)",
+    "SETMANA D EL 2 AL 8 D E N OVEMB RE",
+    "\f",
+    "TRESORS DE LA PARAULA DE DÉU",
+    "1. Segona setmana (10 min)",
+    "SETMANA D EL 9 AL 1 5 D E N OVEMB RE",
+  ].join("\n");
+  const semanas = L.leerGuia(texto, 2026, 11);
+
+  assert.deepEqual(semanas.map((s) => [s.fecha, s.tesoros[0]?.titulo]), [
+    ["2026-11-04", "Primera setmana"],
+    ["2026-11-11", "Segona setmana"],
+  ]);
+});
+
 test("1.0.100 cada reunión, otros hermanos: el sábado van otros y nadie repite en la reunión siguiente", () => {
   let semilla = 1;
   const azar = () => { semilla = (Math.imul(1664525, semilla) + 1013904223) >>> 0; return semilla / 4294967296; };

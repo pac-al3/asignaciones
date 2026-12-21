@@ -80,6 +80,8 @@ export const VA = {
   "Aquí preparas el programa de cada mes.": "Ací prepares el programa de cada mes.",
   "Importa la Guía": "Importa el Quadern",
   "Elige el PDF de la Guía de actividades y se ponen solas todas las semanas: lectura, canciones, partes y minutos.": "Tria el PDF del Quadern d'activitats i es posen a soles totes les setmanes: lectura, càntics, parts i minuts.",
+  "PDF en valenciano": "PDF en valencià",
+  "Aunque la fecha aparezca con espacios entre letras, Atril reconoce la semana y pone el programa en su fecha correcta.": "Encara que la data aparega amb espais entre lletres, Atril reconeix la setmana i posa el programa en la seua data correcta.",
   "Cambia de semana": "Canvia de setmana",
   "Con las flechas pasas de una semana a otra. Arriba eliges el mes.": "Amb les fletxes passes d'una setmana a una altra. Dalt tries el mes.",
   "Elige quién hace cada parte": "Tria qui fa cada part",

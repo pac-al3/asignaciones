@@ -39,8 +39,9 @@ async function bytesFuente(n) {
 export async function textoDePdf(bytes) {
     const lib = await pdfjs();
     const doc = await lib.getDocument({ data: bytes.slice(0) }).promise;
-    const out = [];
+    const paginas = [];
     for (let i = 1; i <= doc.numPages; i++) {
+        const out = [];
         const tc = await (await doc.getPage(i)).getTextContent();
         let linea = "", lastX = null, lastY = null;
         for (const it of tc.items) {
@@ -63,9 +64,10 @@ export async function textoDePdf(bytes) {
         }
         if (linea)
             out.push(linea);
+        paginas.push(out.join("\n"));
     }
     const meta = await doc.getMetadata().catch(() => ({}));
-    return { texto: out.join("\n"), titulo: (meta && meta.info && meta.info.Title) || "" };
+    return { texto: paginas.join("\n\f\n"), titulo: (meta && meta.info && meta.info.Title) || "" };
 }
 export async function leerGuia(bytes, nombre = "") {
     const { texto: bruto, titulo } = await textoDePdf(bytes);

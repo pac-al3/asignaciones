@@ -40,16 +40,21 @@ const L = "A-Za-zÁÉÍÓÚáéíóúÀ-Úà-úçÇñÑ";
 const RE_FECHA = new RegExp(`^\\s*(\\d{1,2})(?:\\s*(?:de\\s+)?([${L}]+)\\.?)?(?:\\s+de\\s+\\d{4})?\\s*(?:-|–|—|\\ba\\b|\\bal\\b)\\s*(\\d{1,2})\\s+(?:de\\s+)?([${L}]+)`, "i");
 const RE_FECHA_EN = /^\s*([A-Za-z]+)\s+(\d{1,2})\s*[-–]\s*(?:([A-Za-z]+)\s+)?(\d{1,2})\b/;
 const RE_FECHA_VA = /^\s*SETMANA\s+(?:DEL|DE\s+L[’']|DE)\s*(\d{1,2})(?:\s+(?:DE\s+|D[’'])\s*([A-ZÀ-Úa-zà-úç]+))?\s+(?:AL|A\s+L[’']|A)\s*(\d{1,2})\s+(?:DE\s+|D[’'])\s*([A-ZÀ-Úa-zà-úç]+)/i;
+const lletraSeparada = (s) => [...s].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*");
+const MES_VA_SEPARAT = `(?:${MESES_VA.map(lletraSeparada).join("|")})`;
+const RE_FECHA_VA_SEPARADA = new RegExp(`^\\s*${lletraSeparada("SETMANA")}\\s+${lletraSeparada("DEL")}\\s*(\\d(?:\\s*\\d)?)\\s*` +
+    `(?:${lletraSeparada("DE")}\\s*(${MES_VA_SEPARAT}))?\\s*${lletraSeparada("AL")}\\s*(\\d(?:\\s*\\d)?)\\s*` +
+    `${lletraSeparada("DE")}\\s*(${MES_VA_SEPARAT})`, "i");
 const RE_PARTE = /^\s*(\d{1,2})\s*[.)]\s*(.+?)\s*\((\d+)\s*min[s]?\.?\)\s*[:.]?\s*(.*)$/i;
 const RE_CANCION = /\b(?:canci[oó]n|c[aà]ntic|song)\s+(\d{1,3})/gi;
 const RE_CITA = /([1-3]?\s?[A-ZÁÉÍÓÚ][a-záéíóúñ]{1,5}\.?\s*\d{1,3}:\d{1,3}(?:[-–]\d{1,3})?(?:,\s*\d{1,3})*)/;
 function fechaDeLinea(linea, anio, mesRef) {
     let diaIni, mesIni;
-    const m = linea.match(RE_FECHA_VA) || linea.match(RE_FECHA);
+    const m = linea.match(RE_FECHA_VA_SEPARADA) || linea.match(RE_FECHA_VA) || linea.match(RE_FECHA);
     if (m) {
-        const mesFin = mesDeNombre(m[4]);
-        diaIni = m[1];
-        mesIni = m[2] ? mesDeNombre(m[2]) : mesFin;
+        const mesFin = mesDeNombre(m[4]?.replace(/\s/g, ""));
+        diaIni = m[1].replace(/\s/g, "");
+        mesIni = m[2] ? mesDeNombre(m[2].replace(/\s/g, "")) : mesFin;
     }
     else {
         const e = linea.match(RE_FECHA_EN);
@@ -79,7 +84,13 @@ function limpiarTitulo(t) {
 const capPalabras = (s) => s.split(/\s+/).map((w) => (/^\p{L}+$/u.test(w) ? may(w.toLowerCase()) : w)).join(" ");
 export function leerGuia(texto, anio, mes) {
     const idioma = idiomaDeTexto(texto);
-    const lineas = texto.replace(/\r/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
+    const lineas = texto.split("\f").map((pagina) => {
+        const paginaLineas = pagina.replace(/\r/g, "").split("\n");
+        const indiceFecha = paginaLineas.findIndex((l) => fechaDeLinea(l, anio, mes) !== null);
+        if (indiceFecha > 0)
+            paginaLineas.unshift(...paginaLineas.splice(indiceFecha, 1));
+        return paginaLineas.join("\n");
+    }).join("\n").split("\n").map((l) => l.trim()).filter(Boolean);
     const unidas = [];
     for (const l of lineas) {
         const previa = unidas.length ? unidas[unidas.length - 1] : "";
@@ -92,6 +103,7 @@ export function leerGuia(texto, anio, mes) {
             unidas.push(l);
     }
     const semanas = [];
+    const fechasVistas = new Set();
     let s = null, seccion = null;
     let vistas = [], canciones = [], ultima = null;
     const cerrar = () => {
@@ -100,7 +112,11 @@ export function leerGuia(texto, anio, mes) {
         if (canciones.length)
             s.canciones = [...canciones, "", "", ""].slice(0, 3);
         repartir(s, vistas);
-        semanas.push(s);
+        // Los apéndices pueden repetir una fecha de reunión; se conserva el programa principal.
+        if (!fechasVistas.has(s.fecha)) {
+            fechasVistas.add(s.fecha);
+            semanas.push(s);
+        }
     };
     unidas.forEach((l, i) => {
         const f = fechaDeLinea(l, anio, mes);
