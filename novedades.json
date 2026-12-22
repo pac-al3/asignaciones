@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.137": {
+   "es": ["Las columnas que quites en Servicios tampoco salen en el PDF si usáis vuestra propia plantilla. Si la hoja es un PDF o una foto vuestra, se quitan los nombres, pero el título impreso se queda."],
+   "va": ["Les columnes que lleves en Serveis tampoc ixen en el PDF si feu servir la vostra pròpia plantilla. Si la fulla és un PDF o una foto vostra, es lleven els noms, però el títol imprés es queda."]
+  },
   "1.0.136": {
    "es": ["En Servicios puedes quitar las columnas que no quieras ver: «Más opciones › Diseño de la tabla › Quitar columna». Tampoco salen en el PDF ni en el texto para WhatsApp. Los nombres se guardan y puedes volver a ponerlas cuando quieras."],
    "va": ["En Serveis pots llevar les columnes que no vulgues veure: «Més opcions › Disseny de la taula › Llevar columna». Tampoc ixen en el PDF ni en el text per a WhatsApp. Els noms es guarden i pots tornar a posar-les quan vulgues."]

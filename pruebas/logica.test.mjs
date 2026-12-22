@@ -1,5 +1,6 @@
 // @ts-check
 // Pruebas de la lógica (sin navegador). node --test pruebas/
+import { sinColumnas } from "../js/comun/plantillas-columnas.js";
 import "./entorno.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -422,4 +423,25 @@ test("Diseño de la tabla (1.0.136): quitar columnas las esconde sin cambiar el 
   // siempre queda alguna: si vinieran todas quitadas, se ven todas
   assert.deepEqual(L.ordenPuestos({ serv_ocultas: [...L.ORDEN_PUESTOS] }), L.ORDEN_PUESTOS);
   assert.deepEqual(L.columnasQuitadas({ serv_ocultas: [...L.ORDEN_PUESTOS] }), []);
+});
+
+test("Plantilla propia (1.0.137): quitar una columna junta las demás y no toca la guardada", () => {
+  const raya = (x) => ({ que: "linea", x, y: 0.1, w: 0, h: 0.08, rep: true });
+  const p = { els: [{ que: "caja", x: 0, y: 0.07, w: 0.9, h: 0.03 }, { que: "campo", k: "meses", x: 0.35, y: 0.02, w: 0.2 },
+    ...["Día", "Plataforma", "Micros"].map((txt, i) => ({ que: "texto", txt, x: i * 0.3, y: 0.08, w: 0.3, al: "c" })),
+    ...["fecha", "plataforma", "micro1"].map((k, i) => ({ que: "campo", k, x: i * 0.3, y: 0.12, w: 0.3, al: "c", rep: true })),
+    ...[0, 0.3, 0.6, 0.9].map(raya), { que: "linea", x: 0, y: 0.18, w: 0.9, h: 0, rep: true }] };
+  const antes = JSON.stringify(p), quitado = (k) => k === "plataforma";
+  const q = sinColumnas(p, quitado, ["Plataforma"]);
+  assert.equal(JSON.stringify(p), antes);
+  const de = (f) => q.els.filter(f).map((e) => [e.x, e.w].map((v) => Math.round(v * 1000) / 1000));
+  assert.deepEqual(de((e) => e.k === "fecha" || e.txt === "Día"), [[0, 0.45], [0, 0.45]]);
+  assert.deepEqual(de((e) => e.k === "micro1" || e.txt === "Micros"), [[0.45, 0.45], [0.45, 0.45]]);
+  assert.deepEqual(de((e) => e.que === "linea"), [[0, 0], [0.45, 0], [0.9, 0], [0, 0.9]]);
+  assert.deepEqual(de((e) => e.k === "meses"), [[0.35, 0.2]]);
+  assert.ok(!q.els.some((e) => e.k === "plataforma" || e.txt === "Plataforma"));
+  // con una hoja de fondo solo se quitan los nombres: lo demás se queda en su sitio
+  const f = sinColumnas({ ...p, fondo: "x" }, quitado, []);
+  assert.deepEqual(f.els, p.els.filter((e) => !("k" in e) || e.k !== "plataforma"));
+  assert.equal(sinColumnas(p, () => false), p);
 });

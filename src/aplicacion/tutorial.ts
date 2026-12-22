@@ -261,6 +261,8 @@ export const GUIA = [
     titulo: "Oradores desde Excel o CSV", texto: "En «Añadir oradores › Desde un archivo» ahora se lee bien la tabla: nombre y apellidos por separado, títulos encima, varias hojas y las tildes. Antes de importar ves cada orador con su congregación y sus bosquejos y quitas a quien sobre." },
   { desde: "1.0.99", pagina: "servicios", antes: abrirLateral, sel: [".lateral .lat-mas"], despues: cerrarVentanas,
     titulo: "Diseño de la tabla de servicios", texto: "En «Más opciones › Diseño de la tabla» eliges cuántos acomodadores, micros o plataformas hacen falta, en qué orden van las columnas y cómo se llama cada una. Se ve igual en la tabla, en el móvil, al rellenar y en el PDF (también en vuestra propia plantilla)." },
+  { desde: "1.0.137", pagina: "servicios", antes: abrirLateral, sel: [".lateral .lat-mas"], despues: cerrarVentanas,
+    titulo: "Columnas quitadas, también en vuestra plantilla", texto: "Si usáis vuestra propia plantilla del PDF, las columnas que quites en «Diseño de la tabla» tampoco salen en ella. Si la hoja es un PDF o una foto, se quitan los nombres, pero el título impreso se queda. Al volver a ponerlas, sale como antes." },
   { desde: "1.0.136", pagina: "servicios", antes: abrirLateral, sel: [".lateral .lat-mas"], despues: cerrarVentanas,
     titulo: "Quitar columnas de Servicios", texto: "En «Más opciones › Diseño de la tabla», toca «Quitar columna» en las que no quieras ver. Tampoco salen en el PDF ni en el texto para WhatsApp. Los nombres se guardan, se siguen repartiendo y con «Volver a poner» aparecen otra vez." },
   { desde: "1.0.126", pagina: "inicio", sel: ["#pestanas [data-pag=mas]"],

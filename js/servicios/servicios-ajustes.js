@@ -101,7 +101,7 @@ export function disenoTabla() {
     import("../comun/plantillas.js").then((P) => {
         if (!P.propia("servicios"))
             return;
-        const av = el(`<div class="carta pad sd-propia"><p class="peq" style="margin:0 0 8px">${esc(t("Usáis vuestra propia plantilla del PDF. Si añades más acomodadores o micros, pon también sus casillas en la plantilla (Acomodador 4, Micros 3…)."))}</p>
+        const av = el(`<div class="carta pad sd-propia"><p class="peq" style="margin:0 0 8px">${esc(t("Usáis vuestra propia plantilla del PDF. Si añades más acomodadores o micros, pon también sus casillas en la plantilla (Acomodador 4, Micros 3…)."))} ${esc(P.propia("servicios").fondo ? t("Si quitas una columna, sus nombres tampoco salen en vuestro PDF, pero el título impreso en vuestra hoja se queda.") : t("Si quitas una columna, tampoco sale en vuestro PDF."))}</p>
       <button class="btn peq">${ico("pdf")}<span>${esc(t("Abrir la plantilla"))}</span></button></div>`);
         $("button", av).onclick = () => { d.cerrar(true); import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("servicios", { datos: datosServicios })); };
         $(".sd-aviso", cuerpo).appendChild(av);

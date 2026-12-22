@@ -1,6 +1,7 @@
 // Documentos y datos para las plantillas de Servicios.
 import * as L from "../comun/logica.js";
 import * as PDF from "../comun/pdfs.js";
+import { sinColumnas } from "../comun/plantillas-columnas.js";
 import * as S from "../datos/store.js";
 import { idiomaActual, t } from "../idiomas/i18n.js";
 import * as Sem from "../reunion/semanas.js";
@@ -37,9 +38,18 @@ export function datosServicios() {
   }
   return { hoja: { meses: nombreMeses(), cong: cfg().congregacion ? t("Congregación {c}", { c: cfg().congregacion }) : "" }, bloques };
 }
+/** 1.0.137: la plantilla propia sin las columnas quitadas en «Diseño de la tabla» (la guardada no cambia). */
+const DATOS_DE: Record<PuestoServicio, RegExp> = { oracion: /^oracion\d$/, acomodador: /^acom\d$/, micros: /^micro\d$/, audio: /^(sonido|video)$/, plataforma: /^plataforma\d*$/, atalaya: /^atalaya$/ };
+const TITULOS_DE: Partial<Record<PuestoServicio, string[]>> = { acomodador: ["Acomodadores"], audio: ["Sonido / vídeo", "Vídeo / sonido", "Sonido", "Vídeo"], oracion: ["Oración"], atalaya: ["Lector de La Atalaya"] };
+function plantillaAjustada(p: any) {
+  const quitadas = L.columnasQuitadas(cfg());
+  if (!quitadas.length) return p;
+  const titulos = quitadas.flatMap((pu) => [PT(pu), ...["es", "va"].flatMap((id) => [L.puestoTxt(pu, id), L.puestoTxt(pu, id, true)]), ...(TITULOS_DE[pu] || []).flatMap((x) => [x, t(x)])]);
+  return sinColumnas(p, (k) => quitadas.some((pu) => DATOS_DE[pu].test(k)), titulos);
+}
 export async function pdfServicios() {
   const P = await import("../comun/plantillas.js");
-  if (P.propia("servicios")) return await P.generar("servicios", datosServicios(), P.propia("servicios"), `${t("Servicios")} ${nombreMeses()}`);
+  if (P.propia("servicios")) return await P.generar("servicios", datosServicios(), plantillaAjustada(P.propia("servicios")), `${t("Servicios")} ${nombreMeses()}`);
   const meses = mesesVisibles();
   const { lib, doc, F } = await PDF.prepararDoc(`${t("Servicios")} ${nombreMeses()}`);
   const W = 595, H = 842, M = 22;                     // en vertical, como la hoja del tablón

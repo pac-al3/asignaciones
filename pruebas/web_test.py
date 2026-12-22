@@ -2020,6 +2020,29 @@ async def quitar_columnas(b):
         comprobar(await pg.evaluate(J("return JSON.stringify(S.datos.servicios)")) == antes, f"{ancho}px: los nombres guardados no cambian")
         textos = await pg.evaluate(J("""const P=await import('./js/pdfs.js');const u=await M.pdfServicios();return (await P.textoDePdf(u)).texto.toUpperCase()"""))
         comprobar("MICROS" in textos and "PLATAFORMA" not in textos and "ORACIÓN" not in textos, f"{ancho}px: el PDF sale sin esas columnas")
+        # 1.0.137: con plantilla propia tampoco sale (hecha en Atril: ni el título ni el hueco; con hoja de fondo: los nombres)
+        pdfs = await pg.evaluate(J("""const P=await import('./js/plantillas.js'),PDF=await import('./js/pdfs.js');
+          const copia=JSON.stringify(S.datos.servicios),res={};
+          for(const sv of Object.values(S.datos.servicios)){sv.plataforma=['Zacarias Oculto'];sv.micros=['Benito Visible','Tomas Visible'];}
+          const cv=document.createElement('canvas');cv.width=300;cv.height=424;const c2=cv.getContext('2d');c2.fillStyle='#fff';c2.fillRect(0,0,300,424);
+          const hecha=P.nueva('servicios'),foto={...P.nueva('servicios'),fondo:cv.toDataURL('image/jpeg').split(',')[1]};
+          for(const [k,p] of [['normal',null],['hecha',hecha],['foto',foto]]){
+            if(p)P.guardarPlantilla('servicios',p);
+            const guardada=JSON.stringify(P.plantilla('servicios')||null);
+            const ver=async()=>{const u=await M.pdfServicios();const [im]=await PDF.renderizar(u.slice(0),900,[1]);return {texto:(await PDF.textoDePdf(u)).texto.toUpperCase(),img:im.toDataURL('image/png')}};
+            const con=await ver();const q=S.datos.cfg.serv_ocultas;delete S.datos.cfg.serv_ocultas;const sin=await ver();S.datos.cfg.serv_ocultas=q;
+            res[k]={con,sin,igual:JSON.stringify(P.plantilla('servicios')||null)===guardada};
+          }
+          delete S.datos.cfg.plantillas.servicios;S.guardar('cfg');S.datos.servicios=JSON.parse(copia);S.guardar('servicios');S.guardarYa();return res"""))
+        for k, r in pdfs.items():
+            x, y = r["con"]["texto"], r["sin"]["texto"]
+            comprobar("OCULTO" in y and "PLATAFORMA" in y, f"{ancho}px: PDF ({k}) con todas las columnas, sale todo")
+            comprobar("OCULTO" not in x and "BENITO" in x, f"{ancho}px: PDF ({k}): los nombres de la columna quitada no salen")
+            comprobar("PLATAFORMA" not in x and "ORACIÓN" not in x and "MICROS" in x, f"{ancho}px: PDF ({k}): ni su título")
+            comprobar(r["igual"], f"{ancho}px: PDF ({k}): la plantilla guardada no se toca")
+            if cap:
+                import base64
+                for c in ("con", "sin"): open(f"{cap}/pdf-{k}-{'quitadas' if c == 'con' else 'todas'}.png", "wb").write(base64.b64decode(r[c]["img"].split(",")[1]))
         wa = await pg.evaluate(J("return M.textoMes()"))
         comprobar("Micrófonos" in wa and "Plataforma" not in wa and "Oración" not in wa, f"{ancho}px: el texto para WhatsApp, tampoco")
         # todas menos una: la última no se puede quitar, y el PDF sale igual
