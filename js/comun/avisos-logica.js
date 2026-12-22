@@ -1,6 +1,7 @@
-import { BLOQUEAN, COLUMNAS_SERVICIO, GRUPO_ROL, huecos, limitesServicio, usaMicros } from "./asignaciones.js";
-import { fueraReunion, puede, rolTxt, semanaDisponible } from "./hermanos-reglas.js";
+import { BLOQUEAN, COLUMNAS_SERVICIO, GRUPO_ROL, huecos, limitesServicio, nombresSemana, permiteServicio, usaMicros } from "./asignaciones.js";
+import { cumplePerfil, fueraReunion, puede, rolTxt, semanaDisponible } from "./hermanos-reglas.js";
 import { buscarHermano } from "./nombres.js";
+import { nuncaCon, tareasSuaves } from "./reparto-reunion.js";
 import { MESES, clave, deMes, diasEntre, masDias, partes } from "./texto-fechas.js";
 // ---------------------------------------------------------------- avisos de una semana
 const AV = {
@@ -16,6 +17,9 @@ const AV = {
         tambien: (r, f, c) => `también tiene «${r}» el ${f} (${c})`,
         parte: (f, c) => `también tiene parte el ${f} (${c})`,
         doble: (n, lista) => `tiene ${n} cosas esta semana: ${lista}`,
+        otro: (n) => `; podría hacerla ${n}`,
+        ademas: (r, p) => `tiene «${r}» y además está de ${p} esta semana`,
+        deMicros: "micrófonos", deAcomodador: "acomodador", nadie: "; no quedaba nadie más libre",
         y: " y ", aux: " (sala auxiliar)",
         semAnt: "la semana anterior", semSig: "la semana siguiente",
         semanas: (n, antes) => `${n} semanas ${antes ? "antes" : "después"}`,
@@ -33,6 +37,9 @@ const AV = {
         tambien: (r, f, c) => `també té «${r}» el ${f} (${c})`,
         parte: (f, c) => `també té part el ${f} (${c})`,
         doble: (n, lista) => `té ${n} coses esta setmana: ${lista}`,
+        otro: (n) => `; podria fer-la ${n}`,
+        ademas: (r, p) => `té «${r}» i a més està de ${p} esta setmana`,
+        deMicros: "micròfons", deAcomodador: "acomodador", nadie: "; no quedava ningú més lliure",
         y: " i ", aux: " (sala auxiliar)",
         semAnt: "la setmana anterior", semSig: "la setmana següent",
         semanas: (n, antes) => `${n} setmanes ${antes ? "abans" : "després"}`,
@@ -53,7 +60,33 @@ export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, i
             return f < fecha ? T.semAnt : T.semSig;
         return T.semanas(sem, f < fecha);
     };
-    for (const [dic, k, rol, sala] of huecos(s, true)) {
+    // 1.0.148: repetir solo se avisa si otro podía hacerla: libre esa semana y que lleve más tiempo sin
+    // ella que quien la tiene. Así, en una congregación pequeña no salen avisos que no se pueden arreglar.
+    const aqui = new Set(nombresSemana(s).map(clave)), suaves = tareasSuaves(serv);
+    const cercania = (l, vale) => Math.min(9999, ...(l || []).filter((x) => x[0] !== fecha && vale(x[1])).map((x) => Math.abs(diasEntre(fecha, x[0]))));
+    const deEstudiante = (g) => g === "estudiante" || g === "ayudante";
+    const otroLibre = (dic, k, rol, sala, comp, cuanto, minimo, pegadas = false) => {
+        const pareja = buscarHermano(hs, comp ? dic[comp] : rol === "demostracion" ? dic[k + "2"] : "");
+        let mejor = "", dias = minimo;
+        for (const h of hs.lista) {
+            const kk = clave(h.nombre);
+            if (aqui.has(kk) || suaves.has(kk) || !puede(h, rol, sala || "P") || fueraReunion(h, fecha) || !permiteServicio(serv, h.nombre, rol, dic))
+                continue;
+            if (dic.perfil && !(comp && dic.perfil === "nombrados") && !cumplePerfil(h, dic.perfil))
+                continue;
+            if (pareja && (h.sexo !== pareja.sexo || nuncaCon(h, pareja) || nuncaCon(pareja, h)))
+                continue;
+            if (!pegadas && cercania(roles ? roles[kk] : uso[kk], (r) => r !== "oracion") <= 7)
+                continue;
+            const d = cuanto(kk);
+            if (d > dias) {
+                mejor = h.nombre;
+                dias = d;
+            }
+        }
+        return mejor;
+    };
+    for (const [dic, k, rol, sala, comp] of huecos(s, true)) {
         if (oracion_final_en_reunion && dic === s && k === "oracion_inicial")
             continue;
         const n = (dic[k] || "").trim();
@@ -78,18 +111,26 @@ export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, i
             else
                 res.push(["ficha", n, T.noMarcado(rolTxt(rol, idioma), sala === "P" && h.solo_auxiliar)]);
         }
+        if (rol !== "oracion" && suaves.has(kk) && !(micros.has(kk) && usaMicros(rol, dic)) && !nada.has(kk)) {
+            const otro = h ? otroLibre(dic, k, rol, sala, comp, (x) => cercania(roles ? roles[x] : uso[x], (r) => r !== "oracion"), 0, true) : "";
+            res.push(["ademas", n, T.ademas(rolTxt(rol, idioma), suaves.get(kk) === "micros" ? T.deMicros : T.deAcomodador) + (otro ? T.otro(otro) : T.nadie)]);
+        }
         let avisado = false;
         if (roles && rol !== "oracion") {
             const otras = ((roles[kk] || []).filter(([f]) => f !== s.fecha)).map(([f, r]) => [Math.abs(diasEntre(fecha, f)), f, r]);
             const misma = otras.filter((x) => x[2] === rol && x[0] <= dias).sort((a, b) => a[0] - b[0]);
             if (misma.length) {
-                res.push(["repite", n, T.repite(rolTxt(rol, idioma), T.fecha(partes(misma[0][1])), cuando(misma[0][1]))]);
+                const otro = h ? otroLibre(dic, k, rol, sala, comp, (x) => cercania(roles[x], (r) => r === rol), misma[0][0], true) : "";
+                if (otro || !h)
+                    res.push(["repite", n, T.repite(rolTxt(rol, idioma), T.fecha(partes(misma[0][1])), cuando(misma[0][1])) + (otro ? T.otro(otro) : "")]);
                 avisado = true;
             }
             else {
                 const junto = otras.filter((x) => x[0] <= 7 && x[2] !== "oracion").sort((a, b) => a[0] - b[0]);
                 if (junto.length) {
-                    res.push(["seguido", n, T.tambien(rolTxt(junto[0][2], idioma), T.fecha(partes(junto[0][1])), cuando(junto[0][1]))]);
+                    const otro = h ? otroLibre(dic, k, rol, sala, comp, (x) => cercania(roles[x], (r) => r === rol), 27) : "";
+                    if (otro || !h)
+                        res.push(["seguido", n, T.tambien(rolTxt(junto[0][2], idioma), T.fecha(partes(junto[0][1])), cuando(junto[0][1])) + (otro ? T.otro(otro) : "")]);
                     avisado = true;
                 }
             }
@@ -98,8 +139,11 @@ export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, i
             continue;
         const cerca = (uso[kk] || []).filter(([f, g]) => ["estudiante", "ayudante"].includes(g) && f !== s.fecha)
             .map(([f]) => [Math.abs(diasEntre(fecha, f)), f]).sort((a, b) => a[0] - b[0]);
-        if (cerca.length && cerca[0][0] <= dias)
-            res.push(["seguido", n, T.parte(T.fecha(partes(cerca[0][1])), cuando(cerca[0][1]))]);
+        if (cerca.length && cerca[0][0] <= dias) {
+            const otro = h ? otroLibre(dic, k, rol, sala, comp, (x) => cercania(uso[x], deEstudiante), cerca[0][0]) : "";
+            if (otro || !h)
+                res.push(["seguido", n, T.parte(T.fecha(partes(cerca[0][1])), cuando(cerca[0][1])) + (otro ? T.otro(otro) : "")]);
+        }
     }
     // 1.0.82 las partes no caben en el tiempo de la reunión
     const mins = (l) => (l || []).reduce((a, x) => a + (Number(x && x.min) || 0), 0);
@@ -112,7 +156,7 @@ export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, i
             res.push(["doble", n, T.doble(rs.length, nombres.slice(0, -1).join(", ") + T.y + nombres.at(-1))]);
         }
     }
-    const orden = { tiempo: 0, doble: 0, servicio: 1, ficha: 2, repite: 3, seguido: 4 };
+    const orden = { tiempo: 0, doble: 0, servicio: 1, ficha: 2, repite: 3, seguido: 4, ademas: 5 };
     const vistos = new Set();
     return res.filter((x) => { const k = x.join("|"); if (vistos.has(k))
         return false; vistos.add(k); return true; })

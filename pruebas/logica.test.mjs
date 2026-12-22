@@ -378,7 +378,8 @@ test("1.0.100 cada reunión, otros hermanos: el sábado van otros y nadie repite
     if (sig) { total += de(sig).length; repes += de(sig).filter((n) => finde.includes(n)).length; }
   });
   // casi nadie repite: solo cuando no queda nadie más (en los datos de prueba, vídeo y sonido lo hacen pocos)
-  assert.ok(repes / total < 0.05, `repiten en la reunión siguiente ${repes} de ${total}`);
+  // 1.0.148: con «una sola tarea» a veces es él o alguien que ya tiene parte (de media, 5,7 % en vez de 5,0 %)
+  assert.ok(repes / total < 0.06, `repiten en la reunión siguiente ${repes} de ${total}`);
 });
 
 test("1.0.100 sin la opción, el sábado no se guarda aparte", () => {
@@ -409,6 +410,56 @@ test("1.0.100 Equilibrio: los siervos pueden presidir entre semana si se elige, 
     assert.equal(L.puedePresidir(siervo, "entre"), true);
     assert.equal(L.puede(anciano, "presidente"), false);
   } finally { L.usarReglasGrupos(() => null); }
+});
+
+test("1.0.148 un siervo puede presidir entre semana y un anciano leer o dar el discurso de estudiante, si se marca", () => {
+  const siervo = L.nuevoHermano("Siervo Uno", { sexo: "H", privilegio: "siervo", lectura: true, discurso: true });
+  const anciano = L.nuevoHermano("Anciano Uno", { sexo: "H", privilegio: "anciano", lectura: true, discurso: true });
+  assert.equal(L.puede(siervo, "presidente"), false, "de serie no: nadie cambia sin querer");
+  assert.equal(L.puedePresidir(siervo, "entre"), false);
+  L.ponerRol(siervo, "presidente", true);
+  assert.equal(L.puede(siervo, "presidente"), true);
+  assert.equal(L.puedePresidir(siervo, "entre"), true);
+  for (const rol of ["lectura", "discurso"]) {
+    assert.equal(L.permitido(anciano, rol), true);
+    assert.equal(L.puede(anciano, rol), false, `${rol}: de serie no`);
+    L.ponerRol(anciano, rol, true);
+    assert.equal(L.puede(anciano, rol), true, rol);
+    L.ponerRol(anciano, rol, false);
+    assert.equal(L.puede(anciano, rol), false, rol);
+  }
+  L.ponerRol(anciano, "lectura", true);
+  L.cambiarPrivilegio(anciano, "siervo");
+  assert.equal(L.puede(anciano, "lectura"), true);
+  assert.equal(anciano.puede.lectura, undefined);
+});
+
+test("1.0.148 repetir solo se avisa si otro podía hacerla, y dice quién", () => {
+  const mk = (n, extra = {}) => L.nuevoHermano(n, { sexo: "H", privilegio: "anciano", ...extra });
+  const uno = mk("Ana Uno"), dos = mk("Beto Dos");
+  const p = L.programaVacio(2027, 3, "es"), [a, b] = p.semanas;
+  a.presidente = b.presidente = uno.nombre;
+  const avisos = (lista, serv = {}) => L.avisosSemana(b, L.usoPorPersona([p], []), { lista, correcciones: {}, dudosos: [] }, { roles: L.rolesPorPersona([p], []), serv });
+  const rep = (l) => l.filter((x) => x[0] === "repite" || x[0] === "seguido");
+  assert.equal(rep(avisos([uno])).length, 0, "solo él puede: no se avisa");
+  assert.match(rep(avisos([uno, dos]))[0][2], /Beto Dos/);
+  assert.equal(rep(avisos([uno, mk("Beto Dos", { fuera: [[b.fecha, b.fecha]] })])).length, 0, "el otro está fuera");
+  assert.equal(rep(avisos([uno, dos], { plataforma: [dos.nombre] })).length, 0, "el otro está en plataforma");
+  assert.equal(rep(avisos([uno, dos], { acomodador: [dos.nombre] })).length, 0, "el otro ya tiene tarea");
+  const ad = avisos([uno, dos], { acomodador: [uno.nombre] }).filter((x) => x[0] === "ademas");
+  assert.match(ad[0][2], /acomodador.*Beto Dos/);
+});
+
+test("1.0.148 una sola tarea por hermano, si se puede", () => {
+  const lista = ["Ana Uno", "Beto Dos", "Ciro Tres"].map((n) => L.nuevoHermano(n, { sexo: "H", privilegio: "anciano" }));
+  const hs = { lista, correcciones: {}, dudosos: [] };
+  for (let k = 0; k < 10; k++) {
+    const p = L.programaVacio(2027, 3, "es"), s = p.semanas[0];
+    const serv = { [s.fecha]: { acomodador: ["Ana Uno", "Beto Dos"] } };
+    L.rellenar(p, [0], hs, {}, { conAux: false, roles: {}, detalle: {}, servicios: serv });
+    assert.equal(s.presidente, "Ciro Tres", "el que no sirve va primero");
+    assert.ok(L.huecos(s, false).filter(([, , rol]) => rol === "tesoros").every(([d, c]) => d[c]), "pero no deja huecos");
+  }
 });
 
 test("Diseño de la tabla (1.0.136): quitar columnas las esconde sin cambiar el reparto", () => {

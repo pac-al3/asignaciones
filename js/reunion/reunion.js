@@ -330,7 +330,7 @@ function guardarProg(p) {
     S.guardarPrograma(p);
 }
 // ---------------------------------------------------------------- avisos («Revisa esta semana»)
-const TIPOS_AVISO = { doble: "Dos cosas", servicio: "Servicios", ficha: "Su ficha", repite: "Repite parte", seguido: "Muy seguido", tiempo: "Tiempo" };
+const TIPOS_AVISO = { doble: "Dos cosas", ademas: "Dos tareas", servicio: "Servicios", ficha: "Su ficha", repite: "Repite parte", seguido: "Muy seguido", tiempo: "Tiempo" };
 function revisa(p, s) {
     const progs = S.todosLosProgramas();
     const avisos = L.avisosSemana(s, L.usoPorPersona(progs, S.datos.historial), S.datos.hermanos, { serv: S.datos.servicios[s.fecha] || {}, roles: L.rolesPorPersona(progs, S.datos.historial), idioma: idiomaActual(),
@@ -346,8 +346,9 @@ function revisa(p, s) {
     const caja = el(`<div class="revisa"><h3>${esc(t("Revisa esta semana"))}
     <span class="suave peq" style="font-weight:400">${Object.entries(n).map(([k, v]) => `${v} ${esc(t(TIPOS_AVISO[k]).toLowerCase())}`).join(" · ")}</span></h3></div>`);
     // 1.0.129: a la vista solo lo importante; «muy seguido», a un toque
-    avisos.sort((x, y) => Number(x[0] === "seguido") - Number(y[0] === "seguido"));
-    const max = avisos.length === 1 ? 1 : Math.min(esMovil() ? 1 : 3, avisos.filter(([tipo]) => tipo !== "seguido").length);
+    const menor = (tipo) => tipo === "seguido" || tipo === "ademas";
+    avisos.sort((x, y) => Number(menor(x[0])) - Number(menor(y[0])));
+    const max = avisos.length === 1 ? 1 : Math.min(esMovil() ? 1 : 3, avisos.filter(([tipo]) => !menor(tipo)).length);
     avisos.forEach(([tipo, nombre, texto], i) => {
         const f = el(`<div class="aviso-fila ${i >= max ? "oculto mas-av" : ""}"><span class="chip ${tipo}">${esc(t(TIPOS_AVISO[tipo]))}</span>
       <b>${esc(nombre)}</b> <span class="suave">${esc(texto)}</span></div>`);

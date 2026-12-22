@@ -35,6 +35,15 @@ export function ponerOraciones(s, serv, cfg = {}) {
     ["oracion_inicial", "oracion_final"].forEach((k, i) => { if (ors[i] && !s[k])
         s[k] = ors[i]; });
 }
+/** 1.0.148: quien esa semana está de acomodador o de micros. Puede tener una parte, pero mejor que no: una sola tarea. */
+export function tareasSuaves(serv) {
+    const m = new Map();
+    for (const pu of ["acomodador", "micros"])
+        for (const n of (serv || {})[pu] || [])
+            if (n)
+                m.set(clave(n), pu);
+    return m;
+}
 const mesDe = (iso) => iso.slice(0, 7);
 function mesAnterior(iso) {
     const { a, m } = partes(iso);
@@ -61,7 +70,7 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
         if (s.asamblea || serv.asamblea)
             continue; // semana de asamblea: no hay reunión
         ponerOraciones(s, serv, cfg);
-        const enSemana = new Set(nombresSemana(s).map(clave));
+        const enSemana = new Set(nombresSemana(s).map(clave)), suaves = tareasSuaves(serv);
         for (const [dic, k, rol, sala, comp] of huecos(s, conAux)) {
             if (rol === "oracion")
                 continue; // las oraciones se ponen en Servicios
@@ -152,6 +161,8 @@ export function rellenar(prog, indices, hs, uso, { conAux = true, servicios = {}
                 }
                 if (ocupado)
                     p -= 1e8;
+                if (suaves.has(kk))
+                    p -= 6e7; // 1.0.148 una sola tarea: ya sirve esa semana (solo si no hay nadie más)
                 // 1.0.88 la parte es para un perfil (padres, jóvenes, ancianos o siervos…): primero quien lo cumple; los demás solo si no hay nadie
                 const perf = dic.perfil && !(comp && dic.perfil === "nombrados") ? dic.perfil : "";
                 if (perf && !cumplePerfil(h, perf))

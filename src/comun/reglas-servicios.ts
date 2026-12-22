@@ -1,6 +1,6 @@
 import type { PuestoServicio } from "../servicios/turnos-servicios.js";
 import { PUESTOS_DIVIDIBLES,PUESTOS_SEMANA,cadaReunion,cuantos,unirTurnosServicios } from "../servicios/turnos-servicios.js";
-import { huecos,nombresSemana,usaMicros } from "./asignaciones.js";
+import { huecos,usaMicros } from "./asignaciones.js";
 import { fueraEntre,grupoFrec,marcado,reglaGrupo,semanaDisponible } from "./hermanos-reglas.js";
 import { buscarHermano } from "./nombres.js";
 import { ocupadoFinde } from "./finde.js";
@@ -208,12 +208,14 @@ export function choqueConReunion(nombre: any, s: any, puesto: any) {
 /** La oración y la presidencia no cuentan como «servicio» (no cansan ni impiden otro puesto). */
 export const esOracionCap = (c: any) => c === "oracion" || c === "presidente_finde";
 export const esPresidente = (cual: any, pu: any, i: any) => cual === "finde" && pu === "oracion" && i === 0;
-/** Quién puede presidir: el miércoles, solo ancianos; el sábado, ancianos y siervos ministeriales. */
+/** Quién puede presidir: el miércoles, ancianos y los siervos que lo tengan marcado; el sábado, ancianos y siervos ministeriales. */
 export function puedePresidir(h: any, dia: string = "finde", conReglas: boolean = true) {
   if (!h || h.sexo !== "H" || h.activo === false || h.situacion) return false;
   const r = conReglas ? reglaGrupo(h, "presidente_" + dia) : undefined;
   if (r === false) return false;
-  if (dia === "entre") return h.privilegio === "anciano" || (r === true && ["siervo", "bautizado"].includes(h.privilegio || ""));
+  // 1.0.148: los siervos, solo si se les marca «Presidente» en su ficha (o a todos, en «Equilibrio»)
+  if (dia === "entre") return h.privilegio === "anciano" || (r === true && ["siervo", "bautizado"].includes(h.privilegio || "")) || (h.privilegio === "siervo" && marcado(h, "presidente"));
+  if ((h.servicios || {}).presidente_finde === false) return false;      // 1.0.148: quitado en su ficha
   if (r === true && esVaronPublicador(h)) return true;
   return ["anciano", "siervo"].includes(h.privilegio || "");
 }
@@ -355,7 +357,8 @@ export function rellenarServicios(miercoles: any, servicios: any, semanaDe: any,
             // para La Atalaya cuenta sobre todo la rueda (que lea cada vez uno distinto), no los otros servicios
             p -= ((pu === "atalaya" ? 0.2 : 1) * (2.5e5 * enMes + 2e5 * en4 + 6e4 * en90)) / w;
             if (pu !== "atalaya" && otros.some((u) => Math.abs(diasEntre(fecha, u[0])) < 7 && u[3] !== mier)) p -= 3e5;   // semana seguida
-            if (s && nombresSemana(s).some((x) => clave(x) === kk)) p -= 3e5;   // ya tiene parte esa semana
+            // 1.0.148 una sola tarea: si ya tiene parte entre semana, solo si no hay nadie más (la oración no cuenta). Menos que repetir en la reunión siguiente
+            if (cual !== "finde" && s && huecos(s, true).some(([d, k, rol]) => rol !== "oracion" && clave(d[k] || "") === kk)) p -= cada ? 1.5e7 : 3e7;
           } else {
             const orMes = suyos.filter((u) => u[1] === "oracion" && u[0].slice(0, 7) === fecha.slice(0, 7)).length;
             p -= (1e6 * orMes) / w;

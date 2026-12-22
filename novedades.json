@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.148": {
+   "es": ["Hermanos: la ficha de cada uno está por secciones (quién es, cuándo puede, contacto y qué puede hacer en cada reunión). En el PC están al lado y en el móvil, en una lista.", "Un siervo ministerial puede ser presidente entre semana y un anciano puede tener la lectura de la Biblia y el discurso de estudiante: márcalo en su ficha.", "Atril avisa de que alguien repite solo si otro hermano libre podía hacerlo, y te dice quién.", "Al rellenar, quien ya sirve esa semana (acomodador o micrófonos) no recibe también una parte, salvo que no quede nadie más."],
+   "va": ["Germans: la fitxa de cadascun està per seccions (qui és, quan pot, contacte i què pot fer en cada reunió). En el PC estan al costat i en el mòbil, en una llista.", "Un servent ministerial pot ser president entre setmana i un ancià pot tindre la lectura de la Bíblia i el discurs d'estudiant: marca-ho en la seua fitxa.", "Atril avisa que algú repetix només si un altre germà lliure podia fer-ho, i et diu qui.", "En omplir, qui ja servix eixa setmana (acomodador o micròfons) no rep també una part, llevat que no quede ningú més."]
+  },
   "1.0.147": {
    "es": [
     "«Esta semana» es más sencilla: arriba, la reunión de entre semana y la del fin de semana, con quién preside y lo que falta en rojo.",

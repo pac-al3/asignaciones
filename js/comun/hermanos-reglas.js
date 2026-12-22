@@ -57,7 +57,7 @@ export function permitido(h, rol) {
         const r = reglaGrupo(h, "presidente_entre");
         if (r === false)
             return false;
-        return hombre && (p === "anciano" || (r === true && ["siervo", "bautizado"].includes(p)));
+        return hombre && (["anciano", "siervo"].includes(p) || (r === true && p === "bautizado"));
     }
     if (["consejero", "necesidades"].includes(rol))
         return hombre && p === "anciano";
@@ -65,11 +65,9 @@ export function permitido(h, rol) {
         return hombre && ["anciano", "siervo"].includes(p);
     if (rol === "oracion" || rol === "lector")
         return hombre && ["anciano", "siervo", "bautizado"].includes(p);
-    // los ancianos pueden hacer «¿Qué dirías?» y demostraciones (también de ayudante en ellas)
-    if (p === "anciano")
-        return hombre && ["diria", "demostracion", "ayudante"].includes(rol);
+    // 1.0.148: los ancianos pueden hacer todas las de estudiante (la lectura y el discurso, solo si se marcan)
     if (rol === "diria")
-        return hombre && p === "siervo";
+        return hombre && ["anciano", "siervo"].includes(p);
     if (rol === "lectura" || rol === "discurso")
         return hombre;
     return true;
@@ -87,6 +85,8 @@ export function porDefecto(h, rol) {
     }
     if (rol === "diria")
         return ["anciano", "siervo"].includes(p);
+    if (p === "anciano" && (rol === "lectura" || rol === "discurso"))
+        return false;
     if (rol === "demostracion" && p === "anciano" && h.demostracion === undefined)
         return true;
     if (rol === "discurso" && p === "siervo")
@@ -251,7 +251,7 @@ export function ponerRol(h, rol, valor) {
         h[rol] = valor;
     if (rol === "lector")
         h.lector = false;
-    if ([...ROLES_REUNION, "diria", "discurso"].includes(rol)) {
+    if ([...ROLES_REUNION, "diria", "discurso", "lectura"].includes(rol)) {
         const pu = { ...(h.puede || {}) };
         delete pu[rol];
         h.puede = pu;
@@ -261,7 +261,7 @@ export function ponerRol(h, rol, valor) {
 }
 export function cambiarPrivilegio(h, privilegio) {
     h.privilegio = privilegio;
-    const quitar = [...ROLES_REUNION, "diria", "discurso"];
+    const quitar = [...ROLES_REUNION, "diria", "discurso", "lectura"];
     h.puede = Object.fromEntries(Object.entries(h.puede || {}).filter(([k]) => !quitar.includes(k)));
 }
 let fuenteReglas = () => null;

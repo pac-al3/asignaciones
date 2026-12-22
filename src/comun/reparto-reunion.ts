@@ -31,6 +31,12 @@ export function ponerOraciones(s: any, serv: any, cfg: { oracion_final_en_reunio
   ["oracion_inicial", "oracion_final"].forEach((k, i) => { if (ors[i] && !s[k]) s[k] = ors[i]; });
 }
 
+/** 1.0.148: quien esa semana está de acomodador o de micros. Puede tener una parte, pero mejor que no: una sola tarea. */
+export function tareasSuaves(serv: any): Map<string, "acomodador" | "micros"> {
+  const m = new Map<string, "acomodador" | "micros">();
+  for (const pu of ["acomodador", "micros"] as const) for (const n of (serv || {})[pu] || []) if (n) m.set(clave(n), pu);
+  return m;
+}
 const mesDe = (iso: any) => iso.slice(0, 7);
 function mesAnterior(iso: any) {
   const { a, m } = partes(iso);
@@ -56,7 +62,7 @@ export function rellenar(prog: any, indices: any, hs: any, uso: any, { conAux = 
     const serv = (servicios as Record<string, any>)[s.fecha] || {};
     if (s.asamblea || serv.asamblea) continue;                   // semana de asamblea: no hay reunión
     ponerOraciones(s, serv, cfg);
-    const enSemana = new Set(nombresSemana(s).map(clave));
+    const enSemana = new Set(nombresSemana(s).map(clave)), suaves = tareasSuaves(serv);
     for (const [dic, k, rol, sala, comp] of huecos(s, conAux)) {
       if (rol === "oracion") continue;                       // las oraciones se ponen en Servicios
       if ((dic[k] || "").trim()) continue;
@@ -127,6 +133,7 @@ export function rellenar(prog: any, indices: any, hs: any, uso: any, { conAux = 
           }
         }
         if (ocupado) p -= 1e8;
+        if (suaves.has(kk)) p -= 6e7;                            // 1.0.148 una sola tarea: ya sirve esa semana (solo si no hay nadie más)
         // 1.0.88 la parte es para un perfil (padres, jóvenes, ancianos o siervos…): primero quien lo cumple; los demás solo si no hay nadie
         const perf = dic.perfil && !(comp && dic.perfil === "nombrados") ? dic.perfil : "";
         if (perf && !cumplePerfil(h, perf)) p -= 1e9;

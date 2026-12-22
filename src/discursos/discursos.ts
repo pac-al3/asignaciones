@@ -617,7 +617,7 @@ async function anadirOradores() {
 function deMiCongregacion() {
   const hs = S.datos.hermanos.lista.filter((h) => !h.situacion && ["anciano", "siervo"].includes(h.privilegio || ""))
     .sort((a, b) => (a.privilegio === b.privilegio ? 0 : a.privilegio === "anciano" ? -1 : 1) || a.nombre.localeCompare(b.nombre));
-  const cuerpo = el(`<div class="disc-ver"><p class="suave" style="margin-top:0">${esc(t("Lo mismo se cambia en la ficha de cada hermano (Hermanos › ficha › Qué puede hacer)."))}</p><div class="disc-congre"></div></div>`);
+  const cuerpo = el(`<div class="disc-ver"><p class="suave" style="margin-top:0">${esc(t("Lo mismo se cambia en la ficha de cada hermano (Hermanos › ficha › Reunión fin de semana)."))}</p><div class="disc-congre"></div></div>`);
   const z = $(".disc-congre", cuerpo);
   const elegido = new Map(hs.map((h) => [h, h.discursos || ""]));
   if (!hs.length) z.appendChild(el(`<p class="suave">${esc(t("No hay ancianos ni siervos ministeriales en Hermanos. Marca su privilegio en su ficha."))}</p>`));

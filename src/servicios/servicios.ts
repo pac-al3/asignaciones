@@ -381,7 +381,9 @@ function revisar() {
       }
     }
   }
-  return { avisos: res, huecos };
+  // 1.0.148: repetir solo se avisa si hay otro libre para ponerlo (en una congregación pequeña es normal repetir)
+  const conOtro = (a: any) => candidatos(a.mier, a.cual, a.pu, a.i).some((x) => x.est === "libre" && L.clave(x.h.nombre) !== L.clave(a.nombre));
+  return { avisos: res.filter((a) => !["repite", "seguido"].includes(a.tipo) || conOtro(a)), huecos };
 }
 const TIPOS_AV = { choque: "Choca", doble: "Dos cosas", repite: "Repite", seguido: "Seguido", ficha: "Su ficha" };
 function panelRevisa(avisos: any[]) {

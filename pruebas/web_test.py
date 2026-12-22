@@ -113,6 +113,13 @@ async def tutorial(b):
         await ctx.close()
 
 
+async def seccion_ficha(pg, clave):
+    """1.0.148: abre una sección de la ficha (en el móvil, antes hay que volver a la lista)."""
+    if await pg.locator(".velo .fi-volver").is_visible():
+        await pg.click(".velo .fi-volver")
+    await pg.click(f".velo .fi [data-p={clave}]"); await pg.wait_for_timeout(200)
+
+
 async def equilibrio(b):
     print("Equilibrio")
     ctx, pg, err = await pagina(b)
@@ -1161,7 +1168,10 @@ async def semana(b):
     print("Esta semana: «Alguien no puede», «Necesita atención» y buscador (1.0.76)")
     for ancho in (1300, 390):
         ctx, pg, err = await pagina(b, ancho)
-        await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(900)
+        # 1.0.148: repetir solo se avisa si otro podía hacerla: preside siempre el mismo, con más ancianos libres
+        await pg.evaluate("""async()=>{const S=await import('./js/store.js');const a=S.datos.hermanos.lista.find(h=>h.privilegio==='anciano').nombre;
+          for(const p of S.todosLosProgramas())for(const s of p.semanas)s.presidente=a;S.guardar('programas');S.guardarYa();}""")
+        await pg.goto(WEB + "index.html#inicio"); await pg.reload(); await pg.wait_for_timeout(900)
         comprobar(await pg.locator(".ini-atencion .at-fila").count() > 0, f"{ancho}px: salen los avisos para revisar")
         if ancho > 860:   # 1.0.144: el número rojo no se sale del menú, ni con el nombre más largo
             fuera = await pg.evaluate("""()=>{const b=document.querySelector('.nav [data-pag=reunion]'),n=b.querySelector('.nav-n');const antes=[n.className,n.textContent];
@@ -1984,7 +1994,7 @@ async def discursos_oradores(b):
         anc = await ev("return S.datos.hermanos.lista.find(h=>h.privilegio==='anciano').nombre")
         await pg.goto(WEB + "index.html#hermanos"); await pg.wait_for_timeout(700)
         await pg.locator(".h-tarj").filter(has_text=anc).first.click(); await pg.wait_for_timeout(300)
-        await pg.locator(".velo [data-p=partes]").click(); await pg.wait_for_timeout(200)
+        await pg.locator(".velo [data-p=finde]").click(); await pg.wait_for_timeout(200)
         await pg.locator(".h-discursos .pildora").filter(has_text="También fuera").click(); await pg.wait_for_timeout(200)
         comprobar(await ev(f"return S.datos.hermanos.lista.find(h=>h.nombre==={json.dumps(anc)}).discursos") == "fuera", "en la ficha del anciano: «También fuera»")
         await pg.locator("#capas .velo .cerrar").first.dispatch_event("click"); await pg.wait_for_timeout(300)
@@ -2533,7 +2543,7 @@ async def matrimonios(b):
         con = lambda n: pg.evaluate("async(n)=>{const S=await import('./js/store.js'),L=await import('./js/logica.js');const l=S.datos.hermanos.lista;return L.conyuge(l,l.find(h=>h.nombre===n))?.nombre||''}", n)
         abrir = lambda n: pg.evaluate("async(n)=>{const S=await import('./js/store.js'),F=await import('./js/hermanos.js');F.ficha(S.datos.hermanos.lista.find(h=>h.nombre===n))}", n)
         await pg.goto(WEB + "index.html#hermanos"); await pg.wait_for_timeout(500)
-        await abrir(el); await pg.wait_for_timeout(300)
+        await abrir(el); await seccion_ficha(pg, "quien")
         comprobar(await pg.locator(".velo .cy-con").count() == 1 and await pg.locator(".velo .cy-juntos").count() == 0, f"{ancho}px: «Casado con» en Datos")
         if not await pg.locator(".velo .cy-con").count(): await ctx.close(); continue
         await pg.select_option(".velo .cy-con", ella); await pg.wait_for_timeout(200)
@@ -2545,14 +2555,14 @@ async def matrimonios(b):
         await pg.locator("#avisos .toast-deshacer").last.click(); await pg.wait_for_timeout(200)
         comprobar(await con(el) == ella and await con(ella) == el, f"{ancho}px: Deshacer lo devuelve")
         await pg.locator(".velo .cy-juntos").uncheck(); await pg.locator(".velo .cerrar").first.click(); await pg.wait_for_timeout(300)
-        await abrir(ella); await pg.wait_for_timeout(300)
+        await abrir(ella); await seccion_ficha(pg, "quien")
         comprobar(not await pg.locator(".velo .cy-juntos").is_checked(), f"{ancho}px: la casilla es la misma en la otra ficha")
         await pg.locator(".velo .cy-juntos").check()
         # cambiar el nombre: el vínculo sigue
-        await pg.click(".velo [data-p=contacto]"); await pg.locator(".velo .zona input[type=text]").first.fill("Nombre Cambiado"); await pg.locator(".velo .zona input[type=text]").first.dispatch_event("change")
+        await seccion_ficha(pg, "contacto"); await pg.locator(".velo .zona input[type=text]").first.fill("Nombre Cambiado"); await pg.locator(".velo .zona input[type=text]").first.dispatch_event("change")
         comprobar(await con(el) == "Nombre Cambiado", f"{ancho}px: si cambia el nombre, sigue el vínculo")
         # eliminar y recuperar
-        await pg.click(".velo [data-p=datos]"); await pg.click(".velo [data-a=borrar-hermano]"); await pg.wait_for_timeout(300)
+        await seccion_ficha(pg, "quien"); await pg.click(".velo [data-a=borrar-hermano]"); await pg.wait_for_timeout(300)
         await pg.locator(".velo").last.locator(".pie .btn").last.click(); await pg.wait_for_timeout(400)
         solo = await pg.evaluate("async(n)=>{const S=await import('./js/store.js');const h=S.datos.hermanos.lista.find(x=>x.nombre===n);return 'conyuge' in h}", el)
         comprobar(not solo, f"{ancho}px: al eliminar a uno, se limpia en el otro")
@@ -2860,19 +2870,34 @@ async def ficha_hermano(b):
             await pg.goto(WEB + "index.html#hermanos")
             await pg.locator('.h-tarj').filter(has_text=nombre).first.click()
             ficha = pg.locator('.velo').last
+            if ancho < 861:
+                await expect(ficha.locator('.fi-sec')).to_be_hidden()          # en el móvil, primero la lista de secciones
+            await seccion_ficha(pg, 'cuando')
             await expect(ficha.get_by_text('Estará fuera', exact=True)).to_be_visible()
             await expect(ficha.get_by_text('Qué semanas puede', exact=True)).to_be_visible()
-            await ficha.get_by_role('button', name='De momento no', exact=True).click()
+            await ficha.locator('.zona').get_by_role('button', name='De momento no', exact=True).click()
             await expect(ficha.get_by_text('Estará fuera', exact=True)).to_have_count(0)
             await expect(ficha.get_by_text('Qué semanas puede', exact=True)).to_have_count(0)
-            await expect(ficha.get_by_text('Sala', exact=True)).to_have_count(0)
-            await expect(ficha.get_by_text('Situación', exact=True)).to_be_visible()
-            await ficha.get_by_role('button', name='Disponible', exact=True).click()
+            await expect(ficha.locator('.fi-estado')).to_have_text('De momento no')
+            await ficha.locator('.zona').get_by_role('button', name='Disponible', exact=True).click()
             await expect(ficha.get_by_text('Estará fuera', exact=True)).to_be_visible()
             await expect(ficha.get_by_text('Qué semanas puede', exact=True)).to_be_visible()
             valores = await pg.evaluate("""async n=>{const S=await import('./js/store.js');
               const h=S.datos.hermanos.lista.find(x=>x.nombre===n); return [h.fuera,h.semanas_mes,h.solo_auxiliar];}""", nombre)
             assert valores == [[['2099-01-01', '2099-01-04']], [2, 4], True], valores
+            # 1.0.148: cada sección con lo suyo; un anciano puede leer la Biblia y un siervo presidir entre semana, si se marca
+            await seccion_ficha(pg, 'estudiante')
+            lectura = ficha.locator('.fi-sw[data-k=lectura] input')
+            await expect(lectura).not_to_be_checked()
+            await lectura.check()
+            assert await pg.evaluate("async n=>{const S=await import('./js/store.js'),L=await import('./js/logica.js');return L.marcado(S.datos.hermanos.lista.find(x=>x.nombre===n),'lectura')}", nombre)
+            await seccion_ficha(pg, 'finde')
+            await ficha.locator('.fi-sw[data-k=presidente_finde] input').uncheck()
+            assert not await pg.evaluate("async n=>{const S=await import('./js/store.js'),L=await import('./js/logica.js');return L.puedePresidir(S.datos.hermanos.lista.find(x=>x.nombre===n),'finde')}", nombre)
+            ancho_hoja = await ficha.locator('.dialogo').evaluate("e=>e.scrollWidth-e.clientWidth")
+            assert ancho_hoja <= 1, f"la ficha se sale por el lado ({ancho_hoja}px)"
+            await seccion_ficha(pg, 'quien')
+            await expect(ficha.get_by_text('Situación', exact=True)).to_be_visible()
             historial = await pg.evaluate("async()=>JSON.stringify((await import('./js/store.js')).datos.historial)")
             await ficha.get_by_role('button', name='Eliminar de la lista', exact=True).click()
             confirmacion = pg.locator('.velo').last

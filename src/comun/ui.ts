@@ -144,7 +144,7 @@ export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alC
   document!.getElementById("capas")!.appendChild(velo);
   pila.push(d);
   ponerEnHistorial(d);
-  setTimeout(() => { const f = $("input, select, textarea", cuerpoEl); if (f && window.innerWidth > 860) f.focus(); }, 30);
+  setTimeout(() => { const f = $("input, select, textarea", cuerpoEl); if (f && window.innerWidth > 860 && !clase.includes("sin-foco")) f.focus(); }, 30);
   return d;
 }
 // 1.0.135: en los apartados con lateral, la ficha de lo que se toca se abre en él, sin tapar la pantalla

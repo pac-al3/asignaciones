@@ -530,7 +530,7 @@ function cajaAtencion(hoy, mier) {
     const progs = S.todosLosProgramas();
     if (s) {
         const avisos = L.avisosSemana(s, usoC(progs), S.datos.hermanos, { serv: S.datos.servicios[mier] || {}, roles: rolesC(progs), idioma: id,
-            oracion_final_en_reunion: !!S.datos.cfg.oracion_final_en_reunion });
+            oracion_final_en_reunion: !!S.datos.cfg.oracion_final_en_reunion }).filter(([tipo]) => tipo !== "ademas");
         for (const [, nombre, texto] of avisos.slice(0, 3))
             filas.push({ ico: "persona", color: "#2c5aa0", tit: nombre, txt: texto, boton: t("Revisar"), fn: () => ir(veo("reunion") ? "reunion" : "hojitas") });
         repiten = avisos.length > 0 && filas[0].tit === avisos[0][1];

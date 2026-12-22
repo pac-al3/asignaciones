@@ -152,7 +152,7 @@ export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alC
     document.getElementById("capas").appendChild(velo);
     pila.push(d);
     ponerEnHistorial(d);
-    setTimeout(() => { const f = $("input, select, textarea", cuerpoEl); if (f && window.innerWidth > 860)
+    setTimeout(() => { const f = $("input, select, textarea", cuerpoEl); if (f && window.innerWidth > 860 && !clase.includes("sin-foco"))
         f.focus(); }, 30);
     return d;
 }

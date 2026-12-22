@@ -2861,3 +2861,35 @@ html[data-tema="oscuro"] .chip-como.d-l { background: #40301f; color: #f2b98d; }
 html[data-tema="oscuro"] .chip-como.d-c { background: #20382a; color: #9fdcb7; }
 /* ventanas de Territorios: la fecha, igual que las demás casillas */
 .terr-entregar .campo > input[type=date] { width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid var(--linea-2); border-radius: 11px; background: var(--carta); color: inherit; font: inherit; box-sizing: border-box; }
+/* ---------------------------------------------------------------- 1.0.148 La ficha de cada hermano, por secciones */
+.dialogo.dlg-ficha { width: min(940px, 100%); }
+.fi-cab { display: flex; align-items: center; gap: 12px; padding: 0 0 14px; }
+.fi-quien { flex: 1; min-width: 0; } .fi-quien b { display: block; font-size: 17px; overflow-wrap: anywhere; }
+.fi-estado { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--linea-2); border-radius: 99px; background: var(--carta); padding: 6px 12px; font-size: 13px; cursor: pointer; text-align: left; }
+.fi-estado::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #2c9a5a; } .fi-estado.ojo::before { background: #d08a1d; }
+.fi-dos { display: grid; grid-template-columns: 286px minmax(0, 1fr); gap: 20px; min-height: min(480px, 58vh); align-items: start; }
+.fi-indice { position: sticky; top: 0; border-right: 1px solid var(--linea); padding-right: 12px; min-height: 100%; }
+.fi-g { font-size: 12.5px; font-weight: 600; color: var(--suave); margin: 14px 8px 4px; } .fi-g:first-child { margin-top: 0; }
+.fi-it { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; text-align: left; cursor: pointer; }
+.fi-it:hover { background: var(--hover); } .fi-it.activa { background: var(--selec); color: var(--acento); font-weight: 600; }
+.fi-n { flex: 1; min-width: 0; } .fi-cuenta { font-size: 13px; font-weight: 400; color: var(--suave); white-space: nowrap; } .fi-flecha { display: none; color: var(--suave); }
+.fi-flecha svg { width: 18px; height: 18px; display: block; }
+.fi-ico { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--carta)); }
+.fi-ico svg { width: 17px; height: 17px; } html[data-tema="oscuro"] .fi-ico { color: color-mix(in srgb, var(--c) 45%, #fff); background: color-mix(in srgb, var(--c) 40%, var(--carta)); }
+.fi-volver { display: none; } .fi-tit { font-size: 17px; margin: 4px 0 10px; }
+.fi-lista { margin-bottom: 14px; }
+.fi-sw { display: flex; align-items: center; gap: 12px; min-height: 42px; border-top: 1px solid var(--linea); cursor: pointer; } .fi-sw:first-child { border-top: 0; }
+.fi-sw > span { flex: 1; min-width: 0; }
+.fi-sw input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 40px; height: 24px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 99px; background: #8a8f98; cursor: pointer; transition: background .15s; }
+.fi-sw input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.fi-sw input:checked { background: var(--acento); } .fi-sw input:checked::after { transform: translateX(16px); }
+.fi-sw input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+@media (max-width: 860px) {
+  .fi-dos { display: block; min-height: 0; }
+  .fi-indice { position: static; border: 0; padding: 0; } .fi .fi-sec, .fi.dentro .fi-indice { display: none; } .fi.dentro .fi-sec { display: block; }
+  .fi-it, .fi-it.activa { min-height: 52px; padding: 8px 2px; border-radius: 0; border-top: 1px solid var(--linea); background: none; color: var(--tinta); font-weight: 600; }
+  .fi-flecha { display: block; }
+  .fi-volver { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 10px 0 0; border: 0; background: none; color: var(--acento); font-weight: 600; cursor: pointer; } .fi-volver svg { width: 18px; height: 18px; }
+  .fi-sw { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .fi-sw input, .fi-sw input::after { transition: none; } }

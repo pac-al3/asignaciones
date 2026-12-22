@@ -13,7 +13,18 @@ import { verPdf } from "../reunion/hojitas.js";
 import { refrescar, ir } from "../app.js";
 import * as PP from "../predicacion/ppoc-logica.js";
 
-const estado = { vista: "lista", filtro: "todos", etq: "", q: "", eligiendo: false, sel: new Set(), orden: "bloques", cerrados: new Set() };
+// 1.0.148 las secciones de la ficha: [clave, icono, color, nombre, grupo]
+type SeccionFicha = "quien" | "cuando" | "contacto" | "entre" | "finde" | "estudiante" | "servicios" | "ppoc";
+type Interruptor = [clave: string, texto: string, si: () => boolean, poner: (v: boolean) => void];
+const SECCIONES: Array<[SeccionFicha, string, string, string, string]> = [
+  ["quien", "persona", "#5c6b73", "Quién es", "La persona"], ["cuando", "calendario", "#2c7a4b", "Cuándo puede", "La persona"],
+  ["contacto", "movil", "#5c6b73", "Contacto y notas", "La persona"],
+  ["entre", "reunion", "#2c5aa0", "Reunión entre semana", "Qué puede hacer"], ["finde", "atalaya", "#4f6b2a", "Reunión fin de semana", "Qué puede hacer"],
+  ["estudiante", "libro", "#a8770f", "Como estudiante", "Qué puede hacer"], ["servicios", "servicios", "#8a6a14", "Servicios", "Qué puede hacer"],
+  ["ppoc", "carrito", "#c2410c", "Predicación pública", "Qué puede hacer"]];
+/** El privilegio de uno solo, en el orden de L.GRUPOS. */
+const PRIV_FICHA = ["Anciano", "Siervo ministerial", "Bautizado", "No bautizado", "Sin clasificar", "Bautizada", "No bautizada", "Sin clasificar", "Estudiante de la Biblia"];
+const estado = { vista: "lista", filtro: "todos", etq: "", q: "", eligiendo: false, sel: new Set(), orden: "bloques", cerrados: new Set(), seccion: "quien" as SeccionFicha };
 const COLOR_GRUPO = ["#2c5aa0", "#2e6b78", "#2c7a4b", "#7a8a3a", "#6b6a66", "#a8507a", "#c07a9a", "#8a6a7a", "#a8770f", "#8c8c8c", "#8c8c8c", "#8c8c8c", "#8c8c8c"];
 // 1.0.88 en el móvil, los bloques de grupo con el nombre corto
 const CORTO = ["Ancianos", "Siervos", "Bautizados", "No bautizados", "Sin clasificar", "Bautizadas", "No bautizadas", "Sin clasificar",
@@ -296,13 +307,14 @@ function vistaGrupos(repintar: () => void) {
 export function ficha(h: any) {
   const nuevo = !h;
   const x = h ? h : L.nuevoHermano("", { sexo: "H", lectura: true, discurso: true });
-  let pest = "datos";
-  const cuerpo = el(`<div>
-    ${nuevo ? `<label class="campo" style="margin-bottom:10px"><span>${esc(t("Nombre"))}</span><input type="text" class="nombre" placeholder="${esc(t("Nombre y apellido"))}"></label>` : ""}
-    <div class="segmento" style="margin-bottom:12px"><button data-p="datos">${esc(t("Datos"))}</button><button data-p="partes">${esc(t("Qué puede hacer"))}</button><button data-p="contacto">${esc(t("Contacto"))}</button></div>
-    <div class="zona"></div></div>`);
+  // 1.0.148: secciones a la izquierda y su contenido al lado; en el móvil, primero la lista y se entra en cada una
+  let pest: SeccionFicha = nuevo ? "quien" : estado.seccion, dentro = nuevo;
+  const cuerpo = el(`<div class="fi">
+    ${nuevo ? `<label class="campo" style="margin-bottom:12px"><span>${esc(t("Nombre"))}</span><input type="text" class="nombre" placeholder="${esc(t("Nombre y apellido"))}"></label>` : `<div class="fi-cab"></div>`}
+    <div class="fi-dos"><nav class="fi-indice" aria-label="${esc(t("Secciones de la ficha"))}"></nav>
+      <div class="fi-sec"><button class="fi-volver" type="button">${ico("izq")}<span>${esc(t("Todas las secciones"))}</span></button><h3 class="fi-tit"></h3><div class="zona"></div></div></div></div>`);
   const zona = $(".zona", cuerpo);
-  const guardar = () => { if (!nuevo) S.guardar("hermanos"); };
+  const guardar = () => { if (!nuevo) S.guardar("hermanos"); pintarIndice(); };
   const grupoPildoras = (titulo: any, opciones: any, actual: any, fn: any) => {
     const g = el(`<div style="margin-bottom:12px"><div style="font-weight:600;margin-bottom:6px">${esc(titulo)}</div><div class="pildoras"></div></div>`);
     for (const [v, txt, desact] of opciones) {
@@ -444,31 +456,105 @@ export function ficha(h: any) {
     }
     return g;
   };
+  const nombrado = () => x.sexo === "H" && ["anciano", "siervo"].includes(x.privilegio || "");
+  /** Un interruptor con su nombre. */
+  const interruptor = (clave: string, txt: string, si: boolean, fn: (v: boolean) => void) => {
+    const c = el(`<label class="fi-sw" data-k="${clave}"><span>${esc(txt)}</span><input type="checkbox" role="switch" ${si ? "checked" : ""}></label>`);
+    $("input", c).onchange = (e: Event) => { fn((e.target as HTMLInputElement).checked); guardar(); };
+    return c;
+  };
+  const roles = (rs: string[]) => rs.filter((rol) => L.permitido(x, rol)).map((rol): Interruptor =>
+    [rol, L.rolTxt(rol, idiomaActual()), () => L.marcado(x, rol), (v) => L.ponerRol(x, rol, v)]);
+  const puestos = (ps: string[]) => ps.filter((pu) => L.puedeSerPuesto(x, pu)).map((pu): Interruptor =>
+    [pu, L.puestoTxt(pu, idiomaActual(), true), () => L.puedePuesto(x, pu), (v) => L.ponerPuesto(x, pu, v)]);
+  /** Lo que se puede marcar en cada sección (solo lo que le corresponde por su privilegio). */
+  const interruptores = (k: SeccionFicha): Interruptor[] => {
+    if (k === "entre") return roles(L.ROLES_REUNION);
+    if (k === "estudiante") return roles(L.ROLES_ESTUDIANTE);
+    if (k === "servicios") return puestos(L.CAPACIDADES.filter((pu) => pu !== "atalaya"));
+    if (k === "finde" && x.sexo === "H") return [
+      ...(nombrado() ? [["presidente_finde", t("Presidente"), () => L.puedePresidir(x, "finde"), (v: boolean) => L.ponerPuesto(x, "presidente_finde", v)] as Interruptor] : []),
+      ...puestos(["atalaya"])];
+    return [];
+  };
+  const seccionesVisibles = () => SECCIONES.filter(([k]) => !(x.sexo === "M" && (k === "entre" || k === "finde")));
+  function pintarIndice() {
+    // se cambia lo que hay, sin volver a crear los botones: si no, al salir de una casilla escrita se perdería el toque
+    const nav = $(".fi-indice", cuerpo), visibles = seccionesVisibles();
+    if ($$(".fi-it", nav).map((b) => b.dataset.p).join() !== visibles.map(([k]) => k).join()) {
+      nav.innerHTML = "";
+      let grupo = "";
+      for (const [k, icono, color, tit, gr] of visibles) {
+        if (gr !== grupo) { grupo = gr; nav.appendChild(el(`<div class="fi-g">${esc(t(gr))}</div>`)); }
+        const b = el(`<button type="button" class="fi-it" data-p="${k}"><span class="fi-ico" style="--c:${color}">${ico(icono)}</span><span class="fi-n">${esc(t(tit))}</span><span class="fi-cuenta"></span><span class="fi-flecha">${ico("der")}</span></button>`);
+        b.onclick = () => verSeccion(k);
+        nav.appendChild(b);
+      }
+    }
+    for (const [k] of visibles) {
+      const it = interruptores(k);
+      const n = k === "ppoc" ? PP.disponibilidad(x).length : it.filter(([, , si]) => si()).length + (k === "finde" && nombrado() && x.discursos ? 1 : 0);
+      const de = k === "finde" && nombrado() ? it.length + 1 : it.length;
+      const cuenta = k === "ppoc" ? (n ? (n === 1 ? t("1 día") : t("{n} días", { n })) : "") : de ? t("{n} de {m}", { n, m: de }) : "";
+      const b = $(`[data-p=${k}]`, nav);
+      b.classList.toggle("activa", k === pest);
+      if (k === pest) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+      $(".fi-cuenta", b).textContent = cuenta;
+    }
+    const cab = $(".fi-cab", cuerpo);
+    if (!cab) return;
+    const priv = L.grupo({ ...x, situacion: "", activo: true });
+    const nG = PP.grupos(S.datos.cfg).n ? PP.grupoDe(x) : 0;
+    const est = estadoTxt(x);
+    if (!cab.children.length) {
+      cab.innerHTML = `<span class="h-ava"></span><span class="fi-quien"><b></b><span class="suave peq"></span></span><button type="button" class="fi-estado"></button>`;
+      $(".fi-estado", cab).onclick = () => verSeccion(x.situacion ? "quien" : "cuando");
+    }
+    $(".h-ava", cab).style.setProperty("--c", colorDe(x));
+    $(".h-ava", cab).textContent = iniciales(x.nombre);
+    $("b", cab).textContent = x.nombre;
+    $(".fi-quien span", cab).textContent = [t(PRIV_FICHA[L.GRUPOS.indexOf(priv)] || priv), nG ? t("Grupo {n}", { n: nG }) : ""].filter(Boolean).join(" · ");
+    $(".fi-estado", cab).textContent = est || t("Disponible");
+    $(".fi-estado", cab).classList.toggle("ojo", !!est);
+  }
+  function verSeccion(k: SeccionFicha, entrar = true) {
+    pest = k; dentro = entrar;
+    if (!nuevo && entrar) estado.seccion = k;
+    pintar();
+    const caja = cuerpo.closest(".cuerpo");
+    if (caja) caja.scrollTop = 0;
+  }
+  $(".fi-volver", cuerpo).onclick = () => { verSeccion(pest, false); $(".fi-it.activa", cuerpo)?.focus({ preventScroll: true }); };
   const pintar = () => {
-    $$("[data-p]", cuerpo).forEach((b) => b.classList.toggle("activa", b.dataset.p === pest));
+    if (!seccionesVisibles().some(([k]) => k === pest)) pest = "quien";
+    cuerpo.classList.toggle("dentro", dentro);
+    pintarIndice();
+    $(".fi-tit", cuerpo).textContent = t(SECCIONES.find(([k]) => k === pest)![3]);
     zona.innerHTML = "";
     const mujer = x.sexo === "M";
-    if (pest === "datos") {
+    const lista = interruptores(pest);
+    if (lista.length) {
+      const c = el(`<div class="fi-lista"></div>`);
+      for (const [k, txt, si, fn] of lista) c.appendChild(interruptor(k, txt, si(), fn));
+      zona.appendChild(c);
+    }
+    const no = pest === "entre" ? L.ROLES_REUNION : pest === "estudiante" ? L.ROLES_ESTUDIANTE : [];
+    const fuera = no.filter((rol) => !L.permitido(x, rol)).map((rol) => L.rolTxt(rol, idiomaActual()));
+    if (!x.privilegio && ["entre", "finde", "servicios"].includes(pest)) zona.appendChild(el(`<p class="suave peq">${esc(t("Elige su privilegio en «Quién es» para ver todo lo que puede hacer."))}</p>`));
+    else if (fuera.length) zona.appendChild(el(`<p class="suave peq fi-no">${esc(t("Por su privilegio no le corresponde: {l}.", { l: fuera.join(", ") }))}</p>`));
+    if (pest === "quien") {
       zona.appendChild(grupoPildoras(t("Es"), [["H", t("Hermano")], ["M", t("Hermana")]], x.sexo, (v: any) => {
         x.sexo = v;
         if (v === "M" && ["anciano", "siervo"].includes(x.privilegio)) L.cambiarPrivilegio(x, "bautizado");
       }));
-      zona.appendChild(grupoPildoras(t("Privilegio"), [["bautizado", mujer ? t("Bautizada") : t("Bautizado")],
-        ["no_bautizado", mujer ? t("No bautizada") : t("No bautizado")], ["siervo", t("Siervo ministerial"), mujer],
-        ["anciano", t("Anciano"), mujer], ["estudiante", t("Estudiante de la Biblia")]], x.privilegio, (v: any) => L.cambiarPrivilegio(x, v)));
-      zona.appendChild(bloqueEtiquetas());
-      if (!nuevo) zona.appendChild(bloqueConyuge());
+      zona.appendChild(grupoPildoras(t("Privilegio"), [...(mujer ? [] : [["anciano", t("Anciano")], ["siervo", t("Siervo ministerial")]]),
+        ["bautizado", mujer ? t("Bautizada") : t("Bautizado")], ["no_bautizado", mujer ? t("No bautizada") : t("No bautizado")],
+        ["estudiante", t("Estudiante de la Biblia")]], x.privilegio, (v: any) => L.cambiarPrivilegio(x, v)));
       const nG = PP.grupos(S.datos.cfg).n;
       if (nG) zona.appendChild(grupoPildoras(t("Grupo"), [[0, t("Sin grupo")], ...Array.from({length: nG}, (_, i) => [i+1, String(i+1)])],
         PP.grupoDe(x), (v: number) => { x.grupo_campo = v || ""; }));
-      zona.appendChild(grupoPildoras(t("Asignaciones"), [["si", t("Disponible")], ["no", t("De momento no")]],
-        x.activo === false ? "no" : "si", (v: any) => { x.activo = v === "si"; }));
-      if (x.activo !== false) {
-        zona.appendChild(bloqueFuera());
-        zona.appendChild(bloqueDisponible());
-        zona.appendChild(grupoPildoras(t("Sala"), [["no", t("Ambas salas")], ["si", t("Solo sala auxiliar")]],
-          x.solo_auxiliar ? "si" : "no", (v: any) => { x.solo_auxiliar = v === "si"; }));
-      }
+      if (!nuevo) zona.appendChild(bloqueConyuge());
+      zona.appendChild(bloqueEtiquetas());
       zona.appendChild(grupoPildoras(t("Situación"), [["", t("En la congregación")], ["se_fue", t("Se ha ido")],
         ["censurado", t("Censurado")], ["sacado", t("Sacado")]], x.situacion || "", (v: any) => { x.situacion = v; }));
       if (!nuevo) {
@@ -489,42 +575,32 @@ export function ficha(h: any) {
         };
         zona.appendChild(b);
       }
-    } else if (pest === "partes") {
-      const bloque = (titulo: any, roles: any) => {
-        const b = el(`<div style="margin-bottom:12px"><div style="font-weight:600;margin-bottom:4px">${esc(titulo)}</div><div class="pildoras"></div></div>`);
-        for (const rol of roles) {
-          const per = L.permitido(x, rol);
-          const c = el(`<label class="check" style="${per ? "" : "opacity:.4"}"><input type="checkbox" ${L.marcado(x, rol) ? "checked" : ""} ${per ? "" : "disabled"}> ${esc(L.rolTxt(rol, idiomaActual()))}</label>`);
-          $("input", c).onchange = (e: Event) => { L.ponerRol(x, rol, /** @type {HTMLInputElement} */ (e.target as HTMLInputElement).checked); guardar(); };
-          $(".pildoras", b).appendChild(c);
-        }
-        return b;
-      };
-      zona.appendChild(bloque(t("En la reunión"), L.ROLES_REUNION));
+    } else if (pest === "cuando") {
+      zona.appendChild(grupoPildoras(t("Asignaciones"), [["si", t("Disponible")], ["no", t("De momento no")]],
+        x.activo === false ? "no" : "si", (v: any) => { x.activo = v === "si"; }));
+      if (x.activo !== false) { zona.appendChild(bloqueFuera()); zona.appendChild(bloqueDisponible()); }
+    } else if (pest === "finde") {
       // 1.0.92 discursos públicos (ancianos y siervos): solo en la congregación o también fuera
-      if (["anciano", "siervo"].includes(x.privilegio || "")) {
+      if (nombrado()) {
         const gd = grupoPildoras(t("Discursos públicos"), [["", t("No da discursos")], ["dentro", t("En la congregación")], ["fuera", t("También fuera")]],
           x.discursos || "", (v: any) => { x.discursos = v; });
         gd.classList.add("h-discursos");
         gd.appendChild(el(`<p class="suave peq" style="margin:6px 0 0">${esc(t("Sale en Discursos › Oradores. Allí apuntas sus bosquejos."))}</p>`));
         zona.appendChild(gd);
       }
-      zona.appendChild(bloque(t("Como estudiante"), L.ROLES_ESTUDIANTE));
-      const bs = el(`<div style="margin-bottom:12px"><div style="font-weight:600;margin-bottom:4px">${esc(t("Servicios"))}</div><div class="pildoras"></div></div>`);
-      for (const pu of L.CAPACIDADES) {
-        if (!L.puedeSerPuesto(x, pu)) continue;
-        const c = el(`<label class="check"><input type="checkbox" ${L.puedePuesto(x, pu) ? "checked" : ""}> ${esc(L.puestoTxt(pu, idiomaActual(), true))}</label>`);
-        $("input", c).onchange = (e: Event) => { L.ponerPuesto(x, pu, /** @type {HTMLInputElement} */ (e.target as HTMLInputElement).checked); guardar(); };
-        $(".pildoras", bs).appendChild(c);
+    } else if (pest === "estudiante") {
+      $(".fi-lista", zona)?.appendChild(interruptor("solo_ayudante", t("Solo de ayudante"), !!x.solo_ayudante, (v) => { x.solo_ayudante = v; }));
+      zona.appendChild(grupoPildoras(t("Sala"), [["no", t("Ambas salas")], ["si", t("Solo sala auxiliar")]],
+        x.solo_auxiliar ? "si" : "no", (v: any) => { x.solo_auxiliar = v === "si"; }));
+      if (!nuevo) {
+        zona.appendChild(bloqueParejas()); zona.appendChild(bloqueLecciones());
+        const hist = S.datos.historial.filter((y) => [y.estudiante, y.ayudante].some((n) => L.clave(n || "") === L.clave(x.nombre)))
+          .sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).slice(0, 5);
+        zona.appendChild(el(`<div class="suave peq" style="margin:6px 0 10px">${hist.length ? esc(t("Últimas asignaciones de estudiante")) + "<br>" +
+          hist.map((y) => esc(`${L.fechaCorta(y.fecha, idiomaActual())} · ${y.intervencion || ""}`)).join("<br>") : esc(t("Sin asignaciones de estudiante registradas."))}</div>`));
       }
-      zona.appendChild(bs);
-      const sa = el(`<label class="check"><input type="checkbox" ${x.solo_ayudante ? "checked" : ""}> ${esc(t("Solo de ayudante"))}</label>`);
-      $("input", sa).onchange = (e: Event) => { x.solo_ayudante = /** @type {HTMLInputElement} */ (e.target as HTMLInputElement).checked; guardar(); };
-      zona.appendChild(sa);
-      zona.appendChild(bloquePpoc());
-      if (!nuevo) { zona.appendChild(bloqueParejas()); zona.appendChild(bloqueLecciones()); }
-      if (!x.privilegio) zona.appendChild(el(`<p class="suave peq">${esc(t("Elige su privilegio en «Datos» para ver lo que puede hacer en la reunión."))}</p>`));
-    } else {
+    } else if (pest === "ppoc") zona.appendChild(bloquePpoc());
+    else if (pest === "contacto") {
       const campo = (k: any, etq: any, tipo: string = "text", ayuda: string = "") => {
         const c = el(`<label class="campo" style="margin-bottom:10px"><span>${esc(etq)}</span><input type="${tipo}" value="${esc(x[k] || "")}">${ayuda ? `<span class="peq">${esc(ayuda)}</span>` : ""}</label>`);
         $("input", c).onchange = (e: Event) => {
@@ -545,15 +621,8 @@ export function ficha(h: any) {
       $("input", sinApp).onchange = (e: Event) => { x.sin_app = /** @type {HTMLInputElement} */ (e.target as HTMLInputElement).checked; guardar(); };
       zona.appendChild(sinApp);
       zona.appendChild(campo("notas", t("Notas")));
-      if (!nuevo) {
-        const hist = S.datos.historial.filter((y) => [y.estudiante, y.ayudante].some((n) => L.clave(n || "") === L.clave(x.nombre)))
-          .sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).slice(0, 5);
-        zona.appendChild(el(`<div class="suave peq" style="margin:6px 0 10px">${hist.length ? esc(t("Últimas asignaciones de estudiante")) + "<br>" +
-          hist.map((y) => esc(`${L.fechaCorta(y.fecha, idiomaActual())} · ${y.intervencion || ""}`)).join("<br>") : esc(t("Sin asignaciones de estudiante registradas."))}</div>`));
-      }
     }
   };
-  $$("[data-p]", cuerpo).forEach((b) => b.onclick = () => { pest = b.dataset.p!; pintar(); });
   pintar();
   const pie = nuevo ? [{ texto: t("Cancelar") }, { texto: t("Añadir a la lista"), clase: "acento", accion: (dd: any) => {
     const n = L.capitalizar(/** @type {ControlFormulario} */ ($(".nombre", cuerpo) as ControlFormulario).value.trim());
@@ -566,7 +635,7 @@ export function ficha(h: any) {
     refrescar();
     toast(t("{n} añadido.", { n }));
   } }] : [{ texto: t("Listo"), clase: "acento" }];
-  const d = dialogo({ titulo: nuevo ? t("Nuevo hermano") : x.nombre, cuerpo, pie, alCerrar: () => { if (!nuevo) refrescar(); } });
+  const d = dialogo({ titulo: nuevo ? t("Nuevo hermano") : t("Ficha"), clase: nuevo ? "dlg-ficha" : "dlg-ficha sin-foco", cuerpo, pie, alCerrar: () => { if (!nuevo) refrescar(); } });
 }
 function renombrar(h: any, nuevo: any) {
   const viejo = h.nombre, casado = L.conyuge(S.datos.hermanos.lista, h);
