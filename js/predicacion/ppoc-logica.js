@@ -95,9 +95,26 @@ export function parejasGrupos(n, k) {
     }
     return pares.sort((x, y) => x[0] - y[0]);
 }
+/** 1.0.149: lo que se puede activar en las salidas (cfg.ppoc_extras, aparte de cfg.ppoc para que un Atril anterior no lo borre). Apagado si no se toca. */
+export function extras(cfg) {
+    const x = (cfg.ppoc_extras && typeof cfg.ppoc_extras === "object" ? cfg.ppoc_extras : {});
+    return { encGrupo: !!x.encGrupo, especiales: !!x.especiales };
+}
+const eventosDe = (cfg, f) => (Array.isArray(cfg.eventos) ? cfg.eventos : []).filter((e) => e.fecha && lunes(e.fecha) === lunes(f));
+/** Los días de asamblea: sábado y domingo de esa semana, y también el viernes en la regional. */
+export const diaAsamblea = (cfg, f) => eventosDe(cfg, f).some((e) => (e.tipo === "circuito" && L.diaSemana(f) >= 5) || (e.tipo === "regional" && L.diaSemana(f) >= 4));
+export const semanaVisita = (cfg, f) => eventosDe(cfg, f).some((e) => e.tipo === "visita");
+/** Todos los que dirigen una salida: uno, o el de cada grupo si van en sitios distintos. */
+export const dirigen = (s) => s.sitios?.length ? s.sitios.map((x) => x.enc).filter(Boolean) : [s.enc].filter(Boolean);
+const faltaEncargado = (s) => s.sitios?.length ? s.sitios.some((x) => !x.enc) : !s.enc;
+/** Cuántas veces sale cada grupo en el mes; null si ninguna salida dice qué grupos van. */
+export function vecesPorGrupo(mes, n) {
+    const ss = mes.salidas.filter((s) => s.tipo === "salida_congregacion" && s.grupos);
+    return n && ss.length ? Array.from({ length: n }, (_, i) => ss.filter((s) => !s.grupos.length || s.grupos.includes(i + 1)).length) : null;
+}
 const mismos = (a = [], b = []) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 /** Una regla de grupos sin ningún grupo elegido (o que ya no existe) no pone nada. */
-export const reglaCompleta = (r, n) => r.quien === "todos" || (r.quien === "turno" ? n > 0 : r.grupos.some((g) => g >= 1 && g <= n));
+export const reglaCompleta = (r, n) => r.quien === "todos" || (r.quien === "turno" ? n > 0 : r.quien === "cada" ? n > 1 : r.grupos.some((g) => g >= 1 && g <= n));
 /**
  * Quién sale cada semana del mes en una salida semanal, según sus reglas.
  * Primero van las que tienen semana fija; luego las que dicen cuántas veces, repartidas por el mes; y «las que queden» se turnan lo demás.
@@ -107,18 +124,25 @@ export function planGrupos(P, cfg, salida, a, m, { rehacerDesde = "" } = {}) {
     const nG = grupos(cfg).n, km = claveMes(a, m), mes = P.meses[km];
     const reglas = (salida.reglas || []).filter((r) => reglaCompleta(r, nG));
     const suyas = (ms) => (ms?.salidas || []).filter((s) => s.tipo === "salida_congregacion" && s.turno === salida.id);
+    const { especiales } = extras(cfg);
     const deDia = diasDelMes(a, m).filter((f) => L.diaSemana(f) === Number(salida.dia));
-    const fechas = [...new Set([...deDia.filter((f) => !mes?.festivos?.includes(f) && !mes?.quitadas?.includes(`${f}|${salida.id}`)), ...suyas(mes).map((s) => s.f)])].sort();
+    const fechas = [...new Set([...deDia.filter((f) => !mes?.festivos?.includes(f) && !mes?.quitadas?.includes(`${f}|${salida.id}`) && !(especiales && diaAsamblea(cfg, f))), ...suyas(mes).map((s) => s.f)])].sort();
     const plan = fechas.map((f) => {
         const s = suyas(mes).find((x) => x.f === f);
-        return s?.grupos && !(rehacerDesde && f >= rehacerDesde) ? { f, grupos: s.grupos, regla: s.regla } : { f };
+        return s?.grupos && !(rehacerDesde && f >= rehacerDesde) ? { f, grupos: s.grupos, regla: s.regla, sitios: s.sitios }
+            : especiales && semanaVisita(cfg, f) ? { f, grupos: [] } : { f };
     });
-    const listaDe = (r) => r.quien === "todos" ? [] : r.grupos.filter((g) => g >= 1 && g <= nG).sort((x, y) => x - y);
-    const es = (r, p) => !!p.grupos && (p.regla ? p.regla === r.id : r.quien !== "turno" && mismos(p.grupos, listaDe(r)));
+    const listaDe = (r) => r.quien === "todos" ? [] : r.quien === "cada" ? Array.from({ length: nG }, (_, i) => i + 1) : r.grupos.filter((g) => g >= 1 && g <= nG).sort((x, y) => x - y);
+    const es = (r, p) => !!p.grupos && (p.regla ? p.regla === r.id : r.quien !== "turno" && r.quien !== "cada" && mismos(p.grupos, listaDe(r)));
     const hechas = plan.filter((p) => p.grupos);
     const libres = () => plan.filter((p) => !p.regla && !p.grupos);
-    const poner = (p, r) => { p.regla = r.id; if (r.quien !== "turno")
-        p.grupos = listaDe(r); };
+    const poner = (p, r) => {
+        p.regla = r.id;
+        if (r.quien !== "turno")
+            p.grupos = listaDe(r);
+        if (r.quien === "cada")
+            p.sitios = p.grupos.map((g) => ({ g, lugar: salida.lugaresGrupo?.[g] || salida.lugar, enc: "" }));
+    };
     let sinSitio = 0;
     // 1) las que tienen su semana fija (si ese día no hay salida o está cogido, la siguiente libre)
     for (const r of reglas.filter((x) => typeof x.cuando === "number" && x.cuando !== 0)) {
@@ -175,12 +199,26 @@ export function planGrupos(P, cfg, salida, a, m, { rehacerDesde = "" } = {}) {
     }
     return { plan, sinSitio };
 }
-/** Apunta en las salidas del mes los grupos del plan. */
-export function ponerPlan(mes, salida, plan) {
+const lugaresDe = (s) => (s?.sitios || []).map((x) => [x.g, x.lugar]);
+/** ¿El plan dice lo mismo que ya hay puesto ese día? */
+export const igualPlan = (s, p) => JSON.stringify([s.grupos, lugaresDe(s)]) === JSON.stringify([p?.grupos, lugaresDe(p)]);
+/** Apunta en las salidas del mes los grupos del plan. Con «cambiaEnc», donde cambian los grupos se vuelve a buscar encargado. */
+export function ponerPlan(mes, salida, plan, { cambiaEnc = false } = {}) {
     for (const s of mes.salidas) {
         if (s.tipo !== "salida_congregacion" || s.turno !== salida.id)
             continue;
         const p = plan.find((x) => x.f === s.f);
+        if (igualPlan(s, p)) {
+            if (p?.regla)
+                s.regla = p.regla;
+            continue;
+        }
+        if (p?.sitios || s.sitios || cambiaEnc)
+            s.enc = "";
+        if (p?.sitios)
+            s.sitios = p.sitios.map((x) => ({ ...x, enc: s.sitios?.find((y) => y.g === x.g)?.enc || x.enc }));
+        else
+            delete s.sitios;
         if (p?.grupos) {
             s.grupos = [...p.grupos];
             if (p.regla)
@@ -259,7 +297,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
     const P = normalizar(P0);
     const mes = mesDe(P, a, m);
     const dias = diasDelMes(a, m);
-    const fest = new Set(mes.festivos);
+    const fest = new Set(mes.festivos), ex = extras(cfg);
     // 1) las salidas según los turnos (las que falten)
     if (!soloHuecos)
         mes.salidas = mes.salidas.filter((s) => desde && s.f < desde);
@@ -270,6 +308,8 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
             if (mes.salidas.some((s) => s.f === f && s.turno === tu.id && s.tipo === "salida_congregacion"))
                 continue;
             if (soloHuecos && mes.quitadas && mes.quitadas.includes(`${f}|${tu.id}`))
+                continue;
+            if (ex.especiales && diaAsamblea(cfg, f))
                 continue;
             mes.salidas.push({ id: id(), turno: tu.id, tipo: "salida_congregacion", f, ini: tu.hora, fin: "", zona: tu.lugar, plazas: 0, grupo: false, enc: "", hs: [] });
         }
@@ -283,7 +323,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
     }
     mes.salidas.sort(ordenSalidas);
     for (const x of P.salidasCongregacion)
-        if (x.reglas?.length)
+        if (x.reglas?.length || ex.especiales)
             ponerPlan(mes, x, planGrupos(P, cfg, x, a, m).plan);
     // 2) lo que cada uno ya lleva (este mes y los anteriores) para repartir por igual
     const usos = {}; // clave → {n: en el mes, ult: última fecha, nEnc, ultEnc}
@@ -312,7 +352,11 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
                 x.dias.add(s.f);
                 x.semanas.add(lunes(s.f));
             };
-            apunta(s.enc, !!s.grupo || !!s.reunionEnZona || s.tipo === "salida_congregacion");
+            if (s.sitios?.length)
+                for (const n of dirigen(s))
+                    apunta(n, true);
+            else
+                apunta(s.enc, !!s.grupo || !!s.reunionEnZona || s.tipo === "salida_congregacion");
             for (const n of s.hs || [])
                 apunta(n, false);
         }
@@ -362,7 +406,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
         return p.h.nombre.localeCompare(q.h.nombre);
     }).map((p) => p.h);
     // 1.0.141: quien dirige la salida de la congregación puede estar además en un carrito ese día (unidos o no)
-    const eseDia = (h, f) => mes.salidas.filter((s) => s.f === f && [s.enc, ...(s.hs || [])].some((n) => L.clave(n || "") === L.clave(h.nombre)));
+    const eseDia = (h, f) => mes.salidas.filter((s) => s.f === f && [...dirigen(s), ...(s.hs || [])].some((n) => L.clave(n || "") === L.clave(h.nombre)));
     const soloDirige = (f) => (h) => eseDia(h, f).every((s) => s.tipo === "salida_congregacion");
     const soloCarrito = (f) => (h) => eseDia(h, f).every((s) => s.tipo !== "salida_congregacion");
     /** Quién va ahora, de uno en uno o el matrimonio entero, en el orden que les toca. */
@@ -415,9 +459,26 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
     };
     // Las salidas se asignan primero, incluso cuando ese día no hay carrito.
     for (const s of mes.salidas) {
-        if (s.tipo !== "salida_congregacion" || s.enc || (desde && s.f < desde))
+        if (s.tipo !== "salida_congregacion" || !faltaEncargado(s) || (desde && s.f < desde))
             continue;
-        const h = elegir(hs.filter((x) => quiereDirigirSalida(x, L.diaSemana(s.f), s.ini)), s.f, true, soloCarrito(s.f))[0];
+        // 1.0.149: los responsables de unos grupos que ese día pueden (no están fuera ni tienen otra salida)
+        const responsables = (gs) => elegir(hs.filter((x) => x.sexo === "H" && gs.some((g) => L.clave(responsable(cfg, hermanos, g)) === L.clave(x.nombre))), s.f, true, soloCarrito(s.f));
+        if (s.sitios?.length) {
+            for (const x of s.sitios)
+                if (!x.enc) {
+                    const r = responsables([x.g])[0];
+                    if (r) {
+                        x.enc = r.nombre;
+                        const y = u(r.nombre);
+                        y.nEnc++;
+                        y.ultEnc = s.f;
+                        y.dias.add(s.f);
+                        y.semanas.add(lunes(s.f));
+                    }
+                }
+            continue;
+        }
+        const h = (ex.encGrupo && s.grupos?.length ? responsables(s.grupos)[0] : null) || elegir(hs.filter((x) => quiereDirigirSalida(x, L.diaSemana(s.f), s.ini)), s.f, true, soloCarrito(s.f))[0];
         if (h) {
             s.enc = h.nombre;
             const x = u(h.nombre);
@@ -519,7 +580,7 @@ export function avisos(P, a, m, hermanos = []) {
     const r = [];
     const vistos = {};
     for (const s of mes.salidas) {
-        if (!s.enc && (s.tipo === "salida_congregacion" || (!s.grupo && s.reunionEnZona && !salidaVinculada(mes, s))))
+        if (faltaEncargado(s) && (s.tipo === "salida_congregacion" || (!s.grupo && s.reunionEnZona && !salidaVinculada(mes, s))))
             r.push({ f: s.f, tipo: "sin_enc", s });
         if (!s.grupo && (s.plazas || 0) > participantes(s))
             r.push({ f: s.f, tipo: "faltan", s, n: s.plazas - participantes(s), ...motivoHueco(s, mes, hermanos) });
@@ -531,7 +592,7 @@ export function avisos(P, a, m, hermanos = []) {
             if (van.length === 2 && !puedenIrLosDos(hermanos, van[0], van[1]))
                 r.push({ f: s.f, tipo: "mixto", s, nombre: `${van[0].nombre} · ${van[1].nombre}` });
         }
-        for (const n of [s.enc, ...(s.hs || [])].filter(Boolean)) {
+        for (const n of [...dirigen(s), ...(s.hs || [])].filter(Boolean)) {
             const kk = L.clave(n);
             for (const anterior of vistos[kk] || []) {
                 // dirigir la salida e ir al carrito el mismo día no es un choque
@@ -553,8 +614,11 @@ export function cuentas(P, a, m) {
     const c = {};
     for (const s of mes.salidas) {
         const vinculada = salidaVinculada(mes, s);
-        if (s.enc && !(vinculada && L.clave(vinculada.enc || "") === L.clave(s.enc)))
+        if (s.enc && !s.sitios?.length && !(vinculada && L.clave(vinculada.enc || "") === L.clave(s.enc)))
             (c[L.clave(s.enc)] ||= { enc: 0, hs: 0 })[s.grupo || s.reunionEnZona || s.tipo === "salida_congregacion" ? "enc" : "hs"]++;
+        if (s.sitios?.length)
+            for (const n of dirigen(s))
+                (c[L.clave(n)] ||= { enc: 0, hs: 0 }).enc++;
         for (const n of s.hs || [])
             if (n && !(vinculada && L.clave(vinculada.enc || "") === L.clave(n)))
                 (c[L.clave(n)] ||= { enc: 0, hs: 0 }).hs++;
@@ -566,7 +630,7 @@ export function cuentasPorTipo(P, a, m) {
     const c = {};
     for (const s of mesDe(P, a, m).salidas) {
         const tipo = s.tipo === "salida_congregacion" ? "salidas" : "turnos";
-        const nombres = new Set([s.enc, ...(s.hs || [])].filter(Boolean).map(L.clave));
+        const nombres = new Set([...dirigen(s), ...(s.hs || [])].filter(Boolean).map(L.clave));
         for (const n of nombres)
             (c[n] ||= { turnos: 0, salidas: 0 })[tipo]++;
     }

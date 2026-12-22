@@ -400,3 +400,35 @@ test("ppoc 1.0.146: quién sale cada sábado, veces al mes", () => {
   assert.deepEqual(X.repartirMes(M, [], cfg, 2027, 1).meses["2027-01"].salidas.map((s) => s.grupos), R.map((s) => s.grupos));
   assert.ok(X.repartirMes(conReglas([]), [], cfg, 2027, 1).meses["2027-01"].salidas.every((s) => s.grupos === undefined));
 });
+test("ppoc 1.0.149: extras de las salidas, apagados si no se activan", () => {
+  const hs = ["Abel", "Bruno", "Carlos", "David"].map((n, i) => [n, i + 1]).map(([n, g]) => h(n, { privilegio: "anciano", grupo_campo: g, ppoc: [], ppoc_dias_enc: [] })).concat(h("Otro", { ppoc: [], ppoc_dias_enc: ["5m"] }));
+  const base = { grupos_campo: { n: 4, resp: { 1: "Abel", 2: "Bruno", 3: "Carlos", 4: "David" } },
+    eventos: [{ id: "v", tipo: "visita", fecha: "2027-01-12" }, { id: "a", tipo: "circuito", fecha: "2027-01-23" }] };
+  const salida = (reglas, mas = {}) => ({ salidasCongregacion: [{ id: "s", dia: 5, hora: "10:00", lugar: "Salón", reglas, ...mas }] });
+  const mes = (P, cfg) => X.repartirMes(P, hs, cfg, 2027, 1).meses["2027-01"].salidas;
+  const turno = [{ id: "t", quien: "turno", grupos: [], veces: 1, cuando: "resto" }];
+  // apagados: cinco sábados, dirige quien puede ese día
+  const A = mes(salida(turno), base);
+  assert.equal(A.length, 5); assert.ok(A.every((s) => s.enc === "Otro"));
+  // encargado del grupo
+  assert.deepEqual(mes(salida(turno), { ...base, ppoc_extras: { encGrupo: true } }).map((s) => s.enc), ["Abel", "Bruno", "Carlos", "David", "Abel"]);
+  // si el responsable está fuera, dirige quien pueda
+  const fuera = hs.map((x) => x.nombre === "Bruno" ? { ...x, fuera: [["2027-01-01", "2027-01-31"]] } : x);
+  const F = X.repartirMes(salida(turno), fuera, { ...base, ppoc_extras: { encGrupo: true } }, 2027, 1).meses["2027-01"].salidas[1];
+  assert.deepEqual([F.grupos, F.enc], [[2], "Otro"]);
+  // semanas especiales: visita, todos juntos; asamblea, ese sábado no hay salida; el turno no se salta a nadie
+  const E = mes(salida(turno), { ...base, ppoc_extras: { especiales: true } });
+  assert.deepEqual(E.map((s) => [s.f.slice(8), s.grupos.join()]), [["02", "1"], ["09", "2"], ["16", ""], ["30", "3"]]);
+  assert.deepEqual(mes(salida([]), { ...base, ppoc_extras: { especiales: true } }).map((s) => s.grupos), [undefined, undefined, [], undefined]);
+  // cada grupo en su sitio
+  const C = X.repartirMes(salida([{ id: "c", quien: "cada", grupos: [], veces: 1, cuando: 1 }], { lugaresGrupo: { 2: "Parque" } }), hs, base, 2027, 1), c = C.meses["2027-01"].salidas[0];
+  assert.deepEqual(c.sitios.map((x) => [x.g, x.lugar, x.enc]), [[1, "Salón", "Abel"], [2, "Parque", "Bruno"], [3, "Salón", "Carlos"], [4, "Salón", "David"]]);
+  assert.equal(c.enc, "");
+  assert.ok(!X.avisos(C, 2027, 1, hs).some((x) => x.s === c), "no falta encargado");
+  assert.equal(X.cuentas(C, 2027, 1)["bruno"].enc, 1);
+  assert.deepEqual(X.vecesPorGrupo(C.meses["2027-01"], 4), [1, 1, 1, 1]);
+  assert.equal(X.vecesPorGrupo({ salidas: A.map(({ grupos, ...s }) => s), festivos: [] }, 4), null);
+  assert.deepEqual(X.vecesPorGrupo({ salidas: A, festivos: [] }, 4), [2, 1, 1, 1]);
+  // rellenar otra vez no cambia nada
+  const otra = JSON.stringify(C.meses); X.repartirMes(C, hs, base, 2027, 1); assert.equal(JSON.stringify(C.meses), otra);
+});

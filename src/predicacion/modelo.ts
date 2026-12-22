@@ -17,12 +17,14 @@ export interface TurnoSalidaCongregacion {
   lugar: string;
   /** Quién sale y cuántas veces al mes (1.0.146). Sin reglas, la salida no dice qué grupos van. */
   reglas?: ReglaSalida[];
+  /** Dónde se reúne cada grupo cuando sale «cada grupo en su sitio» (1.0.149). */
+  lugaresGrupo?: Record<string, string>;
 }
 
 /** «Los grupos 1 y 2, dos veces al mes»; «toda la congregación, el primer sábado»… */
 export interface ReglaSalida {
   id: string;
-  quien: "todos" | "grupos" | "turno";
+  quien: "todos" | "grupos" | "turno" | "cada";
   /** Los grupos que salen juntos (solo si quien es «grupos»). */
   grupos: number[];
   veces: number;
@@ -52,6 +54,14 @@ export interface SalidaCampo {
   grupos?: number[];
   /** La regla que los puso, para seguir el turno el mes siguiente. */
   regla?: string;
+  /** Cada grupo en su sitio, con su encargado (1.0.149). */
+  sitios?: SitioGrupo[];
+}
+
+export interface SitioGrupo {
+  g: number;
+  lugar: string;
+  enc: string;
 }
 
 export interface MesCampo {

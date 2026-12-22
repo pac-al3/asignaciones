@@ -2400,7 +2400,22 @@ html[data-tema="oscuro"] .ppoc-quienes { color: #f6a77a; background: rgba(194, 6
 .ppoc-no-caben { color: var(--rojo); font-weight: 600; font-size: 13.5px; }
 .ppoc-elige-grupos { display: flex; flex-wrap: wrap; gap: 6px; }
 .ppoc-quien-sale { display: grid; gap: 6px; }
+.ppoc-editar label[hidden] { display: none; }
+.ppoc-sitio { display: flex; flex-direction: column; margin-top: 2px; font-size: 12px; } .ppoc-sitio + .ppoc-sitio { margin-top: 4px; }
+.ppoc-sitio-ed { display: grid; grid-template-columns: 74px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+.ppoc-sitios-grupo { display: grid; gap: 8px; }
+.ppoc-fila-edit label.ppoc-sitio-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); flex-direction: initial; gap: 10px; align-items: center; color: var(--tinta); font-size: 14px; }
+@media (max-width: 560px) { .ppoc-fila-edit label.ppoc-sitio-g { grid-template-columns: 1fr; gap: 4px; } }
+.ppoc-sitio-g small { color: var(--suave); } .ppoc-sitio-g > span { overflow-wrap: anywhere; }
+.ppoc-extras { padding: 16px 18px; margin-bottom: 12px; }
+.ppoc-extras label.check { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--linea); cursor: pointer; }
+.ppoc-extras label.check input { margin-top: 3px; flex: none; } .ppoc-extras b, .ppoc-extras small { display: block; } .ppoc-extras small { color: var(--suave); font-size: 13px; margin-top: 2px; }
+.ppoc-recuento { margin-top: 12px; display: grid; gap: 8px; } .ppoc-recuento p { margin: 0; }
+.ppoc-recuento-l { display: flex; flex-wrap: wrap; gap: 6px; }
+.ppoc-recuento-l span { border: 1px solid var(--linea-2); border-radius: 9px; padding: 5px 10px; font-size: 13.5px; }
+.ppoc-recuento-l .cero { border-color: var(--rojo); color: var(--rojo); }
 @media (max-width: 600px) {
+  .ppoc-sitio-ed { grid-template-columns: 1fr 1fr; } .ppoc-sitio-ed b { grid-column: 1 / -1; }
   .ppoc-regla .quien { flex: 1 1 60%; order: -2; } .ppoc-regla .quitar-regla { order: -1; }
   .ppoc-regla select.cuando { flex: 1 1 100%; }
   .ppoc-regla .veces button { width: 36px; }
