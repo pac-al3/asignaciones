@@ -2673,15 +2673,8 @@ async def ppoc(b):
             comprobar(await pg.locator(f".lateral [data-a={accion}]:visible").count() == 1,
                       f"{ancho}px: el lateral tiene {accion}")
         if ancho == 390: await pg.locator(".velo .cerrar").click(); await pg.wait_for_timeout(300)
-        # grupos en Hermanos
-        await pg.goto(WEB + "index.html#hermanos/grupos"); await pg.wait_for_timeout(600)
-        await pg.fill(".h-gr-n input", "4"); await pg.dispatch_event(".h-gr-n input", "change"); await pg.wait_for_timeout(500)
-        comprobar(await pg.locator(".h-gr").count() == 5, f"{ancho}px: 4 grupos y «Sin grupo»")
-        await pg.evaluate("""(async()=>{const S=await import('./js/store.js');S.datos.hermanos.lista.filter(h=>!h.situacion).forEach((h,i)=>{h.grupo_campo=(i%4)+1;});S.guardar('hermanos');})()""")
-        await pg.goto(WEB + "index.html#hermanos"); await pg.goto(WEB + "index.html#hermanos/grupos"); await pg.wait_for_timeout(600)
-        comprobar(await pg.locator(".h-gr.sin").count() == 0, "todos con grupo")
-        if cap:
-            await pg.screenshot(path=f"{cap}/4-grupos-{tag}.png")
+        # los grupos (su apartado se prueba en «grupos»)
+        await pg.evaluate("""(async()=>{const S=await import('./js/store.js');S.datos.cfg.grupos_campo={n:4,resp:{}};S.datos.hermanos.lista.filter(h=>!h.situacion).forEach((h,i)=>{h.grupo_campo=(i%4)+1;});S.guardar('hermanos','cfg');})()""")
         # turnos y zonas
         await pg.goto(WEB + "index.html#ppoc/turnos"); await pg.wait_for_timeout(500)
         for z in ("Plaza Mayor", "Mercado", "Estación"):
@@ -2925,6 +2918,82 @@ async def quien_sale_tabla(b):
             await ctx.close()
 
 
+async def grupos_congregacion(b):
+    print("\n== 1.0.150 Grupos: cuántos hay, quién va en cada uno, responsable y auxiliar")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    leer = "(async()=>{const S=await import('./js/store.js');const l=S.datos.hermanos.lista.filter(h=>!h.situacion);return {g:S.datos.cfg.grupos_campo||{},de:Object.fromEntries(l.map(h=>[h.nombre,h.grupo_campo||0]))}})()"
+    for ancho in (1300, 390):
+        tag = "pc" if ancho == 1300 else "movil"
+        ctx, pg, err = await pagina(b, ancho)
+        async def foto(n):
+            if cap:
+                await pg.wait_for_timeout(150); await pg.screenshot(path=f"{cap}/{n}-{tag}.png")
+        await pg.goto(WEB + "index.html#hermanos/grupos"); await pg.wait_for_timeout(700)
+        comprobar(await pg.evaluate("location.hash") == "#grupos", f"{ancho}px: la dirección de antes lleva al apartado nuevo")
+        if ancho == 1300:
+            nav = await pg.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
+            comprobar(nav[nav.index("hermanos") + 1] == "grupos", "Grupos está en el menú, debajo de Hermanos")
+        await foto("1-empezar")
+        await pg.click(".gr-empezar [data-n='4']"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".gr").count() == 4, f"{ancho}px: 4 grupos")
+        # la lista de los que faltan: se toca el número de cada uno
+        await pg.click("[data-a=colocar]"); await pg.wait_for_timeout(300)
+        total = await pg.locator(".gr-poner").count()
+        for i in range(8):
+            await pg.locator(".gr-poner").nth(i).locator(f"[data-n='{i % 4 + 1}']").click()
+        comprobar(await pg.locator(".gr-poner.puesto").count() == 8 and await pg.locator(".gr-poner").count() == total, f"{ancho}px: 8 puestos sin que la lista se mueva")
+        await foto("2-poner-a-cada-uno")
+        await pg.locator(".dialogo .pie .btn").click(); await pg.wait_for_timeout(300)
+        D = await pg.evaluate(leer)
+        comprobar(sum(1 for v in D["de"].values() if v) == 8, f"{ancho}px: se han guardado")
+        # añadir varios de una vez
+        await pg.click(".gr[data-g='1'] [data-a=anadir]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".dialogo .pie .acento").is_disabled(), "sin marcar a nadie no se puede añadir")
+        for i in range(3):
+            await pg.locator(".gr-marcar input").nth(i).check()
+        await foto("3-anadir-varios")
+        await pg.locator(".dialogo .pie .acento").click(); await pg.wait_for_timeout(300)
+        D = await pg.evaluate(leer)
+        comprobar(sum(1 for v in D["de"].values() if v == 1) == 5, f"{ancho}px: 3 más en el grupo 1")
+        await pg.locator(".toast-deshacer").last.click(); await pg.wait_for_timeout(300)
+        D = await pg.evaluate(leer)
+        comprobar(sum(1 for v in D["de"].values() if v == 1) == 2, "Deshacer los quita")
+        # todos con grupo, y el responsable y el auxiliar
+        await pg.evaluate("""(async()=>{const S=await import('./js/store.js');S.datos.hermanos.lista.filter(h=>!h.situacion).forEach((h,i)=>{h.grupo_campo=(i%4)+1;});S.guardar('hermanos');(await import('./js/app.js')).refrescar();})()""")
+        await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".gr-faltan.listo").count() == 1, "todos tienen su grupo")
+        for g in (1, 2, 3):
+            for k, cargo in enumerate(("resp", "aux")):
+                await pg.click(f".gr[data-g='{g}'] [data-cargo={cargo}]"); await pg.wait_for_timeout(200)
+                if g == 1 and not k: await foto("4-elegir-responsable")
+                await pg.locator(".gr-elegir").nth(k).click(); await pg.wait_for_timeout(250)
+        D = await pg.evaluate(leer)
+        comprobar(len(D["g"]["resp"]) == 3 and len(D["g"]["aux"]) == 3 and all(D["g"]["resp"][k] != D["g"]["aux"][k] for k in "123"), f"{ancho}px: responsable y auxiliar guardados")
+        await pg.evaluate("document.querySelectorAll('.toast').forEach(x=>x.remove())")
+        await pg.evaluate("window.scrollTo(0,0)"); await foto("5-grupos")
+        if cap:
+            await pg.evaluate("document.documentElement.dataset.tema='oscuro'"); await foto("6-grupos-oscuro")
+            await pg.evaluate("delete document.documentElement.dataset.tema")
+        # cambiar a alguien de grupo tocando su nombre
+        if ancho == 390:
+            comprobar(await pg.locator(".gr-fila").count() == 0, "en el móvil la lista empieza cerrada")
+            await pg.click(".gr[data-g='1'] .gr-ver"); await pg.wait_for_timeout(200)
+        quien = await pg.locator(".gr[data-g='1'] .gr-fila span").first.inner_text()
+        await pg.locator(".gr[data-g='1'] .gr-fila").first.click(); await pg.wait_for_timeout(250)
+        await foto("7-cambiar-de-grupo")
+        await pg.click(".dialogo [data-n='3']"); await pg.wait_for_timeout(250)
+        comprobar((await pg.evaluate(leer))["de"][quien] == 3, f"{ancho}px: cambia al grupo 3")
+        # quitar el último grupo pregunta y deja a los suyos sin grupo
+        await pg.click("[data-a=menos]"); await pg.wait_for_timeout(250)
+        await pg.locator(".dialogo .btn", has_text="Quitar").click(); await pg.wait_for_timeout(300)
+        D = await pg.evaluate(leer)
+        comprobar(D["g"]["n"] == 3 and max(D["de"].values()) == 3, "quitar un grupo deja a los suyos sin grupo")
+        ancho_real = await pg.evaluate("document.documentElement.scrollWidth")
+        comprobar(ancho_real <= ancho, f"{ancho}px: nada se sale de la pantalla ({ancho_real})")
+        comprobar(not err, f"sin errores {err}")
+        await ctx.close()
+
+
 async def ficha_hermano(b):
     print("Ficha de hermanos: disponibilidad y eliminación")
     for ancho in (1300, 390):
@@ -3048,7 +3117,7 @@ async def main(que):
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
             if not que or "iconos_deshacer" in que:
                 await iconos_deshacer(b)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("trata", de_que_trata), ("ahora", reunion_ahora), ("laterales", laterales), ("finde", reunion_finde), ("modo", reunion_modo), ("coordinacion", coordinacion), ("superintendente", superintendente), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("turnos_linea", turnos_linea), ("salidas_linea", salidas_linea), ("salidas_veces", salidas_veces), ("salidas_extras", salidas_extras), ("lugares_distintos", lugares_distintos), ("matrimonios", matrimonios), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("trata", de_que_trata), ("ahora", reunion_ahora), ("laterales", laterales), ("finde", reunion_finde), ("modo", reunion_modo), ("coordinacion", coordinacion), ("superintendente", superintendente), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("turnos_linea", turnos_linea), ("salidas_linea", salidas_linea), ("salidas_veces", salidas_veces), ("salidas_extras", salidas_extras), ("lugares_distintos", lugares_distintos), ("matrimonios", matrimonios), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("grupos", grupos_congregacion), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

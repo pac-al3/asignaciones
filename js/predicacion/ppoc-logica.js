@@ -1,7 +1,7 @@
 // 1.0.101 Predicación pública (PPOC): datos y reparto del mes (sin pantalla, para poder probarlo).
 // cfg.ppoc = { zonas: ["…"], turnos: [{id, dia, ini, fin, zona, plazas, grupo}], juntos: false, notas: "…",
 //              meses: { "2026-12": { salidas: [{id, f, ini, fin, zona, enc, hs: [], plazas, grupo, turno}], festivos: ["2026-12-08"] } } }
-// cfg.grupos_campo = { n: 8, resp: { "1": "Nombre" } }   ·   hermano: h.grupo_campo = 3, h.ppoc = ["1m", "3t"], h.ppoc_enc = true/false
+// cfg.grupos_campo = { n: 8, resp: { "1": "Nombre" }, aux: { "1": "Nombre" } }   ·   hermano: h.grupo_campo = 3, h.ppoc = ["1m", "3t"], h.ppoc_enc = true/false
 import * as L from "../logica.js";
 /** Lunes (0) … domingo (6), como L.diaSemana. */
 export const DIAS_CORTOS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -64,13 +64,14 @@ export const participantes = (s) => new Set([s.enc, ...(s.hs || [])].filter(Bool
 // ---------------------------------------------------------------- grupos
 export function grupos(cfg) {
     const g = (cfg.grupos_campo && typeof cfg.grupos_campo === "object" ? cfg.grupos_campo : {});
-    return { n: Math.max(0, Math.min(30, Number(g.n) || 0)), resp: g.resp && typeof g.resp === "object" ? g.resp : {} };
+    return { n: Math.max(0, Math.min(30, Number(g.n) || 0)), resp: g.resp && typeof g.resp === "object" ? g.resp : {},
+        aux: g.aux && typeof g.aux === "object" ? g.aux : {} };
 }
 export const grupoDe = (h) => Number(h && h.grupo_campo) || 0;
 /** El responsable (o encargado) de un grupo: el elegido; si no hay, el primer anciano o siervo del grupo. */
 export function responsable(cfg, hermanos, n) {
     const r = grupos(cfg).resp[n];
-    if (r)
+    if (r && !hermanos.some((h) => h.situacion && L.clave(h.nombre) === L.clave(r)))
         return r;
     const hs = hermanos.filter((h) => grupoDe(h) === n && !h.situacion && h.sexo === "H");
     const h = hs.find((x) => x.privilegio === "anciano") || hs.find((x) => x.privilegio === "siervo");

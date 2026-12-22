@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.150": {
+   "es": ["Nuevo apartado Grupos, en Congregación: cuántos grupos hay, quién va en cada uno, su responsable y su auxiliar. Lo que ya tenías puesto en Hermanos › Grupos sigue igual y ahora está aquí.", "«Ponerlos en su grupo» saca la lista de los que faltan: toca el número del grupo de cada uno.", "Toca un nombre para cambiarlo de grupo. Si te equivocas, toca «Deshacer»."],
+   "va": ["Nou apartat Grups, en Congregació: quants grups hi ha, qui va en cadascun, el seu responsable i el seu auxiliar. El que ja tenies posat en Germans › Grups continua igual i ara està ací.", "«Posar-los en el seu grup» trau la llista dels que falten: toca el número del grup de cadascun.", "Toca un nom per a canviar-lo de grup. Si t'equivoques, toca «Desfer»."]
+  },
   "1.0.149": {
    "es": ["Predicación pública › Salidas tiene dos extras que activas tú: que dirija el responsable del grupo que sale, y tener en cuenta las semanas especiales (visita del superintendente y asambleas). Si no los marcas, todo sigue igual.", "Nueva opción en «¿Quién sale?»: cada grupo en su sitio, el mismo día, con su lugar y su responsable.", "Debajo del mes ves cuántas veces sale cada grupo, y hay un texto de WhatsApp para un solo grupo."],
    "va": ["Predicació pública › Eixides té dos extres que actives tu: que dirigisca el responsable del grup que ix, i tindre en compte les setmanes especials (visita del superintendent i assemblees). Si no els marques, tot seguix igual.", "Nova opció en «Qui ix?»: cada grup en el seu lloc, el mateix dia, amb el seu lloc i el seu responsable.", "Davall del mes veus quantes vegades ix cada grup, i hi ha un text de WhatsApp per a un sol grup."]

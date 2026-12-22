@@ -96,6 +96,8 @@ export interface Predicacion {
 export interface GruposCampo {
   n: number;
   resp: Record<string, string>;
+  /** 1.0.150 El auxiliar de cada grupo. */
+  aux: Record<string, string>;
 }
 
 export interface AvisoCampo {

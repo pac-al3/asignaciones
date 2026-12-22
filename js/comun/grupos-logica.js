@@ -1,0 +1,77 @@
+// 1.0.150 Los grupos de la congregación (sin pantalla): quién va en cada uno, su responsable y su auxiliar.
+// cfg.grupos_campo = { n: 8, resp: { "1": "Nombre" }, aux: { "1": "Nombre" } }   ·   hermano: h.grupo_campo = 3
+import * as L from "../logica.js";
+import { grupos, grupoDe } from "../predicacion/ppoc-logica.js";
+const CARGOS = ["resp", "aux"];
+const mismo = (a, b) => !!a && L.clave(a) === L.clave(b);
+/** Los que siguen en la congregación, por orden alfabético. */
+export const enCongregacion = (lista) => lista.filter((h) => h.nombre && !h.situacion).sort((a, b) => a.nombre.localeCompare(b.nombre));
+/** Su grupo, o 0 si no tiene o el suyo ya no existe. */
+export const suGrupo = (cfg, h) => { const g = grupoDe(h); return g >= 1 && g <= grupos(cfg).n ? g : 0; };
+/** Pueden ser responsables o auxiliares los varones bautizados. */
+export const puedeLlevar = (h) => !h.situacion && h.sexo === "H" && ["anciano", "siervo", "bautizado"].includes(h.privilegio || "");
+/** Quien tiene el cargo, si sigue en la congregación. */
+export function conCargo(cfg, lista, cargo, n) {
+    const nombre = grupos(cfg)[cargo][n] || "";
+    return lista.find((h) => !h.situacion && mismo(h.nombre, nombre)) || null;
+}
+/** El cargo de un hermano y en qué grupo, o null. */
+export function cargoDe(cfg, h) {
+    const G = grupos(cfg);
+    for (let n = 1; n <= G.n; n++)
+        for (const cargo of CARGOS)
+            if (mismo(G[cargo][n], h.nombre))
+                return { cargo, n };
+    return null;
+}
+function guardable(cfg) {
+    const G = grupos(cfg);
+    const g = { ...(cfg.grupos_campo || {}), n: G.n, resp: { ...G.resp }, aux: { ...G.aux } };
+    cfg.grupos_campo = g;
+    return g;
+}
+/** Pone a alguien en un grupo (0 = sin grupo). Si llevaba otro grupo, deja de llevarlo. */
+export function colocar(cfg, h, n) {
+    h.grupo_campo = n || "";
+    const g = guardable(cfg);
+    for (const cargo of CARGOS)
+        for (const k of Object.keys(g[cargo]))
+            if (Number(k) !== n && mismo(g[cargo][k], h.nombre))
+                delete g[cargo][k];
+}
+/** Elige al responsable o al auxiliar de un grupo (null = nadie). Pasa a ese grupo y no puede tener los dos cargos. */
+export function ponerCargo(cfg, cargo, n, h) {
+    if (h)
+        colocar(cfg, h, n);
+    const g = guardable(cfg);
+    const otro = cargo === "resp" ? "aux" : "resp";
+    if (!h) {
+        delete g[cargo][n];
+        return;
+    }
+    if (mismo(g[otro][n], h.nombre))
+        delete g[otro][n];
+    g[cargo][n] = h.nombre;
+}
+/** Cambia cuántos grupos hay. Los de un grupo que se quita se quedan sin grupo. */
+export function cambiarNumero(cfg, lista, n) {
+    const g = guardable(cfg);
+    g.n = Math.max(0, Math.min(30, Math.round(n) || 0));
+    for (const cargo of CARGOS)
+        for (const k of Object.keys(g[cargo]))
+            if (Number(k) > g.n)
+                delete g[cargo][k];
+    for (const h of lista)
+        if (grupoDe(h) > g.n)
+            h.grupo_campo = "";
+}
+/** Al cambiar el nombre de un hermano, sigue llevando su grupo. */
+export function renombrarEnGrupos(cfg, viejo, nuevo) {
+    if (!cfg.grupos_campo)
+        return;
+    const g = guardable(cfg);
+    for (const cargo of CARGOS)
+        for (const k of Object.keys(g[cargo]))
+            if (mismo(g[cargo][k], viejo))
+                g[cargo][k] = nuevo;
+}

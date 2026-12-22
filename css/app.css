@@ -2496,16 +2496,7 @@ html[data-tema="oscuro"] .ppoc-quienes { color: #f6a77a; background: rgba(194, 6
 .ppoc-publicacion-fila { display: grid; grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr) minmax(0, 1fr) 40px; gap: 8px; align-items: end; }
 .ppoc-publicacion-fila .quitar { grid-column: 4; width: 40px; height: 40px; }
 .ppoc-ed-banda [data-a=anadir] { margin-top: 8px; }
-/* grupos (en Hermanos) */
-.h-gruposc .h-gr-n { margin-bottom: 12px; } .h-gr-n .campo { max-width: 220px; } .h-gr-n .btn { margin-top: 10px; }
-.h-gr-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.h-gr { margin: 0; } .h-gr.sin { border-style: dashed; }
-.h-gr-cab { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 16px; }
-.h-gr-resp { margin-bottom: 8px; }
-.h-gr-fila { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--linea); }
-.h-gr-fila span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.h-gr-fila select { width: auto; max-width: 120px; min-height: 32px; padding: 4px 8px; }
-.h-gr-anadir { margin-top: 8px; }
+
 html[data-tema="oscuro"] .ppoc-dia.festivo { background: rgba(255,255,255,.04); }
 html[data-tema="oscuro"] .ppoc-enc { color: #8db8ef; }
 html[data-tema="oscuro"] .ppoc-zona { color: #ff8a80; }
@@ -2908,3 +2899,49 @@ html[data-tema="oscuro"] .chip-como.d-c { background: #20382a; color: #9fdcb7; }
   .fi-sw { min-height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { .fi-sw input, .fi-sw input::after { transition: none; } }
+/* ---------------------------------------------------------------- 1.0.150 Grupos de la congregación */
+[data-pag=grupos] { --pc: #4a54a8; --pcl: #b7befa; }
+.nav button[data-pag=grupos] svg, .pestanas button[data-pag=grupos] svg { color: #4a54a8; }
+.gr-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 18px; margin-bottom: 14px; }
+.gr-num, .gr-faltan { display: flex; align-items: center; gap: 14px; } .gr-num > span { font-weight: 600; }
+.gr-pasos { display: flex; align-items: center; border: 1px solid var(--linea-2); border-radius: 12px; overflow: hidden; }
+.gr-pasos button { width: 44px; height: 42px; border: 0; background: none; font-size: 21px; line-height: 1; color: var(--pc); cursor: pointer; } .gr-pasos button:hover { background: var(--hover); }
+.gr-pasos b { min-width: 34px; text-align: center; font-size: 18px; }
+.gr-faltan.listo { gap: 7px; color: var(--verde); font-weight: 600; } .gr-faltan svg { width: 19px; height: 19px; flex: none; }
+.gr-cab .btn.acento, body[data-pag=grupos] .dialogo .pie .btn.acento { background: var(--pc); border-color: var(--pc); color: #fff; }
+.gr-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.gr { margin: 0; padding: 16px; display: flex; flex-direction: column; min-width: 0; }
+.gr header { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; } .gr header h2 { flex: 1; margin: 0; }
+.gr-id { flex: none; display: grid; place-items: center; min-width: 34px; height: 34px; border-radius: 10px; background: var(--pc); color: #fff; font-weight: 700; font-size: 17px; }
+.gr-cargos { display: grid; gap: 6px; }
+.gr-cargo, .gr-elegir { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 52px; padding: 7px 10px; border: 1px solid transparent; border-radius: 12px; background: color-mix(in srgb, var(--pc) 8%, var(--carta)); text-align: left; cursor: pointer; }
+.gr-cargo:hover { border-color: color-mix(in srgb, var(--pc) 45%, transparent); }
+.gr-cargo.vacio { background: none; border: 1px dashed var(--linea-2); } .gr-cargo.vacio b { color: var(--pc); }
+.gr-av { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--pc) 18%, var(--carta)); color: var(--pc); font-size: 12.5px; font-weight: 700; } .gr-av svg { width: 17px; height: 17px; }
+.gr-quien { flex: 1; min-width: 0; } .gr-quien b, .gr-quien small { display: block; overflow-wrap: anywhere; } .gr-quien b { font-weight: 600; }
+.gr small { color: var(--suave); font-size: 12.5px; } .gr-dlg small { color: var(--suave); font-size: 13px; }
+.gr-gente { flex: 1; margin: 8px 0 12px; } .gr-gente p { margin: 8px 2px; }
+.gr-ver { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 4px 2px; border: 0; background: none; color: var(--suave); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.gr-ver svg { width: 18px; height: 18px; } .gr-ver[aria-expanded=true] svg { transform: rotate(180deg); }
+.gr-fila { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 5px 8px; border: 0; border-top: 1px solid var(--linea); background: none; text-align: left; cursor: pointer; } .gr-fila:hover { background: var(--hover); }
+.gr-fila span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gr-anadir { width: 100%; justify-content: center; }
+.gr-empezar { text-align: center; padding: 34px 20px; } .gr-ico { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 18px; display: grid; place-items: center; background: var(--pc); color: #fff; } .gr-ico svg { width: 34px; height: 34px; }
+.gr-numeros { display: grid; grid-template-columns: repeat(6, 52px); justify-content: center; gap: 8px; margin-top: 18px; }
+.gr-n { height: 48px; border: 1px solid var(--linea-2); border-radius: 12px; background: var(--carta); font-size: 17px; font-weight: 600; cursor: pointer; } .gr-n:hover { border-color: var(--pc); color: var(--pc); }
+.gr-n.activa { background: var(--pc); border-color: var(--pc); color: #fff; }
+.gr-numeros.peq { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; margin: 0; } .gr-numeros.peq .gr-n { width: 40px; height: 40px; font-size: 15px; border-radius: 10px; }
+.gr-dlg .gr-buscar { width: 100%; margin-bottom: 6px; } .gr-nom { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.gr-poner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 9px 2px; border-top: 1px solid var(--linea); } .gr-poner .gr-nom { flex: 1 1 170px; } .gr-poner:first-child, .gr-marcar:first-child { border-top: 0; }
+.gr-marcar { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 2px; border-top: 1px solid var(--linea); cursor: pointer; } .gr-marcar input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--pc); }
+.gr-tit { margin: 12px 0 8px; font-size: 13.5px; color: var(--suave); } .gr-elegir { background: none; border-radius: 10px; } .gr-elegir:hover, .gr-elegir.activa { background: color-mix(in srgb, var(--pc) 8%, var(--carta)); }
+.gr-elegir > svg { width: 20px; height: 20px; color: var(--pc); } .gr-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.gr button:focus-visible, .gr-cab button:focus-visible, .gr-n:focus-visible, .gr-elegir:focus-visible { outline: 2px solid var(--pc); outline-offset: 2px; }
+html[data-tema="oscuro"] :is(.gr-av, .gr-cargo.vacio b, .gr-pasos button, .gr-elegir > svg) { color: var(--pcl); }
+html[data-tema="oscuro"] :is(.gr-cargo, .gr-elegir.activa, .gr-elegir:hover) { background: color-mix(in srgb, var(--pcl) 10%, var(--carta)); } html[data-tema="oscuro"] .gr-cargo.vacio { background: none; }
+html[data-tema="oscuro"] .gr-av { background: color-mix(in srgb, var(--pcl) 20%, var(--carta)); }
+@media (max-width: 860px) {
+  .gr-faltan:not(.listo) { flex: 1 1 100%; justify-content: space-between; } .gr-num { flex: 1; justify-content: space-between; }
+  .gr-rejilla { grid-template-columns: minmax(0, 1fr); gap: 12px; } .gr-numeros:not(.peq) { grid-template-columns: repeat(4, 60px); }
+  .gr-fila { min-height: 44px; } .gr-poner .gr-nom { flex-basis: 100%; } .gr-numeros.peq .gr-n { width: 44px; height: 44px; } .gr-acciones .btn { flex: 1 1 100%; justify-content: center; min-height: 46px; }
+}

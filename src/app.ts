@@ -12,6 +12,7 @@ import { paginaHermanos } from "./hermanos.js";
 import { paginaEquilibrio } from "./equilibrio.js";
 import { paginaCoordinacion } from "./coordinacion.js";
 import { paginaEstadisticas } from "./estadisticas.js";
+import { paginaGrupos } from "./hermanos/grupos.js";
 import { paginaDiscursos } from "./discursos.js";
 import { paginaPpoc } from "./predicacion/ppoc.js";
 import { paginaAdmin } from "./admin.js";
@@ -65,6 +66,7 @@ const PAGINAS = {
   discursos: { titulo: "Discursos", icono: "discurso", fn: paginaDiscursos, movil: false },
   ppoc: { titulo: "Predicación pública", corto: "PPOC", icono: "carrito", fn: paginaPpoc, movil: false },
   hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
+  grupos: { titulo: "Grupos", icono: "grupos", fn: paginaGrupos, movil: false },   // 1.0.150
   eventos: { titulo: "Eventos", icono: "estrella", fn: paginaEventos },
   equilibrio: { titulo: "Equilibrio", icono: "balanza", fn: paginaEquilibrio, movil: false },
   // Coordinación y Estadísticas van SIEMPRE las últimas, justo encima de «Más» (lo pidió el dueño):
@@ -79,20 +81,20 @@ const PAGINAS = {
 // (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
 export const PERFILES = {
   todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios, territorios, discursos y predicación pública.", icono: "estrella", color: "#2f5bd3",
-    pags: ["inicio", "reunion", "finde", "hojitas", "servicios", "territorios", "hermanos", "eventos", "equilibrio", "discursos", "ppoc", "coordinacion", "estadisticas", "mas"] },
+    pags: ["inicio", "reunion", "finde", "hojitas", "servicios", "territorios", "hermanos", "grupos", "eventos", "equilibrio", "discursos", "ppoc", "coordinacion", "estadisticas", "mas"] },
   reunion: { titulo: "Preparo el programa de la reunión", texto: "Pongo quién hace cada parte y saco el PDF del programa.", icono: "reunion", color: "#2c5aa0",
-    pags: ["inicio", "reunion", "finde", "eventos", "hermanos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
+    pags: ["inicio", "reunion", "finde", "eventos", "hermanos", "grupos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
   hojitas: { titulo: "Hago las hojitas y los recordatorios", texto: "Añado el PDF del programa ya hecho, mando las hojitas y recuerdo las asignaciones.", icono: "hojitas", color: "#2c7a4b",
-    pags: ["inicio", "hojitas", "reunion", "finde", "eventos", "hermanos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
+    pags: ["inicio", "hojitas", "reunion", "finde", "eventos", "hermanos", "grupos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
   servicios: { titulo: "Hago los servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#a8770f",
-    pags: ["inicio", "servicios", "eventos", "hermanos", "equilibrio", "mas"] },
+    pags: ["inicio", "servicios", "eventos", "hermanos", "grupos", "equilibrio", "mas"] },
   territorios: { titulo: "Llevo los territorios", texto: "Entrego y recojo los territorios, mando los mapas y saco el S-13.", icono: "mapa", color: "#6b4f2a",
-    pags: ["inicio", "territorios", "hermanos", "mas"] },
+    pags: ["inicio", "territorios", "hermanos", "grupos", "mas"] },
   // 1.0.111: discursos y predicación pública son tareas aparte (antes iban con la reunión, las hojitas y los servicios)
   discursos: { titulo: "Llevo los discursos públicos", texto: "Bosquejos, oradores de la congregación y de fuera, y quién da cada discurso.", icono: "discurso", color: "#6d2e5b",
-    pags: ["inicio", "discursos", "hermanos", "eventos", "mas"] },
+    pags: ["inicio", "discursos", "hermanos", "grupos", "eventos", "mas"] },
   ppoc: { titulo: "Organizo la predicación pública", texto: "Turnos y zonas de los carritos, quién sale cada día y el PDF del mes.", icono: "carrito", color: "#c2410c",
-    pags: ["inicio", "ppoc", "hermanos", "mas"] },
+    pags: ["inicio", "ppoc", "hermanos", "grupos", "mas"] },
 };
 const TAREAS = N.TAREAS;
 // 1.0.49: quien lo hacía todo, ahora también lleva los territorios (lo puede quitar en «Más › Qué hago en la app»)
@@ -360,7 +362,7 @@ function marcarPestanaMas(nombre: string) {
 /** Grupo de cada apartado en el menú lateral y en «Todos los apartados». */
 export function grupoMenu(k: string) {
   if (["reunion", "finde", "hojitas", "servicios", "territorios", "discursos", "ppoc"].includes(k)) return "Preparar";
-  if (["hermanos", "eventos", "equilibrio", "coordinacion", "estadisticas"].includes(k)) return "Congregación";
+  if (["hermanos", "grupos", "eventos", "equilibrio", "coordinacion", "estadisticas"].includes(k)) return "Congregación";
   return "";
 }
 function montarNavegacion() {

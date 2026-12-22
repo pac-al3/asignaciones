@@ -356,7 +356,7 @@ function editarSalida(sid: string) {
       const g = el(`<label>${esc(t("Grupo"))}<select class="ng"><option value="">${esc(t("Ninguno"))}</option>${gs.map((n) => `<option value="${n}" ${n === copia.n_grupo ? "selected" : ""}>${esc(t("Grupo {n}", { n }))}</option>`).join("")}</select></label>`);
       $("select", g).onchange = (e) => { copia.n_grupo = Number((e.target as HTMLInputElement).value) || 0; copia.enc = copia.n_grupo ? X.responsable(S.datos.cfg, S.datos.hermanos.lista, copia.n_grupo) : ""; pintar(); };
       cuerpo.appendChild(g);
-      if (!G.n) cuerpo.appendChild(el(`<p class="suave peq" style="margin:0">${esc(t("Aún no hay grupos. Ponlos en Hermanos › Grupos."))}</p>`));
+      if (!G.n) cuerpo.appendChild(el(`<p class="suave peq" style="margin:0">${esc(t("Aún no hay grupos. Ponlos en el apartado Grupos."))}</p>`));
     }
     // el encargado (o el responsable del grupo)
     const posibles = hermanosDentro().filter((h) => !(copia.hs || []).some((n) => L.clave(n) === L.clave(h.nombre)) && (copia.grupo ? h.sexo === "H" : !copia.reunionEnZona || X.puedeEncargarse(h) || L.clave(h.nombre) === L.clave(copia.enc || "")))
@@ -547,7 +547,7 @@ function pedirQuien(r: ReglaSalida | null) {
           p.insertBefore(b, p.children[1] || null);
         }
       }
-      cuerpo.append(p, el(`<p class="suave peq" style="margin:0">${esc(n ? t("Si marcas varios grupos, salen juntos.") : t("Aún no hay grupos. Ponlos en Hermanos › Grupos."))}</p>`));
+      cuerpo.append(p, el(`<p class="suave peq" style="margin:0">${esc(n ? t("Si marcas varios grupos, salen juntos.") : t("Aún no hay grupos. Ponlos en el apartado Grupos."))}</p>`));
     };
     pintar();
     dialogo({ titulo: t("¿Quién sale?"), cuerpo, alCerrar: (v) => ok(v && typeof v === "object" ? v as Pick<ReglaSalida, "quien" | "grupos"> : null),
@@ -589,7 +589,7 @@ function quienSale(P: Predicacion, salida: TurnoSalidaCongregacion) {
     reglas.push({ id: X.id(), ...v, veces: 1, cuando: v.quien === "turno" ? "resto" : 0 }); cambiado();
   };
   if (reglas.some((r) => r.quien === "cada")) {
-    const n = X.grupos(S.datos.cfg).n, l = el(`<div class="ppoc-sitios-grupo"><h3>${esc(t("Dónde se reúne cada grupo"))}</h3><p class="suave peq">${esc(t("Dirige el responsable de cada grupo. Se elige en Hermanos › Grupos."))}</p></div>`);
+    const n = X.grupos(S.datos.cfg).n, l = el(`<div class="ppoc-sitios-grupo"><h3>${esc(t("Dónde se reúne cada grupo"))}</h3><p class="suave peq">${esc(t("Dirige el responsable de cada grupo. Se elige en el apartado Grupos."))}</p></div>`);
     for (let g = 1; g <= n; g++) {
       const resp = X.responsable(S.datos.cfg, S.datos.hermanos.lista, g), suyo = salida.lugaresGrupo?.[g] || "";
       const sitios = [...lugares()];
@@ -801,11 +801,11 @@ function vistaTurnos(cont: HTMLElement, P: Predicacion) {
   const G = X.grupos(S.datos.cfg);
   const gc = el(`<div class="carta ppoc-sab"><h2>${esc(t("Sábados con los grupos"))}</h2>
     <p class="suave peq">${esc(G.n ? t("Hay {n} grupos. En los turnos «Solo el responsable del grupo», cada semana le toca a un grupo, por orden, y sale su responsable.", { n: G.n })
-      : t("Aún no hay grupos. Ponlos en Hermanos › Grupos para que cada sábado le toque a uno."))}</p>
+      : t("Aún no hay grupos. Ponlos en el apartado Grupos para que cada sábado le toque a uno."))}</p>
     <label class="check"><input type="checkbox" ${P.juntos ? "checked" : ""}> ${esc(t("Poner también qué grupos salen juntos"))}</label>
     <button class="btn" data-a="grupos">${ico("hermanos")}<span>${esc(t("Ir a los grupos"))}</span></button></div>`);
   $("input", gc).onchange = (e) => { P.juntos = (e.target as HTMLInputElement).checked; guardar(P); };
-  $("[data-a=grupos]", gc).onclick = () => ir("hermanos", "grupos");
+  $("[data-a=grupos]", gc).onclick = () => ir("grupos");
   cont.appendChild(gc);
 
   const nc = el(`<div class="carta ppoc-notas"><h2>${esc(t("Notas al pie del PDF"))}</h2>

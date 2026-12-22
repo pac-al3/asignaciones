@@ -3,6 +3,7 @@ import type { Hermano, Hermanos } from "../../tipos/dominio.js";
 // Hermanos: lista por grupos, ficha de cada uno y la tabla de «Responsabilidades».
 import * as L from "../comun/logica.js";
 import { renombrarFinde } from "../comun/finde.js";
+import { colocar, renombrarEnGrupos } from "../comun/grupos-logica.js";
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, mensaje, cargando, menuOpciones, descargar, compartir, elegirArchivo, esMovil } from "../comun/ui.js";
@@ -66,7 +67,7 @@ function estadoTxt(h: any) {
 }
 
 export function paginaHermanos(cont: any, sub = "") {
-  if (sub === "grupos") estado.vista = "grupos";
+  if (sub === "grupos") { location.replace("#grupos"); return; }   // 1.0.150: tienen su propio apartado
   const hs = S.datos.hermanos.lista;
   const dentro = hs.filter((h) => !h.situacion);
   const nH = dentro.filter((h) => h.sexo === "H").length;
@@ -102,7 +103,7 @@ export function paginaHermanos(cont: any, sub = "") {
   cont.appendChild(barra);
 
   const herr = el(`<div class="barra herr-hermanos">
-    <div class="segmento"><button data-v="lista">${esc(t("Fichas"))}</button><button data-v="tabla">${esc(t("Responsabilidades"))}</button><button data-v="grupos">${esc(t("Grupos"))}</button></div>
+    <div class="segmento"><button data-v="lista">${esc(t("Fichas"))}</button><button data-v="tabla">${esc(t("Responsabilidades"))}</button></div>
     <input type="search" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
     <select data-a="orden" style="width:auto" aria-label="${esc(t("Ordenar"))}">
       <option value="bloques">${esc(t("Por bloques"))}</option><option value="az">${esc(t("De la A a la Z"))}</option>
@@ -147,7 +148,7 @@ export function paginaHermanos(cont: any, sub = "") {
         <p>${esc(t("Añádelos uno a uno, pega una lista de nombres o pasa los datos desde la app de Windows (Más › Copia de seguridad)."))}</p></div>`));
       return;
     }
-    cuerpo.appendChild(estado.vista === "tabla" ? tabla() : estado.vista === "grupos" ? vistaGrupos(pintarCuerpo) : lista(pintarCuerpo));
+    cuerpo.appendChild(estado.vista === "tabla" ? tabla() : lista(pintarCuerpo));
     if (estado.eligiendo) cuerpo.appendChild(barraSeleccion(pintarCuerpo));
   };
   pintarCuerpo();
@@ -238,67 +239,6 @@ function tabla() {
       /** @type {HTMLElement} */ (tr.firstChild as HTMLElement).onclick = () => ficha(h);
       tb.appendChild(tr);
     }
-  }
-  return c;
-}
-
-// ---------------------------------------------------------------- 1.0.101 grupos de la congregación
-function vistaGrupos(repintar: () => void) {
-  const cfg = S.datos.cfg;
-  const G = PP.grupos(cfg);
-  const hs = S.datos.hermanos.lista.filter((h) => h.nombre && !h.situacion).sort((a, b) => a.nombre.localeCompare(b.nombre));
-  const c = el(`<div class="h-gruposc"><div class="carta h-gr-n">
-    <label class="campo"><span>${esc(t("Cuántos grupos hay"))}</span><input type="number" min="0" max="30" value="${G.n || ""}" placeholder="0"></label>
-    <p class="suave peq" style="margin:6px 0 0">${esc(t("Los grupos de la congregación. Cada hermano va en el suyo y cada grupo tiene su responsable. Se usan en Predicación pública (los sábados sale el responsable del grupo al que le toca)."))}</p>
-    ${G.n ? `<button class="btn" data-a="ppoc">${ico("carrito")}<span>${esc(t("Ir a Predicación pública"))}</span></button>` : ""}</div><div class="h-gr-lista"></div></div>`);
-  $("input", c).onchange = (e) => {
-    const n = Math.max(0, Math.min(30, Number((e.target as HTMLInputElement).value) || 0));
-    cfg.grupos_campo = { ...(cfg.grupos_campo || {}), n, resp: (cfg.grupos_campo || {}).resp || {} };
-    S.guardar("cfg"); refrescar();
-  };
-  if ($("[data-a=ppoc]", c)) $("[data-a=ppoc]", c).onclick = () => ir("ppoc");
-  const lista = $(".h-gr-lista", c);
-  const selGrupo = (h: Hermano) => {
-    const s = el(`<select aria-label="${esc(t("Grupo"))}"><option value="0">${esc(t("Sin grupo"))}</option>${[...Array(G.n).keys()].map((i) => `<option value="${i + 1}" ${PP.grupoDe(h) === i + 1 ? "selected" : ""}>${esc(t("Grupo {n}", { n: i + 1 }))}</option>`).join("")}</select>`);
-    s.onchange = () => { h.grupo_campo = Number(s.value) || ""; S.guardar("hermanos"); repintar(); };
-    return s;
-  };
-  if (!G.n) return c;
-  for (let n = 0; n <= G.n; n++) {
-    const del = hs.filter((h) => PP.grupoDe(h) === n);
-    if (n === 0 && !del.length) continue;
-    const card = el(`<div class="carta h-gr ${n ? "" : "sin"}"><div class="h-gr-cab"><b>${esc(n ? t("Grupo {n}", { n }) : t("Sin grupo"))}</b><span class="suave peq">${del.length}</span></div><div class="h-gr-miembros"></div></div>`);
-    if (n) {
-      const resp = G.resp[n] || "";
-      const auto = PP.responsable({ grupos_campo: { n: G.n, resp: {} } }, S.datos.hermanos.lista, n);
-      const hombres = hs.filter((h) => h.sexo === "H" && ["anciano", "siervo", "bautizado"].includes(h.privilegio || ""));
-      const r = el(`<label class="campo h-gr-resp"><span>${esc(t("Responsable"))}</span><select><option value="">${esc(auto ? t("{n} (el anciano o siervo del grupo)", { n: auto }) : t("Nadie"))}</option>
-        ${hombres.map((h) => `<option ${L.clave(h.nombre) === L.clave(resp) ? "selected" : ""}>${esc(h.nombre)}</option>`).join("")}</select></label>`);
-      $("select", r).onchange = (e) => {
-        const g = (cfg.grupos_campo ||= { n: G.n, resp: {} });
-        g.resp ||= {};
-        const valor = (e.target as HTMLSelectElement).value;
-        if (valor) g.resp[n] = valor; else delete g.resp[n];
-        S.guardar("cfg");
-      };
-      card.insertBefore(r, $(".h-gr-miembros", card));
-    }
-    const mm = $(".h-gr-miembros", card);
-    for (const h of del) {
-      const f = el(`<div class="h-gr-fila"><span>${esc(h.nombre)}</span></div>`);
-      f.appendChild(selGrupo(h));
-      mm.appendChild(f);
-    }
-    if (!del.length) mm.appendChild(el(`<p class="suave peq" style="margin:4px 0">${esc(t("Aún no hay nadie."))}</p>`));
-    if (n) {
-      const sin = hs.filter((h) => !PP.grupoDe(h));
-      if (sin.length) {
-        const ad = el(`<select class="h-gr-anadir"><option value="">${esc(t("Añadir a alguien…"))}</option>${sin.map((h) => `<option>${esc(h.nombre)}</option>`).join("")}</select>`);
-        ad.onchange = () => { const h = L.buscarHermano(S.datos.hermanos, ad.value); if (h) { h.grupo_campo = n; S.guardar("hermanos"); repintar(); } };
-        card.appendChild(ad);
-      }
-    }
-    lista.appendChild(card);
   }
   return c;
 }
@@ -552,7 +492,7 @@ export function ficha(h: any) {
         ["estudiante", t("Estudiante de la Biblia")]], x.privilegio, (v: any) => L.cambiarPrivilegio(x, v)));
       const nG = PP.grupos(S.datos.cfg).n;
       if (nG) zona.appendChild(grupoPildoras(t("Grupo"), [[0, t("Sin grupo")], ...Array.from({length: nG}, (_, i) => [i+1, String(i+1)])],
-        PP.grupoDe(x), (v: number) => { x.grupo_campo = v || ""; }));
+        PP.grupoDe(x), (v: number) => { colocar(S.datos.cfg, x, v); S.guardar("cfg"); }));
       if (!nuevo) zona.appendChild(bloqueConyuge());
       zona.appendChild(bloqueEtiquetas());
       zona.appendChild(grupoPildoras(t("Situación"), [["", t("En la congregación")], ["se_fue", t("Se ha ido")],
@@ -645,6 +585,7 @@ function renombrar(h: any, nuevo: any) {
   for (const p of S.todosLosProgramas()) for (const s of p.semanas) for (const [dic, k] of L.huecos(s, true)) if (dic[k] === viejo) dic[k] = nuevo;
   for (const x of S.datos.historial) for (const k of ["estudiante", "ayudante"]) if (x[k] === viejo) x[k] = nuevo;
   renombrarFinde(S.datos.cfg, viejo, nuevo);
+  renombrarEnGrupos(S.datos.cfg, viejo, nuevo);
   S.guardar("programas", "historial", "hermanos", "cfg");
 }
 

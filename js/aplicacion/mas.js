@@ -24,6 +24,7 @@ function apartados() {
         ["discursos", "discurso", "#6d2e5b", t("Discursos"), t("Bosquejos, quién los tiene preparados y cuándo se dio cada uno.")],
         ["ppoc", "carrito", "#c2410c", t("Predicación pública"), t("Las salidas con los carritos de todo el mes (PPOC)")],
         ["hermanos", "hermanos", "#5b3a99", t("Hermanos"), t("La lista de hermanos y lo que puede hacer cada uno.")],
+        ["grupos", "grupos", "#4a54a8", t("Grupos"), t("Quién va en cada grupo, su responsable y su auxiliar.")],
         ["eventos", "estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…")],
         ["equilibrio", "balanza", "#8b3a2b", t("Equilibrio"), t("Cuánto sale cada hermano y ajustarlo.")],
         // Coordinación y Estadísticas, siempre las últimas (un apartado nuevo va encima de ellas)
