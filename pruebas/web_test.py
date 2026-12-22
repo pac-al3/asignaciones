@@ -1413,6 +1413,41 @@ async def coordinacion(b):
         await ctx.close()
 
 
+async def superintendente(b):
+    print("Coordinación: lo del superintendente de circuito (1.0.144)")
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.goto(WEB + "index.html#coordinacion/superintendente"); await pg.wait_for_timeout(800)
+        comprobar(await pg.locator(".cs-fila [data-a=ir]").count() == 2, f"{ancho}px: sin datos, lleva a Territorios y a Asistencia")
+        await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');const L=await import('./js/logica.js');const Sem=await import('./js/semanas.js');
+          const ini=T.anioServicio(L.hoyIso());const D=S.datos.territorios;
+          for(let n=1;n<=25;n++)T.territorio(D,n);
+          T.entregar(D,3,'Hermano Inventado',`${ini}-09-10`);T.devolver(D,3,`${ini}-10-20`);T.entregar(D,4,'Hermana Inventada',`${ini-1}-10-02`);T.devolver(D,4,`${ini-1}-12-02`);
+          S.datos.cfg.asistencia={};let w=Sem.miercolesDe(`${ini-1}-09-08`);
+          for(let i=0;i<50;i++,w=L.masDias(w,7))S.datos.cfg.asistencia[w]={entre:80,finde:100};
+          S.guardar();S.guardarYa();})()""")
+        await pg.reload(); await pg.wait_for_timeout(1000)
+        anios = await pg.locator(".coord-super select option").evaluate_all("l=>l.map(x=>x.value)")
+        await pg.select_option(".coord-super select", anios[1]); await pg.wait_for_timeout(400)
+        comprobar("25 territorios · entregas: 1" in await pg.inner_text("[data-f=s13]"), "el S-13 del año elegido")
+        comprobar("80 entre semana y 100" in await pg.inner_text("[data-f=asistencia]"), "la asistencia del año elegido")
+        for sel, fin, firma in [("[data-f=s13] [data-a=pdf]", ".pdf", b"%PDF"), ("[data-f=s13] [data-a=word]", ".docx", b"PK"),
+                                ("[data-f=asistencia] [data-a=pdf]", ".pdf", b"%PDF"), ("[data-f=asistencia] [data-a=excel]", ".csv", b"\xef\xbb\xbf")]:
+            async with pg.expect_download() as d:
+                await pg.click(sel)
+            arch = await d.value
+            with open(await arch.path(), "rb") as f:
+                comprobar(arch.suggested_filename.endswith(f"{anios[1]}-{int(anios[1]) + 1}{fin}") and f.read().startswith(firma), f"se descarga {arch.suggested_filename}")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "nada se sale de la pantalla")
+        comprobar(await pg.evaluate("(()=>{const s=document.querySelector('.coord-seg').getBoundingClientRect(),a=document.querySelector('.coord-seg .activa').getBoundingClientRect();return a.left>=s.left-1&&a.right<=s.right+1})()"), "la pestaña elegida se ve entera")
+        await pg.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.cfg.perfil='reunion';S.datos.cfg.perfiles=['reunion'];S.guardar();S.guardarYa();})()")
+        await pg.reload(); await pg.wait_for_timeout(1000)
+        await pg.select_option(".coord-super select", anios[1]); await pg.wait_for_timeout(400)
+        comprobar(await pg.locator("[data-f=s13] .btn").count() == 0 and await pg.locator("[data-f=asistencia] .btn").count() == 2, "sin territorios, el S-13 no se descarga")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
 async def seguridad(b):
     print("Seguridad y datos: avisar del cambio, mes bloqueado, papelera, PIN, nombres y privilegios (1.0.80)")
     J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const Sem=await import('./js/semanas.js');" + c + "})()"
@@ -2837,7 +2872,7 @@ async def main(que):
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
             if not que or "iconos_deshacer" in que:
                 await iconos_deshacer(b)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("trata", de_que_trata), ("ahora", reunion_ahora), ("laterales", laterales), ("finde", reunion_finde), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("turnos_linea", turnos_linea), ("salidas_linea", salidas_linea), ("lugares_distintos", lugares_distintos), ("matrimonios", matrimonios), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("trata", de_que_trata), ("ahora", reunion_ahora), ("laterales", laterales), ("finde", reunion_finde), ("modo", reunion_modo), ("coordinacion", coordinacion), ("superintendente", superintendente), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("turnos_linea", turnos_linea), ("salidas_linea", salidas_linea), ("lugares_distintos", lugares_distintos), ("matrimonios", matrimonios), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

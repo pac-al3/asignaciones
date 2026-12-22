@@ -148,27 +148,48 @@ export async function importarCsv(archivo: File | null = null) {
   }
 }
 
-// ---------------------------------------------------------------- S-13 en PDF
+// ---------------------------------------------------------------- S-13 en PDF y en Word
+const nombreS13 = (anio: number, ext: string) => `S-13 ${T.textoAnio(anio)}.${ext}`;
+/** Los años de servicio con entregas apuntadas (y el actual). */
+export function aniosS13() {
+  const anios = new Set([T.anioServicio(L.hoyIso())]);
+  for (const r of D().registros) if (r.asignado) anios.add(T.anioServicio(r.asignado));
+  return anios;
+}
+/** El S-13 de un año en PDF, con la plantilla propia si la hay. */
+export async function pdfS13(anio: number): Promise<{ bytes: any; nombre: string }> {
+  const nombre = nombreS13(anio, "pdf");
+  const PDF = await import("../comun/pdfs.js"), P = await import("../comun/plantillas.js");
+  const filas = T.filasS13(D(), anio);
+  const bytes = P.propia("territorios")
+    ? await P.generar("territorios", {
+      hoja: { anio: T.textoAnio(anio), cong: cfg().congregacion || "" },
+      bloques: filas.map((f) => Object.assign({ numero: T.numTxt(f.numero), ultima: T.fechaS13(f.ultima) },
+        ...f.asigs.map((r: any, i: any) => ({ [`h${i + 1}`]: r.hermano || "", [`e${i + 1}`]: T.fechaS13(r.asignado), [`c${i + 1}`]: T.fechaS13(r.completado) })))),
+    }, P.propia("territorios"), nombre.replace(/\.pdf$/, ""))
+    : await PDF.generarS13(filas, anio, { fechaTxt: T.fechaS13, congregacion: cfg().congregacion || "" });
+  return { bytes, nombre };
+}
+/** Descarga (o comparte, en el móvil) el S-13 de un año en Word. */
+export async function descargarS13Word(anio: number) {
+  const W = await import("./s13word.js");
+  const bytes = W.generarS13Word(T.filasS13(D(), anio), anio, { fechaTxt: T.fechaS13, congregacion: cfg().congregacion || "" });
+  const tipo = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  return esMovil() ? compartir(bytes, nombreS13(anio, "docx"), tipo) : (descargar(bytes, nombreS13(anio, "docx"), tipo), true);
+}
 export function abrirS13() {
-  const hoy = L.hoyIso();
-  const actual = T.anioServicio(hoy);
-  const anios = new Set([actual]);
-  for (const r of D().registros) if ((r as any).asignado) anios.add(T.anioServicio((r as any).asignado));
+  const actual = T.anioServicio(L.hoyIso());
+  const anios = aniosS13();
   const cuerpo = el(`<div><p class="suave" style="margin-top:0">${esc(t("El Registro de asignación de territorio con todo lo apuntado aquí. Lo puedes corregir, verlo e imprimirlo, o descargarlo en Word para subirlo al Drive."))}</p>
     <label class="campo" style="max-width:260px"><span>${esc(t("Año de servicio"))}</span><select></select></label>
     <div class="s13-act"><div class="esp"><b>${esc(t("¿Ha cambiado el S-13 del Drive?"))}</b><span class="suave peq">${esc(t("Descárgalo en Word y súbelo aquí."))}${D().s13_fecha ? " " + esc(t("Última vez: {f}.", { f: L.fechaLarga(D().s13_fecha, idiomaActual()) })) : ""}</span></div>
       <button class="btn" data-a="actualizar">${ico("subir")}<span>${esc(t("Actualizar el S-13"))}</span></button></div></div>`);
   const sel = $("select", cuerpo);
   [...anios].sort((a, b) => b - a).forEach((a) => sel.appendChild(el(`<option value="${a}" ${a === actual ? "selected" : ""}>${T.textoAnio(a)}</option>`)));
-  const nombre = (ext: any) => `S-13 ${T.textoAnio(Number(sel.value))}.${ext}`;
   const d: Dialogo = dialogo({ titulo: t("S-13"), cuerpo, pie: [
     { texto: t("Editar"), icono: "texto", accion: (d: Dialogo) => { d.cerrar(); editarS13(Number(sel.value)); } },
     { texto: t("Descargar en Word"), icono: "descargar", accion: async () => {
-      const W = await import("./s13word.js");
-      const anio = Number(sel.value);
-      const bytes = W.generarS13Word(T.filasS13(D(), anio), anio, { fechaTxt: T.fechaS13, congregacion: cfg().congregacion || "" });
-      const tipo = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-      if (esMovil()) compartir(bytes, nombre("docx"), tipo); else descargar(bytes, nombre("docx"), tipo);
+      await descargarS13Word(Number(sel.value));
       toast(t("S-13 descargado en Word. Ya lo puedes subir al Drive."));
     } },
     { texto: t("Ver e imprimir"), clase: "acento", icono: "pdf", accion: async (d: Dialogo) => {
@@ -176,16 +197,8 @@ export function abrirS13() {
       d.cerrar();
       const fin = cargando(t("Preparando el S-13…"));
       try {
-        const PDF = await import("../comun/pdfs.js"), P = await import("../comun/plantillas.js");
-        const filas = T.filasS13(D(), anio);
-        const bytes = P.propia("territorios")
-          ? await P.generar("territorios", {
-            hoja: { anio: T.textoAnio(anio), cong: cfg().congregacion || "" },
-            bloques: filas.map((f) => Object.assign({ numero: T.numTxt(f.numero), ultima: T.fechaS13(f.ultima) },
-              ...f.asigs.map((r: any, i: any) => ({ [`h${i + 1}`]: r.hermano || "", [`e${i + 1}`]: T.fechaS13(r.asignado), [`c${i + 1}`]: T.fechaS13(r.completado) })))),
-          }, P.propia("territorios"), nombre("pdf").replace(/\.pdf$/, ""))
-          : await PDF.generarS13(filas, anio, { fechaTxt: T.fechaS13, congregacion: cfg().congregacion || "" });
-        verPdf(bytes, nombre("pdf"), t("S-13 · {a}", { a: T.textoAnio(anio) }));
+        const { bytes, nombre } = await pdfS13(anio);
+        verPdf(bytes, nombre, t("S-13 · {a}", { a: T.textoAnio(anio) }));
       } finally { fin(); }
     } },
   ] });

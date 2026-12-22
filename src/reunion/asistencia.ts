@@ -34,6 +34,19 @@ export function resumenMes(a: any, m: any, cual: any) {
   const total = ns.reduce((x, y) => x + y, 0);
   return { reuniones: ns.length, total, promedio: ns.length ? Math.round(total / ns.length) : 0 };
 }
+export type FilaAsistencia = { a: number; m: number; entre: ReturnType<typeof resumenMes>; finde: ReturnType<typeof resumenMes> };
+/** Los 12 meses de un año de servicio (de septiembre de «inicio» a agosto del siguiente). */
+export function filasAnio(inicio: number): FilaAsistencia[] {
+  return Array.from({ length: 12 }, (_, i) => {
+    const m = ((8 + i) % 12) + 1, a = m >= 9 ? inicio : inicio + 1;
+    return { a, m, entre: resumenMes(a, m, "entre"), finde: resumenMes(a, m, "finde") };
+  });
+}
+/** El promedio de los promedios de cada mes con datos (la última casilla del S-88). */
+export function promedioAnio(filas: FilaAsistencia[], cual: "entre" | "finde") {
+  const ps = filas.filter((f) => f[cual].reuniones).map((f) => f[cual].promedio);
+  return ps.length ? Math.round(ps.reduce((x, y) => x + y, 0) / ps.length) : 0;
+}
 function anioServicio(a: any, m: any) { return m >= 9 ? a + 1 : a; }      // el año de servicio 2027 va de sept. 2026 a agosto 2027
 
 export function vistaAsistencia(cont: any) {
@@ -78,9 +91,7 @@ export function vistaAsistencia(cont: any) {
     <div class="tabla-scroll"><table class="asis-tabla"><thead><tr><th rowspan="2">${esc(t("Mes"))}</th><th colspan="3">${esc(t("Entre semana"))}</th><th colspan="3">${esc(t("Fin de semana"))}</th></tr>
     <tr><th>${esc(t("Reuniones"))}</th><th>${esc(t("Total"))}</th><th>${esc(t("Promedio"))}</th><th>${esc(t("Reuniones"))}</th><th>${esc(t("Total"))}</th><th>${esc(t("Promedio"))}</th></tr></thead><tbody></tbody></table></div></section>`);
   const lineas: any[] = [];
-  for (let i = 0; i < 12; i++) {
-    const mm = ((8 + i) % 12) + 1, aa = mm >= 9 ? as - 1 : as;
-    const e = resumenMes(aa, mm, "entre"), f = resumenMes(aa, mm, "finde");
+  for (const { a: aa, m: mm, entre: e, finde: f } of filasAnio(as - 1)) {
     const c = (x: any) => (x.reuniones ? `<td>${x.reuniones}</td><td>${x.total}</td><td><b>${x.promedio}</b></td>` : `<td class="suave">—</td><td class="suave">—</td><td class="suave">—</td>`);
     $("tbody", c2).appendChild(el(`<tr class="${aa === a && mm === m ? "act" : ""}"><td>${esc(L.mesTxt(mm, id))}</td>${c(e)}${c(f)}</tr>`));
     if (e.reuniones || f.reuniones) lineas.push(`${L.mesTxt(mm, id)} ${aa}: ${t("entre semana")} ${e.reuniones}/${e.total}/${e.promedio} · ${t("fin de semana")} ${f.reuniones}/${f.total}/${f.promedio}`);
