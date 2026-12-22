@@ -88,14 +88,14 @@ async def comprobar_actualizacion(pg, ctx, errores, publicar):
     inicio = await pg.evaluate("performance.timeOrigin")
     await actualizar.click()
     await pg.wait_for_function("inicio => performance.timeOrigin !== inicio", arg=inicio, timeout=10000)
-    await expect(pg.locator(".barra [data-a=rellenar]")).to_be_visible()
+    await expect(pg.locator(".lateral [data-a=rellenar]")).to_be_visible()
     assert await pg.evaluate("async () => (await import('./js/config.js')).VERSION") == nueva
     caches_activas = await pg.evaluate("caches.keys()")
     assert f"asignaciones-{nueva}" in caches_activas and f"asignaciones-{anterior}" not in caches_activas
 
     await ctx.set_offline(True)
     await pg.reload()
-    await expect(pg.locator(".barra [data-a=rellenar]")).to_be_visible()
+    await expect(pg.locator(".lateral [data-a=rellenar]")).to_be_visible()
     assert await pg.evaluate("async () => (await import('./js/store.js')).datos.servicios") == servicios
     assert not errores, errores
     print(f"  ✓ PWA {anterior} → {nueva}: actualiza, conserva el reparto y abre Servicios sin conexión")
