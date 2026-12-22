@@ -284,6 +284,8 @@ export const GUIA = [
         titulo: "La visita del superintendente, en una línea", texto: "Cuando se acerca la visita, sale aquí a todo lo ancho, con el botón «Apartar» al lado. Al apartar los dos territorios te dice cuáles son." },
     { desde: "1.0.140", pagina: "territorios", antes: abrirLateral, sel: [".lateral [data-a=s13]"], despues: cerrarVentanas,
         titulo: "Actualizar el S-13", texto: "Si el S-13 del Drive ha cambiado, descárgalo en Word y súbelo aquí, con «Actualizar el S-13». Ves qué es nuevo, qué se ha devuelto y qué se ha corregido, y guardas solo lo que dejes marcado." },
+    { desde: "1.0.146", pagina: "ppoc", sel: ["[data-p=salidas]", ".ppoc-seg"],
+        titulo: "Quién sale y cuántas veces al mes", texto: "En «Salidas», abre una salida y toca «Elegir quién sale»: toda la congregación, unos grupos juntos o un grupo cada vez. Di cuántas veces al mes y Atril elige las semanas. Debajo ves cómo queda el mes." },
     { desde: "1.0.141", pagina: "ppoc", sel: ["[data-p=mes]", ".ppoc-seg"],
         titulo: "Dirigir la salida e ir al carrito", texto: "Quien dirige la salida también puede ir a los carritos ese día, aunque sea en otro sitio. Atril lo pone si ha marcado que quiere participar ese día." },
     { desde: "1.0.139", pagina: "ppoc", sel: ["[data-p=salidas]", ".ppoc-seg"],

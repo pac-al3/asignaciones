@@ -95,6 +95,105 @@ export function parejasGrupos(n, k) {
     }
     return pares.sort((x, y) => x[0] - y[0]);
 }
+const mismos = (a = [], b = []) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+/** Una regla de grupos sin ningún grupo elegido (o que ya no existe) no pone nada. */
+export const reglaCompleta = (r, n) => r.quien === "todos" || (r.quien === "turno" ? n > 0 : r.grupos.some((g) => g >= 1 && g <= n));
+/**
+ * Quién sale cada semana del mes en una salida semanal, según sus reglas.
+ * Primero van las que tienen semana fija; luego las que dicen cuántas veces, repartidas por el mes; y «las que queden» se turnan lo demás.
+ * Lo que ya tiene grupos se respeta y cuenta como hecho; con «desde», de ese día en adelante se vuelve a repartir.
+ */
+export function planGrupos(P, cfg, salida, a, m, { rehacerDesde = "" } = {}) {
+    const nG = grupos(cfg).n, km = claveMes(a, m), mes = P.meses[km];
+    const reglas = (salida.reglas || []).filter((r) => reglaCompleta(r, nG));
+    const suyas = (ms) => (ms?.salidas || []).filter((s) => s.tipo === "salida_congregacion" && s.turno === salida.id);
+    const deDia = diasDelMes(a, m).filter((f) => L.diaSemana(f) === Number(salida.dia));
+    const fechas = [...new Set([...deDia.filter((f) => !mes?.festivos?.includes(f) && !mes?.quitadas?.includes(`${f}|${salida.id}`)), ...suyas(mes).map((s) => s.f)])].sort();
+    const plan = fechas.map((f) => {
+        const s = suyas(mes).find((x) => x.f === f);
+        return s?.grupos && !(rehacerDesde && f >= rehacerDesde) ? { f, grupos: s.grupos, regla: s.regla } : { f };
+    });
+    const listaDe = (r) => r.quien === "todos" ? [] : r.grupos.filter((g) => g >= 1 && g <= nG).sort((x, y) => x - y);
+    const es = (r, p) => !!p.grupos && (p.regla ? p.regla === r.id : r.quien !== "turno" && mismos(p.grupos, listaDe(r)));
+    const hechas = plan.filter((p) => p.grupos);
+    const libres = () => plan.filter((p) => !p.regla && !p.grupos);
+    const poner = (p, r) => { p.regla = r.id; if (r.quien !== "turno")
+        p.grupos = listaDe(r); };
+    let sinSitio = 0;
+    // 1) las que tienen su semana fija (si ese día no hay salida o está cogido, la siguiente libre)
+    for (const r of reglas.filter((x) => typeof x.cuando === "number" && x.cuando !== 0)) {
+        if (hechas.some((p) => es(r, p)))
+            continue;
+        const l = libres(), f = r.cuando === -1 ? deDia.at(-1) : deDia[Number(r.cuando) - 1];
+        const p = r.cuando === -1 ? l.at(-1) : l.find((x) => x.f >= f) || l.at(-1);
+        if (p)
+            poner(p, r);
+        else
+            sinSitio++;
+    }
+    // 2) cuántas le tocan a cada una de las demás
+    let quedan = libres().length;
+    const cuotas = [];
+    for (const r of reglas.filter((x) => x.cuando === 0)) {
+        const pide = Math.max(0, (Number(r.veces) || 1) - hechas.filter((p) => es(r, p)).length), n = Math.min(pide, quedan);
+        sinSitio += pide - n;
+        quedan -= n;
+        cuotas.push({ r, n, saldo: 0 });
+    }
+    const antes = Object.keys(P.meses).filter((k) => k < km).sort().flatMap((k) => suyas(P.meses[k]).sort(ordenSalidas));
+    const resto = reglas.filter((x) => x.cuando === "resto").map((r) => ({ r, n: 0, saldo: 0 }));
+    if (resto.length) {
+        // siguen el turno donde se quedó
+        const ult = [...antes, ...hechas].filter((s) => resto.some((x) => es(x.r, s))).at(-1);
+        const i0 = ult ? resto.findIndex((x) => es(x.r, ult)) + 1 : 0;
+        const orden = resto.map((_, i) => resto[(i0 + i) % resto.length]);
+        for (let i = 0; i < quedan; i++)
+            orden[i % orden.length].n++;
+        cuotas.push(...orden);
+    }
+    else
+        cuotas.push({ r: null, n: quedan, saldo: 0 });
+    // 3) repartidas por el mes, sin juntar las de la misma regla si se puede
+    const huecos = libres();
+    for (const p of huecos) {
+        for (const c of cuotas)
+            c.saldo += c.n;
+        const c = cuotas.reduce((x, y) => (y.saldo > x.saldo ? y : x));
+        c.saldo -= huecos.length;
+        if (c.r)
+            poner(p, c.r);
+    }
+    // 4) «un grupo cada vez»: sigue al último que salió por esa regla
+    for (const r of reglas.filter((x) => x.quien === "turno")) {
+        let ult = antes.filter((s) => s.regla === r.id && s.grupos?.length).at(-1)?.grupos?.[0] || 0;
+        for (const p of plan)
+            if (p.regla === r.id) {
+                if (!p.grupos)
+                    p.grupos = [ult % nG + 1];
+                ult = p.grupos[0] || ult;
+            }
+    }
+    return { plan, sinSitio };
+}
+/** Apunta en las salidas del mes los grupos del plan. */
+export function ponerPlan(mes, salida, plan) {
+    for (const s of mes.salidas) {
+        if (s.tipo !== "salida_congregacion" || s.turno !== salida.id)
+            continue;
+        const p = plan.find((x) => x.f === s.f);
+        if (p?.grupos) {
+            s.grupos = [...p.grupos];
+            if (p.regla)
+                s.regla = p.regla;
+            else
+                delete s.regla;
+        }
+        else {
+            delete s.grupos;
+            delete s.regla;
+        }
+    }
+}
 // ---------------------------------------------------------------- quién puede
 const dentro = (h) => h && h.nombre && !h.situacion && h.activo !== false && h.privilegio !== "estudiante";
 /** Pueden dirigir la salida los hermanos varones. */
@@ -183,6 +282,9 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
         }
     }
     mes.salidas.sort(ordenSalidas);
+    for (const x of P.salidasCongregacion)
+        if (x.reglas?.length)
+            ponerPlan(mes, x, planGrupos(P, cfg, x, a, m).plan);
     // 2) lo que cada uno ya lleva (este mes y los anteriores) para repartir por igual
     const usos = {}; // clave → {n: en el mes, ult: última fecha, nEnc, ultEnc}
     const u = (n) => (usos[L.clave(n)] ||= { n: 0, ult: "", nEnc: 0, ultEnc: "", dias: new Set(), semanas: new Set() });

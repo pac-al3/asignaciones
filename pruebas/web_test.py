@@ -2325,6 +2325,72 @@ async def turnos_linea(b):
         await ctx.close()
 
 
+async def salidas_veces(b):
+    """1.0.146: quién sale en cada salida y cuántas veces al mes, con la vista previa y los grupos en el mes."""
+    print("Salidas: veces al mes")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 390):
+        nom = "pc" if ancho > 600 else "movil"
+        ctx, pg, err = await pagina(b, ancho, aislada=True)
+        pg.set_default_timeout(6000)
+        await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.grupos_campo={n:4,resp:{}};
+          S.datos.cfg.ppoc={zonas:[],meses:{},turnos:[],salidasCongregacion:[{id:'s0',dia:2,hora:'10:00',lugar:'Salón del Reino'},{id:'s1',dia:5,hora:'10:00',lugar:'Salón del Reino'}]};
+          S.guardar('cfg');S.guardarYa();}""")
+        await pg.goto(WEB + "index.html#ppoc/salidas"); await pg.reload(); await pg.wait_for_timeout(800)
+        # al mes que viene, para que todo esté por venir
+        await pg.locator(".ppoc-mes button").last.click(); await pg.wait_for_timeout(300)
+        reglas = lambda: pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.cfg.ppoc.salidasCongregacion[1].reglas||[]})()")
+        previa = pg.locator(".ppoc-previa span")
+        await pg.locator(".ppoc-salida-semanal .ppoc-fila-linea").nth(1).click()
+        async def anadir(*nombres):
+            await pg.click(".anadir-regla"); await pg.wait_for_timeout(200)
+            for x in nombres: await pg.locator(".velo .pildora", has_text=x).first.click()
+            await pg.locator(".velo .pie .btn.acento").click(); await pg.wait_for_timeout(300)
+        await anadir("Toda la congregación"); await pg.locator(".cuando").first.select_option("1"); await pg.wait_for_timeout(200)
+        await anadir("Grupo 1", "Grupo 2"); await pg.locator(".ppoc-regla").nth(1).locator(".mas").click(); await pg.wait_for_timeout(200)
+        await anadir("Grupo 3", "Grupo 4"); await pg.locator(".cuando").nth(2).select_option("resto"); await pg.wait_for_timeout(200)
+        g = await reglas()
+        comprobar([(r["quien"], r["grupos"], r["veces"], r["cuando"]) for r in g] == [("todos", [], 1, 1), ("grupos", [1, 2], 2, 0), ("grupos", [3, 4], 1, "resto")], f"{ancho}px: se guardan las tres reglas ({g})")
+        v = [x.replace("\u00a0", " ") for x in await previa.all_inner_texts()]
+        comprobar(v[0] == "Toda la congregación" and v.count("Grupos 1 y 2") == 2 and v.count("Toda la congregación") == 1 and "Sin elegir" not in v, f"{ancho}px: la vista previa las reparte ({v})")
+        comprobar("Grupos 1 y 2: 2 veces al mes" in (await pg.locator(".pt-reglas").inner_text()).replace("\u00a0", " "), f"{ancho}px: la línea lo resume")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: la página no se desborda")
+        if cap: await pg.screenshot(path=f"{cap}/1-reglas-{nom}.png", full_page=ancho > 600)
+        await pg.click(".anadir-regla"); await pg.wait_for_timeout(300)
+        if cap: await pg.screenshot(path=f"{cap}/2-quien-{nom}.png")
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+        comprobar(len(await reglas()) == 3, f"{ancho}px: cancelar no añade nada")
+        # rellenar: los grupos salen en el mes
+        await pg.click('.ppoc-seg [data-p=mes]'); await pg.wait_for_timeout(500)
+        if not await pg.locator("[data-a=rellenar]:visible").count(): await pg.locator("button:visible", has_text="¿Qué quieres hacer?").click(); await pg.wait_for_timeout(300)
+        await pg.locator("[data-a=rellenar]:visible").first.click()
+        await pg.wait_for_timeout(400)
+        comprobar([x.replace("\u00a0", " ") for x in await pg.locator(".ppoc-quienes").all_inner_texts()] == v, f"{ancho}px: en el mes salen los mismos que en la vista previa")
+        comprobar(await pg.locator(".ppoc-sal, .ppoc-sal span").evaluate_all("(xs)=>xs.filter(x=>x.scrollWidth>x.clientWidth+1&&getComputedStyle(x).display!=='inline').length") == 0, f"{ancho}px: nada cortado en el calendario")
+        if cap: await pg.evaluate("document.querySelectorAll('.toast').forEach(e=>e.remove())")
+        if cap: await pg.screenshot(path=f"{cap}/3-mes-{nom}.png", full_page=ancho > 600)
+        # un día suelto
+        await pg.locator(".ppoc-sal", has=pg.locator(".ppoc-quienes")).nth(1).click(); await pg.wait_for_timeout(300)
+        await pg.locator(".velo .ppoc-elige-grupos .pildora", has_text="Grupo 4").click()
+        if cap: await pg.screenshot(path=f"{cap}/4-un-dia-{nom}.png")
+        await pg.locator(".velo .pie .btn.acento").click(); await pg.wait_for_timeout(300)
+        comprobar("4" in (await pg.locator(".ppoc-quienes").all_inner_texts())[1], f"{ancho}px: se cambia un día suelto")
+        # cambiar las reglas con el mes ya hecho: se ofrece ponerlo, y se puede deshacer
+        await pg.click('.ppoc-seg [data-p=salidas]'); await pg.wait_for_timeout(500)
+        if not await pg.locator(".poner-plan").count(): await pg.locator(".ppoc-salida-semanal .ppoc-fila-linea").nth(1).click(); await pg.wait_for_timeout(200)
+        await pg.click(".poner-plan"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".poner-plan").count() == 0, f"{ancho}px: «Ponerlo así» cambia el mes")
+        await pg.locator("#avisos .toast-deshacer").last.click(); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".poner-plan").count() == 1, f"{ancho}px: y Deshacer lo devuelve")
+        nb = await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const m=await import('./js/ppoc.js');const [a,n]=Object.keys(S.datos.cfg.ppoc.meses).filter(k=>S.datos.cfg.ppoc.meses[k].salidas.length)[0].split('-').map(Number);const u=await m.pdfPpoc(S.datos.cfg.ppoc,a,n);let s='';for(const x of u)s+=String.fromCharCode(x);return btoa(s)})()""")
+        comprobar(len(nb) > 1000, f"{ancho}px: PDF")
+        if cap and ancho > 600:
+            import base64
+            open(f"{cap}/mes.pdf", "wb").write(base64.b64decode(nb))
+        comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
+        await ctx.close()
+
+
 async def salidas_linea(b):
     """1.0.138: las salidas de la congregación, en una línea como los turnos; quitar se deshace con su vínculo."""
     print("Salidas: cada salida de la congregación en una línea")
@@ -2876,7 +2942,7 @@ async def main(que):
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
             if not que or "iconos_deshacer" in que:
                 await iconos_deshacer(b)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("trata", de_que_trata), ("ahora", reunion_ahora), ("laterales", laterales), ("finde", reunion_finde), ("modo", reunion_modo), ("coordinacion", coordinacion), ("superintendente", superintendente), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("turnos_linea", turnos_linea), ("salidas_linea", salidas_linea), ("lugares_distintos", lugares_distintos), ("matrimonios", matrimonios), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("trata", de_que_trata), ("ahora", reunion_ahora), ("laterales", laterales), ("finde", reunion_finde), ("modo", reunion_modo), ("coordinacion", coordinacion), ("superintendente", superintendente), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("turnos_linea", turnos_linea), ("salidas_linea", salidas_linea), ("salidas_veces", salidas_veces), ("lugares_distintos", lugares_distintos), ("matrimonios", matrimonios), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

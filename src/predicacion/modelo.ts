@@ -15,6 +15,19 @@ export interface TurnoSalidaCongregacion {
   dia: number;
   hora: string;
   lugar: string;
+  /** Quién sale y cuántas veces al mes (1.0.146). Sin reglas, la salida no dice qué grupos van. */
+  reglas?: ReglaSalida[];
+}
+
+/** «Los grupos 1 y 2, dos veces al mes»; «toda la congregación, el primer sábado»… */
+export interface ReglaSalida {
+  id: string;
+  quien: "todos" | "grupos" | "turno";
+  /** Los grupos que salen juntos (solo si quien es «grupos»). */
+  grupos: number[];
+  veces: number;
+  /** 0: Atril elige las semanas · 1 a 4: ese del mes · -1: el último · "resto": los que queden. */
+  cuando: number | "resto";
 }
 
 export interface SalidaCampo {
@@ -35,6 +48,10 @@ export interface SalidaCampo {
   salidaCongregacion?: string;
   /** Unida a una salida que puede reunirse en otro sitio (1.0.139). */
   otroLugar?: boolean;
+  /** Los grupos que salen (1.0.146). Lista vacía: toda la congregación. Sin el dato: no se dice. */
+  grupos?: number[];
+  /** La regla que los puso, para seguir el turno el mes siguiente. */
+  regla?: string;
 }
 
 export interface MesCampo {

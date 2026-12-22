@@ -243,11 +243,36 @@ function vistaMes(cont, P, a, m) {
     }
     cont.appendChild(el(`<p class="suave peq ppoc-ayuda">${esc(t("Toca una salida para cambiar la hora, la zona, el encargado o los hermanos. Toca el día para añadir otra salida o marcarlo festivo."))}</p>`));
 }
+/** «Grupos 1 y 2», o toda la congregación (1.0.146). */
+const gruposTxt = (g) => !g.length ? t("Toda la congregación") : g.length === 1 ? t("Grupo {n}", { n: g[0] })
+    : t("Grupos {l}", { l: `${g.slice(0, -1).join(", ")}\u00a0${t("y")}\u00a0${g.at(-1)}` });
+const chipGrupos = (s) => s?.grupos ? `<span class="ppoc-quienes">${esc(gruposTxt(s.grupos))}</span>` : "";
+/** Botones para marcar toda la congregación o uno o más grupos. Lista vacía: todos; undefined: sin elegir. */
+function pildorasGrupos(valor, cambia) {
+    const caja = el(`<div class="pildoras ppoc-elige-grupos"></div>`), n = X.grupos(S.datos.cfg).n;
+    const pintar = () => {
+        caja.innerHTML = "";
+        const pon = (txt, on, v) => {
+            const b = el(`<button type="button" class="pildora ${on ? "activa" : ""}" aria-pressed="${on}">${esc(txt)}</button>`);
+            b.onclick = () => { valor = v(); cambia(valor); pintar(); };
+            caja.appendChild(b);
+        };
+        const todos = !!valor && !valor.length, l = valor || [];
+        pon(t("Toda la congregación"), todos, () => todos ? undefined : []);
+        for (let g = 1; g <= n; g++)
+            pon(t("Grupo {n}", { n: g }), l.includes(g), () => {
+                const x = l.includes(g) ? l.filter((y) => y !== g) : [...l, g].sort((p, q) => p - q);
+                return x.length ? x : undefined;
+            });
+    };
+    pintar();
+    return caja;
+}
 /** «Salida a las 10:00», y dónde, si no es donde está el carrito. */
 const salidaTxt = (salida, aqui) => aqui ? t("Salida a las {hora}", { hora: salida.ini }) : t("Salida a las {hora} · {lugar}", { hora: salida.ini, lugar: salida.zona || t("Sin lugar") });
 function tarjeta(s, av, mes) {
     if (s.tipo === "salida_congregacion") {
-        const b = el(`<button data-id="${esc(s.id)}" class="ppoc-sal ppoc-salida-congregacion"><span class="ppoc-hora">${esc(t("Salida de la congregación"))} · ${esc(s.ini)}</span><span>${esc(s.zona || t("Sin lugar"))}</span><span class="ppoc-enc ${s.enc ? "" : "falta"}">${esc(s.enc || t("Sin encargado"))}</span></button>`);
+        const b = el(`<button data-id="${esc(s.id)}" class="ppoc-sal ppoc-salida-congregacion"><span class="ppoc-hora">${esc(t("Salida de la congregación"))} · ${esc(s.ini)}</span>${chipGrupos(s)}<span>${esc(s.zona || t("Sin lugar"))}</span><span class="ppoc-enc ${s.enc ? "" : "falta"}">${esc(s.enc || t("Sin encargado"))}</span></button>`);
         b.onclick = () => editarSalida(s.id);
         return b;
     }
@@ -257,6 +282,7 @@ function tarjeta(s, av, mes) {
     const b = el(`<button data-id="${esc(s.id)}" class="ppoc-sal ${s.grupo ? "grupo" : ""}">
     <span class="ppoc-hora">${esc(horas(s))}${s.zona ? ` <span class="ppoc-zona">${esc(s.zona.toUpperCase())}</span>` : ""}</span>
     ${salida && (!aqui || salida.ini !== s.ini) ? `<span class="ppoc-resp">${esc(salidaTxt(salida, aqui))}</span>` : ""}
+    ${chipGrupos(salida)}
     ${s.grupo
         ? `${salida ? `<span class="ppoc-enc ${salida.enc ? "" : "falta"}">${esc(salida.enc || t("Sin encargado"))}</span>` : ""}<span class="ppoc-resp">${esc(s.n_grupo ? t("Responsable grupo {n}", { n: s.n_grupo }) : t("Responsable del grupo"))}</span>${s.enc && (!aqui || L.clave(s.enc) !== L.clave(salida.enc || "")) ? `<span class="${s.reunionEnZona && !salida ? "ppoc-enc" : "ppoc-h"}">${esc(s.enc)}</span>` : ""}`
         : salida ? `<span class="ppoc-enc ${salida.enc ? "" : "falta"}">${esc(salida.enc || t("Sin encargado"))}</span>` : s.reunionEnZona ? `<span class="ppoc-enc ${sinEnc ? "falta" : ""}">${esc(s.enc || t("Sin encargado"))}</span>` : s.enc ? `<span class="ppoc-h">${esc(s.enc)}</span>` : ""}
@@ -440,6 +466,14 @@ function editarSalidaCongregacion(P, mes, s) {
     <label>${esc(t("Lugar de reunión"))}<input class="lugar" type="text" value="${esc(copia.zona)}"></label>
     <label>${esc(t("Encargado de la salida"))}<select class="enc"><option value="">${esc(t("Nadie"))}</option>${posibles.map((h) => `<option value="${esc(h.nombre)}" ${L.clave(h.nombre) === L.clave(copia.enc || "") ? "selected" : ""}>${esc(h.nombre)}${X.quiereDirigirSalida(h, dia, copia.ini) ? " ✓" : ""}</option>`).join("")}</select></label>
     <p class="suave peq">${esc(t("✓ = puede dirigir en esta franja."))}</p></div>`);
+    if (X.grupos(S.datos.cfg).n || copia.grupos) {
+        const q = el(`<div class="ppoc-quien-sale"><span class="suave peq">${esc(t("Quién sale"))}</span></div>`);
+        q.appendChild(pildorasGrupos(copia.grupos, (v) => { if (v)
+            copia.grupos = v;
+        else
+            delete copia.grupos; delete copia.regla; }));
+        cuerpo.insertBefore(q, cuerpo.lastElementChild);
+    }
     dialogo({ titulo: t("Salida de la congregación"), cuerpo, pie: [
             { texto: t("Quitar salida"), icono: "papelera", clase: "peligro", accion: (d) => {
                     deshacer = structuredClone(P);
@@ -459,6 +493,8 @@ function editarSalidaCongregacion(P, mes, s) {
                         toast(t("Indica la hora y el lugar de reunión."));
                         return;
                     }
+                    delete s.grupos;
+                    delete s.regla;
                     Object.assign(s, copia);
                     mes.salidas.sort(X.ordenSalidas);
                     guardar(P);
@@ -532,6 +568,102 @@ function guardarLugares(l) { S.datos.cfg.ppoc_lugares = l; S.guardar("cfg"); }
 /** Antes de cambiar el lugar de una salida: deja apuntada la lista, para que no pierda el que tenía. */
 function fijarLugares() { if (!Array.isArray(S.datos.cfg.ppoc_lugares) && lugares().length)
     guardarLugares(lugares()); }
+// ---------------------------------------------------------------- 1.0.146 quién sale y cuántas veces al mes
+const diaMin = (d) => diaLargo(d).toLowerCase();
+/** «sábado» → «sábados»; de lunes a viernes no cambia. */
+const diasMin = (d) => diaMin(d) + (d >= 5 ? "s" : "");
+const cuandoTxt = (c, d) => c === "resto" ? t("Los {dias} que queden", { dias: diasMin(d) })
+    : c === 0 ? t("Atril elige") : t({ 1: "El primer {dia}", 2: "El segundo {dia}", 3: "El tercer {dia}", 4: "El cuarto {dia}" }[c] || "El último {dia}", { dia: diaMin(d) });
+const quienTxt = (r) => r.quien === "turno" ? t("Un grupo cada vez, por turno") : r.quien === "grupos" && !r.grupos.length ? t("Elige los grupos") : gruposTxt(r.quien === "todos" ? [] : r.grupos);
+const vecesTxt = (n) => n === 1 ? t("1 vez al mes") : t("{n} veces al mes", { n });
+const reglaTxt = (r, d) => `${quienTxt(r)}: ${(r.cuando === 0 ? vecesTxt(r.veces) : cuandoTxt(r.cuando, d)).toLowerCase()}`;
+/** Elegir quiénes: toda la congregación, unos grupos que salen juntos o un grupo cada vez. */
+function pedirQuien(r) {
+    return new Promise((ok) => {
+        let quien = r?.quien || "", gs = r?.quien === "grupos" ? [...r.grupos] : [];
+        const n = X.grupos(S.datos.cfg).n, cuerpo = el(`<div class="form-col ppoc-pedir-quien"></div>`);
+        const pintar = () => {
+            cuerpo.innerHTML = "";
+            const p = pildorasGrupos(quien === "todos" ? [] : gs.length ? gs : undefined, (v) => { quien = !v ? "" : v.length ? "grupos" : "todos"; gs = v || []; pintar(); });
+            if (n > 1) {
+                const b = el(`<button type="button" class="pildora ${quien === "turno" ? "activa" : ""}" aria-pressed="${quien === "turno"}">${esc(t("Un grupo cada vez, por turno"))}</button>`);
+                b.onclick = () => { quien = quien === "turno" ? "" : "turno"; gs = []; pintar(); };
+                p.insertBefore(b, p.children[1] || null);
+            }
+            cuerpo.append(p, el(`<p class="suave peq" style="margin:0">${esc(n ? t("Si marcas varios grupos, salen juntos.") : t("Aún no hay grupos. Ponlos en Hermanos › Grupos."))}</p>`));
+        };
+        pintar();
+        dialogo({ titulo: t("¿Quién sale?"), cuerpo, alCerrar: (v) => ok(v && typeof v === "object" ? v : null),
+            pie: [{ texto: t("Cancelar"), valor: null }, { texto: t("Aceptar"), clase: "acento", accion: (d) => { if (!quien) {
+                        toast(t("Marca quién sale."));
+                        return;
+                    } d.cerrar({ quien, grupos: gs }); } }] });
+    });
+}
+function quienSale(P, salida) {
+    const d = Number(salida.dia), [a, m] = mesActual(), reglas = salida.reglas ||= [], mes = nomMes(a, m).toLowerCase();
+    const c = el(`<div class="ppoc-reglas todo"><h3>${esc(t("¿Quién sale?"))}</h3><p class="suave peq">${esc(t("Di cuántas veces al mes sale cada uno y Atril elige los {dias}.", { dias: diasMin(d) }))}</p><div class="rl"></div>
+    <button type="button" class="btn anadir-regla">${ico("mas1")}<span>${esc(reglas.length ? t("Añadir otra") : t("Elegir quién sale"))}</span></button></div>`);
+    const cambiado = () => { guardar(P); refrescar(); };
+    for (const r of reglas) {
+        const opciones = [0, 1, 2, 3, 4, -1, "resto"];
+        const f = el(`<div class="ppoc-regla" data-id="${esc(r.id)}"><button type="button" class="pildora activa quien">${esc(quienTxt(r))}</button>
+      ${r.cuando === "resto" ? "" : `<span class="veces"><button type="button" class="menos" aria-label="${esc(t("Menos veces"))}" ${r.cuando !== 0 || r.veces <= 1 ? "disabled" : ""}>−</button><b>${esc(vecesTxt(r.cuando === 0 ? r.veces : 1))}</b><button type="button" class="mas" aria-label="${esc(t("Más veces"))}" ${r.cuando === 0 && r.veces >= 5 ? "disabled" : ""}>+</button></span>`}
+      <select class="cuando" aria-label="${esc(t("Qué semanas"))}">${opciones.map((o) => `<option value="${o}" ${o === r.cuando ? "selected" : ""}>${esc(cuandoTxt(o, d))}</option>`).join("")}</select>
+      <button type="button" class="btn icono-solo quitar-regla" aria-label="${esc(t("Quitar"))}" title="${esc(t("Quitar"))}">${ico("papelera")}</button></div>`);
+        $(".quien", f).onclick = async () => { const v = await pedirQuien(r); if (v) {
+            Object.assign(r, v);
+            cambiado();
+        } };
+        if (r.cuando !== "resto") {
+            $(".menos", f).onclick = () => { r.veces--; cambiado(); };
+            // con una semana fija es una vez; al pedir más, las elige Atril
+            $(".mas", f).onclick = () => { r.veces = r.cuando === 0 ? r.veces + 1 : 2; r.cuando = 0; cambiado(); };
+        }
+        $(".cuando", f).onchange = (e) => {
+            const v = e.target.value;
+            r.cuando = v === "resto" ? "resto" : Number(v);
+            if (r.cuando !== 0)
+                r.veces = 1;
+            cambiado();
+        };
+        $(".quitar-regla", f).onclick = () => {
+            const antes = structuredClone(P);
+            salida.reglas = reglas.filter((x) => x !== r);
+            cambiado();
+            toast(t("Quitado."), { accion: { texto: t("Deshacer"), fn: () => { guardar(antes); refrescar(); } } });
+        };
+        $(".rl", c).appendChild(f);
+    }
+    $(".anadir-regla", c).onclick = async () => {
+        const v = await pedirQuien(null);
+        if (!v)
+            return;
+        reglas.push({ id: X.id(), ...v, veces: 1, cuando: v.quien === "turno" ? "resto" : 0 });
+        cambiado();
+    };
+    if (!reglas.length)
+        return c;
+    // la vista previa: como quedaría repartido desde hoy; lo pasado se queda
+    const hoy = L.hoyIso(), { plan, sinSitio } = X.planGrupos(P, S.datos.cfg, salida, a, m, { rehacerDesde: hoy > X.diasDelMes(a, m)[0] ? hoy : X.diasDelMes(a, m)[0] });
+    const ahora = (P.meses[X.claveMes(a, m)]?.salidas || []).filter((s) => s.tipo === "salida_congregacion" && s.turno === salida.id);
+    const distinto = ahora.some((s) => JSON.stringify(s.grupos) !== JSON.stringify(plan.find((p) => p.f === s.f)?.grupos));
+    c.appendChild(el(`<h3>${esc(distinto ? t("Así quedaría {mes}", { mes }) : t("Así queda {mes}", { mes }))}</h3>`));
+    c.appendChild(el(`<div class="ppoc-previa">${plan.map((p) => `<div><b>${esc(dm(p.f))}</b><span ${p.grupos ? "" : `class="suave"`}>${esc(p.grupos ? gruposTxt(p.grupos) : t("Sin elegir"))}</span></div>`).join("")}</div>`));
+    if (sinSitio)
+        c.appendChild(el(`<p class="ppoc-no-caben">${esc(t("Este mes no caben todas: hay más veces que {dias}.", { dias: diasMin(d) }))}</p>`));
+    if (distinto) {
+        const b = el(`<button type="button" class="btn poner-plan"><span>${esc(t("Ponerlo así en {mes}", { mes }))}</span></button>`);
+        b.onclick = () => {
+            deshacer = structuredClone(P);
+            X.ponerPlan(X.mesDe(P, a, m), salida, plan);
+            cambiado();
+            toast(t("Hecho. Ya sale en el mes."), { accion: { texto: t("Deshacer"), fn: () => { guardar(deshacer); deshacer = null; refrescar(); } } });
+        };
+        c.appendChild(b);
+    }
+    return c;
+}
 /** 1.0.138: las salidas semanales de la congregación, en su propio apartado. */
 function vistaSalidas(cont, P) {
     cartaLista(cont, { titulo: t("Lugares de salida"), texto: t("Donde se reúne la congregación para salir. Van aparte de las zonas de los carritos."), nombre: t("Nombre del lugar"),
@@ -558,6 +690,7 @@ function vistaSalidas(cont, P) {
         const { fila, abierta } = filaPlegable("ppoc-salida-semanal", salida.id, `
       <b>${esc(diaLargo(Number(salida.dia)))}</b><span class="pt-horas">${esc(salida.hora)}</span><span class="pt-zona">${lugar()}</span>
       ${suyos.length ? `<span class="pt-cuantos">${esc(t("Con el turno de {h}", { h: suyos.map(horas).join(", ") }))}</span>` : ""}
+      ${salida.reglas?.length ? `<span class="pt-reglas">${esc(salida.reglas.map((r) => reglaTxt(r, Number(salida.dia))).join(" · "))}</span>` : ""}
       <span class="pt-revisa" ${falta() ? "" : "hidden"}>${esc(falta())}</span>`);
         if (abierta) {
             // los lugares de salida y, si tenía otro escrito a mano, también ese
@@ -619,6 +752,7 @@ function vistaSalidas(cont, P) {
                             refrescar();
                         } } });
             };
+            e.insertBefore(quienSale(P, salida), $(".pt-pie", e));
             fila.appendChild(e);
         }
         $(".salidas-lista", sc).appendChild(fila);
@@ -1000,7 +1134,7 @@ function textoWhatsApp() {
             fAnt = s.f;
         }
         if (s.tipo === "salida_congregacion") {
-            lineas.push(`${t("Salida de la congregación")} · ${s.ini}${s.zona ? " · " + s.zona : ""}: ${s.enc || "—"}`);
+            lineas.push(`${t("Salida de la congregación")} · ${s.ini}${s.zona ? " · " + s.zona : ""}${s.grupos ? " · " + gruposTxt(s.grupos) : ""}: ${s.enc || "—"}`);
             continue;
         }
         const cab = `${horas(s)}${s.zona ? " · " + s.zona : ""}`;
@@ -1082,6 +1216,8 @@ export async function pdfPpoc(P, a, m) {
                 r.push(null);
             if (s.tipo === "salida_congregacion") {
                 r.push([`${t("Salida de la congregación").toUpperCase()} ${s.ini}`, F.B, negro]);
+                if (s.grupos)
+                    r.push([gruposTxt(s.grupos).toUpperCase(), F.B, morado]);
                 if (s.zona)
                     r.push([s.zona.toUpperCase(), F.N, negro]);
                 r.push([(s.enc || "—").toUpperCase(), F.B, azul]);
@@ -1091,6 +1227,8 @@ export async function pdfPpoc(P, a, m) {
             r.push([[`${horas(s).toUpperCase()}.`, s.zona ? " " + s.zona.toUpperCase() : ""], F.B, negro]);
             if (salida && (!aqui || salida.ini !== s.ini))
                 r.push([salidaTxt(salida, aqui).toUpperCase(), F.N, negro]);
+            if (salida?.grupos)
+                r.push([gruposTxt(salida.grupos).toUpperCase(), F.B, morado]);
             if (s.grupo) {
                 if (salida)
                     r.push([(salida.enc || "—").toUpperCase(), F.B, azul]);

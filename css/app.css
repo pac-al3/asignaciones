@@ -2416,6 +2416,33 @@ html[data-tema="oscuro"] .nav button[data-pag=ppoc] svg, html[data-tema="oscuro"
 .ppoc-fila .check input { width: auto; min-height: 0; }
 .ppoc-fila .reunion { grid-column: 1 / -1; padding-bottom: 0; }
 .ppoc-fila .salida-vinculada { grid-column: 1 / -1; max-width: 430px; }
+.ppoc-quienes { font-weight: 700; font-size: 11px; color: #9a3208; background: #fdeee6; border-radius: 6px; padding: 1px 2px; overflow-wrap: anywhere; margin: 2px 0; max-width: 100%; }
+html[data-tema="oscuro"] .ppoc-quienes { color: #f6a77a; background: rgba(194, 65, 12, .22); }
+.ppoc-fila-linea .pt-reglas { grid-column: 1 / -2; color: var(--suave); font-size: 13.5px; }
+.ppoc-fila-edit .ppoc-reglas { grid-column: 1 / -1; display: grid; gap: 10px; border-top: 1px solid var(--linea); padding-top: 12px; }
+.ppoc-reglas h3, .ppoc-reglas p { margin: 0; } .ppoc-reglas h3 { font-size: 15.5px; }
+.ppoc-reglas .rl { display: grid; gap: 8px; } .ppoc-reglas .rl:empty { display: none; }
+.ppoc-reglas > .btn { justify-self: start; }
+.ppoc-regla { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; border: 1px solid var(--linea-2); border-radius: 11px; padding: 10px 12px; }
+.ppoc-regla .quien { margin-right: auto; white-space: normal; text-align: left; }
+.ppoc-regla .veces { display: inline-flex; align-items: center; border: 1px solid var(--linea-2); border-radius: 10px; }
+.ppoc-regla .veces b { font-size: 14px; white-space: nowrap; }
+.ppoc-regla .veces button { border: 0; background: none; color: inherit; font: inherit; font-size: 18px; width: 40px; height: 40px; cursor: pointer; }
+.ppoc-regla .veces button:disabled { opacity: .3; cursor: default; }
+.ppoc-regla select.cuando { width: auto; max-width: 100%; font-size: 14px; }
+.ppoc-previa { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.ppoc-previa div { background: var(--hover); border-radius: 9px; padding: 8px; font-size: 13.5px; text-align: center; }
+.ppoc-previa b { display: block; font-size: 12.5px; color: var(--suave); }
+.ppoc-no-caben { color: var(--rojo); font-weight: 600; font-size: 13.5px; }
+.ppoc-elige-grupos { display: flex; flex-wrap: wrap; gap: 6px; }
+.ppoc-quien-sale { display: grid; gap: 6px; }
+@media (max-width: 600px) {
+  .ppoc-regla .quien { flex: 1 1 60%; order: -2; } .ppoc-regla .quitar-regla { order: -1; }
+  .ppoc-regla select.cuando { flex: 1 1 100%; }
+  .ppoc-regla .veces button { width: 36px; }
+  .ppoc-previa { grid-template-columns: 1fr; gap: 4px; }
+  .ppoc-previa div { display: flex; gap: 12px; text-align: left; padding: 7px 11px; } .ppoc-previa b { flex: 0 0 44px; }
+}
 .ppoc-salida-congregacion { border-left: 3px solid #1f5fa8; }
 .ppoc .zl, .h-ppoc .pildoras { display: flex; flex-wrap: wrap; gap: 6px; }
 .ppoc .zl .pildora, .h-ppoc .pildora { flex: 0 0 auto; }

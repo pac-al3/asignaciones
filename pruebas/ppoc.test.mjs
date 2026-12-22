@@ -367,3 +367,36 @@ test("ppoc: salida y turno unidos con lugares distintos: cada uno conserva el su
   const Z = X.repartirMes({ turnos: [{ ...carro, salidaCongregacion: undefined, plazas: 1 }, { ...carro, id: "c2", salidaCongregacion: undefined, plazas: 1 }] }, [hs[1]], {}, 2026, 12);
   assert.ok(Z.meses["2026-12"].salidas.filter((s) => s.f === "2026-12-01").flatMap((s) => s.hs).length === 1);
 });
+test("ppoc 1.0.146: quién sale cada sábado, veces al mes", () => {
+  const cfg = { grupos_campo: { n: 4, resp: {} } };
+  const regla = (id, quien, grupos, veces, cuando) => ({ id, quien, grupos, veces, cuando });
+  const conReglas = (reglas, meses = {}) => X.normalizar({ salidasCongregacion: [{ id: "s", dia: 5, hora: "10:00", lugar: "Salón", reglas }], meses });
+  const ver = (P, a, m, op) => X.planGrupos(P, cfg, P.salidasCongregacion[0], a, m, op).plan.map((p) => p.grupos ? p.grupos.join("+") || "todos" : "-");
+  const tres = [regla("a", "todos", [], 1, 1), regla("b", "grupos", [1, 2], 2, 0), regla("c", "grupos", [3, 4], 1, "resto")];
+  // enero de 2027 tiene cinco sábados; febrero, cuatro
+  assert.deepEqual(ver(conReglas(tres), 2027, 1), ["todos", "1+2", "3+4", "1+2", "3+4"]);
+  assert.deepEqual(ver(conReglas(tres), 2027, 2).sort(), ["1+2", "1+2", "3+4", "todos"]);
+  assert.deepEqual(ver(conReglas([regla("a", "grupos", [2], 4, 0)]), 2027, 2), ["2", "2", "2", "2"]);
+  assert.equal(ver(conReglas([regla("a", "grupos", [2], 4, 0)]), 2027, 1).filter((x) => x === "-").length, 1, "lo que sobra queda sin elegir");
+  assert.equal(ver(conReglas([regla("a", "todos", [], 1, -1)]), 2027, 1).at(-1), "todos");
+  // no caben todas: se dice
+  const muchas = conReglas([regla("a", "grupos", [1], 3, 0), regla("b", "grupos", [2], 3, 0)]);
+  assert.equal(X.planGrupos(muchas, cfg, muchas.salidasCongregacion[0], 2027, 2).sinSitio, 2);
+  // incompletas o de un grupo que ya no existe: no ponen nada (y nunca «toda la congregación»)
+  assert.deepEqual(ver(conReglas([regla("a", "grupos", [], 4, 0), regla("b", "grupos", [9], 1, 0)]), 2027, 2), ["-", "-", "-", "-"]);
+  // por turno: sigue el mes siguiente donde se quedó
+  const T = conReglas([regla("t", "turno", [], 1, "resto")]);
+  X.repartirMes(T, [], cfg, 2027, 1);
+  const T2 = X.repartirMes(T, [], cfg, 2027, 1);
+  assert.deepEqual(T2.meses["2027-01"].salidas.map((s) => s.grupos[0]), [1, 2, 3, 4, 1]);
+  assert.deepEqual(ver(T2, 2027, 2), ["2", "3", "4", "1"]);
+  // rellenar respeta lo puesto a mano y lo cuenta; un festivo no gasta turno
+  const M = conReglas(tres, { "2027-01": { festivos: ["2027-01-02"], salidas: [{ id: "x", turno: "s", tipo: "salida_congregacion", f: "2027-01-23", ini: "10:00", fin: "", zona: "Salón", plazas: 0, grupo: false, enc: "", hs: [], grupos: [1, 2] }] } });
+  const R = X.repartirMes(M, [], cfg, 2027, 1).meses["2027-01"].salidas;
+  assert.deepEqual(R.map((s) => s.f.slice(8)), ["09", "16", "23", "30"]);
+  assert.deepEqual(R.map((s) => s.grupos.join("+") || "todos").sort(), ["1+2", "1+2", "3+4", "todos"]);
+  assert.equal(R[2].grupos.join("+"), "1+2"); assert.equal(R[0].grupos.length, 0);
+  // volver a rellenar no cambia nada; sin reglas, no se dice
+  assert.deepEqual(X.repartirMes(M, [], cfg, 2027, 1).meses["2027-01"].salidas.map((s) => s.grupos), R.map((s) => s.grupos));
+  assert.ok(X.repartirMes(conReglas([]), [], cfg, 2027, 1).meses["2027-01"].salidas.every((s) => s.grupos === undefined));
+});
