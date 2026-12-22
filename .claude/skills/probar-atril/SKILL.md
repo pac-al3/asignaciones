@@ -23,5 +23,6 @@ Todo usa datos **inventados** (`pruebas/datos.mjs`). Nunca pruebes con datos rea
    (`python3 pruebas/web_test.py equilibrio`), arréglalo en el código de la app (no en la prueba, salvo que la prueba
    esté mal de verdad) y vuelve a pasar todo.
 5. **Algo nuevo en la app → su prueba**: añade un `test(...)` en `pruebas/logica.test.mjs` si es lógica, o una parte en
-   `pruebas/web_test.py` si es de pantallas.
+   `pruebas/web_test.py` si es de pantallas (ponla en `PRUEBAS` y en un grupo de
+   `pruebas/grupos.json`: al publicar, GitHub pasa los grupos a la vez).
 6. Para mirar cómo se ve una pantalla: haz una captura con Playwright y ábrela (ordenador 1300px y móvil 390px).

@@ -1,6 +1,7 @@
 """Pruebas en el navegador (Playwright). Usa SOLO datos inventados (pruebas/datos.mjs).
 Uso:  python3 pruebas/web_test.py                        (todo)
       python3 pruebas/web_test.py flujos_servicios pwa   (Servicios, Preparar y actualización)
+      python3 pruebas/web_test.py --grupo navegador-1    (un grupo de pruebas/grupos.json)
 Para «entrada» y «enlinea» hace falta la imitación de Supabase: bash pruebas/nube/preparar.sh
 Necesita: pip install playwright && playwright install chromium"""
 import asyncio, json, os, socket, subprocess, sys, time, tempfile
@@ -3110,16 +3111,91 @@ async def iconos_deshacer(b):
             await ctx.close()
 
 
+# Todas las pruebas del navegador, en orden. Al añadir una, ponla también en un grupo de pruebas/grupos.json
+# (GitHub pasa los grupos a la vez); pruebas/grupos-navegador.test.mjs avisa si falta en alguno o está en dos.
+PRUEBAS = {
+    "iconos_deshacer": iconos_deshacer,
+    "tutorial": tutorial,
+    "equilibrio": equilibrio,
+    "tareas": tareas,
+    "movil": movil,
+    "territorios": territorios,
+    "visita": visita_e_inicio,
+    "semana": semana,
+    "lateral": reunion_lateral,
+    "trata": de_que_trata,
+    "ahora": reunion_ahora,
+    "laterales": laterales,
+    "finde": reunion_finde,
+    "modo": reunion_modo,
+    "coordinacion": coordinacion,
+    "superintendente": superintendente,
+    "seguridad": seguridad,
+    "preparar": preparar,
+    "flujos_servicios": flujos_servicios,
+    "oracion_final_reunion": oracion_final_reunion,
+    "pwa": pwa,
+    "reparto": reparto,
+    "coordinar": coordinar,
+    "comodidad": comodidad,
+    "modos": modos,
+    "bloques": bloques_y_estadisticas,
+    "discursos": discursos,
+    "oradores": discursos_oradores,
+    "enlinea": entrada_y_enlinea,
+    "permisos": permisos,
+    "cuentas": cuentas,
+    "cero": desde_cero,
+    "admin": admin_y_permisos,
+    "plantillas": plantillas,
+    "plano": plano,
+    "diseno": diseno_servicios,
+    "quitar_columnas": quitar_columnas,
+    "cada": cada_reunion,
+    "importar": importar,
+    "ppoc": ppoc,
+    "turnos_linea": turnos_linea,
+    "salidas_linea": salidas_linea,
+    "salidas_veces": salidas_veces,
+    "salidas_extras": salidas_extras,
+    "lugares_distintos": lugares_distintos,
+    "matrimonios": matrimonios,
+    "salidas_congregacion": salidas_congregacion,
+    "quien_sale_tabla": quien_sale_tabla,
+    "ficha_hermano": ficha_hermano,
+    "grupos": grupos_congregacion,
+    "copia_mapas": copia_mapas,
+}
+GRUPOS = os.path.join(RAIZ, "pruebas", "grupos.json")
+
+
+def elegir(args):
+    """Qué pruebas tocan: todas, las que se nombran o las de un grupo (--grupo navegador-1)."""
+    if args[:1] == ["--grupo"]:
+        with open(GRUPOS, encoding="utf-8") as f:
+            grupos = json.load(f)
+        if sorted(n for g in grupos.values() for n in g) != sorted(PRUEBAS):
+            sys.exit("pruebas/grupos.json: cada prueba tiene que estar en un grupo, y solo en uno")
+        if len(args) != 2 or args[1] not in grupos:
+            sys.exit("Grupos: " + ", ".join(grupos))
+        if args[1] == "enlinea" and not mock_listo():
+            sys.exit("En línea necesita la imitación de Supabase: bash pruebas/nube/preparar.sh")
+        return grupos[args[1]]
+    nombres = ["enlinea" if n == "entrada" else n for n in args]
+    raros = [n for n in nombres if n not in PRUEBAS]
+    if raros:
+        sys.exit("No existe la prueba: " + ", ".join(raros))
+    return [n for n in PRUEBAS if not nombres or n in nombres]
+
+
 async def main(que):
+    elegidas = elegir(que)
     srv = servidor()
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
-            if not que or "iconos_deshacer" in que:
-                await iconos_deshacer(b)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("trata", de_que_trata), ("ahora", reunion_ahora), ("laterales", laterales), ("finde", reunion_finde), ("modo", reunion_modo), ("coordinacion", coordinacion), ("superintendente", superintendente), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("turnos_linea", turnos_linea), ("salidas_linea", salidas_linea), ("salidas_veces", salidas_veces), ("salidas_extras", salidas_extras), ("lugares_distintos", lugares_distintos), ("matrimonios", matrimonios), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("grupos", grupos_congregacion), ("copia_mapas", copia_mapas)]:
-                if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
-                    await fn(b)
+            for nombre in elegidas:
+                await PRUEBAS[nombre](b)
             await b.close()
     finally:
         if srv:

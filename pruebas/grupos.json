@@ -1,0 +1,9 @@
+{
+  "navegador-1": ["tutorial", "diseno", "salidas_congregacion"],
+  "navegador-2": ["movil", "territorios", "lateral", "modos", "salidas_linea", "ficha_hermano", "grupos", "copia_mapas"],
+  "navegador-3": ["tareas", "trata", "preparar", "quitar_columnas", "salidas_veces", "salidas_extras", "lugares_distintos", "quien_sale_tabla"],
+  "navegador-4": ["visita", "ahora", "coordinacion", "seguridad", "oracion_final_reunion", "bloques", "cada", "importar", "turnos_linea"],
+  "navegador-5": ["semana", "modo", "superintendente", "flujos_servicios", "pwa", "coordinar", "comodidad", "discursos", "plano"],
+  "navegador-6": ["iconos_deshacer", "equilibrio", "laterales", "finde", "reparto", "oradores", "plantillas", "ppoc", "matrimonios"],
+  "enlinea": ["enlinea", "permisos", "cuentas", "cero", "admin"]
+}
