@@ -17,6 +17,8 @@ export interface Hermano {
   discursos?: string;
   nuevo_desde?: string;
   pareja?: string;
+  conyuge?: string;
+  juntos_ppoc?: boolean;
   lecciones?: Array<{ fecha: string; [clave: string]: any }>;
   demostracion?: boolean;
   ayudante?: boolean;

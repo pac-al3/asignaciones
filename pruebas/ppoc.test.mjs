@@ -50,7 +50,7 @@ test("ppoc: el carrito vinculado al mismo lugar muestra al director y solo lo cu
   const salida = { id: "salida", dia: 1, hora: "10:00", lugar: "Plaza" };
   const turno = { id: "carro", dia: 1, ini: "10:00", fin: "12:00", zona: "Plaza", plazas: 2, salidaCongregacion: "salida" };
   const director = h("Director", { ppoc: ["1m"], ppoc_dias_enc: ["1m"] });
-  const otra = { nombre: "Participante", sexo: "M", privilegio: "bautizado", ppoc: ["1m"] };
+  const otra = { nombre: "Participante", sexo: "H", privilegio: "bautizado", ppoc: ["1m"] };
   const P = X.repartirMes({ salidasCongregacion: [salida], turnos: [turno] }, [director, otra], {}, 2026, 12);
   const mes = P.meses["2026-12"];
   const reunion = mes.salidas.find((s) => s.tipo === "salida_congregacion");
@@ -203,4 +203,115 @@ test("ppoc: grupos que salen juntos, todos contra todos", () => {
     for (const [a, b] of p) vistos.add(`${a}-${b}`);
   }
   assert.equal(vistos.size, 28, "en 7 sábados, cada grupo con todos los demás");
+});
+
+// ---------------------------------------------------------------- 1.0.138 matrimonios y turnos de dos
+const L = await import("../js/logica.js");
+const { fusion } = await import("../js/datos/nube-fusion.js");
+const gente = (H, M, extra = {}) => [...H.map((n) => h(n, { ppoc: ["1m"], ...extra })), ...M.map((n) => h(n, { sexo: "M", ppoc: ["1m"], ...extra }))];
+const de = (hs, n) => hs.find((x) => x.nombre === n);
+const turno = (plazas, extra = {}) => ({ id: "t", dia: 1, ini: "10:00", fin: "12:00", zona: "Plaza", plazas, ...extra });
+const reparte = (hs, plazas, salidas = [], extra = {}) => X.repartirMes({ zonas: ["Plaza"], turnos: [turno(plazas, extra)], meses: { "2027-03": { salidas, festivos: [] } } }, hs, {}, 2027, 3).meses["2027-03"].salidas;
+const quienes = (s) => [s.enc, ...s.hs].filter(Boolean).sort();
+const van = (ss, a, b) => ss.filter((s) => quienes(s).includes(a) && quienes(s).includes(b)).length;
+const con = (ss, a) => ss.filter((s) => quienes(s).includes(a)).length;
+
+test("casado con: vale para los dos, se cambia y se quita en los dos, y conserva las etiquetas", () => {
+  const hs = gente(["Juan", "Luis"], ["Eva", "Sara"]);
+  de(hs, "Eva").etiquetas = ["precursor"];
+  L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
+  assert.equal(L.conyuge(hs, de(hs, "Eva")).nombre, "Juan");
+  assert.equal(L.vanJuntos(hs, de(hs, "Juan")).nombre, "Eva");
+  assert.deepEqual(de(hs, "Eva").etiquetas, ["precursor", "casado"]);
+  L.ponerJuntos(hs, de(hs, "Eva"), false);
+  assert.equal(L.vanJuntos(hs, de(hs, "Juan")), null, "la casilla es de los dos");
+  L.casar(hs, de(hs, "Juan"), de(hs, "Sara"));
+  assert.equal(L.conyuge(hs, de(hs, "Eva")), null);
+  assert.equal(de(hs, "Eva").conyuge, undefined);
+  assert.equal(L.vanJuntos(hs, de(hs, "Sara")).nombre, "Juan", "un vínculo nuevo empieza marcado");
+  L.casar(hs, de(hs, "Sara"), null);
+  assert.ok(hs.every((x) => !("conyuge" in x) && !("juntos_ppoc" in x)));
+  assert.deepEqual(de(hs, "Eva").etiquetas, ["precursor", "casado"], "las etiquetas no se borran");
+  // un vínculo a medias (solo en una ficha) no cuenta
+  de(hs, "Luis").conyuge = "Eva";
+  assert.equal(L.conyuge(hs, de(hs, "Luis")), null);
+});
+test("casado con: se fusiona con lo que cambie otro dispositivo", () => {
+  const base = gente(["Juan"], ["Eva"]), aqui = structuredClone(base), alli = structuredClone(base);
+  L.casar(aqui, aqui[0], aqui[1]); alli[1].telefono = "600"; alli[0].ppoc = ["1m", "3t"];
+  const r = fusion(base, aqui, alli);
+  assert.equal(L.conyuge(r, r[0]).nombre, "Eva"); assert.equal(de(r, "Eva").telefono, "600"); assert.deepEqual(de(r, "Juan").ppoc, ["1m", "3t"]);
+  const quitado = structuredClone(r); L.casar(quitado, quitado[0], null);
+  const r2 = fusion(r, quitado, structuredClone(r));
+  assert.ok(r2.every((x) => !x.conyuge));
+});
+test("ppoc: un matrimonio que puede sale junto y todos salen por igual", () => {
+  const hs = gente(["Juan", "Luis", "Pedro"], ["Eva", "Sara", "Rut"]);
+  L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
+  const ss = reparte(hs, 2);
+  assert.equal(con(ss, "Juan"), van(ss, "Juan", "Eva")); assert.equal(con(ss, "Eva"), van(ss, "Juan", "Eva"));
+  assert.ok(van(ss, "Juan", "Eva") >= 1);
+  for (const s of ss) assert.equal(quienes(s).length, 2);
+  const ns = hs.map((x) => con(ss, x.nombre)); assert.ok(Math.max(...ns) - Math.min(...ns) <= 1, String(ns));
+  // sin la casilla, siguen pudiendo ir juntos, pero no se busca
+  L.ponerJuntos(hs, de(hs, "Juan"), false);
+  assert.equal(reparte(hs, 2).length, 5);
+});
+test("ppoc: en un turno de dos, hermano y hermana solo si son matrimonio; si no hay nadie más, hueco con motivo", () => {
+  const hs = gente(["Juan"], ["Eva", "Sara"]);
+  for (const s of reparte(hs, 2)) assert.deepEqual(quienes(s).filter((n) => n !== "Juan").length === 2 || quienes(s).length === 1, true, quienes(s).join());
+  const dos = gente(["Juan"], ["Eva"]);
+  const P = X.repartirMes({ turnos: [turno(2)], meses: {} }, dos, {}, 2027, 3), ss = P.meses["2027-03"].salidas;
+  assert.ok(ss.every((s) => quienes(s).length === 1));
+  const av = X.avisos(P, 2027, 3, dos).filter((a) => a.tipo === "faltan");
+  assert.ok(av.length === 5 && av.every((a) => a.motivo === "H" || a.motivo === "M"));
+  L.casar(dos, dos[0], dos[1]);
+  assert.ok(reparte(dos, 2).every((s) => quienes(s).length === 2));
+  // de otro tamaño, sin cambios
+  assert.ok(reparte(gente(["Juan"], ["Eva", "Sara"]), 3).every((s) => quienes(s).length === 3));
+});
+test("ppoc: con una plaza va otra persona, y uno de los dos si no hay nadie más", () => {
+  const hs = gente(["Juan", "Luis"], ["Eva", "Sara", "Rut", "Lia", "Noa"]);
+  L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
+  const ss = reparte(hs, 1); assert.equal(con(ss, "Juan") + con(ss, "Eva"), 0);
+  const solos = gente(["Juan"], ["Eva"]); L.casar(solos, solos[0], solos[1]);
+  assert.ok(reparte(solos, 1).every((s) => quienes(s).length === 1));
+});
+test("ppoc: si solo puede uno sale como siempre, y quien lleva dos menos puede salir solo", () => {
+  const hs = gente(["Juan", "Luis"], ["Eva"]); de(hs, "Eva").ppoc = ["3t"];
+  L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
+  assert.ok(reparte(hs, 2).every((s) => quienes(s).join() === "Juan,Luis"));
+  const b = gente(["Juan"], ["Eva", "Sara"]); L.casar(b, b[0], b[1]);
+  const puestas = [1, 3].map((d, i) => ({ id: "m" + i, turno: "otro", f: `2027-03-0${d}`, ini: "18:00", fin: "19:00", zona: "", plazas: 1, enc: "", hs: ["Juan"] }));
+  const ss = reparte(b, 2, puestas).filter((s) => s.turno === "t");
+  assert.deepEqual(quienes(ss[0]), ["Eva", "Sara"], "la primera vez, Eva va sin Juan, que ya lleva dos más");
+});
+test("ppoc: lo puesto a mano no se toca; si es uno de los dos, se añade el otro", () => {
+  const hs = gente(["Juan", "Luis"], ["Eva", "Sara"]); L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
+  const mano = (id, f, ns, plazas = 2) => ({ id, turno: "t", f, ini: "10:00", fin: "12:00", zona: "Plaza", plazas, enc: "", hs: ns });
+  const ss = reparte(hs, 2, [mano("a", "2027-03-02", ["Eva"]), mano("b", "2027-03-09", ["Luis", "Sara"])]);
+  assert.deepEqual(ss[0].hs, ["Eva", "Juan"]); assert.deepEqual(ss[1].hs, ["Luis", "Sara"]);
+  const av = X.avisos({ meses: { "2027-03": { salidas: ss, festivos: [] } } }, 2027, 3, hs);
+  assert.deepEqual(av.filter((a) => a.tipo === "mixto").map((a) => a.f), ["2027-03-09"]);
+});
+test("ppoc: quien dirige también cumple la regla, con su esposa o con otro hermano", () => {
+  const hs = gente(["Juan", "Luis"], ["Eva", "Sara", "Rut"]); de(hs, "Juan").ppoc_dias_enc = ["1m"];
+  assert.ok(reparte(hs, 2, [], { reunionEnZona: true }).every((s) => s.enc === "Juan" && s.hs.join() === "Luis"));
+  L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
+  const ss = reparte(hs, 2, [], { reunionEnZona: true });
+  assert.ok(van(ss, "Juan", "Eva") >= 3, "casi siempre con Eva");
+  assert.ok(ss.every((s) => ["Eva", "Luis"].includes(s.hs[0])));
+});
+test("ppoc: si la ficha no dice si es hermano o hermana, no se adivina y se avisa", () => {
+  const hs = gente(["Juan"], ["Eva"]); delete hs[1].sexo;
+  const P = X.repartirMes({ turnos: [turno(2)], meses: {} }, hs, {}, 2027, 3);
+  assert.ok(P.meses["2027-03"].salidas.every((s) => quienes(s).length === 2));
+  assert.deepEqual(X.avisos(P, 2027, 3, hs).filter((a) => a.tipo === "sin_sexo").map((a) => a.nombre), ["Eva"]);
+});
+
+test("ppoc: un matrimonio solo se separa para que nadie se quede sin salir", () => {
+  const hs = gente(["Juan", "Luis", "Pedro"], ["Eva", "Sara"]); L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
+  const ss = reparte(hs, 2);
+  assert.ok(con(ss, "Sara") >= 1, "Sara no se queda sin salir");
+  assert.ok(ss.every((s) => quienes(s).length === 2)); assert.ok(van(ss, "Juan", "Eva") >= 1);
 });

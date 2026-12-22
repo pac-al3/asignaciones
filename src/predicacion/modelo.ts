@@ -71,7 +71,9 @@ export interface GruposCampo {
 
 export interface AvisoCampo {
   f: string;
-  tipo: "sin_enc" | "faltan" | "mismo_dia" | "misma_semana";
+  tipo: "sin_enc" | "faltan" | "mismo_dia" | "misma_semana" | "mixto" | "sin_sexo";
+  /** Por qué falta en un turno de dos: solo podía salir alguien del mismo sexo que quien ya está (H o M). */
+  motivo?: "H" | "M";
   s?: SalidaCampo;
   n?: number;
   nombre?: string;

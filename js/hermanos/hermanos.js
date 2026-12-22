@@ -458,6 +458,42 @@ export function ficha(h) {
         }
         return g;
     };
+    // 1.0.138 con quién está casado (vale para las dos fichas) y si salen juntos en la predicación
+    const bloqueConyuge = () => {
+        const lista = S.datos.hermanos.lista, c = L.conyuge(lista, x);
+        const otros = lista.filter((y) => y !== x && (y === c || ((!x.sexo || !y.sexo || y.sexo !== x.sexo) && !y.situacion && !L.conyuge(lista, y)))).sort((a, b) => a.nombre.localeCompare(b.nombre));
+        const g = el(`<div class="h-conyuge" style="margin-bottom:12px"><label class="campo"><span style="font-weight:600;font-size:inherit;color:inherit">${esc(x.sexo === "M" ? t("Casada con") : t("Casado con"))}</span>
+      <select class="cy-con"><option value="">${esc(t("Nadie (o no lo pongo)"))}</option>${otros.map((y) => `<option value="${esc(y.nombre)}" ${y === c ? "selected" : ""}>${esc(y.nombre)}</option>`).join("")}</select></label>
+      ${c ? `<label class="check" style="margin-top:8px"><input type="checkbox" class="cy-juntos" ${L.vanJuntos(lista, x) ? "checked" : ""}> ${esc(t("Que salgan juntos en la predicación"))}</label>` : ""}
+      <p class="suave peq" style="margin:6px 0 0">${esc(c ? t("Queda puesto también en la ficha de {n}.", { n: c.nombre }) : t("Al ponerlo aquí, queda puesto también en la otra ficha."))}</p></div>`);
+        $(".cy-con", g).onchange = (e) => {
+            const b = lista.find((y) => y.nombre === e.target.value) || null;
+            const antes = structuredClone(lista.filter((y) => [x, c, b].includes(y)));
+            L.casar(lista, x, b);
+            guardar();
+            pintar();
+            toast(b ? t("{a} y {b} constan como matrimonio.", { a: x.nombre, b: b.nombre }) : t("Ya no constan como matrimonio."), { accion: { texto: t("Deshacer"), fn: () => {
+                        for (const v of antes) {
+                            const y = S.datos.hermanos.lista.find((z) => z.nombre === v.nombre);
+                            if (!y)
+                                continue;
+                            for (const k of ["conyuge", "juntos_ppoc", "etiquetas"])
+                                if (v[k] === undefined)
+                                    delete y[k];
+                                else
+                                    y[k] = v[k];
+                        }
+                        S.guardar("hermanos");
+                        if (cuerpo.isConnected)
+                            pintar();
+                        else
+                            refrescar();
+                    } } });
+        };
+        if (c)
+            $(".cy-juntos", g).onchange = (e) => { L.ponerJuntos(lista, x, e.target.checked); guardar(); };
+        return g;
+    };
     // 1.0.101 Predicación pública: qué días quiere salir a los carritos y si puede llevar la salida
     const bloquePpoc = () => {
         const P = PP.normalizar(S.datos.cfg.ppoc);
@@ -490,6 +526,8 @@ export function ficha(h) {
                 ["no_bautizado", mujer ? t("No bautizada") : t("No bautizado")], ["siervo", t("Siervo ministerial"), mujer],
                 ["anciano", t("Anciano"), mujer], ["estudiante", t("Estudiante de la Biblia")]], x.privilegio, (v) => L.cambiarPrivilegio(x, v)));
             zona.appendChild(bloqueEtiquetas());
+            if (!nuevo)
+                zona.appendChild(bloqueConyuge());
             const nG = PP.grupos(S.datos.cfg).n;
             if (nG)
                 zona.appendChild(grupoPildoras(t("Grupo"), [[0, t("Sin grupo")], ...Array.from({ length: nG }, (_, i) => [i + 1, String(i + 1)])], PP.grupoDe(x), (v) => { x.grupo_campo = v || ""; }));
@@ -512,6 +550,7 @@ export function ficha(h) {
                         mensaje(t("Eliminar hermano"), t("No se ha podido guardar en la papelera. No se ha eliminado a nadie."));
                         return;
                     }
+                    L.casar(S.datos.hermanos.lista, x, null); // la papelera guarda con quién estaba, por si se recupera
                     S.datos.hermanos.lista = S.datos.hermanos.lista.filter((y) => y !== x);
                     S.guardar("hermanos");
                     d.cerrar();
@@ -622,7 +661,9 @@ export function ficha(h) {
             refrescar(); } });
 }
 function renombrar(h, nuevo) {
-    const viejo = h.nombre;
+    const viejo = h.nombre, casado = L.conyuge(S.datos.hermanos.lista, h);
+    if (casado)
+        casado.conyuge = nuevo;
     if (L.clave(viejo) !== L.clave(nuevo))
         S.datos.hermanos.correcciones[viejo] = nuevo;
     h.nombre = nuevo;
@@ -851,6 +892,8 @@ function barraSeleccion(repintar) {
             return;
         for (const h of hs)
             S.aPapelera("hermano", h.nombre, h);
+        for (const h of hs)
+            L.casar(S.datos.hermanos.lista, h, null);
         S.datos.hermanos.lista = S.datos.hermanos.lista.filter((h) => !estado.sel.has(h));
         S.guardar("hermanos");
         estado.sel.clear();

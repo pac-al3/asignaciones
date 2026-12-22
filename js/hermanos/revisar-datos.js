@@ -134,6 +134,13 @@ export async function unir(queda, sobra) {
     if (!queda.telefono && sobra.telefono)
         queda.telefono = sobra.telefono;
     S.aPapelera("hermano", sobra.nombre, sobra);
+    const lista = S.datos.hermanos.lista, casado = L.conyuge(lista, sobra), suelto = casado ? casado.juntos_ppoc === false : false;
+    L.casar(lista, sobra, null);
+    if (casado && casado !== queda && !L.conyuge(lista, queda)) {
+        L.casar(lista, queda, casado);
+        if (suelto)
+            L.ponerJuntos(lista, queda, false);
+    }
     S.datos.hermanos.lista = S.datos.hermanos.lista.filter((h) => h !== sobra);
     S.guardar("programas", "servicios", "historial", "hermanos");
     toast(t("Unidos en «{n}».", { n: nuevo }));

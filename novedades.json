@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.138": {
+   "es": ["Matrimonios: en la ficha de cada hermano, en «Datos», puedes poner con quién está casado. Queda puesto en los dos y, si los dos pueden ese día, salen juntos en Predicación pública.", "En los turnos de dos, al rellenar el mes, un hermano y una hermana solo van juntos si son matrimonio. Si por eso queda un hueco, lo dice en «Para revisar».", "Predicación pública tiene ahora «Turnos» y «Salidas» por separado. Cada turno y cada salida es una línea: tócala para cambiarla. En las salidas también puedes elegir la zona. Si la quitas, puedes deshacerlo, y Atril avisa si un turno acaba antes de empezar."],
+   "va": ["Matrimonis: en la fitxa de cada germà, en «Dades», pots posar amb qui està casat. Queda posat en els dos i, si els dos poden eixe dia, ixen junts en Predicació pública.", "En els torns de dos, en omplir el mes, un germà i una germana només van junts si són matrimoni. Si per això queda un buit, ho diu en «Per a revisar».", "Predicació pública té ara «Torns» i «Eixides» per separat. Cada torn i cada eixida és una línia: toca-la per a canviar-la. En les eixides també pots triar la zona. Si la lleves, pots desfer-ho, i Atril avisa si un torn acaba abans de començar."]
+  },
   "1.0.137": {
    "es": ["Las columnas que quites en Servicios tampoco salen en el PDF si usáis vuestra propia plantilla. Si la hoja es un PDF o una foto vuestra, se quitan los nombres, pero el título impreso se queda."],
    "va": ["Les columnes que lleves en Serveis tampoc ixen en el PDF si feu servir la vostra pròpia plantilla. Si la fulla és un PDF o una foto vostra, es lleven els noms, però el títol imprés es queda."]

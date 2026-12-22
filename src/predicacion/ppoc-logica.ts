@@ -124,12 +124,22 @@ export const quiere = (h: Hermano, dia: number, ini: string): boolean => !!dentr
 const fuera = (h: Hermano, f: string) => L.fueraEntre(h, f);
 const lunes = (f: string) => L.masDias(f, -L.diaSemana(f));
 
+// ---------------------------------------------------------------- 1.0.138 turnos de dos
+const conSexo = (h: Hermano | undefined) => !!h && (h.sexo === "H" || h.sexo === "M");
+/** En un turno de dos, un hermano y una hermana solo si son matrimonio. Si falta el dato en una ficha, no se adivina. */
+export const puedenIrLosDos = (lista: Hermano[], a: Hermano | undefined, b: Hermano | undefined) =>
+  !conSexo(a) || !conSexo(b) || a!.sexo === b!.sexo || L.conyuge(lista, a) === b;
+const esDeDos = (s: SalidaCampo) => !s.grupo && s.tipo !== "salida_congregacion" && Number(s.plazas) === 2;
+const fichaDe = (lista: Hermano[], n: string) => lista.find((h) => L.clave(h.nombre) === L.clave(n));
+
 // ---------------------------------------------------------------- reparto
 /**
  * Pone las salidas del mes según los turnos y reparte encargados y hermanos.
  * soloHuecos: deja lo que ya hay y solo rellena lo vacío. Si no, vuelve a hacer el mes desde «desde».
  * Reglas: nadie dos veces el mismo día ni la misma semana (si se puede); en el mes, nadie repite hasta que
  * hayan salido todos los que quieren ese turno; primero quien lleva más tiempo sin salir.
+ * 1.0.138: los matrimonios salen juntos si pueden los dos, y en un turno de dos plazas un hermano y una hermana
+ * solo van juntos si son matrimonio.
  */
 export function repartirMes(P0: Predicacion, hermanos: Hermano[], cfg: Record<string, unknown>, a: number, m: number, { soloHuecos = true, desde = "" } = {}) {
   const P = normalizar(P0);
@@ -199,6 +209,45 @@ export function repartirMes(P0: Predicacion, hermanos: Hermano[], cfg: Record<st
       if (up !== uq) return up < uq ? -1 : 1;
       return p.h.nombre.localeCompare(q.h.nombre);
     }).map((p) => p.h);
+  type Turno1 = { hs: Hermano[]; n: number };
+  /** Quién va ahora, de uno en uno o el matrimonio entero, en el orden que les toca. */
+  const porTurnos = (cands: Hermano[], f: string): Turno1[] => {
+    const vistos = new Set<Hermano>(), r: Array<Turno1 & { sem: number; ult: string }> = [];
+    for (const h of cands) {
+      if (vistos.has(h)) continue;
+      const x = u(h.nombre), c = L.vanJuntos(hermanos, h), y = c && cands.includes(c) ? u(c.nombre) : null;
+      const sem = x.semanas.has(lunes(f)) ? 1 : 0;
+      // juntos, salvo que uno haya salido ya esa semana o lleve dos salidas más que el otro
+      if (y && (y.semanas.has(lunes(f)) ? 1 : 0) === sem && Math.abs(x.n - y.n) < 2) {
+        vistos.add(c!); r.push({ hs: [h, c!], n: (x.n + y.n) / 2, sem, ult: x.ult > y.ult ? x.ult : y.ult });
+      } else r.push({ hs: [h], n: x.n, sem, ult: x.ult });
+      vistos.add(h);
+    }
+    return r.sort((p, q) => p.sem - q.sem || p.n - q.n || (p.ult < q.ult ? -1 : p.ult > q.ult ? 1 : p.hs[0].nombre.localeCompare(q.hs[0].nombre)));
+  };
+  /** Los siguientes para un turno con «libres» plazas. Un matrimonio solo se separa si no hay nadie más que lleve las mismas salidas o menos. */
+  const siguientes = (cands: Hermano[], s: SalidaCampo, libres: number, cabe: (h: Hermano) => boolean): Hermano[] => {
+    const l = porTurnos(cands, s.f);
+    const uno = (vale: (h: Hermano) => boolean): Turno1 | null => {
+      const solo = l.find((x) => x.hs.length === 1 && vale(x.hs[0]));
+      const partido = l.filter((x) => x.hs.length === 2).flatMap((x) => x.hs).filter(vale).map((h) => ({ hs: [h], n: u(h.nombre).n })).sort((p, q) => p.n - q.n)[0];
+      return solo && partido ? (partido.n < solo.n ? partido : solo) : solo || partido || null;
+    };
+    if (libres === 1) return uno(cabe)?.hs || [];
+    if (!esDeDos(s)) return l[0]?.hs || [];
+    // turno de dos, vacío: el matrimonio al que le toque, o dos que puedan ir juntos
+    let espera: Turno1 | null = null;
+    for (const x of l) {
+      if (espera && espera.n < x.n) return espera.hs;
+      if (x.hs.length === 2) return x.hs;
+      const [h] = x.hs;
+      const otro = l.find((y) => y !== x && y.hs.length === 1 && puedenIrLosDos(hermanos, h, y.hs[0]));
+      if (otro) return espera ? espera.hs : [h, otro.hs[0]];
+      const partido = uno((y) => y !== h && puedenIrLosDos(hermanos, h, y));
+      if (partido && !espera) espera = { hs: [h, partido.hs[0]], n: x.n };
+    }
+    return espera ? espera.hs : l[0]?.hs.slice(0, 1) || [];
+  };
   // Las salidas se asignan primero, incluso cuando ese día no hay carrito.
   for (const s of mes.salidas) {
     if (s.tipo !== "salida_congregacion" || s.enc || (desde && s.f < desde)) continue;
@@ -211,22 +260,39 @@ export function repartirMes(P0: Predicacion, hermanos: Hermano[], cfg: Record<st
     if (s.tipo === "salida_congregacion") continue;
     const dia = L.diaSemana(s.f);
     const salida = salidaVinculada(mes, s);
+    const deDos = esDeDos(s);
+    const presentes = () => [...new Set([s.enc, ...(s.hs || [])].filter(Boolean))].map((n) => fichaDe(hermanos, n));
+    const cabe = (h: Hermano) => !deDos || presentes().every((p) => p === h || puedenIrLosDos(hermanos, p, h));
+    const aMano = presentes();
     if (!s.grupo && salida?.enc && participantes(s) < (Number(s.plazas) || 0) && ![s.enc, ...(s.hs || [])].some((n) => L.clave(n || "") === L.clave(salida.enc))) {
       const h = hs.find((x) => L.clave(x.nombre) === L.clave(salida.enc));
       const ocupado = mes.salidas.some((otra) => otra !== s && otra !== salida && otra.f === s.f && [otra.enc, ...(otra.hs || [])].some((n) => L.clave(n || "") === L.clave(salida.enc)));
-      if (h && !ocupado && quiere(h, dia, s.ini) && !fuera(h, s.f)) (s.hs ||= []).push(h.nombre);
+      if (h && !ocupado && quiere(h, dia, s.ini) && !fuera(h, s.f) && cabe(h)) (s.hs ||= []).push(h.nombre);
     }
     if (!s.grupo && !salida && s.reunionEnZona && !s.enc) {
-      const h = elegir(hs.filter((x) => quiereEncargarse(x, dia, s.ini)), s.f, true)[0];
+      const dirigen = elegir(hs.filter((x) => quiereEncargarse(x, dia, s.ini) && cabe(x)), s.f, true);
+      // en un turno de dos, mejor quien tenga con quién ir
+      const acompanado = (x: Hermano) => hs.some((y) => y !== x && quiere(y, dia, s.ini) && !fuera(y, s.f) && !u(y.nombre).dias.has(s.f) && puedenIrLosDos(hermanos, x, y));
+      const h = (deDos && !aMano.length ? dirigen.find(acompanado) : null) || dirigen[0];
       if (h) { s.enc = h.nombre; const x = u(h.nombre); x.nEnc++; x.ultEnc = s.f; x.dias.add(s.f); x.semanas.add(lunes(s.f)); }
     }
     if (s.grupo) continue;
     s.hs = (s.hs || []).filter(Boolean);
-    while (participantes(s) < (Number(s.plazas) || 0)) {
-      const h = elegir(hs.filter((x) => quiere(x, dia, s.ini) && L.clave(x.nombre) !== L.clave(s.enc || "")), s.f, false)[0];
-      if (!h) break;
-      s.hs.push(h.nombre);
-      const x = u(h.nombre); x.n++; x.ult = s.f; x.dias.add(s.f); x.semanas.add(lunes(s.f));
+    const poner = (...nuevos: Hermano[]) => {
+      for (const h of nuevos) { s.hs.push(h.nombre); const x = u(h.nombre); x.n++; x.ult = s.f; x.dias.add(s.f); x.semanas.add(lunes(s.f)); }
+    };
+    const libres = () => (Number(s.plazas) || 0) - participantes(s);
+    const pueden = () => elegir(hs.filter((x) => quiere(x, dia, s.ini) && !presentes().includes(x)), s.f, false);
+    // primero, el cónyuge de quien ya está puesto (a mano, o porque dirige)
+    for (const p of presentes()) {
+      const c = p && L.vanJuntos(hermanos, p);
+      if (!c || libres() < 1 || !pueden().includes(c) || !cabe(c)) continue;
+      if (aMano.includes(p) || (u(c.nombre).n - u(p.nombre).n < 2 && !u(c.nombre).semanas.has(lunes(s.f)))) poner(c);
+    }
+    while (libres() > 0) {
+      const elegidos = siguientes(pueden(), s, libres(), cabe);
+      if (!elegidos.length) break;
+      poner(...elegidos);
     }
   }
   return P;
@@ -238,14 +304,28 @@ export function ultimoGrupo(P: Predicacion, a: number, m: number) {
   for (const km of antes) for (const s of (P.meses[km].salidas || []).filter((x) => x.grupo)) { if (s.n_grupo) ult = s.n_grupo; k++; }
   return { siguiente: ult + 1, k };
 }
+/** Un turno de dos con una sola persona: ¿había quien pudiera, pero no con ella? */
+function motivoHueco(s: SalidaCampo, mes: MesCampo, hermanos: Hermano[]): { motivo?: "H" | "M" } {
+  if (!esDeDos(s) || participantes(s) !== 1) return {};
+  const p = fichaDe(hermanos, s.enc || s.hs.find(Boolean) || "");
+  if (!conSexo(p)) return {};
+  const ese = new Set(mes.salidas.filter((x) => x.f === s.f).flatMap((x) => [x.enc, ...(x.hs || [])]).filter(Boolean).map(L.clave));
+  const podian = hermanos.filter((h) => quiere(h, L.diaSemana(s.f), s.ini) && !fuera(h, s.f) && !ese.has(L.clave(h.nombre)));
+  return podian.length && podian.every((h) => !puedenIrLosDos(hermanos, p, h)) ? { motivo: p!.sexo } : {};
+}
 /** Avisos: alguien que sale dos veces el mismo día o la misma semana, o salidas sin encargado. */
-export function avisos(P: Predicacion, a: number, m: number): AvisoCampo[] {
+export function avisos(P: Predicacion, a: number, m: number, hermanos: Hermano[] = []): AvisoCampo[] {
   const mes = mesDe(normalizar(P), a, m);
   const r: AvisoCampo[] = [];
   const vistos: Record<string, SalidaCampo[]> = {};
   for (const s of mes.salidas) {
     if (!s.enc && (s.tipo === "salida_congregacion" || (!s.grupo && s.reunionEnZona && !salidaVinculada(mes, s)))) r.push({ f: s.f, tipo: "sin_enc", s });
-    if (!s.grupo && (s.plazas || 0) > participantes(s)) r.push({ f: s.f, tipo: "faltan", s, n: s.plazas - participantes(s) });
+    if (!s.grupo && (s.plazas || 0) > participantes(s)) r.push({ f: s.f, tipo: "faltan", s, n: s.plazas - participantes(s), ...motivoHueco(s, mes, hermanos) });
+    if (esDeDos(s) && hermanos.length) {
+      const van = [...new Set([s.enc, ...(s.hs || [])].filter(Boolean))].map((n) => fichaDe(hermanos, n)).filter((h) => !!h);
+      for (const h of van) if (!conSexo(h) && !r.some((x) => x.tipo === "sin_sexo" && x.nombre === h.nombre)) r.push({ f: s.f, tipo: "sin_sexo", s, nombre: h.nombre });
+      if (van.length === 2 && !puedenIrLosDos(hermanos, van[0], van[1])) r.push({ f: s.f, tipo: "mixto", s, nombre: `${van[0].nombre} · ${van[1].nombre}` });
+    }
     for (const n of [s.enc, ...(s.hs || [])].filter(Boolean)) {
       const kk = L.clave(n);
       for (const anterior of vistos[kk] || []) {

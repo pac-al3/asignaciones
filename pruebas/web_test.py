@@ -2142,6 +2142,191 @@ async def cada_reunion(b):
         await ctx.close()
 
 
+async def turnos_linea(b):
+    """1.0.138: cada turno es una línea que se abre al tocarla; quitar se puede deshacer y las horas al revés no se guardan."""
+    print("Turnos: cada turno en una línea")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 390):
+        nom = "pc" if ancho > 600 else "movil"
+        ctx, pg, err = await pagina(b, ancho, aislada=True)
+        pg.set_default_timeout(6000)
+        await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.grupos_campo={n:4,resp:{}};
+          S.datos.cfg.ppoc={zonas:['Plaza Mayor','Mercado','Paseo de la Estación de Autobuses'],meses:{},turnos:[[1,'10:00','12:30',0,2],[1,'18:00','20:00',1,3],[3,'10:00','12:30',2,1],[5,'10:00','12:30',0,0]].map((x,i)=>({id:'t'+i,dia:x[0],ini:x[1],fin:x[2],zona:['Plaza Mayor','Mercado','Paseo de la Estación de Autobuses'][x[3]],plazas:x[4],grupo:x[0]===5}))};
+          S.guardar('cfg');S.guardarYa();}""")
+        await pg.goto(WEB + "index.html#ppoc/turnos"); await pg.reload(); await pg.wait_for_timeout(800)
+        guardados = lambda: pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.cfg.ppoc.turnos})()")
+        lineas = pg.locator(".ppoc-turno .ppoc-fila-linea")
+        comprobar(await lineas.count() == 4 and await pg.locator(".ppoc-turno .ppoc-fila-edit").count() == 0, f"{ancho}px: 4 turnos, cerrados")
+        if not await lineas.count(): await ctx.close(); continue
+        txt = " ".join((await lineas.first.inner_text()).split())
+        comprobar(all(x in txt for x in ("Martes", "10:00", "12:30", "Plaza Mayor", "2 hermanos")), f"{ancho}px: la línea dice día, horas, zona y cuántos ({txt!r})")
+        comprobar("responsable del grupo" in await lineas.last.inner_text(), f"{ancho}px: y si va solo el responsable del grupo")
+        cortes = "(xs)=>xs.filter(x=>x.scrollWidth>x.clientWidth+1||x.scrollHeight>x.clientHeight+1).length"
+        comprobar(await pg.locator(".ppoc-turno .ppoc-fila-linea, .ppoc-turno .ppoc-fila-linea span").evaluate_all(cortes) == 0, f"{ancho}px: nada cortado")
+        altos = await lineas.evaluate_all("(xs)=>xs.map(x=>Math.round(x.getBoundingClientRect().height))")
+        comprobar(max(altos) <= 110, f"{ancho}px: cada línea es baja ({altos})")
+        if cap: await pg.locator(".ppoc-turnos").scroll_into_view_if_needed(); await pg.screenshot(path=f"{cap}/1-lineas-{nom}.png", full_page=True)
+        await lineas.first.click(); await pg.wait_for_timeout(200)
+        t = pg.locator(".ppoc-turno").first
+        comprobar(await pg.locator(".ppoc-turno .ppoc-fila-edit").count() == 1 and await lineas.first.get_attribute("aria-expanded") == "true", f"{ancho}px: al tocarla se abre")
+        ancho_caja = await t.locator(".dia").evaluate("x=>x.getBoundingClientRect().width")
+        comprobar(ancho_caja >= 120, f"{ancho}px: el día cabe ({ancho_caja:.0f}px)")
+        # horas al revés: se avisa y no se guarda; al arreglarlo, sí
+        await t.locator(".ini").fill("18:00"); await t.locator(".ini").dispatch_event("change"); await pg.wait_for_timeout(200)
+        comprobar(await t.locator(".ppoc-error-hora").is_visible() and (await guardados())[0]["ini"] == "10:00", f"{ancho}px: si acaba antes de empezar, avisa y no lo guarda")
+        if cap: await pg.screenshot(path=f"{cap}/2-abierto-aviso-{nom}.png", full_page=True)
+        await t.locator(".fin").fill("18:00"); await t.locator(".fin").dispatch_event("change"); await pg.wait_for_timeout(200)
+        comprobar(await t.locator(".ppoc-error-hora").is_visible() and (await guardados())[0]["fin"] == "12:30", f"{ancho}px: a la misma hora, tampoco")
+        await t.locator(".fin").fill("19:30"); await t.locator(".fin").dispatch_event("change"); await pg.wait_for_timeout(200)
+        g = (await guardados())[0]
+        comprobar(not await t.locator(".ppoc-error-hora").is_visible() and (g["ini"], g["fin"]) == ("18:00", "19:30"), f"{ancho}px: bien puestas, se guardan las dos")
+        comprobar("19:30" in await lineas.first.inner_text(), f"{ancho}px: y la línea cambia")
+        # quitar y deshacer
+        antes = await guardados()
+        await t.locator(".quitar").click(); await pg.wait_for_timeout(300)
+        comprobar(len(await guardados()) == 3, f"{ancho}px: se quita el turno")
+        await pg.locator("#avisos .toast-deshacer").click(); await pg.wait_for_timeout(300)
+        comprobar(await guardados() == antes, f"{ancho}px: y Deshacer lo devuelve igual")
+        await pg.click(".ppoc-turnos [data-a=nuevo]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".ppoc-turno .ppoc-fila-edit").count() == 1 and len(await guardados()) == 5, f"{ancho}px: el turno nuevo sale abierto")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: la página no se desborda")
+        comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
+        await ctx.close()
+
+
+async def salidas_linea(b):
+    """1.0.138: las salidas de la congregación, en una línea como los turnos; quitar se deshace con su vínculo."""
+    print("Salidas: cada salida de la congregación en una línea")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 390):
+        nom = "pc" if ancho > 600 else "movil"
+        ctx, pg, err = await pagina(b, ancho, aislada=True)
+        pg.set_default_timeout(6000)
+        await pg.evaluate("""async()=>{const S=await import('./js/store.js');
+          S.datos.cfg.ppoc={zonas:['Plaza Mayor'],meses:{},turnos:[{id:'t0',dia:1,ini:'10:00',fin:'12:30',zona:'Plaza Mayor',plazas:2,salidaCongregacion:'s0'}],
+            salidasCongregacion:[{id:'s0',dia:1,hora:'10:00',lugar:'Plaza Mayor'},{id:'s1',dia:3,hora:'18:00',lugar:'Salón del Reino de la calle de los Almendros'},{id:'s2',dia:5,hora:'09:30',lugar:''}]};
+          S.guardar('cfg');S.guardarYa();}""")
+        await pg.goto(WEB + "index.html#ppoc/salidas"); await pg.reload(); await pg.wait_for_timeout(800)
+        guardado = lambda: pg.evaluate("(async()=>{const S=await import('./js/store.js');const p=S.datos.cfg.ppoc;return [p.salidasCongregacion,p.turnos]})()")
+        lineas, abiertas = pg.locator(".ppoc-salida-semanal .ppoc-fila-linea"), pg.locator(".ppoc-fila-edit")
+        comprobar(await lineas.count() == 3 and await abiertas.count() == 0, f"{ancho}px: 3 salidas, cerradas")
+        if not await lineas.count(): await ctx.close(); continue
+        txt = " ".join((await lineas.first.inner_text()).split())
+        comprobar(all(x in txt for x in ("Martes", "10:00", "Plaza Mayor", "Con el turno de 10:00 a 12:30")), f"{ancho}px: la línea dice día, hora, lugar y su turno ({txt!r})")
+        comprobar("Falta el lugar" in await lineas.last.inner_text(), f"{ancho}px: avisa si falta el lugar")
+        cortes = "(xs)=>xs.filter(x=>x.scrollWidth>x.clientWidth+1||x.scrollHeight>x.clientHeight+1).length"
+        comprobar(await pg.locator(".ppoc-salida-semanal .ppoc-fila-linea, .ppoc-salida-semanal .ppoc-fila-linea span").evaluate_all(cortes) == 0, f"{ancho}px: nada cortado")
+        altos = await lineas.evaluate_all("(xs)=>xs.map(x=>Math.round(x.getBoundingClientRect().height))")
+        comprobar(max(altos) <= 115, f"{ancho}px: cada línea es baja ({altos})")
+        if cap: await pg.screenshot(path=f"{cap}/1-salidas-{nom}.png", full_page=True)
+        await lineas.nth(1).click()
+        s = pg.locator(".ppoc-salida-semanal").nth(1)
+        comprobar(await abiertas.count() == 1 and await lineas.nth(1).get_attribute("aria-expanded") == "true", f"{ancho}px: al tocarla se abre")
+        if cap: await pg.screenshot(path=f"{cap}/2-salida-abierta-{nom}.png", full_page=True)
+        await s.locator(".hora").fill("19:15"); await s.locator(".hora").dispatch_event("change")
+        # escribir el lugar y tocar directamente otra línea: se guarda y se abre la otra
+        comprobar(await s.locator(".lugar-sel option").all_inner_texts() == ["Elige el lugar", "Plaza Mayor", "Salón del Reino de la calle de los Almendros", "Otro lugar…"] and not await s.locator(".lugar").is_visible(), f"{ancho}px: el lugar se elige de las zonas")
+        await s.locator(".lugar-sel").select_option(label="Plaza Mayor")
+        comprobar((await guardado())[0][1]["lugar"] == "Plaza Mayor" and "Plaza Mayor" in await lineas.nth(1).inner_text(), f"{ancho}px: al elegir una zona, se guarda")
+        await s.locator(".lugar-sel").select_option(label="Otro lugar…")
+        await s.locator(".lugar").fill("Parque Nuevo"); await lineas.first.click()
+        g = (await guardado())[0][1]
+        comprobar((g["hora"], g["lugar"]) == ("19:15", "Parque Nuevo") and "Parque Nuevo" in await lineas.nth(1).inner_text() and "19:15" in await lineas.nth(1).inner_text(), f"{ancho}px: los cambios se guardan y salen en la línea")
+        comprobar(await lineas.first.get_attribute("aria-expanded") == "true" and await abiertas.count() == 1, f"{ancho}px: se abre la otra y se cierra esta")
+        comprobar(await pg.locator(".ppoc-turnos").count() == 0 and await pg.locator(".ppoc-zonas").count() == 1, f"{ancho}px: en Salidas están las zonas y no los turnos")
+        await pg.locator(".ppoc-zonas input").fill("Mercado"); await pg.locator(".ppoc-zonas .ppoc-nueva button").click(); await pg.wait_for_timeout(200)
+        comprobar("Mercado" in await pg.locator(".ppoc-salida-semanal .lugar-sel option").all_inner_texts(), f"{ancho}px: una zona añadida aquí ya se puede elegir")
+        zonas = lambda: pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.cfg.ppoc.zonas})()")
+        previo = await guardado()
+        await pg.locator(".ppoc-zonas .zl .pildora").first.click(); await pg.locator(".velo .pie .btn").last.click(); await pg.wait_for_timeout(300)
+        comprobar(await zonas() == ["Mercado"] and await guardado() == previo and "Plaza Mayor" in await lineas.first.inner_text(), f"{ancho}px: quitar una zona no vacía salidas ni turnos")
+        await pg.locator("#avisos .toast-deshacer").last.click(); await pg.wait_for_timeout(200)
+        comprobar(await zonas() == ["Plaza Mayor", "Mercado"], f"{ancho}px: y se puede deshacer")
+        await pg.locator(".ver-turno").click(); await pg.wait_for_timeout(200)
+        comprobar(await pg.locator(".ppoc-turno.abierto").count() == 1 and "Con la salida de las 10:00" in await pg.locator(".ppoc-turno .ppoc-fila-linea").first.inner_text(), f"{ancho}px: «Ver el turno» lo abre, y su línea dice la salida")
+        comprobar(await pg.locator(".ppoc-salidas").count() == 0 and await pg.locator(".ppoc-zonas").count() == 1, f"{ancho}px: en Turnos están las zonas y no las salidas")
+        comprobar("Mercado" in await pg.locator(".ppoc-turno .zona option").all_inner_texts(), f"{ancho}px: y es la misma lista en los turnos")
+        if cap: await pg.screenshot(path=f"{cap}/3-turnos-{nom}.png", full_page=True)
+        seg = await pg.locator(".ppoc-seg").evaluate("x=>[x.children.length,x.scrollWidth-x.clientWidth]")
+        comprobar(seg[0] == 5 and seg[1] <= 1, f"{ancho}px: los cinco apartados caben ({seg})")
+        await pg.click(".ppoc-seg [data-p=salidas]"); await pg.wait_for_timeout(200)
+        await lineas.first.click(); await pg.wait_for_timeout(200)
+        antes = await guardado()
+        await pg.locator(".ppoc-salida-semanal .quitar").click(); await pg.wait_for_timeout(200)
+        x = await guardado()
+        comprobar(len(x[0]) == 2 and "salidaCongregacion" not in x[1][0], f"{ancho}px: se quita la salida y su vínculo")
+        await pg.locator("#avisos .toast-deshacer").last.click(); await pg.wait_for_timeout(200)
+        comprobar(await guardado() == antes, f"{ancho}px: Deshacer la devuelve, con su turno")
+        await pg.click("[data-a=nueva-salida]"); await pg.wait_for_timeout(200)
+        comprobar(await abiertas.count() == 1 and await pg.locator(".ppoc-salida-semanal .lugar").input_value() == "", f"{ancho}px: la salida nueva sale abierta")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: la página no se desborda")
+        comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
+        await ctx.close()
+
+
+async def matrimonios(b):
+    """1.0.138: «Casado con» en la ficha (en los dos), Deshacer, papelera, cambio de nombre y reparto del mes."""
+    print("Matrimonios: ficha y predicación")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 390):
+        nom = "pc" if ancho > 600 else "movil"
+        ctx, pg, err = await pagina(b, ancho, aislada=True)
+        pg.set_default_timeout(6000)
+        J = lambda q: "(async()=>{const S=await import('./js/store.js'),L=await import('./js/logica.js'),X=await import('./js/ppoc-logica.js'),F=await import('./js/hermanos.js'),l=S.datos.hermanos.lista;" + q + "})()"
+        el, ella, otra = await pg.evaluate(J("""const v=l.filter(h=>!h.situacion&&h.activo!==false&&h.privilegio!=='estudiante');const H=v.filter(h=>h.sexo==='H'),M=v.filter(h=>h.sexo==='M');
+          v.forEach(h=>h.ppoc=[]);[...H.slice(0,3),...M.slice(0,3)].forEach(h=>h.ppoc=['1m']);M[3].ppoc=['3m'];H[4].ppoc=['3m'];
+          S.datos.cfg.ppoc={zonas:['Plaza'],meses:{},turnos:[{id:'a',dia:1,ini:'10:00',fin:'12:00',zona:'Plaza',plazas:2},{id:'b',dia:3,ini:'10:00',fin:'12:00',zona:'Plaza',plazas:2}]};S.guardar();S.guardarYa();return [H[0].nombre,M[0].nombre,M[1].nombre]"""))
+        await pg.reload(); await pg.wait_for_timeout(700)
+        con = lambda n: pg.evaluate("async(n)=>{const S=await import('./js/store.js'),L=await import('./js/logica.js');const l=S.datos.hermanos.lista;return L.conyuge(l,l.find(h=>h.nombre===n))?.nombre||''}", n)
+        abrir = lambda n: pg.evaluate("async(n)=>{const S=await import('./js/store.js'),F=await import('./js/hermanos.js');F.ficha(S.datos.hermanos.lista.find(h=>h.nombre===n))}", n)
+        await pg.goto(WEB + "index.html#hermanos"); await pg.wait_for_timeout(500)
+        await abrir(el); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".velo .cy-con").count() == 1 and await pg.locator(".velo .cy-juntos").count() == 0, f"{ancho}px: «Casado con» en Datos")
+        if not await pg.locator(".velo .cy-con").count(): await ctx.close(); continue
+        await pg.select_option(".velo .cy-con", ella); await pg.wait_for_timeout(200)
+        comprobar(await con(el) == ella and await con(ella) == el, f"{ancho}px: queda puesto en los dos")
+        comprobar(await pg.locator(".velo .cy-juntos").is_checked(), f"{ancho}px: «Que salgan juntos», ya marcada")
+        if cap: await pg.locator(".velo .cy-con").scroll_into_view_if_needed(); await pg.screenshot(path=f"{cap}/1-ficha-{nom}.png")
+        await pg.select_option(".velo .cy-con", ""); await pg.wait_for_timeout(200)
+        comprobar(not await con(el) and not await con(ella), f"{ancho}px: al quitarlo, se quita en los dos")
+        await pg.locator("#avisos .toast-deshacer").last.click(); await pg.wait_for_timeout(200)
+        comprobar(await con(el) == ella and await con(ella) == el, f"{ancho}px: Deshacer lo devuelve")
+        await pg.locator(".velo .cy-juntos").uncheck(); await pg.locator(".velo .cerrar").first.click(); await pg.wait_for_timeout(300)
+        await abrir(ella); await pg.wait_for_timeout(300)
+        comprobar(not await pg.locator(".velo .cy-juntos").is_checked(), f"{ancho}px: la casilla es la misma en la otra ficha")
+        await pg.locator(".velo .cy-juntos").check()
+        # cambiar el nombre: el vínculo sigue
+        await pg.click(".velo [data-p=contacto]"); await pg.locator(".velo .zona input[type=text]").first.fill("Nombre Cambiado"); await pg.locator(".velo .zona input[type=text]").first.dispatch_event("change")
+        comprobar(await con(el) == "Nombre Cambiado", f"{ancho}px: si cambia el nombre, sigue el vínculo")
+        # eliminar y recuperar
+        await pg.click(".velo [data-p=datos]"); await pg.click(".velo [data-a=borrar-hermano]"); await pg.wait_for_timeout(300)
+        await pg.locator(".velo").last.locator(".pie .btn").last.click(); await pg.wait_for_timeout(400)
+        solo = await pg.evaluate("async(n)=>{const S=await import('./js/store.js');const h=S.datos.hermanos.lista.find(x=>x.nombre===n);return 'conyuge' in h}", el)
+        comprobar(not solo, f"{ancho}px: al eliminar a uno, se limpia en el otro")
+        await pg.evaluate("async()=>{const S=await import('./js/store.js'),P=await import('./js/papelera.js');P.recuperar(S.papelera().at(-1))}")
+        comprobar(await con(el) == "Nombre Cambiado" and await con("Nombre Cambiado") == el, f"{ancho}px: y al recuperarlo, vuelve")
+        # el mes
+        await pg.goto(WEB + "index.html#ppoc/mes"); await pg.wait_for_timeout(500); await abrir_lateral(pg)
+        await pg.locator(".lateral [data-a=rellenar]:visible").first.click(); await pg.wait_for_timeout(700)
+        r = await pg.evaluate(J("""const m=Object.values(S.datos.cfg.ppoc.meses)[0].salidas;const f=n=>l.find(h=>h.nombre===n);
+          return {mezcla:m.filter(s=>s.plazas===2&&s.hs.length===2&&!X.puedenIrLosDos(l,f(s.hs[0]),f(s.hs[1]))).length,juntos:m.filter(s=>s.hs.includes('Nombre Cambiado')).map(s=>s.hs)}"""))
+        comprobar(r["mezcla"] == 0 and r["juntos"] and all(el in x for x in r["juntos"]), f"{ancho}px: el matrimonio sale junto y nadie va mezclado ({r})")
+        comprobar(await pg.locator(".ppoc-avisos .de-dos").count() > 0, f"{ancho}px: los huecos dicen el motivo")
+        if cap: await pg.evaluate("document.getElementById('avisos').innerHTML=''"); await pg.screenshot(path=f"{cap}/2-mes-{nom}.png", full_page=True)
+        # a mano se permite, con aviso
+        await pg.locator(".ppoc-dia .ppoc-falta").first.click(); await pg.wait_for_timeout(300)
+        quien = (await pg.locator(".velo .ppoc-hfila span").first.inner_text())
+        distinto = await pg.evaluate("async(n)=>{const S=await import('./js/store.js');const l=S.datos.hermanos.lista,h=l.find(x=>x.nombre===n);return l.find(x=>x.sexo!==h.sexo&&!x.conyuge&&!x.situacion&&x.privilegio!=='estudiante').nombre}", quien)
+        await pg.select_option(".velo .anadir", distinto); await pg.wait_for_timeout(200)
+        comprobar(await pg.locator(".velo .ppoc-mixto").count() == 1, f"{ancho}px: a mano se puede, con un aviso")
+        if cap: await pg.evaluate("document.getElementById('avisos').innerHTML=''"); await pg.locator(".velo .ppoc-mixto").scroll_into_view_if_needed(); await pg.screenshot(path=f"{cap}/3-a-mano-{nom}.png")
+        await pg.locator(".velo .pie .btn.acento").click(); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".ppoc-avisos .de-dos", has_text=distinto).count() == 1, f"{ancho}px: y queda en «Para revisar»")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: la página no se desborda")
+        comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
+        await ctx.close()
+
+
 async def ppoc(b):
     print("Predicación pública: turnos, zonas, grupos, quién sale, rellenar el mes y PDF (1.0.101)")
     cap = os.environ.get("ATRIL_CAPTURAS")
@@ -2261,15 +2446,17 @@ async def salidas_congregacion(b):
             await pg.goto(WEB + 'index.html#ppoc/turnos')
             await pg.locator('.ppoc-zonas input').fill('Plaza de prueba')
             await pg.locator('.ppoc-zonas .ppoc-nueva button').click()
+            await pg.click('.ppoc-seg [data-p=salidas]')
             await pg.locator('[data-a=nueva-salida]').click()
             await pg.locator('.ppoc-salida-semanal .dia').select_option('1')
-            await pg.locator('.ppoc-salida-semanal .lugar').fill('Plaza de prueba')
-            await pg.locator('.ppoc-salida-semanal .lugar').dispatch_event('change')
+            await pg.locator('.ppoc-salida-semanal .lugar-sel').select_option(label='Plaza de prueba')
             await pg.locator('[data-a=nueva-salida]').click()
-            segunda = pg.locator('.ppoc-salida-semanal').last
+            segunda = pg.locator('.ppoc-salida-semanal.abierto')
+            await segunda.locator('.lugar-sel').select_option(label='Otro lugar…')
             await segunda.locator('.lugar').fill('Salón de prueba')
             await segunda.locator('.lugar').dispatch_event('change')
-            await pg.locator('.ppoc-salida-semanal').last.locator('.dia').select_option('3')
+            await pg.locator('.ppoc-salida-semanal.abierto .dia').select_option('3')
+            await pg.click('.ppoc-seg [data-p=turnos]')
             await pg.locator('.ppoc-turnos [data-a=nuevo]').click()
             turno = pg.locator('.ppoc-turno').first
             await turno.locator('.salida').select_option(label='Martes 10:00 · Plaza de prueba')
@@ -2312,22 +2499,22 @@ async def salidas_congregacion(b):
               return {size:bytes.length,texto:(await PDF.textoDePdf(bytes)).texto};}""")
             assert pdf['size'] > 1000 and 'SALIDA DE LA CONGREGACIÓN' in pdf['texto'] and 'SALÓN DE PRUEBA' in pdf['texto'], pdf
             await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.ppoc.salidasCongregacion=[];S.guardar('cfg');S.guardarYa();}""")
-            await pg.goto(WEB + 'index.html#ppoc/turnos')
+            await pg.goto(WEB + 'index.html#ppoc/salidas')
             nueva = pg.locator('[data-a=nueva-salida]')
-            dias = pg.locator('.ppoc-salida-semanal .dia')
+            abierta = pg.locator('.ppoc-salida-semanal.abierto')
+            dias = lambda: pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.cfg.ppoc.salidasCongregacion.map(x=>x.dia)})()")
             await nueva.click()
-            await expect(dias.nth(0)).to_have_value('0')
-            await dias.nth(0).select_option('0')
+            await expect(abierta.locator('.dia')).to_have_value('0')
             await nueva.click()
-            await dias.nth(1).select_option('2')
+            await abierta.locator('.dia').select_option('2')
             await nueva.click()
-            assert await dias.evaluate_all('(xs)=>xs.map(x=>x.value)') == ['0', '2', '3']
-            await dias.nth(2).select_option('6')
-            await pg.locator('.ppoc-salida-semanal .hora').nth(2).fill('19:45')
-            await pg.locator('.ppoc-salida-semanal .hora').nth(2).dispatch_event('change')
+            assert await dias() == [0, 2, 3]
+            await abierta.locator('.dia').select_option('6')
+            await abierta.locator('.hora').fill('19:45')
+            await abierta.locator('.hora').dispatch_event('change')
             await nueva.click()
-            assert await dias.evaluate_all('(xs)=>xs.map(x=>x.value)') == ['0', '2', '6', '6']
-            await expect(pg.locator('.ppoc-salida-semanal .hora').nth(3)).to_have_value('19:45')
+            assert await dias() == [0, 2, 6, 6]
+            await expect(abierta.locator('.hora')).to_have_value('19:45')
             assert not errores, errores
             print(f"  ✓ {ancho}px: salida independiente, carrito vinculado, encargado en azul y PDF")
         finally:
@@ -2515,7 +2702,7 @@ async def main(que):
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
             if not que or "iconos_deshacer" in que:
                 await iconos_deshacer(b)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("ahora", reunion_ahora), ("laterales", laterales), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("ahora", reunion_ahora), ("laterales", laterales), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("turnos_linea", turnos_linea), ("salidas_linea", salidas_linea), ("matrimonios", matrimonios), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

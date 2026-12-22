@@ -148,6 +148,35 @@ export function cumplePerfil(h: Hermano | null | undefined, perfil: string | nul
   if (perfil === "nombrados") return !!h && h.sexo === "H" && ["anciano", "siervo"].includes(h.privilegio);
   return etiquetas(h).includes(perfil);
 }
+// ---------------------------------------------------------------- 1.0.138 matrimonios
+// h.conyuge = nombre, en las dos fichas (si solo está en una, no cuenta). h.juntos_ppoc = false, también en las dos:
+// no hace falta que salgan juntos en la predicación.
+/** Con quién está casado, si las dos fichas lo dicen. */
+export function conyuge(lista: Hermano[], h: Hermano | null | undefined): Hermano | null {
+  if (!h?.conyuge) return null;
+  const c = lista.find((x) => x !== h && clave(x.nombre) === clave(h.conyuge || ""));
+  return c && clave(c.conyuge || "") === clave(h.nombre) ? c : null;
+}
+/** Su cónyuge, si han de salir juntos en la predicación. */
+export function vanJuntos(lista: Hermano[], h: Hermano | null | undefined): Hermano | null {
+  const c = conyuge(lista, h);
+  return c && h!.juntos_ppoc !== false && c.juntos_ppoc !== false ? c : null;
+}
+/** Une a dos en matrimonio (o, sin b, quita el de a). Limpia en las dos fichas lo que hubiera antes. */
+export function casar(lista: Hermano[], a: Hermano, b: Hermano | null) {
+  for (const x of [a, b]) {
+    if (!x) continue;
+    const antes = conyuge(lista, x);
+    for (const y of [x, antes]) if (y) { delete y.conyuge; delete y.juntos_ppoc; }
+  }
+  if (!b || a === b) return;
+  a.conyuge = b.nombre; b.conyuge = a.nombre;
+  for (const x of [a, b]) if (!etiquetas(x).includes("casado")) x.etiquetas = [...etiquetas(x), "casado"];
+}
+/** La casilla «Que salgan juntos en la predicación», para los dos a la vez. */
+export function ponerJuntos(lista: Hermano[], h: Hermano, si: boolean) {
+  for (const x of [h, conyuge(lista, h)]) if (x) { if (si) delete x.juntos_ppoc; else x.juntos_ppoc = false; }
+}
 // palabras que dicen de qué trata la parte (castellano y valenciano), en orden: lo delicado primero
 const TEMAS = [
   ["nombrados", /\b(sangre|transfusi\w*|hemoderivad\w*|fracciones de la sangre|comites? judicial\w*|comite de|expulsad\w*|expulsi\w*|desasociad\w*|desasociaci\w*|excomulga\w*|ya no pertenec\w*|ya no son testigos|dejado de ser testigos?|disciplina\w*|inmoralidad|sexual\w*|pornografi\w*|abusos?|suicidi\w*|apostat\w*|espiritismo|ocultismo|sang|transfusio)\b/],

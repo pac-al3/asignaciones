@@ -38,6 +38,10 @@ export function recuperar(x: any) {
   } else if (x.tipo === "hermano") {
     if (L.buscarHermano(S.datos.hermanos, d.nombre)) { toast(t("Ya hay un hermano con ese nombre en la lista."), { error: true }); return false; }
     S.datos.hermanos.lista.push(d);
+    // 1.0.138: vuelve a unirlo con su cónyuge, si sigue en la lista y no consta con otra persona
+    const lista = S.datos.hermanos.lista, c = d.conyuge ? lista.find((y) => L.clave(y.nombre) === L.clave(d.conyuge)) : null, suelto = d.juntos_ppoc === false;
+    delete d.conyuge; delete d.juntos_ppoc;
+    if (c && !L.conyuge(lista, c)) { L.casar(lista, d, c); if (suelto) L.ponerJuntos(lista, d, false); }
     S.datos.hermanos.lista.sort((a, b) => a.nombre.localeCompare(b.nombre));
     S.guardar("hermanos");
   } else if (x.tipo === "territorio") {
