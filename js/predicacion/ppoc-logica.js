@@ -117,7 +117,7 @@ export const quiereEncargarse = (h, dia, ini) => {
 };
 /** Dirigir una salida de la congregación no exige participar en un carrito. */
 export const quiereDirigirSalida = (h, dia, hora) => puedeEncargarse(h) && diasEncargado(h, [claveTurno(dia, hora)]).includes(claveTurno(dia, hora));
-/** ¿El carrito está donde se reúne la salida? Solo entonces quien la dirige cuenta también en el carrito. */
+/** ¿El carrito está donde se reúne la salida? Si no, en el mes se dicen los dos sitios. */
 export const mismoLugar = (carrito, salida) => !!salida && !!salida.zona && !!carrito.zona && L.clave(salida.zona) === L.clave(carrito.zona);
 /** La salida unida a este carrito. Desde la 1.0.139 (otroLugar) puede reunirse en otro sitio; lo preparado antes sigue como estaba. */
 export const salidaVinculada = (mes, carrito) => {
@@ -125,11 +125,6 @@ export const salidaVinculada = (mes, carrito) => {
         return undefined;
     return mes.salidas.find((s) => s.tipo === "salida_congregacion" && s.turno === carrito.salidaCongregacion &&
         s.f === carrito.f && (carrito.otroLugar || mismoLugar(carrito, s)));
-};
-/** Igual, pero solo si es en el mismo lugar: la que usan el reparto, los avisos y las cuentas. */
-const salidaAqui = (mes, carrito) => {
-    const s = salidaVinculada(mes, carrito);
-    return mismoLugar(carrito, s) ? s : undefined;
 };
 /** 1.0.139: los lugares de salida (cfg.ppoc_lugares, aparte de cfg.ppoc para que un Atril anterior no los borre al guardar).
  *  Mientras no se haya tocado la lista, son los que ya usan las salidas. */
@@ -264,6 +259,10 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
             return up < uq ? -1 : 1;
         return p.h.nombre.localeCompare(q.h.nombre);
     }).map((p) => p.h);
+    // 1.0.141: quien dirige la salida de la congregación puede estar además en un carrito ese día (unidos o no)
+    const eseDia = (h, f) => mes.salidas.filter((s) => s.f === f && [s.enc, ...(s.hs || [])].some((n) => L.clave(n || "") === L.clave(h.nombre)));
+    const soloDirige = (f) => (h) => eseDia(h, f).every((s) => s.tipo === "salida_congregacion");
+    const soloCarrito = (f) => (h) => eseDia(h, f).every((s) => s.tipo !== "salida_congregacion");
     /** Quién va ahora, de uno en uno o el matrimonio entero, en el orden que les toca. */
     const porTurnos = (cands, f) => {
         const vistos = new Set(), r = [];
@@ -316,8 +315,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
     for (const s of mes.salidas) {
         if (s.tipo !== "salida_congregacion" || s.enc || (desde && s.f < desde))
             continue;
-        const compartido = (h) => mes.salidas.some((carro) => carro.grupo && salidaAqui(mes, carro) === s && L.clave(carro.enc || "") === L.clave(h.nombre));
-        const h = elegir(hs.filter((x) => quiereDirigirSalida(x, L.diaSemana(s.f), s.ini)), s.f, true, compartido)[0];
+        const h = elegir(hs.filter((x) => quiereDirigirSalida(x, L.diaSemana(s.f), s.ini)), s.f, true, soloCarrito(s.f))[0];
         if (h) {
             s.enc = h.nombre;
             const x = u(h.nombre);
@@ -333,7 +331,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
         if (s.tipo === "salida_congregacion")
             continue;
         const dia = L.diaSemana(s.f);
-        const salida = salidaAqui(mes, s);
+        const salida = salidaVinculada(mes, s);
         const deDos = esDeDos(s);
         const presentes = () => [...new Set([s.enc, ...(s.hs || [])].filter(Boolean))].map((n) => fichaDe(hermanos, n));
         const cabe = (h) => !deDos || presentes().every((p) => p === h || puedenIrLosDos(hermanos, p, h));
@@ -372,7 +370,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
             }
         };
         const libres = () => (Number(s.plazas) || 0) - participantes(s);
-        const pueden = () => elegir(hs.filter((x) => quiere(x, dia, s.ini) && !presentes().includes(x)), s.f, false);
+        const pueden = () => elegir(hs.filter((x) => quiere(x, dia, s.ini) && !presentes().includes(x)), s.f, false, soloDirige(s.f));
         // primero, el cónyuge de quien ya está puesto (a mano, o porque dirige)
         for (const p of presentes()) {
             const c = p && L.vanJuntos(hermanos, p);
@@ -409,7 +407,7 @@ function motivoHueco(s, mes, hermanos) {
     const p = fichaDe(hermanos, s.enc || s.hs.find(Boolean) || "");
     if (!conSexo(p))
         return {};
-    const ese = new Set(mes.salidas.filter((x) => x.f === s.f).flatMap((x) => [x.enc, ...(x.hs || [])]).filter(Boolean).map(L.clave));
+    const ese = new Set(mes.salidas.filter((x) => x.f === s.f && x.tipo !== "salida_congregacion").flatMap((x) => [x.enc, ...(x.hs || [])]).filter(Boolean).map(L.clave));
     const podian = hermanos.filter((h) => quiere(h, L.diaSemana(s.f), s.ini) && !fuera(h, s.f) && !ese.has(L.clave(h.nombre)));
     return podian.length && podian.every((h) => !puedenIrLosDos(hermanos, p, h)) ? { motivo: p.sexo } : {};
 }
@@ -419,7 +417,7 @@ export function avisos(P, a, m, hermanos = []) {
     const r = [];
     const vistos = {};
     for (const s of mes.salidas) {
-        if (!s.enc && (s.tipo === "salida_congregacion" || (!s.grupo && s.reunionEnZona && !salidaAqui(mes, s))))
+        if (!s.enc && (s.tipo === "salida_congregacion" || (!s.grupo && s.reunionEnZona && !salidaVinculada(mes, s))))
             r.push({ f: s.f, tipo: "sin_enc", s });
         if (!s.grupo && (s.plazas || 0) > participantes(s))
             r.push({ f: s.f, tipo: "faltan", s, n: s.plazas - participantes(s), ...motivoHueco(s, mes, hermanos) });
@@ -434,8 +432,8 @@ export function avisos(P, a, m, hermanos = []) {
         for (const n of [s.enc, ...(s.hs || [])].filter(Boolean)) {
             const kk = L.clave(n);
             for (const anterior of vistos[kk] || []) {
-                const vinculadas = salidaAqui(mes, s) === anterior || salidaAqui(mes, anterior) === s;
-                if (vinculadas && (s.tipo === "salida_congregacion" ? s : anterior).enc && L.clave((s.tipo === "salida_congregacion" ? s : anterior).enc) === kk)
+                // dirigir la salida e ir al carrito el mismo día no es un choque
+                if (anterior.f === s.f && (anterior.tipo === "salida_congregacion") !== (s.tipo === "salida_congregacion"))
                     continue;
                 if (anterior.f === s.f)
                     r.push({ f: s.f, tipo: "mismo_dia", nombre: n });
@@ -452,7 +450,7 @@ export function cuentas(P, a, m) {
     const mes = mesDe(normalizar(P), a, m);
     const c = {};
     for (const s of mes.salidas) {
-        const vinculada = salidaAqui(mes, s);
+        const vinculada = salidaVinculada(mes, s);
         if (s.enc && !(vinculada && L.clave(vinculada.enc || "") === L.clave(s.enc)))
             (c[L.clave(s.enc)] ||= { enc: 0, hs: 0 })[s.grupo || s.reunionEnZona || s.tipo === "salida_congregacion" ? "enc" : "hs"]++;
         for (const n of s.hs || [])

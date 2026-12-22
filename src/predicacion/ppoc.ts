@@ -215,7 +215,7 @@ function tarjeta(s: SalidaCampo, av: ReturnType<typeof X.avisos>, mes: ReturnTyp
     b.onclick = () => editarSalida(s.id);
     return b;
   }
-  const salida = X.salidaVinculada(mes, s), aqui = X.mismoLugar(s, salida);   // si es en otro sitio, quien dirige no está en el carrito
+  const salida = X.salidaVinculada(mes, s), aqui = X.mismoLugar(s, salida);   // si es en otro sitio, quien dirige sale en los dos
   const faltan = av.find((x) => x.s === s && x.tipo === "faltan");
   const sinEnc = av.find((x) => x.s === s && x.tipo === "sin_enc");
   const b = el(`<button data-id="${esc(s.id)}" class="ppoc-sal ${s.grupo ? "grupo" : ""}">
@@ -277,7 +277,7 @@ function editarSalida(sid: string) {
   const copia = structuredClone(s);
   const dia = L.diaSemana(s.f);
   const G = X.grupos(S.datos.cfg);
-  const ese = (n: string) => mes.salidas.some((y) => y !== s && y.f === s.f && [y.enc, ...(y.hs || [])].some((z) => z && L.clave(z) === L.clave(n)));
+  const ese = (n: string) => mes.salidas.some((y) => y !== s && y.f === s.f && y.tipo !== "salida_congregacion" && [y.enc, ...(y.hs || [])].some((z) => z && L.clave(z) === L.clave(n)));
   const [anio, mesNumero] = s.f.split("-").map(Number);
   const cuentas = X.cuentas(P, anio, mesNumero);
   const cuantas = (n: string) => { const c = cuentas[L.clave(n)]; return c ? c.enc + c.hs : 0; };

@@ -310,6 +310,8 @@ export const VA = {
   "Con la salida de las {h}, en {lugar}": "Amb l'eixida de les {h}, en {lugar}",
   "Salida a las {hora} · {lugar}": "Eixida a les {hora} · {lugar}",
   "«Salidas» tiene su propia lista de lugares, aparte de las zonas de los carritos. Puedes unir una salida y un turno del mismo día aunque estén en sitios distintos: en el mes verás los dos.": "«Eixides» té la seua pròpia llista de llocs, a part de les zones dels carrets. Pots unir una eixida i un torn del mateix dia encara que estiguen en llocs diferents: en el mes voràs els dos.",
+  "Quien dirige la salida también puede ir a los carritos ese día, aunque sea en otro sitio. Atril lo pone si ha marcado que quiere participar ese día.": "Qui dirigix l'eixida també pot anar als carrets eixe dia, encara que siga en un altre lloc. Atril el posa si ha marcat que vol participar eixe dia.",
+  "Dirigir la salida e ir al carrito": "Dirigir l'eixida i anar al carret",
   "Falta la hora": "Falta l'hora",
   "Falta el lugar": "Falta el lloc",
   "Con el turno de {h}": "Amb el torn de {h}",

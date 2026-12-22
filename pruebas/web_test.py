@@ -2309,7 +2309,7 @@ async def lugares_distintos(b):
         tarj = pg.locator(".ppoc-sal")
         txt = await tarj.first.inner_text()
         comprobar(await pg.locator(".ppoc-salida-congregacion").count() == 0 and "PLAZA MAYOR" in txt and "salida a las 10:00 · salón del reino" in txt.lower(), f"{ancho}px: una sola tarjeta con los dos sitios ({txt!r})")
-        comprobar(await tarj.first.locator(".ppoc-enc").inner_text() == ns[0] and set(await tarj.first.locator(".ppoc-h").all_inner_texts()) == set(ns[1:]), f"{ancho}px: quien dirige la salida no se pone en el carrito")
+        comprobar(await tarj.first.locator(".ppoc-enc").inner_text() == ns[0] and ns[0] in await tarj.first.locator(".ppoc-h").all_inner_texts() and await tarj.first.locator(".ppoc-h").count() == 2 and await pg.locator(".ppoc-avisos").count() == 0, f"{ancho}px: quien dirige la salida va también al carrito, sin aviso de repetido")
         await pg.evaluate("document.getElementById('avisos').innerHTML=''")
         if cap: await pg.screenshot(path=f"{cap}/4-mes-{nom}.png", full_page=True)
         pdf = await pg.evaluate("""async()=>{const M=await import('./js/ppoc.js');const PDF=await import('./js/pdfs.js');const S=await import('./js/store.js');

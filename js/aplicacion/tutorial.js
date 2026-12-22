@@ -268,6 +268,8 @@ export const GUIA = [
         titulo: "Diseño de la tabla de servicios", texto: "En «Más opciones › Diseño de la tabla» eliges cuántos acomodadores, micros o plataformas hacen falta, en qué orden van las columnas y cómo se llama cada una. Se ve igual en la tabla, en el móvil, al rellenar y en el PDF (también en vuestra propia plantilla)." },
     { desde: "1.0.140", pagina: "territorios", antes: abrirLateral, sel: [".lateral [data-a=s13]"], despues: cerrarVentanas,
         titulo: "Actualizar el S-13", texto: "Si el S-13 del Drive ha cambiado, descárgalo en Word y súbelo aquí, con «Actualizar el S-13». Ves qué es nuevo, qué se ha devuelto y qué se ha corregido, y guardas solo lo que dejes marcado." },
+    { desde: "1.0.141", pagina: "ppoc", sel: ["[data-p=mes]", ".ppoc-seg"],
+        titulo: "Dirigir la salida e ir al carrito", texto: "Quien dirige la salida también puede ir a los carritos ese día, aunque sea en otro sitio. Atril lo pone si ha marcado que quiere participar ese día." },
     { desde: "1.0.139", pagina: "ppoc", sel: ["[data-p=salidas]", ".ppoc-seg"],
         titulo: "Lugares de salida", texto: "«Salidas» tiene su propia lista de lugares, aparte de las zonas de los carritos. Puedes unir una salida y un turno del mismo día aunque estén en sitios distintos: en el mes verás los dos." },
     { desde: "1.0.138", pagina: "ppoc", sel: ["[data-p=hermanos]", ".ppoc-seg"],

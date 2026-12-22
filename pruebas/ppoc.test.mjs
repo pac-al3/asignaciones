@@ -331,7 +331,7 @@ test("ppoc: los lugares de salida se fusionan, y un dispositivo antiguo que guar
   assert.deepEqual(r, { ppoc: { zonas: ["Plaza", "Mercado"] }, ppoc_lugares: ["Salón", "Parque"] });
   assert.deepEqual(fusion({}, { ppoc_lugares: ["Salón", "Norte"] }, { ppoc_lugares: ["Salón"] }).ppoc_lugares.sort(), ["Norte", "Salón"]);
 });
-test("ppoc: salida y turno unidos con lugares distintos: cada uno conserva el suyo y quien dirige no cuenta en el carrito", () => {
+test("ppoc: salida y turno unidos con lugares distintos: cada uno conserva el suyo y quien dirige también puede ir al carrito", () => {
   const salida = { id: "salida", dia: 1, hora: "10:00", lugar: "Salón" };
   const carro = { id: "carro", dia: 1, ini: "10:00", fin: "12:00", zona: "Plaza", plazas: 2, salidaCongregacion: "salida" };
   const hs = [h("Director", { ppoc: ["1m"], ppoc_dias_enc: ["1m"] }), h("Uno", { ppoc: ["1m"], ppoc_dias_enc: [] }), h("Dos", { ppoc: ["1m"], ppoc_dias_enc: [] })];
@@ -340,10 +340,30 @@ test("ppoc: salida y turno unidos con lugares distintos: cada uno conserva el su
     const v = X.salidaVinculada(mes, c);
     assert.equal(v.zona, "Salón"); assert.equal(c.zona, "Plaza"); assert.equal(v.enc, "Director");
     assert.equal(X.mismoLugar(c, v), false);
-    assert.deepEqual([...c.hs].sort(), ["Dos", "Uno"], "nadie está en dos sitios a la vez");
+    assert.ok(c.hs.includes("Director") && c.hs.length === 2, "quien dirige va también al carrito");
   }
+  assert.equal(X.cuentas(P, 2026, 12)["director"].hs, 0, "es la misma salida: no cuenta dos veces");
+  assert.equal(X.cuentas(P, 2026, 12)["director"].enc, 5);
   assert.ok(!X.avisos(P, 2026, 12, hs).some((x) => x.tipo === "mismo_dia"));
-  // si a mano se pone a quien dirige también en el carrito, avisa: son sitios distintos
-  mes.salidas.find((s) => s.turno === "carro").hs = ["Director", "Uno"];
-  assert.ok(X.avisos(P, 2026, 12, hs).some((x) => x.tipo === "mismo_dia" && x.nombre === "Director"));
+  // si no quiere carritos ese día, solo dirige
+  const Q = X.repartirMes({ salidasCongregacion: [salida], turnos: [carro] }, [{ ...hs[0], ppoc: [] }, hs[1], hs[2]], {}, 2026, 12);
+  assert.ok(Q.meses["2026-12"].salidas.filter((s) => s.turno === "carro").every((c) => [...c.hs].sort().join() === "Dos,Uno"));
+  // sin unir también puede, pero antes van los que esa semana no salen
+  const R = X.repartirMes({ salidasCongregacion: [salida], turnos: [{ ...carro, salidaCongregacion: undefined }] }, hs, {}, 2026, 12);
+  assert.ok(R.meses["2026-12"].salidas.filter((s) => s.turno === "carro").every((c) => !c.hs.includes("Director")));
+  for (const hora of ["10:00", "09:30"]) {
+    const T = X.repartirMes({ salidasCongregacion: [{ ...salida, hora }], turnos: [{ ...carro, salidaCongregacion: undefined }] }, [hs[0], hs[1]], {}, 2026, 12);
+    assert.ok(T.meses["2026-12"].salidas.filter((s) => s.turno === "carro").every((c) => [...c.hs].sort().join() === "Director,Uno"), "si falta gente, va quien dirige");
+    assert.ok(!X.avisos(T, 2026, 12, hs).some((x) => ["mismo_dia", "misma_semana"].includes(x.tipo)), "sin aviso de choque");
+    const V = X.repartirMes({ salidasCongregacion: [{ ...salida, hora }], turnos: [carro] }, hs, {}, 2026, 12);
+    assert.ok(V.meses["2026-12"].salidas.filter((s) => s.turno === "carro").every((c) => c.hs.includes("Director")));
+    assert.ok(!X.avisos(V, 2026, 12, hs).some((x) => ["mismo_dia", "misma_semana"].includes(x.tipo)));
+  }
+  // quien ya está en un carrito puesto a mano también puede dirigir la salida de ese día
+  const mano = { id: "m", turno: "carro", f: "2026-12-01", ini: "10:00", fin: "12:00", zona: "Plaza", plazas: 1, enc: "", hs: ["Director"] };
+  const W = X.repartirMes({ salidasCongregacion: [salida], turnos: [], meses: { "2026-12": { salidas: [mano], festivos: [] } } }, hs, {}, 2026, 12);
+  assert.equal(W.meses["2026-12"].salidas.find((s) => s.tipo && s.f === "2026-12-01").enc, "Director");
+  // dos carritos el mismo día, no
+  const Z = X.repartirMes({ turnos: [{ ...carro, salidaCongregacion: undefined, plazas: 1 }, { ...carro, id: "c2", salidaCongregacion: undefined, plazas: 1 }] }, [hs[1]], {}, 2026, 12);
+  assert.ok(Z.meses["2026-12"].salidas.filter((s) => s.f === "2026-12-01").flatMap((s) => s.hs).length === 1);
 });
