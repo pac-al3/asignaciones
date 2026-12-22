@@ -62,8 +62,8 @@ test("ppoc: el carrito vinculado al mismo lugar muestra al director y solo lo cu
   assert.ok(!X.avisos(P, 2026, 12).some((a) => a.f === reunion.f && a.tipo === "mismo_dia"));
   assert.equal(X.cuentas(P, 2026, 12)["director"].enc, 5);
   assert.equal(X.cuentas(P, 2026, 12)["director"].hs, 0, "no cuenta dos veces la misma salida");
-  carrito.zona = "Mercado";
-  assert.equal(X.salidaVinculada(mes, carrito), undefined, "otro lugar no se muestra como vinculado");
+  delete carrito.otroLugar; carrito.zona = "Mercado";
+  assert.equal(X.salidaVinculada(mes, carrito), undefined, "lo preparado antes de la 1.0.139 en otro lugar sigue suelto");
   const soloDirige = { ...director, ppoc: [] };
   const Q = X.repartirMes({ salidasCongregacion: [salida], turnos: [turno] }, [soloDirige, otra], {}, 2026, 12);
   const carro2 = Q.meses["2026-12"].salidas.find((s) => s.turno === "carro");
@@ -314,4 +314,36 @@ test("ppoc: un matrimonio solo se separa para que nadie se quede sin salir", () 
   const ss = reparte(hs, 2);
   assert.ok(con(ss, "Sara") >= 1, "Sara no se queda sin salir");
   assert.ok(ss.every((s) => quienes(s).length === 2)); assert.ok(van(ss, "Juan", "Eva") >= 1);
+});
+
+// ---------------------------------------------------------------- 1.0.139 lugares de salida aparte y vínculo con otro lugar
+test("ppoc: los lugares de salida empiezan con los que ya se usan, sin repetir, y no tocan las zonas", () => {
+  const P = X.normalizar({ zonas: ["Plaza", "Mercado"], salidasCongregacion: [{ id: "a", dia: 1, hora: "10:00", lugar: "Salón" }, { id: "b", dia: 2, hora: "10:00", lugar: "salón " }, { id: "c", dia: 3, hora: "10:00", lugar: "" }, { id: "d", dia: 4, hora: "10:00", lugar: "Plaza" }] });
+  const antes = structuredClone(P);
+  assert.deepEqual(X.lugaresSalida(undefined, P), ["Salón", "Plaza"]);
+  assert.deepEqual(X.lugaresSalida(X.lugaresSalida(undefined, P), P), ["Salón", "Plaza"], "repetirlo no cambia nada");
+  assert.deepEqual(X.lugaresSalida([], P), [], "si se han quitado todos, no vuelven");
+  assert.deepEqual(P, antes);
+});
+test("ppoc: los lugares de salida se fusionan, y un dispositivo antiguo que guarda la predicación no los borra", () => {
+  const base = { ppoc: { zonas: ["Plaza"] }, ppoc_lugares: ["Salón"] };
+  const r = fusion(base, { ...base, ppoc_lugares: ["Salón", "Parque"] }, { ...base, ppoc: { zonas: ["Plaza", "Mercado"] } });
+  assert.deepEqual(r, { ppoc: { zonas: ["Plaza", "Mercado"] }, ppoc_lugares: ["Salón", "Parque"] });
+  assert.deepEqual(fusion({}, { ppoc_lugares: ["Salón", "Norte"] }, { ppoc_lugares: ["Salón"] }).ppoc_lugares.sort(), ["Norte", "Salón"]);
+});
+test("ppoc: salida y turno unidos con lugares distintos: cada uno conserva el suyo y quien dirige no cuenta en el carrito", () => {
+  const salida = { id: "salida", dia: 1, hora: "10:00", lugar: "Salón" };
+  const carro = { id: "carro", dia: 1, ini: "10:00", fin: "12:00", zona: "Plaza", plazas: 2, salidaCongregacion: "salida" };
+  const hs = [h("Director", { ppoc: ["1m"], ppoc_dias_enc: ["1m"] }), h("Uno", { ppoc: ["1m"], ppoc_dias_enc: [] }), h("Dos", { ppoc: ["1m"], ppoc_dias_enc: [] })];
+  const P = X.repartirMes({ salidasCongregacion: [salida], turnos: [carro] }, hs, {}, 2026, 12), mes = P.meses["2026-12"];
+  for (const c of mes.salidas.filter((s) => s.turno === "carro")) {
+    const v = X.salidaVinculada(mes, c);
+    assert.equal(v.zona, "Salón"); assert.equal(c.zona, "Plaza"); assert.equal(v.enc, "Director");
+    assert.equal(X.mismoLugar(c, v), false);
+    assert.deepEqual([...c.hs].sort(), ["Dos", "Uno"], "nadie está en dos sitios a la vez");
+  }
+  assert.ok(!X.avisos(P, 2026, 12, hs).some((x) => x.tipo === "mismo_dia"));
+  // si a mano se pone a quien dirige también en el carrito, avisa: son sitios distintos
+  mes.salidas.find((s) => s.turno === "carro").hs = ["Director", "Uno"];
+  assert.ok(X.avisos(P, 2026, 12, hs).some((x) => x.tipo === "mismo_dia" && x.nombre === "Director"));
 });

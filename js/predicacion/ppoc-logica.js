@@ -117,13 +117,31 @@ export const quiereEncargarse = (h, dia, ini) => {
 };
 /** Dirigir una salida de la congregación no exige participar en un carrito. */
 export const quiereDirigirSalida = (h, dia, hora) => puedeEncargarse(h) && diasEncargado(h, [claveTurno(dia, hora)]).includes(claveTurno(dia, hora));
-/** La salida vinculada solo se muestra junto al carrito cuando siguen en el mismo lugar. */
+/** ¿El carrito está donde se reúne la salida? Solo entonces quien la dirige cuenta también en el carrito. */
+export const mismoLugar = (carrito, salida) => !!salida && !!salida.zona && !!carrito.zona && L.clave(salida.zona) === L.clave(carrito.zona);
+/** La salida unida a este carrito. Desde la 1.0.139 (otroLugar) puede reunirse en otro sitio; lo preparado antes sigue como estaba. */
 export const salidaVinculada = (mes, carrito) => {
-    if (!carrito.salidaCongregacion || !carrito.zona)
+    if (!carrito.salidaCongregacion)
         return undefined;
     return mes.salidas.find((s) => s.tipo === "salida_congregacion" && s.turno === carrito.salidaCongregacion &&
-        s.f === carrito.f && !!s.zona && L.clave(s.zona) === L.clave(carrito.zona));
+        s.f === carrito.f && (carrito.otroLugar || mismoLugar(carrito, s)));
 };
+/** Igual, pero solo si es en el mismo lugar: la que usan el reparto, los avisos y las cuentas. */
+const salidaAqui = (mes, carrito) => {
+    const s = salidaVinculada(mes, carrito);
+    return mismoLugar(carrito, s) ? s : undefined;
+};
+/** 1.0.139: los lugares de salida (cfg.ppoc_lugares, aparte de cfg.ppoc para que un Atril anterior no los borre al guardar).
+ *  Mientras no se haya tocado la lista, son los que ya usan las salidas. */
+export function lugaresSalida(guardados, P) {
+    const l = [];
+    for (const x of Array.isArray(guardados) ? guardados : P.salidasCongregacion.map((s) => s.lugar)) {
+        const v = String(x || "").trim();
+        if (v && !l.some((y) => L.clave(y) === L.clave(v)))
+            l.push(v);
+    }
+    return l;
+}
 /** Quiere salir ese día (y a esa hora) a los carritos. */
 export const quiere = (h, dia, ini) => !!dentro(h) && disponibilidad(h).includes(claveTurno(dia, ini));
 const fuera = (h, f) => L.fueraEntre(h, f);
@@ -166,7 +184,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
                 continue;
             if (soloHuecos && mes.quitadas && mes.quitadas.includes(`${f}|${tu.id}`))
                 continue;
-            mes.salidas.push({ id: id(), turno: tu.id, f, ini: tu.ini, fin: tu.fin, zona: tu.zona || "", plazas: Number(tu.plazas) || 0, grupo: !!tu.grupo, reunionEnZona: !!tu.reunionEnZona, salidaCongregacion: tu.salidaCongregacion, enc: "", hs: [] });
+            mes.salidas.push({ id: id(), turno: tu.id, f, ini: tu.ini, fin: tu.fin, zona: tu.zona || "", plazas: Number(tu.plazas) || 0, grupo: !!tu.grupo, reunionEnZona: !!tu.reunionEnZona, salidaCongregacion: tu.salidaCongregacion, ...(tu.salidaCongregacion ? { otroLugar: true } : {}), enc: "", hs: [] });
         }
     }
     mes.salidas.sort(ordenSalidas);
@@ -298,7 +316,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
     for (const s of mes.salidas) {
         if (s.tipo !== "salida_congregacion" || s.enc || (desde && s.f < desde))
             continue;
-        const compartido = (h) => mes.salidas.some((carro) => carro.grupo && salidaVinculada(mes, carro) === s && L.clave(carro.enc || "") === L.clave(h.nombre));
+        const compartido = (h) => mes.salidas.some((carro) => carro.grupo && salidaAqui(mes, carro) === s && L.clave(carro.enc || "") === L.clave(h.nombre));
         const h = elegir(hs.filter((x) => quiereDirigirSalida(x, L.diaSemana(s.f), s.ini)), s.f, true, compartido)[0];
         if (h) {
             s.enc = h.nombre;
@@ -315,7 +333,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
         if (s.tipo === "salida_congregacion")
             continue;
         const dia = L.diaSemana(s.f);
-        const salida = salidaVinculada(mes, s);
+        const salida = salidaAqui(mes, s);
         const deDos = esDeDos(s);
         const presentes = () => [...new Set([s.enc, ...(s.hs || [])].filter(Boolean))].map((n) => fichaDe(hermanos, n));
         const cabe = (h) => !deDos || presentes().every((p) => p === h || puedenIrLosDos(hermanos, p, h));
@@ -401,7 +419,7 @@ export function avisos(P, a, m, hermanos = []) {
     const r = [];
     const vistos = {};
     for (const s of mes.salidas) {
-        if (!s.enc && (s.tipo === "salida_congregacion" || (!s.grupo && s.reunionEnZona && !salidaVinculada(mes, s))))
+        if (!s.enc && (s.tipo === "salida_congregacion" || (!s.grupo && s.reunionEnZona && !salidaAqui(mes, s))))
             r.push({ f: s.f, tipo: "sin_enc", s });
         if (!s.grupo && (s.plazas || 0) > participantes(s))
             r.push({ f: s.f, tipo: "faltan", s, n: s.plazas - participantes(s), ...motivoHueco(s, mes, hermanos) });
@@ -416,7 +434,7 @@ export function avisos(P, a, m, hermanos = []) {
         for (const n of [s.enc, ...(s.hs || [])].filter(Boolean)) {
             const kk = L.clave(n);
             for (const anterior of vistos[kk] || []) {
-                const vinculadas = salidaVinculada(mes, s) === anterior || salidaVinculada(mes, anterior) === s;
+                const vinculadas = salidaAqui(mes, s) === anterior || salidaAqui(mes, anterior) === s;
                 if (vinculadas && (s.tipo === "salida_congregacion" ? s : anterior).enc && L.clave((s.tipo === "salida_congregacion" ? s : anterior).enc) === kk)
                     continue;
                 if (anterior.f === s.f)
@@ -434,7 +452,7 @@ export function cuentas(P, a, m) {
     const mes = mesDe(normalizar(P), a, m);
     const c = {};
     for (const s of mes.salidas) {
-        const vinculada = salidaVinculada(mes, s);
+        const vinculada = salidaAqui(mes, s);
         if (s.enc && !(vinculada && L.clave(vinculada.enc || "") === L.clave(s.enc)))
             (c[L.clave(s.enc)] ||= { enc: 0, hs: 0 })[s.grupo || s.reunionEnZona || s.tipo === "salida_congregacion" ? "enc" : "hs"]++;
         for (const n of s.hs || [])

@@ -33,6 +33,8 @@ export interface SalidaCampo {
   juntos?: number[][];
   tipo?: "salida_congregacion";
   salidaCongregacion?: string;
+  /** Unida a una salida que puede reunirse en otro sitio (1.0.139). */
+  otroLugar?: boolean;
 }
 
 export interface MesCampo {
