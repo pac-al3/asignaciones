@@ -1,5 +1,6 @@
 // Hermanos: lista por grupos, ficha de cada uno y la tabla de «Responsabilidades».
 import * as L from "../comun/logica.js";
+import { renombrarFinde } from "../comun/finde.js";
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, mensaje, cargando, menuOpciones, descargar, compartir, elegirArchivo, esMovil } from "../comun/ui.js";
@@ -676,7 +677,8 @@ function renombrar(h, nuevo) {
         for (const k of ["estudiante", "ayudante"])
             if (x[k] === viejo)
                 x[k] = nuevo;
-    S.guardar("programas", "historial", "hermanos");
+    renombrarFinde(S.datos.cfg, viejo, nuevo);
+    S.guardar("programas", "historial", "hermanos", "cfg");
 }
 // ---------------------------------------------------------------- añadir varios (pegando una lista)
 function anadirVarios() {

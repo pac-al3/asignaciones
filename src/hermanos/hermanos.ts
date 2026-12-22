@@ -2,6 +2,7 @@ import type { Dialogo } from "../comun/ui.js";
 import type { Hermano, Hermanos } from "../../tipos/dominio.js";
 // Hermanos: lista por grupos, ficha de cada uno y la tabla de «Responsabilidades».
 import * as L from "../comun/logica.js";
+import { renombrarFinde } from "../comun/finde.js";
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, mensaje, cargando, menuOpciones, descargar, compartir, elegirArchivo, esMovil } from "../comun/ui.js";
@@ -574,7 +575,8 @@ function renombrar(h: any, nuevo: any) {
   h.nombre = nuevo;
   for (const p of S.todosLosProgramas()) for (const s of p.semanas) for (const [dic, k] of L.huecos(s, true)) if (dic[k] === viejo) dic[k] = nuevo;
   for (const x of S.datos.historial) for (const k of ["estudiante", "ayudante"]) if (x[k] === viejo) x[k] = nuevo;
-  S.guardar("programas", "historial", "hermanos");
+  renombrarFinde(S.datos.cfg, viejo, nuevo);
+  S.guardar("programas", "historial", "hermanos", "cfg");
 }
 
 // ---------------------------------------------------------------- añadir varios (pegando una lista)

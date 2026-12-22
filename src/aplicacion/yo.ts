@@ -2,6 +2,7 @@
 // En línea, tu nombre en la congregación ES el del hermano (te sigue a cualquier dispositivo con tu cuenta);
 // sin estar en línea, se guarda solo en este dispositivo (cfg.soy).
 import * as L from "../comun/logica.js";
+import { conductorAtalaya, discursoFinde } from "../comun/finde.js";
 import * as S from "../datos/store.js";
 import * as Sem from "../reunion/semanas.js";
 import * as N from "../datos/nube.js";
@@ -70,6 +71,11 @@ export function loQueMeToca(nombre: string = quienSoy(), semanas: number = 8) {
         const con = (rol === "demostracion" || rol === "ayudante") && pareja ? dic[pareja] || "" : "";
         res.push({ fecha: fE, que, con, detalle: [tit, sala === "A" ? t("Sala auxiliar") : ""].filter(Boolean).join(" · ") });
       }
+    }
+    if (fF >= hoy && !Sem.sinReunion(mier, "finde")) {
+      const dis = discursoFinde(cfg, mier);
+      if (dis && dis.f >= hoy && igual(dis.o, nombre)) res.push({ fecha: dis.f, que: t("Discurso público"), detalle: t("Bosquejo {n}", { n: dis.n }) });
+      if (igual(conductorAtalaya(cfg, mier), nombre)) res.push({ fecha: fF, que: t("Conductor de La Atalaya"), detalle: "" });
     }
     const sv = S.datos.servicios[mier];
     if (!sv || fF < hoy) continue;

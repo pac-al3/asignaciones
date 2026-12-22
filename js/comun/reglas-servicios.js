@@ -2,6 +2,7 @@ import { PUESTOS_DIVIDIBLES, PUESTOS_SEMANA, cadaReunion, cuantos, unirTurnosSer
 import { huecos, nombresSemana, usaMicros } from "./asignaciones.js";
 import { fueraEntre, grupoFrec, marcado, reglaGrupo, semanaDisponible } from "./hermanos-reglas.js";
 import { buscarHermano } from "./nombres.js";
+import { ocupadoFinde } from "./finde.js";
 import { clave, diaSemana, diasEntre, masDias, partes } from "./texto-fechas.js";
 // ---------------------------------------------------------------- planificación de servicios
 // servicios["AAAA-MM-DD" (miércoles)] = {
@@ -397,6 +398,8 @@ export function rellenarServicios(miercoles, servicios, semanaDe, hs, cfg = {}, 
                     // el lector de La Atalaya no hace nada más esa semana (ni los que ya sirven, leen)
                     if (pu === "atalaya" && suyos.some((u) => u[3] === mier))
                         continue;
+                    if (pu === "atalaya" && ocupadoFinde(cfg, mier, h.nombre))
+                        continue; // 1.0.143: la conduce o da el discurso
                     if (pu !== "atalaya" && suyos.some((u) => u[3] === mier && u[1] === "atalaya"))
                         continue;
                     // 1.0.100: quien sirve (u ora) en una reunión no repite en la siguiente (salvo que no haya nadie más)

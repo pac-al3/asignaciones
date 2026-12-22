@@ -1471,6 +1471,7 @@ html[data-tema="oscuro"] .perfil-menu { box-shadow: 0 20px 50px rgba(0, 0, 0, .5
 /* ================================================================ 1.0.68: cada apartado con su color */
 [data-pag=inicio] { --pc: #1f86b0; --pcl: #8fd6f2; }
 [data-pag=reunion] { --pc: #2c5aa0; --pcl: #a9c4ff; }
+[data-pag=finde] { --pc: #3f6212; --pcl: #bfe08a; }
 [data-pag=hojitas] { --pc: #2c7a4b; --pcl: #8fe0b2; }
 [data-pag=servicios] { --pc: #a8770f; --pcl: #f7cd72; }
 [data-pag=eventos] { --pc: #5b3a99; --pcl: #cbb2ff; }
@@ -2659,9 +2660,9 @@ html[data-tema="oscuro"] .carta .btn.peq.acento[data-a=hojita] { color: var(--pc
 .lat-limpieza { display: flex; gap: 6px; }
 .lat-limpieza input { flex: 1; min-width: 0; }
 .lateral-abrir { display: none; }
-body[data-pag=reunion] .revisa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 14px; }
-body[data-pag=reunion] .revisa h3 { flex: 1; flex-wrap: wrap; gap: 0 8px; margin: 0; }
-body[data-pag=reunion] .revisa .aviso-fila { flex-basis: 100%; }
+body:is([data-pag=reunion], [data-pag=finde]) .revisa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 14px; }
+body:is([data-pag=reunion], [data-pag=finde]) .revisa h3 { flex: 1; flex-wrap: wrap; gap: 0 8px; margin: 0; }
+body:is([data-pag=reunion], [data-pag=finde]) .revisa .aviso-fila { flex-basis: 100%; }
 html[data-tema="oscuro"] .con-lateral .falta, html[data-tema="oscuro"] .lateral .falta { color: #ffb088; }
 html[data-tema="oscuro"] .pf-trata[aria-expanded=true] { color: #15181c; }
 html[data-tema="oscuro"] .prog-sec { color: color-mix(in srgb, var(--c) 45%, white); }
@@ -2796,3 +2797,10 @@ html[data-tema="oscuro"] .lat-ahora .btn.acento { color: #fff; }
 @media (max-width: 860px) {
   body[data-pag=servicios] .barra .btn.elegir-meses { flex: 1 1 100%; }
 }
+/* ---------------------------------------------------------------- 1.0.143 Las dos reuniones, por separado */
+.cambio-reunion { display: flex; margin-bottom: 10px; }
+.cambio-reunion button { flex: 1; min-height: 42px; }
+.pf-fija { cursor: default; }
+.finde-tema { margin: 10px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.finde-cancion { max-width: 130px; }
+.finde-siempre { margin-top: 10px; }

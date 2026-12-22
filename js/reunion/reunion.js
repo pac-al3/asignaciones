@@ -6,7 +6,7 @@ import { t, idiomaActual } from "../idiomas/i18n.js";
 import { pantallaInicio } from "../comun/ui.js";
 import { conComprobacion, comprobarPrograma } from "../comun/comprobar.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, esMovil, b64, imprimirPdf } from "../comun/ui.js";
-import { refrescar } from "../app.js";
+import { refrescar, enMenu, ir, veo } from "../app.js";
 import { importarHecho } from "./hecho.js";
 import { PROXY_JW } from "../config.js";
 import * as Sem from "./semanas.js";
@@ -35,8 +35,21 @@ function progActual() {
 const etiquetaMes = (a, m) => `${L.may(L.mesTxt(m, idiomaActual()))} ${a}`;
 const idiomaProg = (p) => p.idioma || "es";
 // ---------------------------------------------------------------- página
+/** 1.0.143 «Entre semana» y «Fin de semana» son dos apartados; donde no caben los dos en el menú, se cambia aquí. */
+export function cambioReunion(cont, actual) {
+    if (!veo("reunion") || !veo("finde") || (!esMovil() && enMenu("reunion") && enMenu("finde")))
+        return;
+    const seg = el(`<div class="segmento cambio-reunion" role="group" aria-label="${esc(t("Reunión"))}">
+    <button type="button" data-r="reunion">${esc(t("Entre semana"))}</button><button type="button" data-r="finde">${esc(t("Fin de semana"))}</button></div>`);
+    $$("[data-r]", seg).forEach((b) => {
+        b.classList.toggle("activa", b.dataset.r === actual);
+        b.setAttribute("aria-pressed", String(b.dataset.r === actual));
+        b.onclick = () => ir(b.dataset.r);
+    });
+    cont.appendChild(seg);
+}
 function barraVacia() {
-    const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Reunión"))}</h1></div><div class="esp"></div>
+    const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Reunión entre semana"))}</h1></div><div class="esp"></div>
     ${S.puedeDeshacer() ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}</div>`);
     if ($("[data-a=deshacer]", b))
         $("[data-a=deshacer]", b).onclick = deshacer;
@@ -55,6 +68,7 @@ async function desbloquear(p) {
     return true;
 }
 export function paginaReunion(cont) {
+    cambioReunion(cont, "reunion");
     const p = progActual();
     if (!p) {
         cont.appendChild(barraVacia());
@@ -71,7 +85,7 @@ export function paginaReunion(cont) {
     const va = idiomaProg(p);
     // ---- barra superior: mes y semanas (1.0.129: las opciones están en el lateral)
     const barra = el(`<div class="barra">
-    <div class="titulo-pag"><h1>${esc(t("Reunión"))}</h1></div>
+    <div class="titulo-pag"><h1>${esc(t("Reunión entre semana"))}</h1></div>
     <div class="meses-nav" role="group" aria-label="${esc(t("Mes"))}"></div>
     <div class="semana-nav" role="group" aria-label="${esc(t("Semana"))}"></div>
   </div>`);
@@ -284,8 +298,8 @@ export function textoSemana(p, s) {
         L1.push(`\n${t("Limpieza")}: ${s.limpieza}`);
     return L1.join("\n");
 }
-async function compartirSemana(p, s) {
-    const txt = textoSemana(p, s);
+const compartirSemana = (p, s) => compartirTexto(textoSemana(p, s));
+export async function compartirTexto(txt) {
     if (navigator.share && esMovil()) {
         try {
             await navigator.share({ text: txt });
@@ -440,17 +454,19 @@ export function rankingPersonas(s, dic, k, rol, sala, sexo) {
     }).sort((x, y) => y.pref - x.pref || orden[x.info.estado] - orden[y.info.estado] || y.ult - x.ult || x.h.nombre.localeCompare(y.h.nombre));
 }
 export function elegirPersona(p, s, dic, k, rol, sala, sexo) {
+    let antes = "";
+    try {
+        antes = mesAnteriorTxt(s, rol) || "";
+    }
+    catch { /* sin mes anterior */ }
+    return elegirDeLista(rankingPersonas(s, dic, k, rol, sala, sexo), String(dic[k] || ""), L.rolTxt(rol, idiomaActual()) + (sala === "A" ? ` · ${t("Sala auxiliar")}` : ""), antes);
+}
+/** La lista entera, con buscador: devuelve el nombre, "" para dejarlo vacío o undefined si se cierra. */
+export function elegirDeLista(lista, actual, titulo, antes = "") {
     return new Promise((ok) => {
-        const lista = rankingPersonas(s, dic, k, rol, sala, sexo);
         const cuerpo = el(`<div>
       <input type="search" placeholder="${esc(t("Buscar o escribir un nombre"))}" style="margin-bottom:8px">
-      ${(() => { try {
-            const x = mesAnteriorTxt(s, rol);
-            return x ? `<div class="suave peq mes-ant">${esc(x)}</div>` : "";
-        }
-        catch {
-            return "";
-        } })()}
+      ${antes ? `<div class="suave peq mes-ant">${esc(antes)}</div>` : ""}
       <div class="leyenda"><span><i class="punto libre"></i>${esc(t("Libre"))}</span><span><i class="punto cerca"></i>${esc(t("Parte 1 o 2 semanas antes o después"))}</span><span><i class="punto ocupado"></i>${esc(t("Ya tiene algo esta semana"))}</span></div>
       <div class="res"></div></div>`);
         const res = $(".res", cuerpo), q = $("input", cuerpo);
@@ -459,7 +475,7 @@ export function elegirPersona(p, s, dic, k, rol, sala, sexo) {
             res.innerHTML = "";
             const vis = lista.filter((x) => !txt || L.clave(x.h.nombre).includes(txt));
             for (const x of vis) {
-                const fila = el(`<button class="persona ${L.clave(dic[k] || "") === L.clave(x.h.nombre) ? "actual" : ""}"><i class="punto ${x.info.estado}"></i>
+                const fila = el(`<button class="persona ${L.clave(actual) === L.clave(x.h.nombre) ? "actual" : ""}"><i class="punto ${x.info.estado}"></i>
           <span><div class="t">${esc(x.h.nombre)}</div><div class="s">${esc(x.texto)}</div></span></button>`);
                 fila.onclick = () => d.cerrar(x.h.nombre);
                 res.appendChild(fila);
@@ -481,9 +497,8 @@ export function elegirPersona(p, s, dic, k, rol, sala, sexo) {
         } };
         pintar();
         const pie = [];
-        if (dic[k])
+        if (actual)
             pie.push({ texto: t("Dejar vacío"), clase: "peligro", accion: (dd) => dd.cerrar("") });
-        const titulo = L.rolTxt(rol, idiomaActual()) + (sala === "A" ? ` · ${t("Sala auxiliar")}` : "");
         const d = dialogo({ titulo, cuerpo, pie, alCerrar: (v) => ok(v === null ? undefined : v) });
     });
 }

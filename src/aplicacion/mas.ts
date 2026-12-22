@@ -7,6 +7,7 @@ import { ir, refrescar, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPer
 import { anadirPlantilla } from "../reunion/hojitas.js";
 import { VERSION } from "../config.js";
 import * as L from "../comun/logica.js";
+import { llenarConductorFijo } from "../reunion/finde.js";
 import * as Tutorial from "./tutorial.js";
 import { temaElegido, ponerTema, letraElegida, ponerLetra, modoElegido } from "./tema.js";
 const RESUMEN_MODO = { sencillo: "letra grande y pocos botones.", normal: "lo de cada día a la vista.", avanzado: "todo a la vista." };
@@ -17,7 +18,8 @@ import { textoEstado } from "../datos/enlinea.js";
 /** Todos los apartados con su icono, color y para qué sirve (en «Más» y en la hoja de abajo del móvil). */
 function apartados(): string[][] {
   return [
-    ["reunion", "reunion", "#2c5aa0", t("Reunión"), t("El programa de cada semana y el PDF.")],
+    ["reunion", "reunion", "#2c5aa0", t("Reunión entre semana"), t("El programa de cada semana y el PDF.")],
+    ["finde", "atalaya", "#3f6212", t("Reunión fin de semana"), t("Presidente, discurso público y estudio de La Atalaya.")],
     ["hojitas", "hojitas", "#2c7a4b", t("Hojitas"), t("Mandar las hojitas y los recordatorios.")],
     ["servicios", "servicios", "#a8770f", t("Servicios"), t("Acomodadores, micros, vídeo, sonido y plataforma.")],
     ["territorios", "mapa", "#6b4f2a", t("Territorios"), t("Entregar y recoger territorios, mapas por WhatsApp y el S-13.")],
@@ -210,6 +212,7 @@ function ajustes(cont: any) {
     <div class="fila"><span>${esc(t("Nombre de la congregación"))}</span><input type="text" data-k="congregacion" value="${esc(c.congregacion || "")}"></div>
     <div class="fila"><span>${esc(t("Reunión entre semana el"))}</span><select data-k="dia_reunion"></select></div>
     <div class="fila"><span>${esc(t("Reunión del fin de semana el"))}</span><select data-k="dia_finde"></select></div>
+    <div class="fila"><span>${esc(t("Conduce siempre La Atalaya"))}</span><select data-k="conductor_atalaya"></select></div>
     <div class="fila"><span>${esc(t("La oración final entre semana se asigna en"))}</span><select data-k="oracion_final_en_reunion">
       <option value="servicios">${esc(t("En Servicios"))}</option><option value="reunion">${esc(t("En el programa de la reunión"))}</option>
     </select></div>
@@ -223,6 +226,7 @@ function ajustes(cont: any) {
   const sel = /** @type {ControlFormulario} */ ($("[data-k=dia_reunion]", f) as ControlFormulario);
   L.DIAS.slice(0, 5).forEach((d, i) => sel.appendChild(el(`<option value="${i}" ${Number(c.dia_reunion ?? 2) === i ? "selected" : ""}>${esc(L.may(idiomaActual() === "va" ? L.DIAS_VA[i] : d))}</option>`)));
   sel.onchange = () => { c.dia_reunion = Number(sel.value); S.guardar("cfg"); toast(t("Guardado.")); };
+  llenarConductorFijo($("[data-k=conductor_atalaya]", f));
   const oracionFinal = /** @type {ControlFormulario} */ ($("[data-k=oracion_final_en_reunion]", f) as ControlFormulario);
   oracionFinal.value = c.oracion_final_en_reunion ? "reunion" : "servicios";
   oracionFinal.onchange = () => {

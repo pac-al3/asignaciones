@@ -12,6 +12,7 @@ import { refrescar } from "../app.js";
 import { avisoPlantilla } from "../comun/editor-plantilla.js";
 import { conLateral, repartirOpciones } from "../comun/lateral.js";
 import * as L from "../comun/logica.js";
+import { ocupadoFinde } from "../comun/finde.js";
 import { $, $$, cargando, confirmar, dialogo, el, elegirArchivo, esc, esMovil, ico, mensaje, menuOpciones, pantallaInicio, toast } from "../comun/ui.js";
 import * as S from "../datos/store.js";
 import { idiomaActual, t } from "../idiomas/i18n.js";
@@ -900,7 +901,7 @@ function usoTodos() {
     return usoCache.l;
 }
 /** Los que pueden hacer ese hueco, de mejor a peor: {h, est: libre|cerca|ocupado, info: [...]} */
-function candidatos(mier, cual, pu, i) {
+export function candidatos(mier, cual, pu, i) {
     const s = semanaDe(mier);
     const fecha = cual === "semana" ? mier : fechaReunion(mier, cual);
     const presi = L.esPresidente(cual, pu, i);
@@ -933,6 +934,7 @@ function candidatos(mier, cual, pu, i) {
         const suyos = porPersona.get(kk) || [];
         const choque = cual !== "finde" || pu === "atalaya" ? L.choqueConReunion(h.nombre, s, pu) : null;
         const estaSemana = suyos.filter((u) => u[3] === mier && !L.esOracionCap(u[1]));
+        const enFinde = pu === "atalaya" && ocupadoFinde(cfg(), mier, h.nombre);
         const cerca = suyos.some((u) => !L.esOracionCap(u[1]) && Math.abs(L.diasEntre(fecha, u[0])) < 14);
         const enMes = suyos.filter((u) => (pu === "oracion" ? u[1] === cap : !L.esOracionCap(u[1])) && u[0].slice(0, 7) === mes).length;
         let est = "libre";
@@ -942,6 +944,10 @@ function candidatos(mier, cual, pu, i) {
         if (enEsta.has(kk)) {
             est = "ocupado";
             info.push(cual === "semana" ? t("Ya tiene otro puesto esta semana") : t("Ya tiene otro puesto en esta reunión"));
+        }
+        if (enFinde) {
+            est = "ocupado";
+            info.push(t("Conduce La Atalaya o da el discurso ese día"));
         }
         // 1.0.100: quien está en la reunión de antes o de después, al final (se puede elegir igual)
         const cualR = cual === "semana" ? (pu === "atalaya" ? "finde" : null) : cual;

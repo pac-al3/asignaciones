@@ -555,6 +555,55 @@ async def laterales(b):
         await ctx.close()
 
 
+async def reunion_finde(b):
+    print("Reunión fin de semana (1.0.143)")
+    # sin salir a internet: jw.org contesta sin temas (leerlos se prueba en finde.test.mjs)
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        pedidos = []
+        async def jw(ruta):
+            pedidos.append(ruta.request.url)
+            await ruta.fulfill(status=200, headers={"access-control-allow-origin": "*"}, content_type="application/json", body='{"files":{"S":{"MP3":[]}}}')
+        await ctx.route("**/GETPUBMEDIALINKS*", jw)
+        mier = await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const X=await import('./js/discursos-datos.js');
+          const h=L.hoyIso(),dia=(L.diaSemana(h)+7)%7;let mier=L.masDias(h,2-dia);if(L.diaFinde(mier,5)<h)mier=L.masDias(mier,7);
+          const d=X.normalizar(null);d.lista=[{n:45,t:'Tema inventado'}];d.oradores=[{id:'o',nombre:'Orador Inventado',cong:'Norte',nums:[45]}];d.dados=[{id:'d1',f:L.diaFinde(mier,5),n:45,o:'Orador Inventado'}];
+          S.datos.cfg.discursos=d;S.datos.cfg.dia_finde=5;S.datos.servicios={};S.guardar();S.guardarYa();return mier})()""")
+        await pg.reload(); await pg.wait_for_timeout(700)
+        await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(600)
+        comprobar("entre semana" in (await pg.inner_text("#pagina h1")).lower(), f"{ancho}px: la de siempre se llama «Reunión entre semana»")
+        if ancho == 390: await pg.click(".cambio-reunion [data-r=finde]")
+        else: await pg.click("#nav [data-pag=finde]")
+        await pg.wait_for_timeout(700)
+        fila = lambda k: pg.locator(f"#pagina .prog-fila[data-sel={k}]")
+        txt = await fila("discurso").inner_text()
+        comprobar("Tema inventado" in txt and "Orador Inventado" in txt, f"{ancho}px: el orador y el bosquejo salen de Discursos")
+        comprobar(len(pedidos) >= 1 and "pub=w&" in pedidos[0], f"{ancho}px: busca el tema en jw.org")
+        await abrir_lateral(pg)
+        await pg.locator("[data-a=rellenar]:visible").first.click(); await pg.wait_for_timeout(900)
+        if await pg.locator(".velo").count(): await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
+        quien = {k: (await fila(k).locator(".pf-q").inner_text()).strip() for k in ("presidente", "conductor", "lector")}
+        comprobar(len(set(quien.values())) == 3 and not any("Falta" in x for x in quien.values()), f"{ancho}px: rellena a tres hermanos distintos")
+        enserv = await pg.evaluate("""async(m)=>{const B=await import('./js/servicios/servicios-base.js');return [B.nombres(m,'finde','oracion')[0],B.nombres(m,'semana','atalaya')[0]]}""", mier)
+        comprobar(enserv == [quien["presidente"], quien["lector"]], f"{ancho}px: presidente y lector, los mismos en Servicios")
+        await fila("cancion").click(); await pg.wait_for_timeout(400)
+        await pg.fill(".finde-cancion:visible", "88"); await pg.wait_for_timeout(200)
+        comprobar("88" in await fila("cancion").inner_text(), f"{ancho}px: la canción se guarda al escribirla")
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: cabe a lo ancho")
+        await pg.goto(WEB + "index.html#mas/ajustes"); await pg.wait_for_timeout(600)
+        sel = pg.locator("[data-k=conductor_atalaya]")
+        otro = await sel.evaluate("(s,q)=>[...s.options].map(o=>o.value).find(v=>v&&v!==q)", quien["conductor"])
+        await sel.select_option(otro); await pg.wait_for_timeout(300)
+        # la semana siguiente ya sale puesto; esta conserva a quien se eligió
+        await pg.goto(WEB + "index.html#finde"); await pg.wait_for_timeout(600)
+        comprobar(quien["conductor"] in await fila("conductor").inner_text(), f"{ancho}px: el elegido a mano se queda")
+        fijo = await pg.evaluate("""async(m)=>{const S=await import('./js/store.js');const F=await import('./js/comun/finde.js');const L=await import('./js/logica.js');return F.conductorAtalaya(S.datos.cfg,L.masDias(m,7))}""", mier)
+        comprobar(fijo == otro, f"{ancho}px: el conductor de Ajustes sale las demás semanas")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
 async def movil(b):
     print("Móvil sencillo (390px)")
     ctx, pg, err = await pagina(b, 390)
@@ -2788,7 +2837,7 @@ async def main(que):
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
             if not que or "iconos_deshacer" in que:
                 await iconos_deshacer(b)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("trata", de_que_trata), ("ahora", reunion_ahora), ("laterales", laterales), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("turnos_linea", turnos_linea), ("salidas_linea", salidas_linea), ("lugares_distintos", lugares_distintos), ("matrimonios", matrimonios), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("trata", de_que_trata), ("ahora", reunion_ahora), ("laterales", laterales), ("finde", reunion_finde), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("turnos_linea", turnos_linea), ("salidas_linea", salidas_linea), ("lugares_distintos", lugares_distintos), ("matrimonios", matrimonios), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.143": {
+   "es": ["La reunión se separa en dos apartados: «Reunión entre semana» y «Reunión fin de semana». En el móvil se cambia de una a otra arriba.", "En la del fin de semana están el presidente, el orador y su bosquejo (los de Discursos), la canción del discurso, el tema de La Atalaya (de jw.org), quién la conduce y quién la lee.", "El lector y el presidente son los mismos que en Servicios: los eliges tú, los propone Atril o ya vienen puestos de allí.", "En «Más › Ajustes» puedes elegir al anciano que conduce siempre La Atalaya."],
+   "va": ["La reunió se separa en dos apartats: «Reunió entre setmana» i «Reunió cap de setmana». En el mòbil es canvia d'una a l'altra dalt.", "En la del cap de setmana estan el president, l'orador i el seu esquema (els de Discursos), la cançó del discurs, el tema de La Talaia (de jw.org), qui la conduïx i qui la llig.", "El lector i el president són els mateixos que en Servicis: els tries tu, els proposa Atril o ja venen posats d'allí.", "En «Més › Ajustos» pots triar l'ancià que conduïx sempre La Talaia."]
+  },
   "1.0.142": {
    "es": ["En Reunión, cada parte tiene el botón «De qué trata»: se abre debajo y enseña lo que dice la Guía (dónde se hace, la lección, las preguntas, los vídeos y las referencias).", "En los meses que ya tenías, vuelve a añadir la Guía para verlo completo. Los nombres puestos se quedan."],
    "va": ["En Reunió, cada part té el botó «De què tracta»: s'obri davall i mostra el que diu la Guia (on es fa, la lliçó, les preguntes, els vídeos i les referències).", "En els mesos que ja tenies, torna a afegir la Guia per a vore-ho complet. Els noms posats es queden."]

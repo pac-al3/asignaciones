@@ -1,5 +1,5 @@
 import type { Dialogo } from "../comun/ui.js";
-import type { Hermanos, Parte, Programa, SemanaPrograma } from "../../tipos/dominio.js";
+import type { Hermano, Hermanos, Parte, Programa, SemanaPrograma } from "../../tipos/dominio.js";
 // Reunión: el programa del mes (importar la Guía, poner nombres, rellenar solo, avisos y PDF).
 import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
@@ -9,7 +9,7 @@ import { pantallaInicio } from "../comun/ui.js";
 import { conComprobacion, comprobarPrograma } from "../comun/comprobar.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, elegirArchivo, leerBytes, descargar,
   compartir, cargando, esMovil, b64, imprimirPdf } from "../comun/ui.js";
-import { refrescar } from "../app.js";
+import { refrescar, enMenu, ir, veo } from "../app.js";
 import { importarHecho } from "./hecho.js";
 import { PROXY_JW } from "../config.js";
 import * as Sem from "./semanas.js";
@@ -41,8 +41,20 @@ const etiquetaMes = (a: any, m: any) => `${L.may(L.mesTxt(m, idiomaActual()))} $
 const idiomaProg = (p: any) => p.idioma || "es";
 
 // ---------------------------------------------------------------- página
+/** 1.0.143 «Entre semana» y «Fin de semana» son dos apartados; donde no caben los dos en el menú, se cambia aquí. */
+export function cambioReunion(cont: HTMLElement, actual: "reunion" | "finde") {
+  if (!veo("reunion") || !veo("finde") || (!esMovil() && enMenu("reunion") && enMenu("finde"))) return;
+  const seg = el(`<div class="segmento cambio-reunion" role="group" aria-label="${esc(t("Reunión"))}">
+    <button type="button" data-r="reunion">${esc(t("Entre semana"))}</button><button type="button" data-r="finde">${esc(t("Fin de semana"))}</button></div>`);
+  $$("[data-r]", seg).forEach((b) => {
+    b.classList.toggle("activa", b.dataset.r === actual);
+    b.setAttribute("aria-pressed", String(b.dataset.r === actual));
+    b.onclick = () => ir(b.dataset.r);
+  });
+  cont.appendChild(seg);
+}
 function barraVacia() {
-  const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Reunión"))}</h1></div><div class="esp"></div>
+  const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Reunión entre semana"))}</h1></div><div class="esp"></div>
     ${S.puedeDeshacer() ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}</div>`);
   if ($("[data-a=deshacer]", b)) $("[data-a=deshacer]", b).onclick = deshacer;
   return b;
@@ -59,6 +71,7 @@ async function desbloquear(p: any) {
   return true;
 }
 export function paginaReunion(cont: any) {
+  cambioReunion(cont, "reunion");
   const p = progActual();
   if (!p) {
     cont.appendChild(barraVacia());
@@ -74,7 +87,7 @@ export function paginaReunion(cont: any) {
   const va = idiomaProg(p);
   // ---- barra superior: mes y semanas (1.0.129: las opciones están en el lateral)
   const barra = el(`<div class="barra">
-    <div class="titulo-pag"><h1>${esc(t("Reunión"))}</h1></div>
+    <div class="titulo-pag"><h1>${esc(t("Reunión entre semana"))}</h1></div>
     <div class="meses-nav" role="group" aria-label="${esc(t("Mes"))}"></div>
     <div class="semana-nav" role="group" aria-label="${esc(t("Semana"))}"></div>
   </div>`);
@@ -274,8 +287,8 @@ export function textoSemana(p: any, s: any) {
   if (s.limpieza) L1.push(`\n${t("Limpieza")}: ${s.limpieza}`);
   return L1.join("\n");
 }
-async function compartirSemana(p: any, s: any) {
-  const txt = textoSemana(p, s);
+const compartirSemana = (p: any, s: any) => compartirTexto(textoSemana(p, s));
+export async function compartirTexto(txt: string) {
   if (navigator.share && esMovil()) { try { await navigator.share({ text: txt }); return; } catch { /* cancelado */ } }
   try { await navigator.clipboard.writeText(txt); toast(t("Texto copiado. Pégalo en el grupo de WhatsApp.")); }
   catch { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank"); }
@@ -362,6 +375,7 @@ export function chipPerfil(p: any, part: any): HTMLElement {
   };
   return b;
 }
+export type Candidato = { h: Hermano; info: { estado: string }; texto: string };
 /** Quién puede hacer esa parte, de más a menos disponible (libre y que más tiempo lleva sin parte, primero). */
 let rolesCache: any = null;     // 1.0.81: al calcular muchos a la vez (suplentes), una sola vez
 function rolesAhora() {
@@ -393,11 +407,17 @@ export function rankingPersonas(s: any, dic: any, k: any, rol: any, sala: any, s
   }).sort((x, y) => y.pref - x.pref || (orden as Record<string, any>)[x.info.estado] - (orden as Record<string, any>)[y.info.estado] || y.ult - x.ult || x.h.nombre.localeCompare(y.h.nombre));
 }
 export function elegirPersona(p: any, s: any, dic: any, k: any, rol: any, sala: any, sexo: any) {
+  let antes = "";
+  try { antes = mesAnteriorTxt(s, rol) || ""; } catch { /* sin mes anterior */ }
+  return elegirDeLista(rankingPersonas(s, dic, k, rol, sala, sexo), String(dic[k] || ""),
+    L.rolTxt(rol, idiomaActual()) + (sala === "A" ? ` · ${t("Sala auxiliar")}` : ""), antes);
+}
+/** La lista entera, con buscador: devuelve el nombre, "" para dejarlo vacío o undefined si se cierra. */
+export function elegirDeLista(lista: Candidato[], actual: string, titulo: string, antes = "") {
   return new Promise((ok: (value: any) => void) => {
-    const lista = rankingPersonas(s, dic, k, rol, sala, sexo);
     const cuerpo = el(`<div>
       <input type="search" placeholder="${esc(t("Buscar o escribir un nombre"))}" style="margin-bottom:8px">
-      ${(() => { try { const x = mesAnteriorTxt(s, rol); return x ? `<div class="suave peq mes-ant">${esc(x)}</div>` : ""; } catch { return ""; } })()}
+      ${antes ? `<div class="suave peq mes-ant">${esc(antes)}</div>` : ""}
       <div class="leyenda"><span><i class="punto libre"></i>${esc(t("Libre"))}</span><span><i class="punto cerca"></i>${esc(t("Parte 1 o 2 semanas antes o después"))}</span><span><i class="punto ocupado"></i>${esc(t("Ya tiene algo esta semana"))}</span></div>
       <div class="res"></div></div>`);
     const res = $(".res", cuerpo), q = $("input", cuerpo);
@@ -406,7 +426,7 @@ export function elegirPersona(p: any, s: any, dic: any, k: any, rol: any, sala: 
       res.innerHTML = "";
       const vis = lista.filter((x) => !txt || L.clave(x.h.nombre).includes(txt));
       for (const x of vis) {
-        const fila = el(`<button class="persona ${L.clave(dic[k] || "") === L.clave(x.h.nombre) ? "actual" : ""}"><i class="punto ${x.info.estado}"></i>
+        const fila = el(`<button class="persona ${L.clave(actual) === L.clave(x.h.nombre) ? "actual" : ""}"><i class="punto ${x.info.estado}"></i>
           <span><div class="t">${esc(x.h.nombre)}</div><div class="s">${esc(x.texto)}</div></span></button>`);
         fila.onclick = () => d.cerrar(x.h.nombre);
         res.appendChild(fila);
@@ -423,8 +443,7 @@ export function elegirPersona(p: any, s: any, dic: any, k: any, rol: any, sala: 
     q.onkeydown = (e: KeyboardEvent) => { if (e.key === "Enter") { const pr = $(".persona", res); if (pr) pr.click(); } };
     pintar();
     const pie = [];
-    if (dic[k]) pie.push({ texto: t("Dejar vacío"), clase: "peligro", accion: (dd: any) => dd.cerrar("") });
-    const titulo = L.rolTxt(rol, idiomaActual()) + (sala === "A" ? ` · ${t("Sala auxiliar")}` : "");
+    if (actual) pie.push({ texto: t("Dejar vacío"), clase: "peligro", accion: (dd: any) => dd.cerrar("") });
     const d = dialogo({ titulo, cuerpo, pie, alCerrar: (v: unknown) => ok(v === null ? undefined : v) });
   });
 }

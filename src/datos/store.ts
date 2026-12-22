@@ -7,7 +7,7 @@ const PREFIJO = "asig.";
 const CLAVES: (keyof typeof datos)[] = ["cfg", "hermanos", "programas", "historial", "servicios", "archivos", "territorios"];
 
 export interface Datos {
-  cfg: { congregacion: string; idioma: string; dia_reunion: number; sala_auxiliar: boolean; por_hoja: number; ultima_copia: string; oracion_final_en_reunion?: boolean; [clave: string]: any };
+  cfg: { congregacion: string; idioma: string; dia_reunion: number; sala_auxiliar: boolean; por_hoja: number; ultima_copia: string; oracion_final_en_reunion?: boolean; dia_finde?: number; finde?: import("../comun/finde.js").Finde; [clave: string]: any };
   hermanos: import("../../tipos/dominio.js").Hermanos;
   programas: Record<string, import("../../tipos/dominio.js").Programa>;
   historial: any[];
@@ -70,7 +70,7 @@ export function salirEjemplo() {
   pendientes.clear();
 }
 // ---------------------------------------------------------------- deshacer (lo último que se cambió: programa, servicios, marcas)
-const CFG_DESHACER = ["hojitas_hechas", "recordados", "sustituciones", "eventos", "serv_lista", "limpieza", "ppoc", "ppoc_lugares"];
+const CFG_DESHACER = ["hojitas_hechas", "recordados", "sustituciones", "eventos", "serv_lista", "limpieza", "ppoc", "ppoc_lugares", "finde"];
 const foto = () => JSON.stringify({ programas: datos.programas, servicios: datos.servicios,
   cfg: Object.fromEntries(CFG_DESHACER.map((k) => [k, datos.cfg[k]])) });
 let ultimo: any = null;

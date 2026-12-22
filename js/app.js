@@ -4,6 +4,7 @@ import { t, ponerIdioma } from "./i18n.js";
 import { el, esc, ico, toast, dialogo, $, $$, esMovil, compactarBarra, soltarAcoplado, trasAtras } from "./ui.js";
 import { CONTACTO, VERSION, ACCESO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
+import { paginaFinde, pasarAServicios } from "./reunion/finde.js";
 import { paginaHojitas } from "./hojitas.js";
 import { paginaHermanos } from "./hermanos.js";
 import { paginaEquilibrio } from "./equilibrio.js";
@@ -53,7 +54,9 @@ window.addEventListener("sin-espacio", () => toast(t("No queda espacio para guar
 // ---------------------------------------------------------------- páginas
 const PAGINAS = {
     inicio: { titulo: "Esta semana", corto: "Semana", icono: "inicio", fn: paginaInicio },
-    reunion: { titulo: "Reunión", icono: "reunion", fn: paginaReunion },
+    // 1.0.143: las dos reuniones, cada una en su apartado
+    reunion: { titulo: "Reunión entre semana", corto: "Reunión", icono: "reunion", fn: paginaReunion },
+    finde: { titulo: "Reunión fin de semana", corto: "Finde", icono: "atalaya", fn: paginaFinde, movil: false },
     hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
     servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
     territorios: { titulo: "Territorios", icono: "mapa", fn: paginaTerritorios },
@@ -74,11 +77,11 @@ const PAGINAS = {
 // (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
 export const PERFILES = {
     todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios, territorios, discursos y predicación pública.", icono: "estrella", color: "#2f5bd3",
-        pags: ["inicio", "reunion", "hojitas", "servicios", "territorios", "hermanos", "eventos", "equilibrio", "discursos", "ppoc", "coordinacion", "estadisticas", "mas"] },
+        pags: ["inicio", "reunion", "finde", "hojitas", "servicios", "territorios", "hermanos", "eventos", "equilibrio", "discursos", "ppoc", "coordinacion", "estadisticas", "mas"] },
     reunion: { titulo: "Preparo el programa de la reunión", texto: "Pongo quién hace cada parte y saco el PDF del programa.", icono: "reunion", color: "#2c5aa0",
-        pags: ["inicio", "reunion", "eventos", "hermanos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
+        pags: ["inicio", "reunion", "finde", "eventos", "hermanos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
     hojitas: { titulo: "Hago las hojitas y los recordatorios", texto: "Añado el PDF del programa ya hecho, mando las hojitas y recuerdo las asignaciones.", icono: "hojitas", color: "#2c7a4b",
-        pags: ["inicio", "hojitas", "reunion", "eventos", "hermanos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
+        pags: ["inicio", "hojitas", "reunion", "finde", "eventos", "hermanos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
     servicios: { titulo: "Hago los servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#a8770f",
         pags: ["inicio", "servicios", "eventos", "hermanos", "equilibrio", "mas"] },
     territorios: { titulo: "Llevo los territorios", texto: "Entrego y recojo los territorios, mando los mapas y saco el S-13.", icono: "mapa", color: "#6b4f2a",
@@ -266,6 +269,7 @@ function pintar() {
     cont.innerHTML = "";
     bandaActualizacion(cont);
     try {
+        pasarAServicios();
         sincronizar();
     }
     catch (e) {
@@ -430,7 +434,7 @@ function marcarPestanaMas(nombre) {
 }
 /** Grupo de cada apartado en el menú lateral y en «Todos los apartados». */
 export function grupoMenu(k) {
-    if (["reunion", "hojitas", "servicios", "territorios", "discursos", "ppoc"].includes(k))
+    if (["reunion", "finde", "hojitas", "servicios", "territorios", "discursos", "ppoc"].includes(k))
         return "Preparar";
     if (["hermanos", "eventos", "equilibrio", "coordinacion", "estadisticas"].includes(k))
         return "Congregación";
