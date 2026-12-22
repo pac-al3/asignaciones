@@ -1163,6 +1163,10 @@ async def semana(b):
         ctx, pg, err = await pagina(b, ancho)
         await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(900)
         comprobar(await pg.locator(".ini-atencion .at-fila").count() > 0, f"{ancho}px: sale «Necesita atención»")
+        if ancho > 860:   # 1.0.144: el número rojo no se sale del menú, ni con el nombre más largo
+            fuera = await pg.evaluate("""()=>{const b=document.querySelector('.nav [data-pag=reunion]'),n=b.querySelector('.nav-n');const antes=[n.className,n.textContent];
+              n.className='nav-n';n.textContent='99+';const r=n.getBoundingClientRect().right-b.getBoundingClientRect().right;[n.className,n.textContent]=antes;return r}""")
+            comprobar(fuera < 0, f"el número rojo de «Reunión entre semana» cabe en el menú ({fuera:.0f})")
         await pg.click(".sem-np"); await pg.wait_for_timeout(300)
         n = await pg.locator(".anp-lista .es-boton").count()
         comprobar(n > 3, f"{ancho}px: «Alguien no puede» lista a los de esa semana ({n})")

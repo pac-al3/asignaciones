@@ -273,6 +273,8 @@ export const GUIA = [
     titulo: "El lector, el mismo que en Servicios", texto: "El lector y el presidente son los de Servicios. Si aún no hay nadie, elígelo tú o toca «Rellenar este fin de semana» y Atril propone a quien más tiempo lleva sin hacerlo." },
   { desde: "1.0.143", pagina: "mas/ajustes", sel: [".ajustes [data-k=conductor_atalaya]"],
     titulo: "Quién conduce siempre La Atalaya", texto: "Elige aquí al anciano que conduce el estudio de La Atalaya y saldrá puesto todas las semanas. Si un día la conduce otro, cámbialo solo ese día en Reunión fin de semana." },
+  { desde: "1.0.144", pagina: "territorios", sel: [".tb-visita", ".terr-panel"],
+    titulo: "La visita del superintendente, en una línea", texto: "Cuando se acerca la visita, sale aquí a todo lo ancho, con el botón «Apartar» al lado. Al apartar los dos territorios te dice cuáles son." },
   { desde: "1.0.140", pagina: "territorios", antes: abrirLateral, sel: [".lateral [data-a=s13]"], despues: cerrarVentanas,
     titulo: "Actualizar el S-13", texto: "Si el S-13 del Drive ha cambiado, descárgalo en Word y súbelo aquí, con «Actualizar el S-13». Ves qué es nuevo, qué se ha devuelto y qué se ha corregido, y guardas solo lo que dejes marcado." },
   { desde: "1.0.141", pagina: "ppoc", sel: ["[data-p=mes]", ".ppoc-seg"],

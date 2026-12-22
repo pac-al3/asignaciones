@@ -185,7 +185,7 @@ function filaTerritorio(n: any, e: any, c: any = null) {
   const h = e.libre ? null : hermanoDe(e.hermano);
   const linea = e.libre
     ? `<span class="suave">${esc(t("Libre"))} · ${e.ultima ? esc(t("hecho {h}", { h: haceTxt(e.sinTrabajar) })) : esc(t("sin fecha"))}</span>`
-    : `<b>${esc(e.hermano || t("Sin nombre"))}</b> <span class="suave">· ${esc(t("desde el {f}", { f: fechaBonita(e.desde) }))} (${esc(haceTxt(e.dias))})</span>
+    : `<b>${esc(e.hermano || t("Sin nombre"))}</b> <span class="suave">· ${esc(t("desde el {f}", { f: fechaBonita(e.desde) }))} ${e.desde > L.hoyIso() ? "" : `(${esc(haceTxt(e.dias))})`}</span>
        ${e.tarde ? `<span class="chip repite">${esc(t("Más de {m} meses", { m: mesesAviso() }))}</span>` : ""}
        ${e.prestado ? `<span class="chip ficha">${esc(t("Otra congregación"))}</span>` : ""}
        ${h && h.sin_app ? `<span class="chip seguido">${esc(t("Sin la app"))}</span>` : ""}`;
@@ -509,7 +509,7 @@ export function ficha(numero: any) {
     const e = T.estado(D(), numero, L.hoyIso(), mesesAviso());
     $(".terr-estado", cuerpo).innerHTML = e.libre
       ? `<b>${esc(t("Libre"))}</b>${e.ultima ? ` · <span class="suave">${esc(t("completado el {f}", { f: fechaBonita(e.ultima) }))}</span>` : ""}`
-      : `<b>${esc(e.hermano)}</b> · <span class="suave">${esc(t("desde el {f}", { f: fechaBonita(e.desde) }))} (${esc(haceTxt(e.dias))})</span>`;
+      : `<b>${esc(e.hermano)}</b> · <span class="suave">${esc(t("desde el {f}", { f: fechaBonita(e.desde) }))} ${e.desde > L.hoyIso() ? "" : `(${esc(haceTxt(e.dias))})`}</span>`;
     const hist = $(".terr-hist", cuerpo);
     hist.innerHTML = "";
     const regs = T.registrosDe(D(), numero).reverse();

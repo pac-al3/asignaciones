@@ -2804,3 +2804,51 @@ html[data-tema="oscuro"] .lat-ahora .btn.acento { color: #fff; }
 .finde-tema { margin: 10px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .finde-cancion { max-width: 130px; }
 .finde-siempre { margin-top: 10px; }
+/* ---------------------------------------------------------------- 1.0.144 Arreglos visuales */
+/* menú del ordenador: el número rojo ya no se sale del recuadro en los nombres largos («Reunión entre semana») */
+@media (min-width: 861px) {
+  #app { padding-left: 264px; }
+  .cabecera { width: 264px; }
+  .avisos { left: calc(50% + 132px); }
+  .nav button[data-pag] { gap: 9px; min-width: 0; }
+  .nav button[data-pag] > span:not(.nav-ico):not(.nav-n) { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .nav button .nav-n { flex: none; padding: 0 5px; }
+  .nav button .nav-n.punto { padding: 0; }
+}
+/* móvil: el punto rojo, redondo, y los nombres largos de la última pestaña, enteros */
+.pestanas .nav-n.punto { width: 9px; padding: 0; }
+html[data-tema="oscuro"] .pestanas .nav-n { box-shadow: 0 0 0 2px #191b1f; }
+.pestanas button[data-actual=estadisticas] .pest-txt, .pestanas button[data-actual=coordinacion] .pest-txt { font-size: 10px; letter-spacing: -.03em; overflow: visible; }
+/* las dos reuniones: las semanas, en su propia línea y a la izquierda, debajo de los meses */
+@media (min-width: 861px) and (max-width: 1500px) {
+  .barra > .semana-nav { flex-basis: 100%; margin-left: 0; }
+}
+/* territorios: la visita del superintendente, a todo lo ancho y con el botón al lado (antes dejaba huecos) */
+.terr-panel > .tb-visita { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
+.tb-visita > .tb-cab { flex: 1 1 260px; min-width: 0; margin: 0; }
+.tb-visita > .tb-pie { margin: 0; padding: 0; border: 0; }
+.terr-bloque .btn.acento { background: var(--pc); border-color: var(--pc); color: #fff; }
+@media (max-width: 700px) {
+  .tb-visita > .tb-pie { flex: 1 1 100%; }
+  .tb-visita > .tb-pie .btn { width: 100%; min-height: 42px; }
+}
+@media (min-width: 701px) and (max-width: 1500px) {
+  .con-lateral .tb-casillas { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+}
+/* servicios: la etiqueta de la visita cabe en la columna de la fecha */
+.tabla-serv td.fecha .chip-evento { max-width: 100%; box-sizing: border-box; margin-right: 0; border-radius: 9px; padding: 2px 6px; line-height: 1.25; overflow-wrap: anywhere; }
+@media (min-width: 1081px) and (max-width: 1560px) { .con-lateral .tabla-serv td.fecha .chip-evento { font-size: 9.5px; letter-spacing: -.01em; padding: 2px 4px; } }
+/* coordinación: la lista de meses no ocupa toda la pantalla en el ordenador */
+@media (min-width: 861px) { body[data-pag=coordinacion] .pagina select[aria-label] { max-width: 260px; } }
+/* tema oscuro: botones, números e iconos que casi no se leían */
+html[data-tema="oscuro"] .lateral-abrir .btn { color: #fff; }
+html[data-tema="oscuro"] .terr-fila.libre .terr-num { background: rgba(255, 255, 255, .1); color: var(--tinta); }
+html[data-tema="oscuro"] .tb-ico { color: color-mix(in srgb, var(--c) 50%, #fff); background: color-mix(in srgb, var(--c) 32%, transparent); }
+html[data-tema="oscuro"] .coord-kpis > div:not(.mal):not(.ojo) b { color: var(--pcl); }
+html[data-tema="oscuro"] .terr-bloque .btn.acento { color: #fff; }
+html[data-tema="oscuro"] .chip-como { background: #3a3228; color: #ecd3ae; }
+html[data-tema="oscuro"] .chip-como.t-p { background: #28323f; color: #b9cbe2; }
+html[data-tema="oscuro"] .chip-como.d-l { background: #40301f; color: #f2b98d; }
+html[data-tema="oscuro"] .chip-como.d-c { background: #20382a; color: #9fdcb7; }
+/* ventanas de Territorios: la fecha, igual que las demás casillas */
+.terr-entregar .campo > input[type=date] { width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid var(--linea-2); border-radius: 11px; background: var(--carta); color: inherit; font: inherit; box-sizing: border-box; }

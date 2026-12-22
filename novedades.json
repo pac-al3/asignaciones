@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.144": {
+   "es": ["El número rojo de «Reunión entre semana» ya no se sale del menú.", "En Territorios, la visita del superintendente ocupa todo el ancho, con el botón al lado, y ya no deja huecos.", "En las dos reuniones, las semanas salen ordenadas debajo de los meses. En Servicios, la etiqueta de la visita cabe en su columna.", "En el tema oscuro se leen mejor los botones, los números y los iconos."],
+   "va": ["El número roig de «Reunió entre setmana» ja no s'ix del menú.", "En Territoris, la visita del superintendent ocupa tot l'ample, amb el botó al costat, i ja no deixa buits.", "En les dos reunions, les setmanes ixen ordenades davall dels mesos. En Servicis, l'etiqueta de la visita cap en la seua columna.", "En el tema fosc es lligen millor els botons, els números i les icones."]
+  },
   "1.0.143": {
    "es": ["La reunión se separa en dos apartados: «Reunión entre semana» y «Reunión fin de semana». En el móvil se cambia de una a otra arriba.", "En la del fin de semana están el presidente, el orador y su bosquejo (los de Discursos), la canción del discurso, el tema de La Atalaya (de jw.org), quién la conduce y quién la lee.", "El lector y el presidente son los mismos que en Servicios: los eliges tú, los propone Atril o ya vienen puestos de allí.", "En «Más › Ajustes» puedes elegir al anciano que conduce siempre La Atalaya."],
    "va": ["La reunió se separa en dos apartats: «Reunió entre setmana» i «Reunió cap de setmana». En el mòbil es canvia d'una a l'altra dalt.", "En la del cap de setmana estan el president, l'orador i el seu esquema (els de Discursos), la cançó del discurs, el tema de La Talaia (de jw.org), qui la conduïx i qui la llig.", "El lector i el president són els mateixos que en Servicis: els tries tu, els proposa Atril o ja venen posats d'allí.", "En «Més › Ajustos» pots triar l'ancià que conduïx sempre La Talaia."]

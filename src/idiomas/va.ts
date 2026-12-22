@@ -103,6 +103,8 @@ export const VA = {
   "¡Ya está!": "Ja està!",
   "Tus datos se guardan solo en este dispositivo.": "Les teues dades es guarden només en este dispositiu.",
   "Instálala: en iPhone, Compartir › «Añadir a pantalla de inicio»; en Android, menú ⋮ › «Instalar aplicación».": "Instal·la-la: en iPhone, Compartir › «Afegir a la pantalla d'inici»; en Android, menú ⋮ › «Instal·lar l'aplicació».",
+  "La visita del superintendente, en una línea": "La visita del superintendent, en una línia",
+  "Cuando se acerca la visita, sale aquí a todo lo ancho, con el botón «Apartar» al lado. Al apartar los dos territorios te dice cuáles son.": "Quan s'acosta la visita, ix ací a tot l'ample, amb el botó «Apartar» al costat. En apartar els dos territoris et diu quins són.",
   "Puedes instalarla desde el icono de la barra de direcciones del navegador.": "Pots instal·lar-la des de la icona de la barra d'adreces del navegador.",
   "Tutorial": "Tutorial", "Cómo funciona la app, paso a paso.": "Com funciona l'app, pas a pas.",
   "Saltar": "Ometre", "Atrás": "Arrere", "Siguiente": "Següent", "Empezar": "Començar", "Ver cómo funciona": "Vore com funciona",
