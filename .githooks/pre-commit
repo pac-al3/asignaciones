@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+echo "== Pruebas rápidas (lógica y caché)"
+pnpm test

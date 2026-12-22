@@ -1,10 +1,12 @@
 # Atril · web
 
 App web (PWA) para preparar la reunión Vida y Ministerio: programa, hojitas S-89, recordatorios, servicios, Equilibrio
-y En línea. Se publica **solo** en **https://mi-atril.github.io/** (repositorio `mi-atril/mi-atril.github.io`, que copia la
-rama `main` de este). La web antigua, https://pac-al3.github.io/asignaciones/, sale de la rama `web-antigua`: está fija, con
-un aviso de mudanza, y no se actualiza ni se apaga (hay datos guardados en ella y el programa de Windows aún la abre).
-No unas `web-antigua` con `main`. El programa de Windows está en el repositorio privado
+y En línea. La dirección principal es **https://mi-atril.github.io/** (repositorio `mi-atril/mi-atril.github.io`, que copia
+la rama `main` de este). El código fuente sigue en `pac-al3/asignaciones`; sus cambios se publican en Mi-Atril únicamente
+al iniciar a mano su flujo de GitHub Actions. La dirección antigua, **https://pac-al3.github.io/asignaciones/**, sale de la
+rama `web-antigua`: está congelada para las instalaciones y PWAs existentes, con un aviso de mudanza, y no se actualiza ni
+se apaga (hay datos guardados en ella y el programa de Windows aún la abre). No la borres, no la uses para instalaciones
+nuevas y no unas `web-antigua` con `main`. El programa de Windows está en el repositorio privado
 `pac-al3/atril-escritorio`.
 
 Quien lo lleva es el dueño del proyecto (pac-al3). No programa. Háblale en **español**, claro, sin jerga ni nombres de
@@ -58,8 +60,11 @@ historial superficial, tráela con `git fetch --no-tags --depth=1 origin "$(cat 
 ## Publicar
 
 Usa la skill **publicar-version**. En corto: `python3 version.py 1.0.44`, novedades, valenciano, tutorial, pruebas,
-commit y push a `main`. El push no publica: después hay que lanzar «Publicar Atril» en `mi-atril/mi-atril.github.io`,
-que pasa las pruebas y sube la web (unos 15 minutos).
+commit (solo con los archivos de esa versión) y push a `main` en `pac-al3/asignaciones`. El push no publica ninguna web:
+después hay que iniciar a mano **Publicar Atril** en `mi-atril/mi-atril.github.io` (Actions → Publicar Atril → Run
+workflow), que pasa las pruebas y sube la web (unos 15 minutos). Comprueba que ese flujo acaba en `success` y que
+`https://mi-atril.github.io/js/config.js` muestra la versión esperada. La web antigua sigue accesible, pero no recibe
+versiones nuevas.
 
 ```
 git -c user.name="pac-al3" -c user.email="pac-al3@users.noreply.github.com" commit -m "1.0.44: …"
@@ -80,8 +85,8 @@ Las entradas de `.agents/skills/` permiten que Codex use las mismas instruccione
 - Nuestras: **publicar-version**, **probar-atril**, **typescript-atril**, **buenas-practicas-atril**.
 - **Superpowers** (de terceros): úsalas para trabajar con orden — *brainstorming* antes de algo grande,
   *writing-plans* para planificar, *systematic-debugging* para fallos, *verification-before-completion* antes de decir
-  que algo está hecho. **Pero aquí manda este archivo**: se trabaja directamente en `main` (la web se publica desde
-  ahí), sin ramas, worktrees ni pull requests salvo que el dueño lo pida; y las preguntas al dueño, pocas y en español
+  que algo está hecho. **Pero aquí manda este archivo**: se trabaja directamente en `main` (la web se publica a mano
+  desde ahí), sin ramas, worktrees ni pull requests salvo que el dueño lo pida; y las preguntas al dueño, pocas y en español
   sencillo (él no programa).
 - **Impeccable** (de terceros): revisar y pulir pantallas. Respeta el estilo sobrio de arriba; nada de rediseños
   llamativos sin preguntar.

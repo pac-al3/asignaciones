@@ -5,9 +5,10 @@ avisos, PDF del programa, hojitas S-89, recordatorios por WhatsApp, servicios (a
 plataforma, oración, lectura de La Atalaya) y Equilibrio (cuánto sale cada uno).
 
 - Funciona en Android, iPhone, iPad, Mac y Windows (se instala desde el navegador): https://mi-atril.github.io/
+- La dirección antigua, https://pac-al3.github.io/asignaciones/, sigue disponible pero queda congelada para las instalaciones que ya la usan. Para una instalación nueva, usa Mi-Atril.
 - **En línea**: cada congregación tiene su espacio compartido (Supabase). Los datos van **cifrados** desde el
   dispositivo con una clave que sale del código de invitación: el servidor no puede leerlos.
-- Las actualizaciones llegan solas.
+- Las versiones nuevas se publican manualmente; una vez publicadas, las instalaciones se actualizan al abrir Atril.
 
 ## Desarrollo local
 

@@ -17,18 +17,25 @@ description: Publica una versión nueva de la web de Atril (número de versión,
 6. `python3 version.py 1.0.44` y `pnpm build`.
 7. **Pruebas**: usa la skill **probar-atril**. Si algo falla, arréglalo antes de seguir.
 8. **Privacidad**: `git diff --stat` y revisa que no hay datos reales ni el código de acceso (ver CLAUDE.md).
-9. **Commit y push**:
+9. **Commit y push de la fuente**. Añade solo los archivos que cambiaste para esta versión (nunca `git add -A`: el
+   repositorio es público) y revisa la lista con `git status` antes del commit:
    ```bash
-   git add -A
+   git add ruta/al/archivo1 ruta/al/archivo2
    git -c user.name="pac-al3" -c user.email="pac-al3@users.noreply.github.com" commit -m "1.0.44: <resumen>"
    git push
    ```
-10. **Publicación** en https://mi-atril.github.io/ (el push a `main` no publica por sí solo). Si no hay otra en marcha:
+10. **Publicación manual en Mi-Atril** (https://mi-atril.github.io/): el push a `main` no publica por sí solo. Si no hay otra
+    en marcha, inicia `Publicar Atril` en GitHub Actions del repositorio `mi-atril/mi-atril.github.io` (Actions → Publicar
+    Atril → Run workflow) o, si tienes `gh`, con:
     ```bash
     gh api -X POST repos/mi-atril/mi-atril.github.io/actions/workflows/publicar.yml/dispatches -f ref=main
     gh api "repos/mi-atril/mi-atril.github.io/actions/runs?per_page=1" --jq '.workflow_runs[0]|[.status,.conclusion]'
     ```
     Tarda unos 15 minutos. Está publicada cuando pone `completed` y `success`; si falla, la web sigue con la versión
-    anterior: mira el registro y arréglalo. La rama `web-antigua` no se toca.
-11. **Cuéntaselo al dueño del proyecto** en pocas líneas: qué cambia, cómo verlo y si tiene que hacer algo
+    anterior: lee el error en el registro y corrígelo antes de volver a iniciarla a mano. No hagas un commit vacío para
+    publicar.
+11. **Comprobación en línea**: abre `https://mi-atril.github.io/js/config.js` y confirma que `VERSION` es `1.0.44`.
+    La dirección antigua `https://pac-al3.github.io/asignaciones/` sigue accesible para instalaciones existentes, pero
+    queda congelada: no la uses como destino de nuevas versiones. La rama `web-antigua` no se toca.
+12. **Cuéntaselo al dueño del proyecto** en pocas líneas: qué cambia, cómo verlo y si tiene que hacer algo
     (las apps se actualizan solas al abrirlas).
