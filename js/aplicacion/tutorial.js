@@ -103,6 +103,8 @@ export const GUIA = [
         titulo: "Cambia de semana", texto: "Arriba eliges el mes y, al lado, la semana: toca la que quieras ver." },
     { desde: "1.0.129", pagina: "reunion", sel: [".prog-semana"],
         titulo: "El programa, en limpio", texto: "La semana se lee de un vistazo: cada parte, sus minutos y quién la hace. Si falta alguien, sale «Falta elegir». Toca una parte para cambiarla." },
+    { desde: "1.0.142", pagina: "reunion", sel: [".pf-trata", ".prog-semana"],
+        titulo: "De qué trata cada parte", texto: "Con la Guía añadida, toca «De qué trata» debajo de una parte y verás lo que dice: dónde se hace, la lección, las preguntas y los vídeos. Si añadiste el mes hace tiempo, vuelve a añadir la Guía para verlo todo: los nombres se quedan." },
     { desde: "1.0.129", pagina: "reunion", antes: abrirLateral, sel: [".reunion-dos > .lateral", ".velo .lateral"], despues: cerrarVentanas,
         titulo: "Todas las opciones, en el lateral", texto: "Aquí está todo lo que puedes hacer con la semana. En el móvil se abre con el botón «¿Qué quieres hacer?» de abajo." },
     { desde: "1.0.130", pagina: "reunion", antes: abrirLateral, sel: [".lateral .lat-ahora", ".lateral .lat-grupo"], despues: cerrarVentanas,

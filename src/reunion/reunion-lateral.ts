@@ -8,6 +8,7 @@ import { el, esc, ico, $, toast } from "../comun/ui.js";
 import { refrescar } from "../app.js";
 import { dialogoLimpieza } from "../servicios/servicios.js";
 import { sincronizarOracionInicial } from "../comun/reparto-reunion.js";
+import { infoDeParte } from "../comun/guia-info.js";
 import { chipPerfil, elegirPersona, rankingPersonas } from "./reunion.js";
 
 type Dic = Record<string, any>;
@@ -102,7 +103,25 @@ function pintarFila(f: Fila) {
     <span class="pf-t">${f.num ? `${f.num}. ` : ""}${esc(f.titulo || t("Parte sin título"))}${sub ? `<small>${sub}</small>` : ""}</span>
     <span class="pf-q">${nombresFila(f)}</span>${ico("der")}</button>`);
   b.onclick = () => abrirParte(f.id);
-  return b;
+  return conInfo(f, b);
+}
+// 1.0.142 «De qué trata»: lo que dice la Guía de esa parte se abre y se cierra debajo de ella, sin elegirla
+const abiertas = new Set<string>();
+function conInfo(f: Fila, fila: HTMLElement) {
+  const info = f.parte && infoDeParte(f.parte);
+  if (!info || !ctx) return fila;
+  const clave = `${ctx.s.fecha}|${f.id}`, idCaja = `trata-${f.id.replace(":", "-")}`;
+  const caja = el(`<div class="pf-caja"><button type="button" class="pf-trata" data-trata="${f.id}" aria-controls="${idCaja}"><span>${esc(t("De qué trata"))}</span>${ico("abajo")}</button>
+    <div class="pf-info" id="${idCaja}">
+      ${info.chips.length ? `<div class="pf-chips">${info.chips.map((c) => `<span>${c.tipo === "leccion" ? ico("libro") : ""}${esc(c.tipo === "video" ? t("Vídeo: {n}", { n: c.texto }) : c.texto)}</span>`).join("")}</div>` : ""}
+      ${info.parrafos.map((x) => `<p${x.punto ? ` class="punto-guia"` : ""}>${esc(x.texto)}</p>`).join("")}</div></div>`);
+  caja.prepend(fila);
+  const b = $(".pf-trata", caja), texto = $(".pf-info", caja);
+  b.setAttribute("aria-label", `${t("De qué trata")}: ${f.titulo}`);
+  const poner = () => { const si = abiertas.has(clave); b.setAttribute("aria-expanded", String(si)); texto.hidden = !si; };
+  b.onclick = () => { if (!abiertas.delete(clave)) abiertas.add(clave); poner(); };
+  poner();
+  return caja;
 }
 async function abrirParte(id: string) {
   if (!ctx || !(await ctx.puedoCambiar())) return;
@@ -132,7 +151,11 @@ export function programaSemana(c: Contexto, fecha: string, va: string) {
   const tx = va === "va" ? ["Tresors de la Paraula de Déu", "Millora en la predicació", "Visquem com a cristians"]
     : ["Tesoros de la Biblia", "Seamos mejores maestros", "Nuestra vida cristiana"];
   const seccion = (titulo: string, color: string, lista: Fila[], sec?: "maestros" | "vida") => {
-    caja.append(el(`<h3 class="prog-sec" style="--c:${color}">${esc(titulo)}</h3>`), ...lista.map(pintarFila));
+    caja.append(el(`<h3 class="prog-sec" style="--c:${color}">${esc(titulo)}</h3>`), ...lista.map((x) => {
+      const fila = pintarFila(x);
+      fila.style.setProperty("--c", color);
+      return fila;
+    }));
     if (!sec) return;
     const mas = el(`<button type="button" class="btn peq enlace" data-a="anadir-${sec}">${ico("mas1")}<span>${esc(t("Añadir parte"))}</span></button>`);
     mas.onclick = async () => {

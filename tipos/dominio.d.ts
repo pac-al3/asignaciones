@@ -58,6 +58,7 @@ export interface Parte {
   perfil_motivo?: string;
   perfil_mano?: boolean;
   tema?: string;
+  info?: string;
   micro?: boolean;
 }
 

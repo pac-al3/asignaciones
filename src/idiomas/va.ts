@@ -3499,6 +3499,11 @@ export const VA = {
   "actualizar el S-13": "actualitzar el S-13",
   "S-13 actualizado: 1 cambio.": "S-13 actualitzat: 1 canvi.",
   "S-13 actualizado: {n} cambios.": "S-13 actualitzat: {n} canvis.",
+  // Reunión: «De qué trata» (1.0.142)
+  "De qué trata": "De què tracta",
+  "Vídeo: {n}": "Vídeo: {n}",
+  "De qué trata cada parte": "De què tracta cada part",
+  "Con la Guía añadida, toca «De qué trata» debajo de una parte y verás lo que dice: dónde se hace, la lección, las preguntas y los vídeos. Si añadiste el mes hace tiempo, vuelve a añadir la Guía para verlo todo: los nombres se quedan.": "Amb la Guia afegida, toca «De què tracta» davall d'una part i voràs el que diu: on es fa, la lliçó, les preguntes i els vídeos. Si vas afegir el mes fa temps, torna a afegir la Guia per a vore-ho tot: els noms es queden.",
   "Guardar 1 cambio": "Guardar 1 canvi",
   "Guardar los {n} cambios": "Guardar els {n} canvis",
   "Descarga del Drive el S-13 en Word (.docx) e impórtalo: salen todos los territorios y quién tiene cada uno. Cuando ya tienes territorios, tócalo en «S-13 › Actualizar el S-13».": "Descarrega del Drive el S-13 en Word (.docx) i importa'l: ixen tots els territoris i qui té cadascun. Quan ja tens territoris, toca-ho en «S-13 › Actualitzar el S-13».",

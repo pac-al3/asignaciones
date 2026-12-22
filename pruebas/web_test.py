@@ -1175,6 +1175,29 @@ async def reunion_lateral(b):
         await ctx.close()
 
 
+async def de_que_trata(b):
+    print("Reunión: «De qué trata» cada parte (1.0.142)")
+    J = lambda c: "(async()=>{const S=await import('./js/store.js');const p=S.todosLosProgramas().at(-1);const s=p.semanas[0];" + c + "})()"
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.evaluate(J("for(const x of [...s.tesoros,...s.maestros,...s.vida]){delete x.info;delete x.tema};s.maestros[0].info='DE CASA EN CASA. Una idea <b>de prueba</b>.\\n• ¿Qué has aprendido? (lmd lección 1 punto 4).';S.guardarPrograma(p);S.guardarYa();"))
+        await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(700)
+        await pg.locator("select.mes").select_option(await pg.evaluate(J("return `${p.anio}-${p.mes}`"))); await pg.wait_for_timeout(300)
+        boton, info = pg.locator('[data-trata="maestros:0"]'), pg.locator("#trata-maestros-0")
+        comprobar(await pg.locator("[data-trata^=tesoros], [data-trata^=vida]").count() == 0, f"{ancho}px: sin información de la Guía no hay botón")
+        comprobar(not await info.is_visible(), f"{ancho}px: empieza cerrado")
+        await boton.click(); await pg.wait_for_timeout(200)
+        comprobar(await info.locator(".pf-chips span").all_inner_texts() == ["De casa en casa", "lmd lección 1 punto 4"] and "Una idea <b>de prueba</b>." in await info.inner_text(), f"{ancho}px: se abre con el lugar, la lección y el texto")
+        comprobar(await pg.locator(".prog-fila.sel, .velo").count() == 0, f"{ancho}px: abrirlo no elige la parte")
+        await pg.evaluate("import('./js/app.js').then(a=>a.refrescar())"); await pg.wait_for_timeout(300)
+        comprobar(await info.is_visible() and await boton.get_attribute("aria-expanded") == "true", f"{ancho}px: sigue abierto al volver a pintar")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: cabe en la pantalla")
+        await boton.click()
+        comprobar(not await info.is_visible(), f"{ancho}px: y se cierra")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
 def guia_de_prueba():
     """Un PDF pequeño, inventado, con una semana como la de la Guía."""
     lineas = ["MARZO Y ABRIL DE 2031", "3-9 DE MARZO SALMOS 1, 2", "TESOROS DE LA BIBLIA", "1. Parte de prueba (10 mins.)", "2. Busquemos perlas escondidas (10 mins.)"]
@@ -2765,7 +2788,7 @@ async def main(que):
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
             if not que or "iconos_deshacer" in que:
                 await iconos_deshacer(b)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("ahora", reunion_ahora), ("laterales", laterales), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("turnos_linea", turnos_linea), ("salidas_linea", salidas_linea), ("lugares_distintos", lugares_distintos), ("matrimonios", matrimonios), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("trata", de_que_trata), ("ahora", reunion_ahora), ("laterales", laterales), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("turnos_linea", turnos_linea), ("salidas_linea", salidas_linea), ("lugares_distintos", lugares_distintos), ("matrimonios", matrimonios), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

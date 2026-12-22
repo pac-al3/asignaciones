@@ -445,3 +445,31 @@ test("Plantilla propia (1.0.137): quitar una columna junta las demás y no toca 
   assert.deepEqual(f.els, p.els.filter((e) => !("k" in e) || e.k !== "plataforma"));
   assert.equal(sinColumnas(p, () => false), p);
 });
+
+test("Guía (1.0.142): guarda de qué trata cada parte, por párrafos, sin pies de foto ni números de página", async () => {
+  const { infoDeParte } = await import("../js/comun/guia-info.js");
+  const texto = L.limpiarTextoGuia(["7-13 DE DICIEMBRE | SALMOS 1-4", "Canción 2 y oración", "TESOROS DE LA BIBLIA", "1. Título de prueba", "(10 mins.)", "Primera idea del dis-", "curso (Sl 1:1).",
+    "Segunda idea (Sl 2:1).", "2. Busquemos perlas escondidas (10 mins.)", "Sl 1:3. ¿Qué enseña?", "3. Lectura de la Biblia (4 mins.)", "Sl 1:1-6 (th lección 5).",
+    "SEAMOS", "MEJORES MAESTROS", "____________", "4. Hagamos revisitas (4 mins.)", "DE CASA EN CASA. La persona no está en", "casa (lmd lección 9", "punto 3).", "Pie de una foto cualquiera.", "12", "13",
+    "\u0004 NUESTRA", "VIDA CRISTIANA", "\u0004 Canción 56", "5. Una parte (15 mins.) Análisis con", "el auditorio.", "Pon el VIDEO Un ejemplo. Luego pregunta:", "˙ ¿Qué has", "aprendido?",
+    "6. Estudio bíblico de la congregación (30 mins.) lfb historia 3", "Palabras de conclusión (3 mins.) Canción 12 y oración"].join("\n"));
+  const p = L.programaVacio(2026, 12, "es");
+  const leidas = L.leerGuia(texto, 2026, 12);
+  L.aplicarGuia(p, leidas);
+  const s = p.semanas.find((x) => x.fecha === leidas[0].fecha);
+  assert.equal(s.tesoros[0].info, "Primera idea del discurso (Sl 1:1).\nSegunda idea (Sl 2:1).");
+  assert.deepEqual(infoDeParte(s.tesoros[2]), { chips: [{ tipo: "leccion", texto: "th lección 5" }], parrafos: [] });
+  assert.deepEqual(infoDeParte(s.maestros[0]), { chips: [{ tipo: "lugar", texto: "De casa en casa" }, { tipo: "leccion", texto: "lmd lección 9 punto 3" }],
+    parrafos: [{ texto: "La persona no está en casa.", punto: false }] });
+  assert.deepEqual(infoDeParte(s.vida[0]), { chips: [{ tipo: "lugar", texto: "Análisis con el auditorio" }, { tipo: "video", texto: "Un ejemplo" }],
+    parrafos: [{ texto: "Pon el VIDEO Un ejemplo. Luego pregunta:", punto: false }, { texto: "¿Qué has aprendido?", punto: true }] });
+  // un mes de antes solo tiene «tema»; sin nada que contar, no hay botón
+  assert.deepEqual(infoDeParte({ tema: "DE CASA EN CASA. Habla con otro miem- bro (lmd lección 1 punto 4). Pie de foto. ______" }).parrafos, [{ texto: "Habla con otro miembro.", punto: false }]);
+  assert.equal(infoDeParte({ titulo: "Necesidades" }), null);
+});
+
+test("Guía valenciana (1.0.142): conserva el guion de los pronombres y separa «és»", async () => {
+  const { parrafosDeRenglones } = await import("../js/comun/guia-info.js");
+  assert.equal(parrafosDeRenglones(["Vols compartir-", "la amb una perso-", "na?"], true), "Vols compartir-la amb una persona?");
+  assert.equal(L.limpiarTextoGuia("Jesúsés el camí, i desprésés només interés"), "Jesús és el camí, i després és només interés");
+});

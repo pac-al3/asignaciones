@@ -2607,6 +2607,24 @@ html[data-tema="oscuro"] .carta .btn.peq.acento[data-a=hojita] { color: var(--pc
 .prog-fila span { min-width: 0; overflow-wrap: anywhere; }
 .prog-fila small { display: block; color: var(--suave); font-size: 13px; font-weight: 400; }
 .prog-fila > svg { width: 16px; height: 16px; color: var(--tenue); }
+/* 1.0.142 «De qué trata»: el botón y el texto de la Guía, debajo de cada parte */
+.pf-caja { border-bottom: 1px solid var(--linea); padding-bottom: 8px; }
+.pf-caja > .prog-fila { border-bottom: 0; padding-bottom: 5px; }
+.pf-trata { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; margin-left: 8px; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--c) 45%, var(--carta));
+  border-radius: 8px; background: var(--carta); color: var(--c); font-size: 13px; font-weight: 600; cursor: pointer; }
+.pf-trata svg { width: 14px; height: 14px; }
+.pf-trata[aria-expanded=true] { background: var(--c); border-color: var(--c); color: #fff; }
+.pf-trata[aria-expanded=true] svg { transform: rotate(180deg); }
+.pf-trata:focus-visible { outline: 2px solid var(--pc); outline-offset: 1px; }
+.pf-info { display: grid; gap: 7px; margin-top: 8px; padding: 12px 14px; border-left: 4px solid var(--c); border-radius: 0 12px 12px 0; background: color-mix(in srgb, var(--c) 7%, var(--carta)); }
+.pf-info[hidden] { display: none; }
+.pf-info p { margin: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.pf-info .punto-guia { padding-left: 16px; text-indent: -12px; }
+.pf-info .punto-guia::before { content: "•"; display: inline-block; width: 12px; text-indent: 0; color: var(--c); }
+.pf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-chips span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--c) 35%, var(--carta)); border-radius: 7px; background: var(--carta);
+  color: var(--c); font-size: 13px; font-weight: 600; line-height: 1.35; }
+.pf-chips svg { flex: none; width: 14px; height: 14px; }
 .pf-q { font-weight: 600; }
 .pf-q .suave { font-weight: 400; }
 .con-lateral .falta, .lateral .falta { color: #a63d00; font-weight: 600; }
@@ -2645,6 +2663,7 @@ body[data-pag=reunion] .revisa { display: flex; flex-wrap: wrap; align-items: ce
 body[data-pag=reunion] .revisa h3 { flex: 1; flex-wrap: wrap; gap: 0 8px; margin: 0; }
 body[data-pag=reunion] .revisa .aviso-fila { flex-basis: 100%; }
 html[data-tema="oscuro"] .con-lateral .falta, html[data-tema="oscuro"] .lateral .falta { color: #ffb088; }
+html[data-tema="oscuro"] .pf-trata[aria-expanded=true] { color: #15181c; }
 html[data-tema="oscuro"] .prog-sec { color: color-mix(in srgb, var(--c) 45%, white); }
 html[data-tema="oscuro"] .lat-op .lat-ico { background: color-mix(in srgb, var(--c) 40%, var(--carta)); color: #fff; }
 @media (hover: hover) {
@@ -2666,6 +2685,7 @@ html[data-tema="oscuro"] .lat-op .lat-ico { background: color-mix(in srgb, var(-
   .semana-nav button { flex: 1; min-height: 42px; padding: 6px 2px; }
   .prog-semana { padding: 14px 10px; }
   .prog-fila { grid-template-columns: minmax(0, 1fr) 124px 14px; gap: 8px; padding: 10px 4px; }
+  .pf-trata { min-height: 40px; margin-left: 4px; }
   .lateral-abrir { bottom: calc(76px + var(--abajo)); }
   .lat-op { min-height: 44px; }
 }

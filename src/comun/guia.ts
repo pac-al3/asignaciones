@@ -1,5 +1,6 @@
 import type { Parte,Programa,SemanaPrograma } from "../../tipos/dominio.js";
 import { perfilDeParte } from "./hermanos-reglas.js";
+import { hastaLaLeccion,parrafosDeRenglones } from "./guia-info.js";
 import { parte,semanaVacia } from "./modelo.js";
 import { MESES,MESES_EN,MESES_VA,diaSemana,fechaValida,masDias,may,sinAcentos } from "./texto-fechas.js";
 
@@ -12,6 +13,7 @@ interface ParteLeida {
   seccion: SeccionGuia | null;
   cancionesAntes: number;
   tema: string;
+  renglones: string[];
 }
 
 // ---------------------------------------------------------------- Guía de actividades (texto del PDF)
@@ -30,10 +32,13 @@ export function juntarTildes(t: string) {
 // al juntar la tilde se pierde el espacio de delante si la palabra empieza por ella: «por ´el» -> «porél»
 const RE_PEGADAS = new RegExp("(?<!\\p{L})(al?|del?|el|las?|los|una?|en|con|por|para|sin|que|y|sus?|tus?|mis?|es|son|como|sobre|entre|adoran)"
   + "(él|ídolos?|ángel(?:es)?|últim[oa]s?|únic[oa]s?|épocas?|éxito|ánimo|árbol(?:es)?|íntim[oa]s?|áreas?|útil(?:es)?)(?!\\p{L})", "gu");
+// en valenciano, «Jesús és» o «què és» salen como «Jesúsés»: ninguna palabra lleva dos tildes
+const RE_ES_PEGADA = /(?<!\p{L})(\p{L}*[àèéíòóú]\p{L}*|qu[ei]|quina|no|\p{L}+-se|veritat|versicle|(?:l’)?esperança)(és)(?!\p{L})/giu;
 export function limpiarTextoGuia(t: string) {
   t = juntarTildes(t.replace(/\r/g, ""));
   t = t.replace(/(?<=[a-zñ])\n(?=[áéíóúüñ])/g, "");
   t = t.replace(/(?<=[A-ZÑ])\n(?=[ÁÉÍÓÚÜÑ])/g, "");
+  t = t.replace(RE_ES_PEGADA, "$1 $2").replace(/(?<=\p{L}[cs]ión)(?=[áéíóú])/gu, " ");
   return t.replace(/￾|­/g, "").replace(/ /g, " ");
 }
 export function idiomaDeTexto(t: string): "es" | "va" {
@@ -125,7 +130,8 @@ export function leerGuia(texto: string, anio: number, mes: number): SemanaProgra
   const semanas: SemanaPrograma[] = [];
   const fechasVistas = new Set<string>();
   let s: SemanaPrograma | null = null, seccion: SeccionGuia | null = null;
-  let vistas: ParteLeida[] = [], canciones: string[] = [], ultima: ParteLeida | null = null;
+  let vistas: ParteLeida[] = [], abierta: ParteLeida | null = null;     // abierta: la parte cuyo texto se está leyendo
+  let canciones: string[] = [], ultima: ParteLeida | null = null;
   const cerrar = () => {
     if (!s) return;
     if (canciones.length) s.canciones = [...canciones, "", "", ""].slice(0, 3);
@@ -142,7 +148,7 @@ export function leerGuia(texto: string, anio: number, mes: number): SemanaProgra
       cerrar();
       s = semanaVacia(f, idioma);
       s.idioma = idioma;
-      seccion = null; vistas = []; canciones = []; ultima = null;
+      seccion = null; vistas = []; canciones = []; ultima = abierta = null;
       const m = l.match(/LECTURA SEMANAL DE LA BIBLIA\s*:?\s*(.+)$/i);
       if (m) s.lectura_semanal = m[1].trim();
       else {
@@ -163,15 +169,21 @@ export function leerGuia(texto: string, anio: number, mes: number): SemanaProgra
     if (m && !s.lectura_semanal) s.lectura_semanal = m[1].trim();
     for (const c of l.matchAll(RE_CANCION)) canciones.push(c[1]);
     const u = sinAcentos(l).toUpperCase().replace(/[^A-Z ]/g, "").trim();
-    if (u === "TESOROS" || u.includes("TESOROS DE LA BIBLIA") || u.includes("TREASURES FROM") || u.startsWith("TRESORS")) { seccion = "tesoros"; return; }
-    if (u === "SEAMOS" || u.includes("SEAMOS MEJORES MAESTROS") || u.includes("APPLY YOURSELF") || u.startsWith("MILLORA EN")) { seccion = "maestros"; return; }
-    if (u === "NUESTRA" || u.includes("NUESTRA VIDA CRISTIANA") || u.includes("LIVING AS CHRISTIANS") || u.startsWith("VISQUEM")) { seccion = "vida"; return; }
+    if (u === "TESOROS" || u.includes("TESOROS DE LA BIBLIA") || u.includes("TREASURES FROM") || u.startsWith("TRESORS")) { seccion = "tesoros"; abierta = null; return; }
+    if (u === "SEAMOS" || u.includes("SEAMOS MEJORES MAESTROS") || u.includes("APPLY YOURSELF") || u.startsWith("MILLORA EN")) { seccion = "maestros"; abierta = null; return; }
+    if (u === "NUESTRA" || u.includes("NUESTRA VIDA CRISTIANA") || u.includes("LIVING AS CHRISTIANS") || u.startsWith("VISQUEM")) { seccion = "vida"; abierta = null; return; }
     const p = l.match(RE_PARTE);
     if (p) {
       ultima = { num: Number(p[1]), titulo: limpiarTitulo(p[2]), min: Number(p[3]),
-        resto: p[4] + " " + (unidas[i + 1] || ""), seccion, cancionesAntes: canciones.length, tema: p[4] || "" };
+        resto: p[4] + " " + (unidas[i + 1] || ""), seccion, cancionesAntes: canciones.length, tema: p[4] || "", renglones: [p[4] || ""] };
       vistas.push(ultima);
-    } else if (ultima && !new RegExp(RE_CANCION.source, "i").test(l) && ultima.tema.length < 600) {
+      abierta = ultima;
+      return;
+    }
+    // 1.0.142 el texto entero de la parte, hasta la canción o las palabras de conclusión
+    if (/^[^\p{L}\d]*(?:canci[oó]n|c[aà]ntic|song)\s+\d|^(?:palabras|paraules|concluding|introducci)/iu.test(l)) abierta = null;
+    abierta?.renglones.push(l);
+    if (ultima && !new RegExp(RE_CANCION.source, "i").test(l) && ultima.tema.length < 600) {
       ultima.tema = (ultima.tema + " " + l).trim();     // 1.0.88 de qué trata la parte (para saber a quién dársela)
     }
   });
@@ -192,6 +204,10 @@ function repartir(s: SemanaPrograma, vistas: ParteLeida[]) {
     if (!sec) sec = p.num <= 3 ? "tesoros" : (p.cancionesAntes >= 2 ? "vida" : "maestros");
     ({ tesoros: tes, maestros: mae, vida })[sec].push(p);
   }
+  const conInfo = (p: ParteLeida): Partial<Parte> => {
+    const info = parrafosDeRenglones(p.renglones, s.idioma === "va");
+    return info ? { info: vida.includes(p) ? info : hastaLaLeccion(info) } : {};
+  };
   if (tes.length) {
     s.tesoros = tes.map((p) => {
       let titulo = p.titulo;
@@ -200,10 +216,10 @@ function repartir(s: SemanaPrograma, vistas: ParteLeida[]) {
         const base = titulo.includes("Bíblia") ? "Lectura de la Bíblia" : "Lectura de la Biblia";
         titulo = base + (cita && !titulo.includes(":") ? `: ${cita[1].trim()}` : "");
       }
-      return parte(titulo, p.min);
+      return parte(titulo, p.min, conInfo(p));
     });
   }
-  const conTema = (p: ParteLeida): Parte => parte(p.titulo, p.min, p.tema ? { tema: p.tema.replace(/\s+/g, " ").trim().slice(0, 400) } : {});
+  const conTema = (p: ParteLeida): Parte => parte(p.titulo, p.min, { ...conInfo(p), ...(p.tema ? { tema: p.tema.replace(/\s+/g, " ").trim().slice(0, 400) } : {}) });
   if (mae.length) s.maestros = mae.map(conTema);
   if (vida.length) s.vida = vida.map(conTema);
   if (estudio) {
@@ -244,6 +260,7 @@ export function aplicarGuia(prog: Programa, leidas: SemanaPrograma[]) {
       s[sec] = n[sec].map((p, i) => {
         const x = { ...(s[sec][i] ? JSON.parse(JSON.stringify(s[sec][i])) : parte()), titulo: p.titulo, min: p.min };
         if (p.tema) x.tema = p.tema;
+        if (p.info) x.info = p.info; else delete x.info;
         // 1.0.88 según de qué trata la parte, para quién es (padres, jóvenes, ancianos o siervos…); lo elegido a mano no se toca
         if (sec !== "tesoros" && !x.perfil_mano) {
           const d = perfilDeParte(sec, x.titulo, x.tema || "");
