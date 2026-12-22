@@ -260,7 +260,19 @@ export function paginaServicios(cont) {
         zona.appendChild(semanasMovil(aa, mm));
     }
     tablas.appendChild(zona);
-    cont.appendChild(tablas);
+    cont.append(avisoQuitadas(huecos), tablas);
+}
+/** 1.0.136: las columnas quitadas de la tabla y cuántos nombres les faltan, para que no se queden olvidadas. */
+function avisoQuitadas(huecos) {
+    const quitadas = L.columnasQuitadas(cfg());
+    if (!quitadas.length)
+        return document.createDocumentFragment();
+    const n = huecos.filter(([, , pu]) => quitadas.includes(pu)).length;
+    const c = el(`<div class="serv-quitadas suave peq"><span>${esc(t("Columnas quitadas: {c}.", { c: quitadas.map((pu) => PT(pu)).join(", ") }))}
+    ${n ? `<b class="falta">${esc(n === 1 ? t("Falta 1 nombre") : t("Faltan {n} nombres", { n }))}</b>` : ""}</span>
+    <button type="button" class="btn peq enlace">${esc(t("Cambiar"))}</button></div>`);
+    $("button", c).onclick = disenoTabla;
+    return c;
 }
 /** ¿Está el programa de la reunión de estos meses? Sin él no se puede saber quién tiene parte. */
 function estadoPrograma() {
@@ -723,6 +735,10 @@ function tablaMes(a, m) {
                 if (ch)
                     $("button", f).appendChild(el(`<span class="chips-fecha">${ch}</span>`));
             }
+            // sin la columna de la oración, que es donde se dice, el motivo de que no haya reunión va con la fecha
+            const sinFinde = cual === "finde" && !asam && !columnas.includes("oracion") && Sem.sinReunion(mier, cual);
+            if (sinFinde)
+                $("button", f).appendChild(el(`<span class="chips-fecha"><span class="chip-mini">${esc(sinFinde)}</span></span>`));
             filas[k].appendChild(f);
         });
         if (asam) {
@@ -789,7 +805,7 @@ function opcionesServicios(avisos, huecos) {
         pdf: { a: "pdf", icono: "imprimir", color: "#2c7a4b", titulo: t("PDF para imprimir o compartir"), fn: verServicios },
         quien: { a: "quien", icono: "persona", color: "#2e6b78", titulo: t("Quién puede hacer cada cosa"), texto: t("Quién lleva el sonido, el vídeo, lee La Atalaya…"), fn: quienPuede },
         programas: { a: "programas", icono: "reunion", color: "#2c5aa0", titulo: t("Ver el programa de la reunión"), fn: listaProgramas },
-        diseno: { a: "diseno", icono: "tabla", color: "#a8770f", titulo: t("Diseño de la tabla"), texto: t("Cuántos acomodadores, micros…, el orden y el nombre de cada columna."), fn: disenoTabla },
+        diseno: { a: "diseno", icono: "tabla", color: "#a8770f", titulo: t("Diseño de la tabla"), texto: t("Qué columnas salen, cuántos hacen falta, el orden y el nombre."), fn: disenoTabla },
         cada: { a: "cada", icono: "hermanos", color: "#2c7a4b", titulo: cada() ? t("Cada reunión, otros hermanos: sí") : t("Cada reunión, otros hermanos: no"),
             texto: cada() ? t("El miércoles y el sábado van hermanos distintos. Toca para que vuelvan a ser los mismos.") : t("Toca para que el sábado vayan otros hermanos que el miércoles (y al revés)."), fn: () => cambiarCadaReunion(!cada()) },
         foto: { a: "foto", icono: "subir", color: "#2c5aa0", titulo: t("Añadir tabla hecha"), texto: t("Una foto o captura de una tabla de servicios ya hecha."), fn: anadirTablaHecha },
@@ -1122,7 +1138,8 @@ async function limpiarMes() {
     refrescar();
 }
 // ---------------------------------------------------------------- compartir (PDF como la tabla, o texto)
-function textoMes() {
+export function textoMes() {
+    const quitadas = L.columnasQuitadas(cfg()); // 1.0.136: lo que no sale en la tabla tampoco se manda
     const lineas = [`*${t("Servicios")} · ${nombreMeses()}*`];
     for (const [a, m] of mesesVisibles())
         for (const mier of L.miercolesServicios(a, m)) {
@@ -1134,13 +1151,14 @@ function textoMes() {
             }
             const g = conLimpieza() ? Sem.limpiezaDe(mier) : null;
             lineas.push(`\n*${L.rangoSemana(mier, idiomaActual())}*`);
-            for (const cual of TURNOS_REUNION) {
-                const ors = nombres(mier, cual, "oracion");
-                const partes = [[ors[0], cual === "finde" ? t("presidente") : t("inicio")], [ors[1], t("conclusión")]].filter(([n]) => n).map(([n, e]) => `${n} (${e})`);
-                if (partes.length)
-                    lineas.push(`${PT("oracion", true)} ${textoFecha(mier, cual, m)}: ${partes.join(", ")}`);
-            }
-            for (const pu of L.PUESTOS_SEMANA)
+            if (!quitadas.includes("oracion"))
+                for (const cual of TURNOS_REUNION) {
+                    const ors = nombres(mier, cual, "oracion");
+                    const partes = [[ors[0], cual === "finde" ? t("presidente") : t("inicio")], [ors[1], t("conclusión")]].filter(([n]) => n).map(([n, e]) => `${n} (${e})`);
+                    if (partes.length)
+                        lineas.push(`${PT("oracion", true)} ${textoFecha(mier, cual, m)}: ${partes.join(", ")}`);
+                }
+            for (const pu of L.PUESTOS_SEMANA.filter((x) => !quitadas.includes(x)))
                 for (const cual of L.cualesPuesto(pu, cfg())) {
                     const dia = cual === "semana" ? "" : ` ${textoFecha(mier, cual, m)}`; // 1.0.100: cada reunión por separado
                     if (pu === "audio") {

@@ -409,3 +409,17 @@ test("1.0.100 Equilibrio: los siervos pueden presidir entre semana si se elige, 
     assert.equal(L.puede(anciano, "presidente"), false);
   } finally { L.usarReglasGrupos(() => null); }
 });
+
+test("Diseño de la tabla (1.0.136): quitar columnas las esconde sin cambiar el reparto", () => {
+  assert.deepEqual(L.ordenPuestos({}), L.ORDEN_PUESTOS);
+  const cfg = { serv_orden: ["micros"], serv_ocultas: ["oracion", "plataforma", "inventada"] };
+  assert.deepEqual(L.ordenPuestos(cfg), ["micros", "acomodador", "audio", "atalaya"]);
+  assert.deepEqual(L.columnasQuitadas(cfg), ["oracion", "plataforma"]);
+  assert.deepEqual(L.cuantos(cfg), L.cuantos({}));
+  assert.equal(huecosServiciosSemana({}, cfg), huecosServiciosSemana({}, {}));
+  // una columna con 0 no sale, pero no cuenta como quitada
+  assert.deepEqual(L.columnasQuitadas({ puestos2: { micros: 0 }, serv_ocultas: ["micros"] }), []);
+  // siempre queda alguna: si vinieran todas quitadas, se ven todas
+  assert.deepEqual(L.ordenPuestos({ serv_ocultas: [...L.ORDEN_PUESTOS] }), L.ORDEN_PUESTOS);
+  assert.deepEqual(L.columnasQuitadas({ serv_ocultas: [...L.ORDEN_PUESTOS] }), []);
+});

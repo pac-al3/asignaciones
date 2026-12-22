@@ -71,8 +71,21 @@ export function sitiosAcomodador(cfg = {}) {
 }
 /** 1.0.99 «Diseño de la tabla»: cuántos puede haber de cada puesto como mucho. */
 export const MAX_PUESTOS = { acomodador: 6, micros: 6, audio: 2, plataforma: 3, atalaya: 1 };
-/** Las columnas de Servicios en el orden elegido (cfg.serv_orden), sin las que están a 0. La oración siempre está. */
+/** 1.0.136: las columnas quitadas de la tabla (cfg.serv_ocultas). Solo se esconden: se siguen repartiendo y contando.
+ *  No cuentan las que ya están a 0. Siempre queda alguna a la vista: si faltaran todas, no se quita ninguna. */
+export function columnasQuitadas(cfg = {}) {
+    const elegidas = cfg.serv_ocultas;
+    if (!Array.isArray(elegidas))
+        return [];
+    const todas = columnasConPlazas(cfg), quitadas = todas.filter((pu) => elegidas.includes(pu));
+    return quitadas.length < todas.length ? quitadas : [];
+}
+/** Las columnas de Servicios en el orden elegido (cfg.serv_orden), sin las que están a 0 ni las quitadas. */
 export function ordenPuestos(cfg = {}) {
+    const quitadas = columnasQuitadas(cfg);
+    return columnasConPlazas(cfg).filter((pu) => !quitadas.includes(pu));
+}
+function columnasConPlazas(cfg) {
     const n = cuantos(cfg);
     const elegido = (Array.isArray(cfg.serv_orden) ? cfg.serv_orden : []).filter((x) => ORDEN_PUESTOS.includes(x));
     const orden = [...new Set([...elegido, ...ORDEN_PUESTOS])];

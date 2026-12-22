@@ -973,6 +973,8 @@ select.nivel.no-hace { color: var(--suave); font-style: italic; background-color
 .sd-mover { display: flex; gap: 2px; }
 .sd-mover .btn svg, .sd-n .btn svg { width: 16px; height: 16px; }
 .sd-propia { margin-top: 12px; }
+.sd-nombre [data-a=quitar], .sd-nombre [data-a=poner] { align-self: flex-start; padding-left: 0; padding-right: 0; }
+.serv-quitadas { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; }
 @media (max-width: 600px) {
   .sd-fila { grid-template-columns: 6px 1fr auto; grid-template-areas: "c n m" "c k m"; row-gap: 6px; }
   .sd-color { grid-area: c; } .sd-nombre { grid-area: n; } .sd-n { grid-area: k; } .sd-mover { grid-area: m; flex-direction: column; }

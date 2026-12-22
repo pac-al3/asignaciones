@@ -2,13 +2,13 @@ export type PuestoServicio = "oracion" | "acomodador" | "micros" | "audio" | "pl
 export type TurnoServicio = "semana" | "entre" | "finde";
 export type PuestosAsignados = Partial<Record<PuestoServicio, (string | null)[]>>;
 export type SemanaServicios = PuestosAsignados & { finde?: PuestosAsignados | null; asamblea?: string | boolean; sin_entre?: string | boolean; sin_finde?: string | boolean; sin_atalaya?: string | boolean };
-export type ConfiguracionServicios = { puestos2?: Partial<Record<PuestoServicio, number>>; serv_cada_reunion?: boolean; dia_reunion?: number; dia_finde?: number; oracion_final_en_reunion?: boolean };
+export type ConfiguracionServicios = { puestos2?: Partial<Record<PuestoServicio, number>>; serv_cada_reunion?: boolean; dia_reunion?: number; dia_finde?: number; oracion_final_en_reunion?: boolean; serv_orden?: string[]; serv_ocultas?: string[] };
 
 /** @typedef {"oracion" | "acomodador" | "micros" | "audio" | "plataforma" | "atalaya"} PuestoServicio */
 /** @typedef {"semana" | "entre" | "finde"} TurnoServicio */
 /** @typedef {Partial<Record<PuestoServicio, (string | null)[]>>} PuestosAsignados */
 /** @typedef {PuestosAsignados & { finde?: PuestosAsignados | null, asamblea?: string | boolean, sin_entre?: string | boolean, sin_finde?: string | boolean, sin_atalaya?: string | boolean }} SemanaServicios */
-/** @typedef {{ puestos2?: Partial<Record<PuestoServicio, number>>, serv_cada_reunion?: boolean, dia_reunion?: number, dia_finde?: number, oracion_final_en_reunion?: boolean }} ConfiguracionServicios */
+/** @typedef {{ puestos2?: Partial<Record<PuestoServicio, number>>, serv_cada_reunion?: boolean, dia_reunion?: number, dia_finde?: number, oracion_final_en_reunion?: boolean, serv_orden?: string[], serv_ocultas?: string[] }} ConfiguracionServicios */
 
 export const CUANTOS = { oracion: 2, acomodador: 2, micros: 2, audio: 2, plataforma: 1, atalaya: 1 };
 

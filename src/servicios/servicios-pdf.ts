@@ -44,6 +44,7 @@ export async function pdfServicios() {
   const { lib, doc, F } = await PDF.prepararDoc(`${t("Servicios")} ${nombreMeses()}`);
   const W = 595, H = 842, M = 22;                     // en vertical, como la hoja del tablón
   const cols = [...L.ordenPuestos(cfg()), ...(conLimpieza() ? ["limpieza"] : [])];
+  const conOracion = cols.includes("oracion");          // 1.0.136: se puede quitar cualquier columna
   const anchoF = 84, pesos = { oracion: 1.25, acomodador: 1, micros: 1, audio: 1.05, plataforma: 0.95, atalaya: 0.95, limpieza: 0.7 };
   const base = (W - 2 * M - anchoF) / cols.reduce((x, c) => x + (pesos as Record<string, any>)[c], 0);
   const ancho = Object.fromEntries(cols.map((pu) => [pu, base * (pesos as Record<string, any>)[pu]]));
@@ -130,6 +131,8 @@ export async function pdfServicios() {
         let tam = 11;
         while (tam > 7 && anchoTxt(ft, f, tam) > anchoF - 10) tam -= 0.5;
         const evs = cual === "entre" && !asam ? Sem.eventosSemana(mier).map(Sem.nombreEvento) : [];
+        const sin = asam ? "" : Sem.sinReunion(mier, cual);
+        if (sin && cual === "finde" && !conOracion) evs.push(sin);
         pg.drawText(ft, { x: M + 7, y: yy + filaH / 2 - tam * 0.35 + (evs.length ? 5 : 0), size: tam, font: f, color: negro });
         if (evs.length) {
           let te = 7.5;
@@ -138,7 +141,7 @@ export async function pdfServicios() {
           pg.drawText(tx, { x: M + 7, y: yy + filaH / 2 - 9, size: te, font: F.B, color: lib.rgb(0.66, 0.42, 0) });
         }
         if (asam) return;
-        const sin = Sem.sinReunion(mier, cual);
+        if (!conOracion) return;
         if (sin) texto(pg, sin, F.B, 10.5, (xDe as any).oracion, yy + filaH / 2 - 3.5, ancho.oracion);
         else nombresEn(pg, nombres(mier, cual, "oracion"), (xDe as any).oracion, yy, ancho.oracion, filaH, { separar: false, detras: [cual === "finde" ? t("presidente") : t("inicio"), t("conclusión")] });
       });
@@ -150,7 +153,7 @@ export async function pdfServicios() {
       } else {
         // la raya entre las dos reuniones: en la fecha y en la oración (que es de cada reunión)
         linea(pg, M, yTop - filaH, M + anchoF, yTop - filaH, 0.9, negro, true);
-        linea(pg, (xDe as any).oracion, yTop - filaH, (xDe as any).oracion + ancho.oracion, yTop - filaH, 0.9, negro, true);
+        if (conOracion) linea(pg, (xDe as any).oracion, yTop - filaH, (xDe as any).oracion + ancho.oracion, yTop - filaH, 0.9, negro, true);
         // 1.0.100: cada puesto en su casilla (de la semana, o una por reunión); los acomodadores con su sitio
         const sitios = L.sitiosAcomodador(cfg());
         const enCasilla = (pu: PuestoServicio, cual: TurnoServicio, y0: number, h: number) => {

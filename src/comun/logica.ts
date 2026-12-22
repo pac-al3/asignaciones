@@ -113,6 +113,7 @@ export {
   puestoTxt,
   sitiosAcomodador,
   MAX_PUESTOS,
+  columnasQuitadas,
   ordenPuestos,
   puestoPorDefecto,
   puedeSerPuesto,

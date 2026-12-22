@@ -1990,6 +1990,53 @@ async def diseno_servicios(b):
         await ctx.close()
 
 
+async def quitar_columnas(b):
+    """1.0.136: en «Diseño de la tabla» se quita una columna y se vuelve a poner; los nombres no se pierden."""
+    print("Quitar columnas de la tabla de servicios")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 390):
+        nom = "pc" if ancho > 600 else "movil"
+        ctx, pg, err = await pagina(b, ancho, aislada=True)
+        await pg.add_init_script("Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.copiado=t}}});navigator.share=undefined;")
+        await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(900)
+        J = lambda q: "(async()=>{const S=await import('./js/store.js'),L=await import('./js/logica.js'),M=await import('./js/servicios.js');" + q + "})()"
+        # con nombres puestos en todas las semanas que se ven
+        await pg.evaluate(J("""const hoy=L.partes(L.hoyIso());const ms=[0,1].flatMap(k=>{const n=hoy.a*12+hoy.m-1+k;return L.miercolesServicios(Math.floor(n/12),n%12+1)});
+          L.rellenarServicios(ms,S.datos.servicios,()=>null,S.datos.hermanos,S.datos.cfg,()=>0.5);S.guardar('servicios');S.guardarYa();"""))
+        await pg.reload(); await pg.wait_for_timeout(900)
+        antes = await pg.evaluate(J("return JSON.stringify(S.datos.servicios)"))
+        columnas = lambda: pg.eval_on_selector_all(".tabla-serv thead" if ancho > 600 else ".sm-semana", "(e,m)=>[...e.find(x=>!x.querySelector('.sm-asam')).querySelectorAll(m)].map(x=>x.textContent.trim().toUpperCase())", "th" if ancho > 600 else ".sm-que")
+        if cap: await pg.screenshot(path=f"{cap}/1-antes-{nom}.png")
+        await abrir_lateral(pg)
+        await pg.click(".lateral [data-a=diseno]:visible"); await pg.wait_for_timeout(300)
+        for pu in ("oracion", "plataforma"): await pg.click(f".sd-fila[data-pu={pu}] [data-a=quitar]")
+        if cap: await pg.wait_for_timeout(300); await pg.screenshot(path=f"{cap}/2-diseno-{nom}.png")
+        await pg.click(".dlg-serv-diseno .pie .acento"); await pg.wait_for_timeout(600)
+        v = await columnas()
+        comprobar("ORACIÓN" not in v and "PLATAFORMA" not in v and "MICROS" in v, f"{ancho}px: las columnas quitadas no salen ({v})")
+        aviso = await pg.locator(".serv-quitadas").inner_text()
+        comprobar("Oración" in aviso and "Plataforma" in aviso, f"{ancho}px: se avisa de las columnas quitadas ({aviso!r})")
+        if cap: await pg.screenshot(path=f"{cap}/3-despues-{nom}.png")
+        comprobar(await pg.evaluate(J("return JSON.stringify(S.datos.servicios)")) == antes, f"{ancho}px: los nombres guardados no cambian")
+        textos = await pg.evaluate(J("""const P=await import('./js/pdfs.js');const u=await M.pdfServicios();return (await P.textoDePdf(u)).texto.toUpperCase()"""))
+        comprobar("MICROS" in textos and "PLATAFORMA" not in textos and "ORACIÓN" not in textos, f"{ancho}px: el PDF sale sin esas columnas")
+        wa = await pg.evaluate(J("return M.textoMes()"))
+        comprobar("Micrófonos" in wa and "Plataforma" not in wa and "Oración" not in wa, f"{ancho}px: el texto para WhatsApp, tampoco")
+        # todas menos una: la última no se puede quitar, y el PDF sale igual
+        await pg.click(".serv-quitadas button"); await pg.wait_for_timeout(300)
+        for pu in ("acomodador", "micros", "audio"): await pg.click(f".sd-fila[data-pu={pu}] [data-a=quitar]")
+        comprobar(await pg.locator(".sd-fila[data-pu=atalaya] [data-a=quitar]").is_disabled() and await pg.locator(".sd-fila[data-pu=atalaya] [data-a=menos]").is_disabled(), f"{ancho}px: la última columna no se puede quitar")
+        comprobar(await pg.evaluate(J("return (await M.pdfServicios()).length")) > 1000, f"{ancho}px: PDF con una sola columna")
+        for pu in ("oracion", "acomodador", "micros", "audio", "plataforma"): await pg.click(f".sd-fila[data-pu={pu}] [data-a=poner]")
+        await pg.click(".dlg-serv-diseno .pie .acento"); await pg.wait_for_timeout(500)
+        v = await columnas()
+        comprobar("ORACIÓN" in v and "PLATAFORMA" in v and not await pg.locator(".serv-quitadas").count(), f"{ancho}px: al volver a ponerlas, todo como antes")
+        comprobar(await pg.evaluate(J("return JSON.stringify(S.datos.servicios)")) == antes, f"{ancho}px: y con los mismos nombres")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: la página no se desborda")
+        comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
+        await ctx.close()
+
+
 async def cada_reunion(b):
     """1.0.100: «Cada reunión, otros hermanos», acomodadores con «Entrada»/«Auditorio» y sin «Cómo va el reparto»."""
     print("Cada reunión, otros hermanos y sitio de los acomodadores")
@@ -2445,7 +2492,7 @@ async def main(que):
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
             if not que or "iconos_deshacer" in que:
                 await iconos_deshacer(b)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("ahora", reunion_ahora), ("laterales", laterales), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("ahora", reunion_ahora), ("laterales", laterales), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("quitar_columnas", quitar_columnas), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

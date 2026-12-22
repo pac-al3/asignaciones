@@ -6,12 +6,14 @@ import * as S from "../datos/store.js";
 import { idiomaActual, t } from "../idiomas/i18n.js";
 import { COLORES, PT, SITIOS, cada, cfg, diaF, guardar } from "./servicios-base.js";
 import { datosServicios } from "./servicios-pdf.js";
+import type { PuestoServicio } from "./turnos-servicios.js";
 // ---------------------------------------------------------------- 1.0.99 diseño de la tabla
 // Cuántos hay de cada puesto (cfg.puestos2), en qué orden van las columnas (cfg.serv_orden) y cómo se llaman
 // (cfg.serv_nombres). Se ve igual en la tabla, en el móvil, al rellenar y en el PDF.
+// 1.0.136: qué columnas se quitan de la vista (cfg.serv_ocultas), sin tocar los nombres ni el reparto.
 export function disenoTabla() {
   const cuerpo = el(`<div class="serv-diseno">
-    <p class="suave" style="margin-top:0">${esc(t("Elige cuántos hacen falta de cada cosa, en qué orden van las columnas y cómo se llaman. Se ve igual en la tabla, al rellenar y en el PDF."))}</p>
+    <p class="suave" style="margin-top:0">${esc(t("Elige cuántos hacen falta de cada cosa, en qué orden van las columnas y cómo se llaman. Se ve igual en la tabla, al rellenar y en el PDF."))} ${esc(t("Si quitas una columna, solo se esconde: sus nombres se guardan y se sigue repartiendo."))}</p>
     <label class="sd-cada carta pad"><input type="checkbox" ${cada() ? "checked" : ""}>
       <span><b>${esc(t("Cada reunión, otros hermanos"))}</b><span class="suave peq">${esc(t("Acomodadores, micros, vídeo y plataforma: el miércoles unos y el sábado otros. Quien sirve en una reunión (también la oración o la lectura) no repite en la siguiente."))}</span></span></label>
     <div class="sd-lista"></div><div class="sd-aviso"></div></div>`);
@@ -19,17 +21,28 @@ export function disenoTabla() {
   $(".sd-cada input", cuerpo).onchange = async (e: Event) => { if (!(await cambiarCadaReunion(/** @type {HTMLInputElement} */ (e.target as HTMLInputElement).checked))) /** @type {HTMLInputElement} */ (e.target as HTMLInputElement).checked = cada(); };
   const orden = () => { const e = (cfg().serv_orden || []).filter((x: any) => L.ORDEN_PUESTOS.includes(x)); return [...new Set([...e, ...L.ORDEN_PUESTOS])]; };
   const ponerN = (pu: any, v: any) => { cfg().puestos2 = { ...(cfg().puestos2 || {}), [pu]: Math.max(0, Math.min((L.MAX_PUESTOS as Record<string, any>)[pu], v)) }; };
+  /** Quita una columna de la vista o la vuelve a poner. */
+  const ponerQuitada = (pu: PuestoServicio, si: boolean) => {
+    const otras = L.columnasQuitadas(cfg()).filter((x) => x !== pu);
+    if (si) otras.push(pu);
+    if (otras.length) cfg().serv_ocultas = otras; else delete cfg().serv_ocultas;
+    S.guardar("cfg"); pinta();
+    $(`.sd-fila[data-pu=${pu}] [data-a=${si ? "poner" : "quitar"}]`, lista)?.focus();
+  };
   const pinta = () => {
     lista.innerHTML = "";
-    const n = L.cuantos(cfg()), o = orden();
+    const n = L.cuantos(cfg()), o = orden(), quitadas = L.columnasQuitadas(cfg()), aLaVista = L.ordenPuestos(cfg());
     o.forEach((pu, k) => {
       const fijo = pu === "oracion";
-      const nota = fijo ? t("2 en cada reunión (inicio y conclusión)") : pu === "audio" ? (n.audio === 2 ? t("Uno al vídeo y otro al sonido") : n.audio === 1 ? t("Solo sonido") : t("No sale en la tabla"))
+      const quitada = quitadas.includes(pu), ultima = aLaVista.length === 1 && aLaVista[0] === pu;
+      const nota = quitada ? t("Quitada de la tabla. Se sigue repartiendo.") : fijo ? t("2 en cada reunión (inicio y conclusión)") : pu === "audio" ? (n.audio === 2 ? t("Uno al vídeo y otro al sonido") : n.audio === 1 ? t("Solo sonido") : t("No sale en la tabla"))
         : (n as Record<string, any>)[pu] ? "" : t("No sale en la tabla");
-      const f = el(`<div class="sd-fila ${!fijo && !(n as Record<string, any>)[pu] ? "oculta" : ""}" style="--c:${(COLORES as Record<string, any>)[pu]}" data-pu="${pu}">
+      const f = el(`<div class="sd-fila ${quitada || (!fijo && !(n as Record<string, any>)[pu]) ? "oculta" : ""}" style="--c:${(COLORES as Record<string, any>)[pu]}" data-pu="${pu}">
         <span class="sd-color"></span>
         <div class="sd-nombre"><input type="text" maxlength="24" value="${esc((cfg().serv_nombres || {})[pu] || "")}" placeholder="${esc(L.puestoTxt(pu, idiomaActual()))}" aria-label="${esc(t("Nombre de la columna"))}">
-          <span class="suave peq">${esc(nota)}</span></div>
+          <span class="suave peq">${esc(nota)}</span>
+          ${quitada ? `<button type="button" class="btn enlace peq" data-a="poner">${esc(t("Volver a poner"))}</button>`
+            : aLaVista.includes(pu) ? `<button type="button" class="btn enlace peq" data-a="quitar" ${ultima ? `disabled title="${esc(t("Tiene que quedar al menos una columna."))}"` : ""}>${esc(t("Quitar columna"))}</button>` : ""}</div>
         <div class="sd-n">${fijo ? `<b>2</b>` : `<button class="btn peq icono-solo" data-a="menos" aria-label="${esc(t("Uno menos"))}">−</button><b>${(n as Record<string, any>)[pu]}</b><button class="btn peq icono-solo" data-a="mas" aria-label="${esc(t("Uno más"))}">+</button>`}</div>
         <div class="sd-mover"><button class="btn peq icono-solo" data-a="sube" ${k === 0 ? "disabled" : ""} aria-label="${esc(t("Subir"))}">${ico("arriba")}</button><button class="btn peq icono-solo" data-a="baja" ${k === o.length - 1 ? "disabled" : ""} aria-label="${esc(t("Bajar"))}">${ico("abajo")}</button></div></div>`);
       $("input", f).onchange = (e: Event) => {
@@ -38,10 +51,12 @@ export function disenoTabla() {
         if (v && v !== L.puestoTxt(pu, idiomaActual())) nn[pu] = v; else delete nn[pu];
         cfg().serv_nombres = nn; S.guardar("cfg");
       };
+      const bq = $("[data-a=quitar], [data-a=poner]", f);
+      if (bq) bq.onclick = () => ponerQuitada(pu, !quitada);
       if (!fijo) {
         $("[data-a=menos]", f).onclick = () => { ponerN(pu, (n as Record<string, any>)[pu] - 1); S.guardar("cfg"); pinta(); };
         $("[data-a=mas]", f).onclick = () => { ponerN(pu, (n as Record<string, any>)[pu] + 1); S.guardar("cfg"); pinta(); };
-        /** @type {HTMLButtonElement | ControlFormulario} */ ($("[data-a=menos]", f) as HTMLButtonElement | ControlFormulario).disabled = (n as Record<string, any>)[pu] <= 0;
+        /** @type {HTMLButtonElement | ControlFormulario} */ ($("[data-a=menos]", f) as HTMLButtonElement | ControlFormulario).disabled = (n as Record<string, any>)[pu] <= 0 || (ultima && (n as Record<string, any>)[pu] === 1);
         /** @type {HTMLButtonElement | ControlFormulario} */ ($("[data-a=mas]", f) as HTMLButtonElement | ControlFormulario).disabled = (n as Record<string, any>)[pu] >= (L.MAX_PUESTOS as Record<string, any>)[pu];
       }
       const mover = (d: any) => { const oo = orden(); [oo[k], oo[k + d]] = [oo[k + d], oo[k]]; cfg().serv_orden = oo; S.guardar("cfg"); pinta(); };
@@ -73,7 +88,7 @@ export function disenoTabla() {
     $(".sd-aviso", cuerpo).appendChild(av);
   });
   const d = dialogo({ titulo: t("Diseño de la tabla"), cuerpo, clase: "dlg-serv-diseno", pie: [
-    { texto: t("Como venía"), accion: () => { delete cfg().puestos2; delete cfg().serv_orden; delete cfg().serv_nombres; delete cfg().acom_sitios; S.guardar("cfg"); pinta(); toast(t("Vuelve a estar como venía.")); } },
+    { texto: t("Como venía"), accion: () => { delete cfg().puestos2; delete cfg().serv_orden; delete cfg().serv_ocultas; delete cfg().serv_nombres; delete cfg().acom_sitios; S.guardar("cfg"); pinta(); toast(t("Vuelve a estar como venía.")); } },
     { texto: t("Listo"), clase: "acento", valor: true }], alCerrar: () => refrescar() });
 }
 

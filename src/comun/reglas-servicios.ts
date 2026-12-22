@@ -1,3 +1,4 @@
+import type { PuestoServicio } from "../servicios/turnos-servicios.js";
 import { PUESTOS_DIVIDIBLES,PUESTOS_SEMANA,cadaReunion,cuantos,unirTurnosServicios } from "../servicios/turnos-servicios.js";
 import { huecos,nombresSemana,usaMicros } from "./asignaciones.js";
 import { fueraEntre,grupoFrec,marcado,reglaGrupo,semanaDisponible } from "./hermanos-reglas.js";
@@ -22,7 +23,7 @@ export const PUESTOS_LARGO_VA = { oracion: "Oració", acomodador: "Acomodador", 
 export const CAPACIDADES = ["oracion", "acomodador", "micros", "sonido", "video", "plataforma", "atalaya"];
 /** Qué capacidad hace falta para el hueco i de un puesto. */
 export const capacidad = (pu: any, i: any) => (pu === "audio" ? (i === 0 ? "sonido" : "video") : pu);
-export const ORDEN_PUESTOS = ["oracion", "acomodador", "micros", "audio", "plataforma", "atalaya"];
+export const ORDEN_PUESTOS: PuestoServicio[] = ["oracion", "acomodador", "micros", "audio", "plataforma", "atalaya"];
 // La oración es de cada reunión; lo demás lo hacen los mismos hermanos el miércoles y el sábado.
 export const PUESTOS_REUNION = { entre: ["oracion"], finde: ["oracion"] };
 // ---------------------------------------------------------------- 1.0.100 «Cada reunión, otros hermanos»
@@ -68,11 +69,23 @@ export function sitiosAcomodador(cfg: {} = {}) {
 }
 /** 1.0.99 «Diseño de la tabla»: cuántos puede haber de cada puesto como mucho. */
 export const MAX_PUESTOS = { acomodador: 6, micros: 6, audio: 2, plataforma: 3, atalaya: 1 };
-/** Las columnas de Servicios en el orden elegido (cfg.serv_orden), sin las que están a 0. La oración siempre está. */
-export function ordenPuestos(cfg: {} = {}) {
+/** 1.0.136: las columnas quitadas de la tabla (cfg.serv_ocultas). Solo se esconden: se siguen repartiendo y contando.
+ *  No cuentan las que ya están a 0. Siempre queda alguna a la vista: si faltaran todas, no se quita ninguna. */
+export function columnasQuitadas(cfg: {} = {}): PuestoServicio[] {
+  const elegidas: unknown = (cfg as { serv_ocultas?: unknown }).serv_ocultas;
+  if (!Array.isArray(elegidas)) return [];
+  const todas = columnasConPlazas(cfg), quitadas = todas.filter((pu) => elegidas.includes(pu));
+  return quitadas.length < todas.length ? quitadas : [];
+}
+/** Las columnas de Servicios en el orden elegido (cfg.serv_orden), sin las que están a 0 ni las quitadas. */
+export function ordenPuestos(cfg: {} = {}): PuestoServicio[] {
+  const quitadas = columnasQuitadas(cfg);
+  return columnasConPlazas(cfg).filter((pu) => !quitadas.includes(pu));
+}
+function columnasConPlazas(cfg: {}): PuestoServicio[] {
   const n = cuantos(cfg);
   const elegido = (Array.isArray((cfg as any).serv_orden) ? (cfg as any).serv_orden : []).filter((x: any) => ORDEN_PUESTOS.includes(x));
-  const orden = [...new Set([...elegido, ...ORDEN_PUESTOS])];
+  const orden: PuestoServicio[] = [...new Set<PuestoServicio>([...elegido, ...ORDEN_PUESTOS])];
   return orden.filter((pu) => pu === "oracion" || ((n as Record<string, any>)[pu] ?? 1) > 0);
 }
 export function puestoPorDefecto(h: any, puesto: any) {
