@@ -85,16 +85,14 @@ export async function prepararTodo(a: any, m: any) {
   refrescar();
   toast(hechos.length ? t("Listo: {l}. Ahora revísalo y, con el visto bueno, manda las hojitas.", { l: hechos.join(", ") }) : t("Ya estaba todo hecho."), deshacer());
 }
-/** La tarjeta de «Esta semana». */
+/** Los pasos del mes, para «Esta semana»: cuántos van hechos y la lista. */
 export function tarjetaPreparar(hoy: string = L.hoyIso()) {
   if (!veo("reunion")) return null;
   const [a, m] = mesAPreparar(hoy);
   const ps = pasos(a, m);
   if (ps.every((x) => x.hecho)) return null;
   const n = ps.filter((x) => x.hecho).length;
-  const c = el(`<section class="carta pad prep"><div class="ini-cab"><h2>${ico("varita")} ${esc(t("Preparar {m}", { m: L.mesTxt(m, idiomaActual()) }))}</h2>
-    <span class="chip-rev">${n}/${ps.length}</span></div>
-    <div class="prep-pasos"></div>
+  const c = el(`<section class="prep"><div class="prep-pasos"></div>
     <div class="prep-pie"><button class="btn acento" data-a="todo">${ico("varita")}<span>${esc(ps[0].hecho ? t("Hacer lo que falta") : t("Empezar por la Guía"))}</span></button>
     <span class="suave peq">${esc(t("Pone las partes y los servicios que faltan y pide la revisión. Luego tú revisas y mandas las hojitas."))}</span></div></section>`);
   ps.forEach((x, i) => {
@@ -106,5 +104,5 @@ export function tarjetaPreparar(hoy: string = L.hoyIso()) {
     $(".prep-pasos", c).appendChild(f);
   });
   $("[data-a=todo]", c).onclick = () => prepararTodo(a, m);
-  return c;
+  return { a, m, hechos: n, total: ps.length, nodo: c };
 }

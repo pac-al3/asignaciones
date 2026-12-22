@@ -1,5 +1,19 @@
 {
   "versiones": {
+  "1.0.147": {
+   "es": [
+    "«Esta semana» es más sencilla: arriba, la reunión de entre semana y la del fin de semana, con quién preside y lo que falta en rojo.",
+    "Toca cualquier línea para cambiarla, o «Completar» para ir a lo primero que falta.",
+    "Debajo están las hojitas, los recordatorios y lo demás por hacer, cada cosa con su botón y sin repetirse.",
+    "Los avisos, «Preparar el mes», los cambios recientes y la semana entera se abren con un toque."
+   ],
+   "va": [
+    "«Esta setmana» és més senzilla: dalt, la reunió d'entre setmana i la del cap de setmana, amb qui presidix i el que falta en roig.",
+    "Toca qualsevol línia per a canviar-la, o «Completar» per a anar al primer que falta.",
+    "Baix estan les fulletes, els recordatoris i la resta per fer, cada cosa amb el seu botó i sense repetir-se.",
+    "Els avisos, «Preparar el mes», els canvis recents i la setmana sencera s'obrin amb un toc."
+   ]
+  },
   "1.0.146": {
    "es": ["En Predicación pública › Salidas eliges quién sale y cuántas veces al mes: toda la congregación, unos grupos juntos, siempre el mismo grupo o un grupo cada vez.", "Atril reparte las semanas y te enseña cómo queda el mes. También puedes fijar una, como «el primer sábado».", "Los grupos salen en el calendario, en el PDF y en el texto de WhatsApp, y se pueden cambiar en un día suelto."],
    "va": ["En Predicació pública › Eixides tries qui ix i quantes vegades al mes: tota la congregació, uns grups junts, sempre el mateix grup o un grup cada vegada.", "Atril repartix les setmanes i t'ensenya com queda el mes. També en pots fixar una, com «el primer dissabte».", "Els grups ixen en el calendari, en el PDF i en el text de WhatsApp, i es poden canviar en un dia solt."]

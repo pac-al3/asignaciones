@@ -214,8 +214,8 @@ export async function pasarRelevo() {
 export function cajaCambiosRecientes(hoy: string = L.hoyIso()) {
   const l = (cfg().cambios || []).filter((x: any) => !x.deshecho && x.ts.slice(0, 10) >= L.masDias(hoy, -7)).slice(-4).reverse();
   if (!l.length) return null;
-  const c = el(`<section class="carta pad ini-cambios"><div class="ini-cab"><h2>${ico("deshacer")} ${esc(t("Cambios recientes"))}</h2>
-    <button class="btn enlace peq" data-a="ver">${esc(t("Ver todos"))}</button></div><div class="ini-cuerpo"></div></section>`);
+  const c = el(`<section class="ini-cambios"><div class="ini-cuerpo"></div>
+    <button class="btn enlace peq" data-a="ver">${esc(t("Ver todos"))}</button></section>`);
   for (const x of l) {
     const txt = x.masivo ? t("{n} nombres a la vez", { n: x.masivo }) : `${x.que}: ${x.antes || t("vacío")} → ${x.despues || t("vacío")}`;
     $(".ini-cuerpo", c).appendChild(el(`<div class="cr-fila"><span class="suave peq">${esc(L.fechaCorta(x.ts.slice(0, 10), id()))}${x.quien ? " · " + esc(x.quien) : ""}</span><span>${esc(txt)}</span></div>`));

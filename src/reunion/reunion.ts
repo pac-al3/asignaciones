@@ -144,6 +144,12 @@ function irASemana(a: number, m: number, i: number) {
   soltarParte();
   refrescar();
 }
+/** 1.0.147 Desde «Esta semana»: abre la reunión de esa semana. */
+export function abrirReunion(mier: string) {
+  const [a, m] = L.mesDeSemana(mier), i = S.programa(a, m)?.semanas.findIndex((s) => s.fecha === mier) ?? -1;
+  if (i >= 0) { estado.a = a; estado.m = m; estado.i = i; soltarParte(); }
+  ir("reunion");
+}
 // ---- los meses, como botones, y al lado el que falta por añadir (1.0.130)
 /** Los meses del próximo número de la Guía (trae dos) que aún no están añadidos; null si no falta ninguno cercano. */
 function mesesQueFaltan(): { numero: string; meses: [number, number][] } | null {

@@ -75,6 +75,19 @@ function falta(mier: string, k: Parte) {
   return !quienEs(mier, k);
 }
 const faltan = (mier: string) => PARTES.filter((k) => falta(mier, k));
+/** 1.0.147 Para «Esta semana»: quién preside, quién da el discurso y quién lee («null» si ese día no hay lector). */
+export function resumenFinde(mier: string) {
+  const { orador, tema } = discursoDe(mier);
+  return { presidente: quienEs(mier, "presidente"), discurso: orador, tema, lector: esVisita(mier) ? null : quienEs(mier, "lector") };
+}
+/** 1.0.147 Abre ese fin de semana y, si se pide, con una de sus partes ya elegida. */
+export function abrirFinde(mier: string, parte: "presidente" | "discurso" | "lector" | null = null) {
+  [estado.a, estado.m] = L.mesDeSemana(mier);
+  estado.i = Math.max(0, semanasMes().indexOf(mier));
+  estado.sel = parte;
+  ir("finde");
+  if (parte && conHoja()) addEventListener("hashchange", () => setTimeout(abrirSemana, 0), { once: true });
+}
 
 // ---------------------------------------------------------------- el tema de La Atalaya, de jw.org
 const API = "https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS";
