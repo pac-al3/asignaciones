@@ -200,6 +200,8 @@ export function abrirRecordatorios(mierInicial: any = semanaQueViene()) {
 }
 
 // ---------------------------------------------------------------- aviso el día elegido
+/** Cuántos recordatorios faltan por mandar para la semana que viene. */
+export const recordatoriosPendientes = () => pendientes(semanaQueViene(L.hoyIso()));
 export function bandaRecordatorios(cont: any) {
   if (cfg().sin_aviso || S.enEjemplo()) return;
   const hoy = L.hoyIso();

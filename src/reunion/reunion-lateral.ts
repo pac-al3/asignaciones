@@ -1,10 +1,10 @@
 // Reunión (1.0.129): el programa de la semana, en limpio, y su lateral. Sin tocar nada, el lateral enseña todo lo que se
 // puede hacer; al tocar una parte, solo lo de esa parte. En pantallas estrechas el lateral es una hoja que sube desde abajo.
-import type { Dialogo } from "../comun/ui.js";
 import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, dialogo, toast } from "../comun/ui.js";
+import { abrirHoja, cabeceraLateral, conHoja, crearLateral, hojaAbierta, panelOpciones, type OpcionesLateral } from "../comun/lateral.js";
+import { el, esc, ico, $, toast } from "../comun/ui.js";
 import { refrescar } from "../app.js";
 import { dialogoLimpieza } from "../servicios/servicios.js";
 import { sincronizarOracionInicial } from "../comun/reparto-reunion.js";
@@ -14,19 +14,14 @@ type Dic = Record<string, any>;
 /** Un sitio donde va un nombre. «con» es la clave del estudiante al que ayuda. */
 type Hueco = { dic: Dic; k: string; rol: string; sala: string; etq: string; con?: string; hace_falta: boolean };
 type Fila = { id: string; titulo: string; num?: number; min?: number; parte?: Dic; lista?: Dic[]; huecos: Hueco[] };
-export type Opcion = { a: string; icono: string; color: string; titulo: string; fn: () => unknown; texto?: string };
-/** «Ahora toca» (un botón grande), «También puedes» y lo que se usa poco, plegado. */
-export type OpcionesLateral = { ahora: { titulo: string; texto: string; opcion: Opcion } | null; cerca: Opcion[]; resto: Opcion[] };
 type Contexto = {
   p: Dic; s: Dic; opciones: OpcionesLateral;
   /** Antes de cambiar algo: un mes con el visto bueno pide confirmarlo. */
   puedoCambiar: () => Promise<boolean>;
 };
 
-const estado: { sel: string | null; hueco: number; masAbierto: boolean } = { sel: null, hueco: 0, masAbierto: false };
+const estado: { sel: string | null; hueco: number } = { sel: null, hueco: 0 };
 let ctx: Contexto | null = null;
-let hoja: { d: Dialogo; pintar: () => void } | null = null;
-const conHoja = () => window.matchMedia("(max-width: 1080px)").matches;
 const lleno = (h: Hueco) => !!String(h.dic[h.k] || "").trim();
 const DATOS = "semana";
 
@@ -115,7 +110,7 @@ async function abrirParte(id: string) {
   const f = buscarFila(ctx.s, id);
   estado.hueco = f ? Math.max(0, primeroVacio(f)) : 0;
   refrescar();
-  if (conHoja()) abrirHoja();
+  if (conHoja()) abrirSemana();
 }
 export function programaSemana(c: Contexto, fecha: string, va: string) {
   const { s, p } = c;
@@ -156,72 +151,18 @@ export function programaSemana(c: Contexto, fecha: string, va: string) {
 }
 
 // ---------------------------------------------------------------- el lateral
-/** Pone el lateral (o, en pantallas estrechas, el botón que lo abre) y devuelve lo que hay que añadir a la página. */
+/** El lateral de la semana y, en pantallas estrechas, el botón que lo abre. */
 export function lateral(c: Contexto, cambiable: boolean) {
   ctx = c;
   if (estado.sel && (!cambiable || (estado.sel !== DATOS && !buscarFila(c.s, estado.sel)))) soltarParte();
-  const aside = el(`<aside class="carta lateral" aria-label="${esc(t("Opciones"))}"></aside>`);
-  rellenarLateral(aside);
-  const boton = el(`<div class="lateral-abrir"><button type="button" class="btn acento" data-a="opciones-semana">${ico("menu")}<span>${esc(t("¿Qué quieres hacer?"))}</span></button></div>`);
-  $("button", boton).onclick = () => { soltarParte(); refrescar(); abrirHoja(); };
-  return { aside, boton };
+  return crearLateral(contenido, () => { soltarParte(); refrescar(); abrirSemana(); });
 }
 /** Tras volver a pintar la página, la hoja abierta enseña lo mismo que ella. */
-export function ponerHojaAlDia() { hoja?.pintar(); }
-
-function rellenarLateral(cont: HTMLElement) {
-  if (!ctx) return;
-  cont.replaceChildren(...(estado.sel ? panelParte(ctx, estado.sel) : panelOpciones(ctx)));
-}
-function abrirHoja() {
-  if (hoja) return hoja.pintar();
-  const cuerpo = el(`<div class="lateral en-hoja"></div>`);
-  const d = dialogo({ titulo: "", cuerpo, clase: "hoja-lateral", alCerrar: () => {
-    hoja = null;
-    if (estado.sel) { soltarParte(); refrescar(); }
-  } });
-  const pintar = () => {
-    rellenarLateral(cuerpo);
-    // el título va en la cabecera de la hoja, que no se mueve al desplazar
-    const h = cuerpo.querySelector(".lat-cab h2");
-    $(".cab h2", d.velo).textContent = h?.textContent || "";
-  };
-  hoja = { d, pintar };
-  pintar();
-}
-const cabecera = (titulo: string, sub: string, cerrar: boolean) => {
-  const c = el(`<div class="lat-cab"><div><h2>${esc(titulo)}</h2>${sub ? `<p class="suave peq">${esc(sub)}</p>` : ""}</div>
-    ${cerrar ? `<button type="button" class="lat-cerrar" aria-label="${esc(t("Volver a las opciones"))}" title="${esc(t("Volver a las opciones"))}">×</button>` : ""}</div>`);
-  if (cerrar) $(".lat-cerrar", c).onclick = () => { soltarParte(); refrescar(); };
-  return c;
-};
-const pulsarOpcion = (o: Opcion) => () => {
-  if (!hoja) return o.fn();
-  hoja.d.cerrar(null);
-  setTimeout(o.fn, 30);     // la ventana siguiente, cuando esta ya se ha cerrado
-};
-function botonOpcion(o: Opcion) {
-  const b = el(`<button type="button" class="lat-op" data-a="${o.a}" style="--c:${o.color}" ${o.texto ? `title="${esc(o.texto)}"` : ""}>
-    <span class="lat-ico">${ico(o.icono)}</span><span><b>${esc(o.titulo)}</b></span></button>`);
-  b.onclick = pulsarOpcion(o);
-  return b;
-}
-function panelOpciones(c: Contexto) {
-  const { ahora, cerca, resto } = c.opciones;
-  const res: HTMLElement[] = [cabecera(t("¿Qué quieres hacer?"), t("Toca una parte del programa para cambiarla."), false)];
-  if (ahora) {
-    const a = el(`<div class="lat-ahora"><small>${esc(t("Ahora toca"))}</small><b>${esc(ahora.titulo)}</b><p>${esc(ahora.texto)}</p>
-      <button type="button" class="btn acento" data-a="${ahora.opcion.a}">${ico(ahora.opcion.icono)}<span>${esc(ahora.opcion.titulo)}</span></button></div>`);
-    $("button", a).onclick = pulsarOpcion(ahora.opcion);
-    res.push(a);
-  }
-  res.push(el(`<h3 class="lat-grupo">${esc(t("También puedes"))}</h3>`), ...cerca.map(botonOpcion));
-  const mas = el(`<details class="lat-mas" ${estado.masAbierto ? "open" : ""}><summary><span><b>${esc(t("Más opciones"))}</b><small>${esc(t("Plantillas, diseño del PDF, borrar…"))}</small></span>${ico("abajo")}</summary></details>`) as HTMLDetailsElement;
-  mas.append(...resto.map(botonOpcion));
-  mas.ontoggle = () => { estado.masAbierto = mas.open; };
-  res.push(mas);
-  return res;
-}
+export function ponerHojaAlDia() { hojaAbierta()?.pintar(); }
+const contenido = (): HTMLElement[] => (!ctx ? [] : estado.sel ? panelParte(ctx, estado.sel) : opcionesSemana(ctx));
+const abrirSemana = () => abrirHoja(contenido, () => { if (estado.sel) { soltarParte(); refrescar(); } });
+const opcionesSemana = (c: Contexto) => panelOpciones(c.opciones, { ayuda: t("Toca una parte del programa para cambiarla."), ayudaMas: t("Plantillas, diseño del PDF, borrar…") });
+const volver = () => { soltarParte(); refrescar(); };
 const campo = (etq: string, nodo: HTMLElement) => { const c = el(`<label class="campo"><span>${esc(etq)}</span></label>`); c.appendChild(nodo); return c; };
 /** Una casilla de texto que se guarda al escribir; al salir de ella se pone al día el programa. */
 function casilla(p: Dic, valor: unknown, poner: (v: string) => void, atributos = `type="text"`) {
@@ -250,13 +191,13 @@ function panelDatos({ p, s }: Contexto) {
   an.value = s.anuncios || "";
   an.oninput = () => { s.anuncios = an.value; S.guardarPrograma(p); };
   caja.appendChild(campo(t("Anuncios"), an));
-  return [cabecera(t("Datos de la semana"), "", true), caja];
+  return [cabeceraLateral(t("Datos de la semana"), "", volver), caja];
 }
 function panelParte(c: Contexto, id: string): HTMLElement[] {
   if (id === DATOS) return panelDatos(c);
   const f: Fila | undefined = buscarFila(c.s, id);
-  if (!f) return panelOpciones(c);
-  const res: HTMLElement[] = [cabecera(f.titulo || t("Parte sin título"), f.min ? t("{n} min", { n: f.min }) : "", true)];
+  if (!f) return opcionesSemana(c);
+  const res: HTMLElement[] = [cabeceraLateral(f.titulo || t("Parte sin título"), f.min ? t("{n} min", { n: f.min }) : "", volver)];
   estado.hueco = Math.min(estado.hueco, f.huecos.length - 1);
   if (f.huecos.length > 1) {
     const sitios = el(`<div class="lat-sitios"></div>`);
@@ -285,7 +226,7 @@ function quien(c: Contexto, f: Fila, h: Hueco) {
     S.guardarPrograma(p);
     const siguiente = nombre ? primeroVacio(f) : -1;
     if (siguiente >= 0) estado.hueco = siguiente;
-    if (hoja && nombre && siguiente < 0) hoja.d.cerrar(null);      // ya está todo: la hoja se cierra y se ve el programa
+    if (nombre && siguiente < 0 && hojaAbierta()) hojaAbierta()?.d.cerrar(null);      // ya está todo: la hoja se cierra y se ve el programa
     else refrescar();
   };
   const actual = String(h.dic[h.k] || "").trim();
@@ -339,7 +280,7 @@ function camposParte(c: Contexto, f: Fila, parte: Dic) {
       lista.splice(lista.indexOf(parte), 1);
       S.guardarPrograma(p);
       soltarParte();
-      if (hoja) hoja.d.cerrar(null);
+      hojaAbierta()?.d.cerrar(null);
       refrescar();
       toast(t("He quitado la parte."), { accion: { texto: t("Deshacer"), fn: () => { if (S.deshacer()) refrescar(); } } });
     };

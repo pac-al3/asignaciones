@@ -12,6 +12,7 @@ export { datosServicios, pdfServicios } from "./servicios-pdf.js";
 import { chipsEventos } from "../aplicacion/eventos.js";
 import { refrescar } from "../app.js";
 import { avisoPlantilla } from "../comun/editor-plantilla.js";
+import { conLateral, repartirOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import * as L from "../comun/logica.js";
 import { $, $$, cargando, confirmar, dialogo, el, elegirArchivo, esc, esMovil, ico, mensaje, menuOpciones, pantallaInicio, toast } from "../comun/ui.js";
 import * as S from "../datos/store.js";
@@ -22,6 +23,8 @@ import * as Sem from "../reunion/semanas.js";
 import { aplicarRepartoServicios, semanasPendientesServicios } from "./reparto-servicios.js";
 import { huecosServiciosSemana } from "./turnos-servicios.js";
 let deshacer: any = null;
+/** Huecos que quedaron la última vez que se pulsó «Rellenar»: no hay nadie libre para ellos. */
+let sinCandidatos = -1;
 /** Con «Cada reunión, otros hermanos»: ¿está en la reunión de antes o de después? → [miércoles, reunión] | null */
 function vecina(nombre: any, mier: any, cual: any, pu: any, soloAntes: boolean = false) {
   if (!cada() || !nombre) return null;
@@ -204,20 +207,16 @@ export function paginaServicios(cont: any) {
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Servicios"))}</h1></div>
     <button class="btn elegir-meses" data-a="meses" title="${esc(t("Elegir los meses"))}">${ico("calendario")}<span>${esc(txtMeses)}</span>${ico("abajo")}</button><div class="esp"></div>
     ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
-    <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar"))}</span></button>
-    <button class="btn" data-a="pdf" title="${esc(t("Imprimir o compartir"))}">${ico("imprimir")}<span>${esc(t("PDF"))}</span></button>
-    <button class="btn icono-solo" data-a="opciones" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
+</div>`);
   $("[data-a=meses]", barra).onclick = elegirMesesServ;
-  $("[data-a=opciones]", barra).onclick = opcionesServicios;
-  $("[data-a=pdf]", barra).onclick = verServicios;
-  $("[data-a=rellenar]", barra).onclick = rellenarMes;
-
   if (deshacer) $("[data-a=deshacer]", barra).onclick = deshacerServicios;
   cont.appendChild(barra);
+  const { avisos, huecos } = revisar();
+  cont = conLateral(cont, opcionesServicios(avisos, huecos), { ayuda: t("Toca un nombre de la tabla para cambiarlo."), ayudaMas: t("Diseño de la tabla, plantilla, borrar…") });
   if (!Object.keys(S.datos.servicios).length) { const av = avisoPlantilla("servicios"); if (av) cont.appendChild(av); }
   cont.appendChild(estadoPrograma());
   cont.appendChild(tiraProgramas());
-  cont.appendChild(panelRevisa());
+  cont.appendChild(panelRevisa(avisos));
   const img = imagenGuardada();
   const tablas = el(`<div class="${img && estado.comparar ? "comparar" : ""}"></div>`);
   if (img) {
@@ -331,6 +330,7 @@ function revisar() {
         }
       }
       for (const cual of TURNOS_REUNION) {
+        if (cual === "entre" && cfg().oracion_final_en_reunion) continue;   // esas oraciones se ponen en Reunión
         if (Sem.sinReunion(mier, cual)) continue;
         const ns = nombres(mier, cual, "oracion");
         for (let i = 0; i < 2; i++) slots.push([cual, "oracion", i, (ns[i] || "").trim()]);
@@ -372,8 +372,7 @@ function revisar() {
   return { avisos: res, huecos };
 }
 const TIPOS_AV = { choque: "Choca", doble: "Dos cosas", repite: "Repite", seguido: "Seguido", ficha: "Su ficha" };
-function panelRevisa() {
-  const { avisos, huecos } = revisar();
+function panelRevisa(avisos: any[]) {
   const n = L.cuantos(cfg());
   const nadie = L.CAPACIDADES.filter((pu) => ((n as Record<string, any>)[pu] ?? 1) > 0 && !S.datos.hermanos.lista.some((h) => L.puedePuesto(h, pu)));
   // los siervos ministeriales también leen La Atalaya: si ninguno está marcado, se ofrece marcarlos de una vez
@@ -399,7 +398,7 @@ function panelRevisa() {
     caja.appendChild(f);
   }
   const max = 3;
-  avisos.forEach((a, k) => {
+  avisos.forEach((a: any, k: number) => {
     const sem = L.rangoSemana(a.mier, idiomaActual());
     const f = el(`<div class="aviso-fila av-serv ${k >= max ? "oculto mas-av" : ""}"><div class="av-txt"><span class="chip ${a.tipo === "choque" ? "doble" : a.tipo === "repite" || a.tipo === "seguido" ? "repite" : a.tipo === "doble" ? "servicio" : "ficha"}">${esc(t((TIPOS_AV as Record<string, any>)[a.tipo]))}</span>
       <b>${esc(a.nombre)}</b> <span class="suave">${esc(a.texto)} · ${esc(PT(L.capacidad(a.pu, a.i), true))}, ${esc(sem)}</span></div>
@@ -594,7 +593,7 @@ function tablaMes(a: any, m: any) {
       // el sábado, la de inicio la hace el presidente
       const presi = L.esPresidente(cual, pu, i);
       const tras = pu === "oracion" && !(presi && !nombre) ? `<span class="tras ${presi ? "presi" : ""}">${esc(presi ? t("presidente") : i === 0 ? t("inicio") : t("conclusión"))}</span>` : "";
-      const b = el(`<button type="button" class="n ${nombre ? "" : "vacia"} ${presi ? "presi" : ""} ${choque && choque.duro ? "choque" : vec ? "vecina" : ""}" ${soloLectura ? "disabled" : ""}>${etq}${nombre ? esc(nombre) : presi ? "+ " + esc(t("Presidente")) : "+"}${tras}</button>`);
+      const b = el(`<button type="button" data-c="${casilla(mier, cual, pu, i)}" class="n ${nombre ? "" : "vacia"} ${presi ? "presi" : ""} ${choque && choque.duro ? "choque" : vec ? "vecina" : ""}" ${soloLectura ? "disabled" : ""}>${etq}${nombre ? esc(nombre) : presi ? "+ " + esc(t("Presidente")) : "+"}${tras}</button>`);
       b.title = soloLectura ? t("Se elige en el programa de la reunión") : noAcomoda && !choque!.rol ? t("Acomodador: solo varones bautizados, siervos ministeriales y ancianos")
         : choque ? t("{n} tiene «{r}» esta semana", { n: nombre, r: L.rolTxt(choque.rol, idiomaActual()) })
         : vec ? t("{n} ya está en la reunión del {f}", { n: nombre, f: textoFecha(vec[0], vec[1], m) })
@@ -664,23 +663,31 @@ async function menuSemana(mier: any) {
   }
 }
 
-/** Lo que no se usa a diario, en un solo menú. */
-async function opcionesServicios() {
-  const v = await menuOpciones(t("Más opciones"), [
-    { valor: "diseno", icono: "tabla", color: "#a8770f", titulo: t("Diseño de la tabla"), texto: t("Cuántos acomodadores, micros…, el orden y el nombre de cada columna.") },
-    { valor: "quien", icono: "persona", color: "#2e6b78", titulo: t("Quién puede"), texto: t("Quién lleva el sonido, el vídeo, lee La Atalaya…") },
-    { valor: "cada", icono: "persona", color: "#2c7a4b", titulo: cada() ? t("Cada reunión, otros hermanos: sí") : t("Cada reunión, otros hermanos: no"),
-      texto: cada() ? t("El miércoles y el sábado van hermanos distintos. Toca para que vuelvan a ser los mismos.") : t("Toca para que el sábado vayan otros hermanos que el miércoles (y al revés).") },
-    { valor: "foto", icono: "subir", color: "#2c5aa0", titulo: t("Añadir tabla hecha"), texto: t("Una foto o captura de una tabla de servicios ya hecha.") },
-    { valor: "cero", icono: "papelera", color: "#b3261e", titulo: t("Borrar todo"), texto: t("Empezar de cero. Los hermanos y los programas no se tocan.") },
-    { valor: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("La de ejemplo o la vuestra.") },
-  ]);
-  if (v === "diseno") disenoTabla();
-  else if (v === "quien") quienPuede();
-  else if (v === "plantilla") import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("servicios", { datos: datosServicios }));
-  else if (v === "cada") cambiarCadaReunion(!cada());
-  else if (v === "foto") anadirTablaHecha();
-  else if (v === "cero") empezarDeCero();
+/** Lo que se puede hacer en Servicios, con lo que toca ahora lo primero. */
+function opcionesServicios(avisos: any[], huecos: any[]): OpcionesLateral {
+  const O: Record<string, Opcion> = {
+    rellenar: { a: "rellenar", icono: "varita", color: "#a8770f", titulo: t("Rellenar"), texto: t("Reparte sin chocar con la reunión."), fn: rellenarMes },
+    pdf: { a: "pdf", icono: "imprimir", color: "#2c7a4b", titulo: t("PDF para imprimir o compartir"), fn: verServicios },
+    quien: { a: "quien", icono: "persona", color: "#2e6b78", titulo: t("Quién puede hacer cada cosa"), texto: t("Quién lleva el sonido, el vídeo, lee La Atalaya…"), fn: quienPuede },
+    programas: { a: "programas", icono: "reunion", color: "#2c5aa0", titulo: t("Ver el programa de la reunión"), fn: listaProgramas },
+    diseno: { a: "diseno", icono: "tabla", color: "#a8770f", titulo: t("Diseño de la tabla"), texto: t("Cuántos acomodadores, micros…, el orden y el nombre de cada columna."), fn: disenoTabla },
+    cada: { a: "cada", icono: "hermanos", color: "#2c7a4b", titulo: cada() ? t("Cada reunión, otros hermanos: sí") : t("Cada reunión, otros hermanos: no"),
+      texto: cada() ? t("El miércoles y el sábado van hermanos distintos. Toca para que vuelvan a ser los mismos.") : t("Toca para que el sábado vayan otros hermanos que el miércoles (y al revés)."), fn: () => cambiarCadaReunion(!cada()) },
+    foto: { a: "foto", icono: "subir", color: "#2c5aa0", titulo: t("Añadir tabla hecha"), texto: t("Una foto o captura de una tabla de servicios ya hecha."), fn: anadirTablaHecha },
+    plantilla: { a: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("La de ejemplo o la vuestra."), fn: () => import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("servicios", { datos: datosServicios })) },
+    cero: { a: "cero", icono: "papelera", color: "#b3261e", titulo: t("Borrar todo"), texto: t("Empezar de cero. Los hermanos y los programas no se tocan."), fn: empezarDeCero },
+  };
+  const n = huecos.length, k = avisos.length;
+  // el presidente lo elige siempre una persona; y si «Rellenar» ya no encuentra a nadie, lo que queda también
+  const porRellenar = huecos.filter(([, cual, pu, i]) => !L.esPresidente(cual, pu, i)).length;
+  const faltan = n === 1 ? t("Falta 1 nombre") : t("Faltan {n} nombres", { n });
+  const ahora = porRellenar && porRellenar !== sinCandidatos ? { titulo: faltan, texto: t("Atril reparte a todos sin chocar con la reunión."), opcion: O.rellenar }
+    : n ? { titulo: faltan, texto: t("Estos los eliges tú: «Rellenar» no los puede poner."),
+      opcion: { a: "poner-siguiente", icono: "persona", color: "#a8770f", titulo: t("Elegir el siguiente"), fn: () => { const [mier, cual, pu, i] = huecos[0]; elegir(mier, cual, pu, i); } } }
+    : k ? { titulo: k === 1 ? t("Hay 1 aviso") : t("Hay {n} avisos", { n: k }), texto: t("Alguien repite o choca. Te propongo por quién cambiarlo."),
+      opcion: { a: "ver-avisos", icono: "campana", color: "#a8770f", titulo: t("Revisar los avisos"), fn: () => document.querySelector(".revisa-serv")?.scrollIntoView({ behavior: "smooth", block: "start" }) } }
+    : { titulo: t("Los servicios están completos"), texto: t("Ya los puedes imprimir o mandar."), opcion: { ...O.pdf, titulo: t("Ver el PDF") } };
+  return repartirOpciones(O, ahora, ["rellenar", "pdf", "quien"]);
 }
 async function empezarDeCero() {
   if (!(await confirmar(t("Empezar de cero"), t("¿Borrar todos los servicios de todos los meses (también las oraciones)?\nLos hermanos, las demás partes de la reunión y los eventos no se tocan."), { si: t("Borrar todo"), peligro: true }))) return;
@@ -799,6 +806,8 @@ function candidatos(mier: any, cual: any, pu: any, i: any) {
   return lista;
 }
 
+/** La casilla de la tabla donde va un nombre (para marcarla mientras se elige). */
+const casilla = (mier: any, cual: any, pu: any, i: any) => `${mier}|${cual}|${pu}|${i}`;
 function elegir(mier: any, cual: any, pu: any, i: any) {
   if (cual === "entre" && pu === "oracion" && cfg().oracion_final_en_reunion) return;
   const actual = (nombres(mier, cual, pu)[i] || "").trim();
@@ -847,7 +856,7 @@ function elegir(mier: any, cual: any, pu: any, i: any) {
   pintar();
   const nomPuesto = presi ? t("Presidente (hace la oración de inicio)") : pu === "oracion" ? (i === 0 ? t("Oración de inicio") : t("Oración de conclusión")) : PT(cap, true);
   const titulo = `${nomPuesto} · ${cual === "semana" ? L.rangoSemana(mier, idiomaActual()) : textoFecha(mier, cual, L.partes(mier).m)}`;
-  d = dialogo({ titulo, cuerpo, alCerrar: (v: unknown) => {
+  d = dialogo({ titulo, cuerpo, lateral: `.tabla-serv [data-c="${casilla(mier, cual, pu, i)}"]`, alCerrar: (v: unknown) => {
     if (typeof v !== "string") return;
     poner(mier, cual, pu, i, v);
     refrescar();
@@ -906,6 +915,7 @@ async function rellenarMes() {
   finally { fin(); }
   if (!reparto) return;
   if (reparto.deshacer) deshacer = reparto.deshacer;
+  sinCandidatos = revisar().huecos.filter(([, cual, pu, i]: any) => !L.esPresidente(cual, pu, i)).length;
   refrescar();
   toast(reparto.puestos ? t("He puesto {n} servicios sin chocar con la reunión.", { n: reparto.puestos }) : t("No había huecos que rellenar (o nadie puede hacerlos)."));
 }

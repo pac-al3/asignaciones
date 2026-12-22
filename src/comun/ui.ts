@@ -89,7 +89,7 @@ export function ico(n: any, extra: string = "") {
 /** @typedef {{ titulo?: string, cuerpo?: string | Node, pie?: BotonDialogo[], ancho?: boolean, alCerrar?: (valor: unknown) => void, clase?: string }} OpcionesDialogo */
 const pila: any[] = [];
 /** @param {OpcionesDialogo} [opciones] @returns {Dialogo} */
-export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alCerrar = undefined, clase = "" }: OpcionesDialogo = {}) {
+export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alCerrar = undefined, clase = "", lateral = false }: OpcionesDialogo = {}) {
   const velo = el(`<div class="velo" role="dialog" aria-modal="true">
     <div class="dialogo ${ancho ? "ancho" : ""} ${clase}">
       <div class="cab"><h2>${esc(titulo)}</h2><button class="cerrar" aria-label="${esc(t("Cerrar"))}">×</button></div>
@@ -105,6 +105,7 @@ export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alC
     quitarDelHistorial(d);
     const i = pila.indexOf(d);
     if (i >= 0) pila.splice(i, 1);
+    if (d.acoplado) desmarcarLateral();
     if (alCerrar) alCerrar(valor);
   };
   const d: any = { velo, cuerpo: cuerpoEl, pie: pieEl, cerrar };
@@ -124,11 +125,42 @@ export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alC
     cab.addEventListener("touchend", () => { caja.style.transition = "transform .18s ease-out"; if (dy > 90) cerrar(null); else caja.style.transform = ""; });
   }
   velo.addEventListener("mousedown", (e) => { if (e.target === velo) cerrar(null); });
+  const sitio = lateral ? sitioLateral() : null;
+  if (sitio) {
+    d.acoplado = true;
+    velo.classList.add("en-lateral");
+    velo.setAttribute("role", "region");
+    velo.setAttribute("aria-label", titulo);
+    velo.removeAttribute("aria-modal");
+    sitio.classList.add("ocupado");
+    sitio.appendChild(velo);
+    sitio.scrollTop = 0;
+    if (typeof lateral === "string") document.querySelector(lateral)?.classList.add("sel-lat");
+    pila.push(d);
+    $(".cerrar", velo).focus({ preventScroll: true });
+    return d;
+  }
   document!.getElementById("capas")!.appendChild(velo);
   pila.push(d);
   ponerEnHistorial(d);
   setTimeout(() => { const f = $("input, select, textarea", cuerpoEl); if (f && window.innerWidth > 860) f.focus(); }, 30);
   return d;
+}
+// 1.0.135: en los apartados con lateral, la ficha de lo que se toca se abre en él, sin tapar la pantalla
+/** Deja libre el lateral de la página (si se ve y no hay ninguna ventana encima) y lo devuelve. */
+function sitioLateral(): HTMLElement | null {
+  if (pila.some((x: any) => !x.acoplado)) return null;
+  pila[pila.length - 1]?.cerrar(null);
+  const a = document.querySelector<HTMLElement>("#pagina .con-lateral > .lateral");
+  return a && a.getClientRects().length ? a : null;
+}
+function desmarcarLateral() {
+  document.querySelectorAll(".lateral.ocupado").forEach((x) => x.classList.remove("ocupado"));
+  document.querySelectorAll(".sel-lat").forEach((x) => x.classList.remove("sel-lat"));
+}
+/** Al volver a pintar la página, lo que había abierto en su lateral desaparece con ella. */
+export function soltarAcoplado() {
+  for (let i = pila.length - 1; i >= 0; i--) if (pila[i].acoplado) pila.splice(i, 1);
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pila.length) pila[pila.length - 1].cerrar(null); });
 // 1.0.126: en el móvil, el gesto o botón «atrás» cierra la ventana abierta (antes salía del apartado o de Atril)
@@ -377,4 +409,6 @@ export function compactarBarra(barra: HTMLElement, raiz: ParentNode = document) 
 
 export type Dialogo = { velo: HTMLElement; cuerpo: HTMLElement; pie: HTMLElement; cerrar: (valor?: unknown) => void };
 export type BotonDialogo = { texto: string; clase?: string; icono?: string; valor?: unknown; accion?: (d: Dialogo) => unknown };
-export type OpcionesDialogo = { titulo?: string; cuerpo?: string | Node; pie?: BotonDialogo[]; ancho?: boolean; alCerrar?: (valor: unknown) => void; clase?: string };
+export type OpcionesDialogo = { titulo?: string; cuerpo?: string | Node; pie?: BotonDialogo[]; ancho?: boolean; alCerrar?: (valor: unknown) => void; clase?: string;
+  /** En el ordenador, se abre en el lateral del apartado (si lo tiene) y marca este elemento de la página. */
+  lateral?: string | boolean };

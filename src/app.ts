@@ -3,7 +3,7 @@ import type { Hermanos } from "../tipos/dominio.js";
 // Arranque de la app: datos, idioma, navegación, actualizaciones y avisos de errores.
 import * as S from "./store.js";
 import { t, ponerIdioma } from "./i18n.js";
-import { el, esc, ico, toast, dialogo, $, $$, esMovil, compactarBarra, trasAtras } from "./ui.js";
+import { el, esc, ico, toast, dialogo, $, $$, esMovil, compactarBarra, soltarAcoplado, trasAtras } from "./ui.js";
 import { CONTACTO, VERSION, ACCESO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
 import { paginaHojitas } from "./hojitas.js";
@@ -233,6 +233,7 @@ function pintar() {
   document.body.dataset.pag = (PAGINAS as Record<string, any>)[nombre] ? nombre : "inicio";
   marcarPestanaMas((PAGINAS as Record<string, any>)[nombre] ? nombre : "inicio");
   const cont = document.getElementById("pagina");
+  soltarAcoplado();
   cont!.innerHTML = "";
   bandaActualizacion(cont);
   try { sincronizar(); } catch (e) { S.registrarError(e, "sincronizar semanas"); }
@@ -786,7 +787,7 @@ function nombreDoc(clave: any) {
   return ({ hermanos: t("los hermanos"), historial: t("el historial"), cfg: t("los ajustes") } as Record<string, any>)[clave] || clave;
 }
 let refrescoPendiente = false, ultimoAvisoNube = { msg: "", t: 0 };
-const ocupadoAhora = () => document.querySelector("#capas .velo") ||
+const ocupadoAhora = () => document.querySelector(".velo") ||
   (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
 function refrescarCuandoSePueda() {
   if (ocupadoAhora()) { refrescoPendiente = true; return; }

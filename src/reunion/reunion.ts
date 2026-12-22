@@ -16,7 +16,8 @@ import * as Sem from "./semanas.js";
 import { chipsEventos } from "../aplicacion/eventos.js";
 import { avisoPlantilla } from "../comun/editor-plantilla.js";
 import { mesAnteriorTxt } from "./coordinar.js";
-import { alEscribir, contarHuecos, lateral, ponerHojaAlDia, programaSemana, soltarParte, type Opcion, type OpcionesLateral } from "./reunion-lateral.js";
+import { alEscribir, contarHuecos, lateral, ponerHojaAlDia, programaSemana, soltarParte } from "./reunion-lateral.js";
+import type { Opcion, OpcionesLateral } from "../comun/lateral.js";
 
 const estado: { a: number | null; m: number | null; i: number; deshacer: any } = { a: null, m: null, i: 0, deshacer: null };
 
@@ -92,7 +93,7 @@ export function paginaReunion(cont: any) {
   const contexto = { p, s, opciones: opcionesSemana(p, s), puedoCambiar: async () => !bloqueado(p) || (await desbloquear(p)) };
   const { aside, boton } = lateral(contexto, !sinR && !bloqueado(p));
   const izq = el(`<div class="reunion-prog"></div>`);
-  const dos = el(`<div class="reunion-dos"></div>`);
+  const dos = el(`<div class="con-lateral reunion-dos"></div>`);
   dos.append(izq, aside);
   cont.append(dos, boton);
   // 1.0.68: la visita se apunta en Eventos (antes había también aquí una casilla); aquí solo se ve lo que hay esa semana

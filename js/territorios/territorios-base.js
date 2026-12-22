@@ -13,7 +13,7 @@ export function deshacerYa() {
     const que = Atras.deshacer();
     if (!que)
         return;
-    document.querySelectorAll("#capas .velo .cerrar").forEach((b) => /** @type {HTMLElement} */ b.click());
+    document.querySelectorAll(".velo .cerrar").forEach((b) => /** @type {HTMLElement} */ b.click());
     refrescar();
     toast(t("Deshecho: {q}.", { q: que }));
 }

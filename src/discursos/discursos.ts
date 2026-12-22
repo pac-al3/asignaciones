@@ -10,6 +10,7 @@ import { leerZip } from "../territorios/terr.js";
 import { leerLista, ACEPTA } from "../comun/leer-archivo.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, toast, dialogo, confirmar, mensaje, menuOpciones, elegirArchivo, leerBytes, cargando, esMovil } from "../comun/ui.js";
+import { conLateral, repartirOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import { refrescar, ir } from "../app.js";
 
 const estado = { pest: "programa", q: "", orden: "numero", todos: false };
@@ -49,17 +50,9 @@ export function paginaDiscursos(cont: any, sub: string = "") {
   const D = datos();
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Discursos"))}</h1>
     <span class="suave peq">${esc(t("Bosquejos, quién los tiene preparados y cuándo se dio cada uno"))}</span></div>
-    <button class="btn acento" data-a="programar">${ico("mas1")}<span>${esc(t("Poner discurso"))}</span></button>
-    <button class="btn" data-a="bosquejos" title="${esc(t("jwpub, PDF, Word, RTF o braille"))}">${ico("subir")}<span>${esc(t("Añadir bosquejos"))}</span></button>
-    <button class="btn" data-a="excel" title="${esc(t("La lista de la congregación con quién tiene cada bosquejo"))}">${ico("tabla")}<span>${esc(t("Importar Excel"))}</span></button>
-    <button class="btn" data-a="orador">${ico("persona")}<span>${esc(t("Añadir oradores"))}</span></button>
-    ${D.lista.length || D.oradores.length || D.dados.length ? `<button class="btn" data-a="borrar" title="${esc(t("Quitar los bosquejos y volver a empezar"))}">${ico("papelera")}<span>${esc(t("Borrar bosquejos"))}</span></button>` : ""}</div>`);
-  $("[data-a=programar]", barra).onclick = () => programar({});
-  $("[data-a=bosquejos]", barra).onclick = anadirBosquejos;
-  $("[data-a=excel]", barra).onclick = importarExcel;
-  $("[data-a=orador]", barra).onclick = anadirOradores;
-  if ($("[data-a=borrar]", barra)) $("[data-a=borrar]", barra).onclick = borrarTodo;
+  </div>`);
   cont.appendChild(barra);
+  cont = conLateral(cont, opcionesDiscursos(D), { ayuda: t("Toca un discurso, un bosquejo o un orador para cambiarlo."), ayudaMas: t("Importar Excel, escribir la lista, borrar…") });
 
   if (!D.lista.length && !D.oradores.length && !D.dados.length) {
     const v = el(`<div class="carta vacio disc-vacio"><div class="disc-ico">${ico("discurso")}</div><h2>${esc(t("Aún no hay bosquejos"))}</h2>
@@ -83,10 +76,33 @@ export function paginaDiscursos(cont: any, sub: string = "") {
   vistaPrograma(cont, D);
 }
 
+/** Lo que se puede hacer en Discursos, con lo que toca ahora lo primero. */
+function opcionesDiscursos(D: any): OpcionesLateral {
+  const O: Record<string, Opcion> = {
+    programar: { a: "programar", icono: "mas1", color: COLOR, titulo: t("Poner discurso"), texto: t("La fecha, el orador y el bosquejo."), fn: () => programar({}) },
+    orador: { a: "orador", icono: "persona", color: "#2e6b78", titulo: t("Añadir oradores"), fn: anadirOradores },
+    bosquejos: { a: "bosquejos", icono: "subir", color: "#2c5aa0", titulo: t("Añadir bosquejos"), texto: t("jwpub, PDF, Word, RTF o braille"), fn: anadirBosquejos },
+    excel: { a: "excel", icono: "tabla", color: "#2c7a4b", titulo: t("Importar Excel"), texto: t("La lista de la congregación con quién tiene cada bosquejo"), fn: () => importarExcel(null) },
+    lista: { a: "lista", icono: "texto", color: "#5c6b73", titulo: t("Escribir la lista"), fn: escribirLista },
+    borrar: { a: "borrar", icono: "papelera", color: "#8b2824", titulo: t("Borrar bosquejos"), texto: t("Quitar los bosquejos y volver a empezar"), fn: borrarTodo },
+  };
+  // sin nada aún: los tres primeros pasos ya están en el centro de la pantalla
+  if (!D.lista.length && !D.oradores.length && !D.dados.length) return { ahora: null, cerca: [O.orador, O.programar], resto: [] };
+  const hoy = L.hoyIso(), tambien = ["programar", "orador", "bosquejos"];
+  const paso = (titulo: string, texto: string, opcion: Opcion) => repartirOpciones(O, { titulo, texto, opcion }, tambien);
+  if (!D.lista.length) return paso(t("Faltan los bosquejos"), t("Atril saca el número y el título de cada uno."), O.bosquejos);
+  if (!D.oradores.length) return paso(t("Faltan los oradores"), t("Marca quién da discursos y qué bosquejos tiene."), O.orador);
+  const sinOrador = D.dados.filter((d: any) => d.f > hoy && !d.o).sort((a: any, b: any) => (a.f < b.f ? -1 : 1))[0];
+  if (sinOrador) return paso(t("Falta el orador del {f}", { f: fecha(sinOrador.f) }), t("El bosquejo ya está puesto."),
+    { a: "poner-orador", icono: "persona", color: COLOR, titulo: t("Elegir al orador"), fn: () => programar(sinOrador) });
+  const f = diaPorDefecto(D);
+  return paso(t("Falta el discurso del {f}", { f: fecha(f) }), t("Te recomiendo los bosquejos que hace más tiempo que no se dan."), { ...O.programar, fn: () => programar({ f }) });
+}
+
 // ---------------------------------------------------------------- próximos y últimos
 function filaDado(d: any, D: any, hoy: any) {
   const av = d.f > hoy ? X.avisos(D, d, hoy).filter((a) => a.nivel === "rojo" || /no tiene/.test(a.k)) : [];
-  const f = el(`<button type="button" class="disc-fila ${d.f <= hoy ? "pasado" : ""}">
+  const f = el(`<button type="button" data-id="${esc(d.id)}" class="disc-fila ${d.f <= hoy ? "pasado" : ""}">
     <span class="disc-fecha"><b>${esc(fecha(d.f))}</b><i>${esc(haceTxt(d.f, hoy))}</i></span>
     <span class="disc-num">${d.n}</span>
     <span class="disc-tit"><b>${esc(X.tituloDe(D, d.n) || t("Bosquejo {n}", { n: d.n }))}</b><span class="suave">${esc(d.o || t("Sin orador"))}</span>
@@ -182,7 +198,7 @@ function verBosquejo(n: any) {
   const zv = $(".disc-veces", cuerpo);
   for (const d of veces) zv.appendChild(el(`<div class="bus-fila"><span>${esc(fecha(d.f))}</span><span>${esc(d.o || "?")}</span><span class="suave">${esc(d.f > hoy ? t("programado") : haceTxt(d.f, hoy))}</span></div>`));
   if (!veces.length) zv.appendChild(el(`<p class="suave" style="margin:0">${esc(t("Nunca se ha dado."))}</p>`));
-  dialogo({ titulo: t("Bosquejo {n}", { n }), cuerpo, clase: "disc-dlg", pie: [
+  dialogo({ titulo: t("Bosquejo {n}", { n }), cuerpo, lateral: true, clase: "disc-dlg", pie: [
     { texto: t("Quitar de la lista"), clase: "peligro", accion: async (d: Dialogo) => {
       if (!(await confirmar(t("¿Quitar el bosquejo {n}?", { n }), t("Se quita de la lista y de los oradores. Las fechas en que se dio se quedan."), { si: t("Quitar"), peligro: true }))) return;
       const E = datos();
@@ -306,7 +322,7 @@ function editarOrador(o: any) {
     if (h && h.discursos) { h.discursos = ""; S.guardar("hermanos"); }
     guardar(E); dd.cerrar(); refrescar();
   } });
-  const d = dialogo({ titulo: nuevo ? t("Añadir orador") : o.nombre, cuerpo, pie, clase: "disc-dlg" });
+  const d = dialogo({ titulo: nuevo ? t("Añadir orador") : o.nombre, cuerpo, pie, lateral: true, clase: "disc-dlg" });
   pintaRec();
 }
 
@@ -389,7 +405,7 @@ export function programar(d0: {} = {}) {
     E.dados = E.dados.filter((y: any) => y.id !== g.id);
     guardar(E); dd.cerrar(); refrescar();
   } });
-  dialogo({ titulo: g.id ? t("Discurso") : t("Poner discurso"), cuerpo, pie, clase: "disc-dlg" });
+  dialogo({ titulo: g.id ? t("Discurso") : t("Poner discurso"), cuerpo, pie, lateral: g.id ? `.disc-fila[data-id="${g.id}"]` : true, clase: "disc-dlg" });
   pinta();
 }
 

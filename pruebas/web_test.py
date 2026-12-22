@@ -149,7 +149,8 @@ async def equilibrio(b):
     await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(900)
     await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.serv_ver=['2027-1'];S.datos.cfg.serv_lista=['2027-1'];S.guardar('cfg');S.guardarYa()}""")
     await pg.reload(); await pg.wait_for_timeout(900)
-    await pg.click("[data-a=rellenar]"); await pg.wait_for_timeout(300)
+    await abrir_lateral(pg)
+    await pg.locator(".lateral [data-a=rellenar]:visible").first.click(); await pg.wait_for_timeout(300)
     if await pg.locator(".opcion[data-v=todo]").count(): await pg.click(".opcion[data-v=todo]")
     await pg.wait_for_timeout(2500)
     vacios = await pg.locator(".tabla-serv .n.presi.vacia").count()
@@ -507,19 +508,64 @@ async def admin_y_permisos(b):
     await ctxa.close(); await ctxb.close(); await ctxm.close()
 
 
+async def abrir_lateral(pg):
+    """1.0.135: enseña todas las opciones del apartado (en pantallas estrechas, abre su hoja)."""
+    boton = pg.locator("[data-a=abrir-opciones]")
+    if await boton.is_visible(): await boton.click(); await pg.wait_for_timeout(300)
+    mas = pg.locator(".lat-mas:visible")
+    if await mas.count() and await mas.first.get_attribute("open") is None: await mas.first.locator("summary").click(); await pg.wait_for_timeout(100)
+
+
+async def laterales(b):
+    print("El lateral, en todos los apartados de Preparar (1.0.135)")
+    SEMBRAR = """(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');const T=await import('./js/terr.js');const X=await import('./js/discursos-datos.js');const P=await import('./js/ppoc-logica.js');
+      const hoy=L.hoyIso(),hs=S.datos.hermanos.lista,D=S.datos.territorios;for(let i=1;i<=6;i++)T.territorio(D,i);T.entregar(D,3,hs[0].nombre,L.masDias(hoy,-10));
+      const d=X.normalizar(null);d.lista=[{n:3,t:'Uno'}];d.oradores=[{id:'o',nombre:hs[0].nombre,cong:'',nums:[3]}];d.dados=[{id:'d1',f:L.masDias(hoy,20),n:3,o:hs[0].nombre}];S.datos.cfg.discursos=d;
+      const p=P.normalizar(null);p.zonas=['Plaza'];p.turnos=[{id:'t',dia:1,ini:'10:00',fin:'12:00',zona:'Plaza',plazas:2,grupo:false}];hs.filter(h=>h.sexo==='H').slice(0,8).forEach(h=>{h.ppoc=['1m']});S.datos.cfg.ppoc=p;S.guardar();S.guardarYa()})()"""
+    esperadas = {"hojitas": 5, "servicios": 9, "territorios": 10, "discursos": 6, "ppoc": 6}
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        lat = "#pagina .lateral" if ancho > 1080 else ".velo .lateral"
+        await pg.evaluate(SEMBRAR); await pg.reload(); await pg.wait_for_timeout(700)
+        for pag, n in esperadas.items():
+            await pg.goto(WEB + "index.html#" + pag); await pg.wait_for_timeout(600)
+            await abrir_lateral(pg)
+            k = await pg.locator(f"{lat} [data-a]").count()
+            comprobar(k >= n and await pg.locator(f"{lat} .lat-ahora .btn").is_visible(), f"{ancho}px {pag}: «Ahora toca» y sus opciones ({k})")
+            comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px {pag}: cabe a lo ancho")
+            if ancho <= 1080: await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+        # lo que se toca: en el ordenador, dentro del lateral; en el móvil, en su hoja
+        for pag, que in (("servicios", ".tabla-serv .n:visible, .sm-quien button:visible"), ("territorios", ".terr-fila[data-n='3']"), ("discursos", ".disc-fila")):
+            await pg.goto(WEB + "index.html#" + pag); await pg.wait_for_timeout(600)
+            await pg.locator(que).first.click(); await pg.wait_for_timeout(400)
+            comprobar(await pg.locator("#pagina .lateral .velo").count() == (1 if ancho > 1080 else 0) and await pg.locator(".velo").count() == 1, f"{ancho}px {pag}: lo que se toca se abre en su sitio")
+            comprobar(ancho <= 1080 or await pg.locator("#pagina .sel-lat").count() == 1, f"{ancho}px {pag}: y queda marcado")
+            await pg.click(".velo .cerrar"); await pg.wait_for_timeout(500)
+            comprobar(await pg.locator(".velo, .sel-lat").count() == 0 and (ancho <= 1080 or await pg.locator(f"{lat} .lat-ahora").is_visible()), f"{ancho}px {pag}: al cerrarlo vuelven las opciones")
+        if ancho > 1080:   # al cambiar de apartado o estrechar la ventana no se queda nada colgado
+            await pg.goto(WEB + "index.html#territorios"); await pg.wait_for_timeout(500)
+            await pg.click(".terr-fila[data-n='3']"); await pg.wait_for_timeout(300)
+            await pg.set_viewport_size({"width": 1000, "height": 700}); await pg.wait_for_timeout(300)
+            comprobar(await pg.locator(".velo .dialogo").is_visible() and not await pg.locator(".lat-ahora").is_visible(), "al estrechar la ventana, la ficha sigue a la vista")
+            await pg.set_viewport_size({"width": 1300, "height": 900})
+            await pg.goto(WEB + "index.html#hojitas"); await pg.wait_for_timeout(500)
+            await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200)
+            comprobar(await pg.locator(".velo").count() == 0 and await pg.locator(".lat-ahora").is_visible(), "al cambiar de apartado, la ficha se va")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
 async def movil(b):
     print("Móvil sencillo (390px)")
     ctx, pg, err = await pagina(b, 390)
     await pg.goto(WEB + "index.html#hojitas"); await pg.wait_for_timeout(900)
-    comprobar(await pg.is_visible(".barra .mas-movil"), "botón «⋯» arriba")
-    comprobar(not await pg.is_visible(".barra [data-a=recordar]"), "Recordatorios dentro de «⋯»")
+    comprobar(await pg.is_visible("[data-a=abrir-opciones]") and not await pg.locator(".barra .mas-movil").count(), "Hojitas: un solo botón para las opciones")
     comprobar(not await pg.locator(".banda-rec").count(), "sin banda verde en el móvil")
-    await pg.click(".barra .mas-movil"); await pg.wait_for_timeout(400)
-    comprobar(await pg.locator(".mm-op").count() >= 2, "el menú «⋯» tiene opciones")
-    await pg.locator(".mm-op").first.click(); await pg.wait_for_timeout(600)
-    comprobar(await pg.locator(".velo").count() >= 1, "una opción del menú abre su ventana")
+    await pg.click("[data-a=abrir-opciones]"); await pg.wait_for_timeout(400)
+    await pg.click(".velo .lateral [data-a=recordar]"); await pg.wait_for_timeout(600)
+    comprobar(await pg.locator(".velo").count() >= 1 and not await pg.locator(".hoja-lateral").count(), "una opción de la hoja abre su ventana")
     await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
-    await pg.click("[data-a=opciones-semana]"); await pg.wait_for_timeout(400)
+    await pg.click("[data-a=abrir-opciones]"); await pg.wait_for_timeout(400)
     comprobar(await pg.is_visible(".velo .lateral .lat-ahora .btn") and await pg.is_visible(".velo .lateral .lat-mas"), "Reunión: «¿Qué quieres hacer?» abre «Ahora toca» y lo demás")
     await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
     await pg.goto(WEB + "index.html#servicios"); await pg.reload(); await pg.wait_for_timeout(1200)
@@ -553,7 +599,7 @@ async def movil(b):
     await ctx.close()
     ctx, pg, err = await pagina(b, 1300)
     await pg.goto(WEB + "index.html#hojitas"); await pg.wait_for_timeout(900)
-    comprobar(await pg.is_visible(".barra [data-a=recordar]") and not await pg.is_visible(".barra [data-a=hecho]"), "en el ordenador, Recordatorios a la vista y «Añadir programa» en «Más opciones» (1.0.86)")
+    comprobar(await pg.is_visible(".lateral [data-a=recordar]") and not await pg.is_visible(".lateral [data-a=hecho]"), "en el ordenador, Recordatorios a la vista y «Añadir programa» en «Más opciones»")
     await ctx.close()
 
 
@@ -919,8 +965,7 @@ async def plano(b):
     await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
     # descargar todas las imágenes: una carpeta con cada territorio en orden
     await pg.goto(WEB + "index.html#territorios"); await pg.wait_for_timeout(700)
-    await pg.click(".barra .mas-movil"); await pg.wait_for_timeout(300)                     # 1.0.86: «Mapas» está en «Más opciones»
-    await pg.locator(".velo .opcion").filter(has_text="Mapas").first.click(); await pg.wait_for_timeout(500)
+    await pg.click(".lateral [data-a=mapas]"); await pg.wait_for_timeout(500)
     async with pg.expect_download() as dl:
         await pg.click(".velo [data-a=bajar]")
     ruta = await (await dl.value).path()
@@ -1082,7 +1127,7 @@ async def reunion_lateral(b):
         await pg.locator("select.mes").select_option(await pg.evaluate(J("return `${p.anio}-${p.mes}`"))); await pg.wait_for_timeout(300)
         fila = pg.locator('[data-sel="maestros:0"]')
         comprobar("Falta elegir" in await fila.inner_text(), f"{ancho}px: se ve lo que falta")
-        if hoja: await pg.click("[data-a=opciones-semana]"); await pg.wait_for_timeout(300)
+        if hoja: await pg.click("[data-a=abrir-opciones]"); await pg.wait_for_timeout(300)
         n = await pg.locator(f"{lat} .lat-op").count()
         comprobar(n >= 11, f"{ancho}px: todas las opciones en el lateral ({n})")
         if hoja: await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
@@ -1147,7 +1192,7 @@ async def reunion_ahora(b):
         async def el_dia(dia):
             await pg.clock.set_fixed_time(dia + "T10:00:00")
             await pg.goto(WEB + "index.html#reunion"); await pg.reload(); await pg.wait_for_timeout(900)
-            if ancho < 500: await pg.click("[data-a=opciones-semana]"); await pg.wait_for_timeout(300)
+            if ancho < 500: await pg.click("[data-a=abrir-opciones]"); await pg.wait_for_timeout(300)
         async def ahora():
             return await pg.locator(f"{lat} .lat-ahora .btn").get_attribute("data-a")
         await el_dia(dias[0])
@@ -1156,7 +1201,7 @@ async def reunion_ahora(b):
         await el_dia(dias[0])
         comprobar(await ahora() == "ir-semana", f"{ancho}px: falta alguien en otra semana → ir a esa semana")
         await pg.click(f"{lat} [data-a=ir-semana]"); await pg.wait_for_timeout(500)
-        if ancho < 500: await pg.click("[data-a=opciones-semana]"); await pg.wait_for_timeout(300)
+        if ancho < 500: await pg.click("[data-a=abrir-opciones]"); await pg.wait_for_timeout(300)
         comprobar(await pg.locator(".semana-nav button").last.get_attribute("aria-current") == "true" and await ahora() == "rellenar" and "Falta 1 nombre" in await pg.inner_text(f"{lat} .lat-ahora"), f"{ancho}px: y allí, rellenar el que falta")
         await pg.evaluate(J("const p=S.todosLosProgramas().at(-1);p.semanas.at(-1).presidente=S.datos.hermanos.lista[0].nombre;S.guardar('programas');S.guardarYa();"))
         await el_dia(dias[1])
@@ -1387,7 +1432,8 @@ async def flujos_servicios(b):
             assert await leer_servicios() == antes
 
             await pg.goto(WEB + "index.html#servicios")
-            await pg.locator(".barra [data-a=rellenar]").click()
+            await abrir_lateral(pg)
+            await pg.locator(".lateral [data-a=rellenar]:visible").first.click()
             await pg.get_by_role("button", name="Solo los huecos", exact=False).click()
             deshacer = pg.locator(".barra [data-a=deshacer]")
             await expect(deshacer).to_be_visible(timeout=15000)
@@ -1405,8 +1451,8 @@ async def flujos_servicios(b):
             await pg.goto(WEB + "index.html#servicios")
 
             async def cambiar_turnos():
-                await pg.locator(".barra :is(.mas-movil, [data-a=opciones]):visible").first.click()
-                await pg.locator(".opcion[data-v=cada]").click()
+                await abrir_lateral(pg)
+                await pg.locator(".lateral [data-a=cada]:visible").click()
 
             await cambiar_turnos()
             await expect(pg.locator(".toast").filter(has_text="Pulsa «Rellenar»")).to_be_visible()
@@ -1690,7 +1736,7 @@ async def modos(b):
         await pg.click(".todos-apartados [data-op=grafica]"); await pg.wait_for_timeout(800)
         comprobar("#coordinacion" in pg.url, f"{ancho}px: se puede entrar en Coordinación")
         await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
-        comprobar(await pg.locator("[data-a=opciones-semana]" if ancho < 500 else ".reunion-dos .lateral").is_visible(), f"{ancho}px: las opciones de Reunión")
+        comprobar(await pg.locator("[data-a=abrir-opciones]" if ancho < 500 else ".reunion-dos .lateral").is_visible(), f"{ancho}px: las opciones de Reunión")
         await pg.evaluate("localStorage.setItem('asig.modo','normal')"); await pg.reload(); await pg.wait_for_timeout(900)
         if ancho > 500:   # 1.0.86 botones más sencillos en los apartados
             await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
@@ -1763,7 +1809,8 @@ async def discursos(b):
         await pg.goto(WEB + "index.html#discursos/oradores"); await pg.wait_for_timeout(600)
         comprobar(await pg.locator(".disc-ofila").count() >= 2, "la lista de oradores")
         await pg.goto(WEB + "index.html#discursos/programa"); await pg.wait_for_timeout(600)
-        await pg.click("[data-a=programar]"); await pg.wait_for_timeout(300)
+        await abrir_lateral(pg)
+        await pg.locator(".lateral [data-a=programar]:visible").first.click(); await pg.wait_for_timeout(300)
         futura = await pg.evaluate("async()=>{const L=await import('./js/logica.js');return L.masDias(L.hoyIso(),7)}")
         await pg.locator(".disc-prog [data-c=f]").fill(futura)
         await pg.fill(".disc-prog [data-c=o]", "Orador Uno Prueba"); await pg.dispatch_event(".disc-prog [data-c=o]", "change"); await pg.wait_for_timeout(300)
@@ -1919,8 +1966,8 @@ async def diseno_servicios(b):
     for ancho in (1300, 390):
         ctx, pg, err = await pagina(b, ancho)
         await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(900)
-        await pg.click(".barra .mas-movil"); await pg.wait_for_timeout(300)
-        await pg.click("text=Diseño de la tabla"); await pg.wait_for_timeout(300)
+        await abrir_lateral(pg)
+        await pg.click(".lateral [data-a=diseno]:visible"); await pg.wait_for_timeout(300)
         for _ in range(2): await pg.click(".sd-fila[data-pu=acomodador] [data-a=mas]")
         await pg.click(".sd-fila[data-pu=micros] [data-a=sube]")
         await pg.fill(".sd-fila[data-pu=plataforma] input", "Escenario"); await pg.press(".sd-fila[data-pu=plataforma] input", "Tab")
@@ -1950,10 +1997,10 @@ async def cada_reunion(b):
     for ancho in (1300, 390):
         ctx, pg, err = await pagina(b, ancho)
         await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(900)
-        await pg.click(".barra .mas-movil"); await pg.wait_for_timeout(300)
-        textos = await pg.locator(".menu-opciones, .dialogo").last.inner_text()
+        await abrir_lateral(pg)
+        textos = await pg.locator(".lateral:visible").last.inner_text()
         comprobar("Cómo va el reparto" not in textos and "Cada reunión, otros hermanos" in textos, f"{ancho}px: en «⋯» ya no está «Cómo va el reparto» y sí la opción nueva")
-        await pg.click("text=Diseño de la tabla"); await pg.wait_for_timeout(300)
+        await pg.click(".lateral [data-a=diseno]:visible"); await pg.wait_for_timeout(300)
         await pg.check(".sd-sitios input"); await pg.wait_for_timeout(200)
         chips = await pg.locator(".sd-chips button").all_inner_texts()
         comprobar(chips == ["1. Entrada", "2. Auditorio"], f"{ancho}px: 2 acomodadores, uno a la entrada y otro al auditorio ({chips})")
@@ -1964,7 +2011,8 @@ async def cada_reunion(b):
         await pg.check(".sd-cada input"); await pg.wait_for_timeout(400)
         if cap: await pg.screenshot(path=f"{cap}/1-diseno-{'pc' if ancho > 600 else 'movil'}.png")
         await pg.click(".dlg-serv-diseno .pie .acento"); await pg.wait_for_timeout(500)
-        await pg.click("[data-a=rellenar]"); await pg.wait_for_timeout(400)
+        await abrir_lateral(pg)
+        await pg.locator(".lateral [data-a=rellenar]:visible").first.click(); await pg.wait_for_timeout(400)
         if await pg.locator("text=Repartir todo de nuevo").count():
             await pg.click("text=Repartir todo de nuevo")
         await pg.wait_for_timeout(2500)
@@ -2036,11 +2084,11 @@ async def ppoc(b):
         comprobar(await pg.locator(".ppoc-vacio").count() == 1, f"{ancho}px: sin turnos sale cómo empezar")
         if ancho == 1300:
             comprobar(await pg.locator(".nav [data-pag=ppoc]").count() == 1, "Predicación pública está en el menú")
-        await pg.locator(".barra .mas-movil").click()
+        await abrir_lateral(pg)
         for accion in ("salida", "wa", "nuevo", "vaciar"):
-            comprobar(await pg.locator(f".velo .opcion[data-v={accion}]").count() == 1,
-                      f"{ancho}px: «Más opciones» muestra directamente {accion}")
-        await pg.locator(".velo .cerrar").click()
+            comprobar(await pg.locator(f".lateral [data-a={accion}]:visible").count() == 1,
+                      f"{ancho}px: el lateral tiene {accion}")
+        if ancho == 390: await pg.locator(".velo .cerrar").click(); await pg.wait_for_timeout(300)
         # grupos en Hermanos
         await pg.goto(WEB + "index.html#hermanos/grupos"); await pg.wait_for_timeout(600)
         await pg.fill(".h-gr-n input", "4"); await pg.dispatch_event(".h-gr-n input", "change"); await pg.wait_for_timeout(500)
@@ -2075,7 +2123,8 @@ async def ppoc(b):
         # rellenar
         await pg.evaluate("(()=>{})()")
         await pg.goto(WEB + "index.html#ppoc/mes"); await pg.wait_for_timeout(500)
-        await pg.click("[data-a=rellenar]"); await pg.wait_for_timeout(700)
+        await abrir_lateral(pg)
+        await pg.locator(".lateral [data-a=rellenar]:visible").first.click(); await pg.wait_for_timeout(700)
         P = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.cfg.ppoc})()")
         k = sorted(P["meses"].keys())[0]
         sal = P["meses"][k]["salidas"]
@@ -2161,7 +2210,8 @@ async def salidas_congregacion(b):
             await expect(fila.get_by_role('checkbox', name=f'Dirige: {nombre}, Jue mañana')).to_be_checked()
             await expect(fila.get_by_role('checkbox', name=f'Participa: {nombre}, Jue mañana')).to_have_count(0)
             await pg.goto(WEB + 'index.html#ppoc/mes')
-            await pg.locator('[data-a=rellenar]').click()
+            await abrir_lateral(pg)
+            await pg.locator(".lateral [data-a=rellenar]:visible").first.click()
             await expect(pg.locator('.ppoc-salida-congregacion').first).to_be_visible()
             datos = await pg.evaluate("""async()=>{const S=await import('./js/store.js');const P=await import('./js/ppoc-logica.js');
               const D=S.datos.cfg.ppoc;const mes=Object.values(D.meses)[0];
@@ -2395,7 +2445,7 @@ async def main(que):
             b = await p.chromium.launch(executable_path=os.environ.get("ATRIL_CHROME") or None)
             if not que or "iconos_deshacer" in que:
                 await iconos_deshacer(b)
-            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("ahora", reunion_ahora), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
+            for nombre, fn in [("tutorial", tutorial), ("equilibrio", equilibrio), ("tareas", tareas), ("movil", movil), ("territorios", territorios), ("visita", visita_e_inicio), ("semana", semana), ("lateral", reunion_lateral), ("ahora", reunion_ahora), ("laterales", laterales), ("modo", reunion_modo), ("coordinacion", coordinacion), ("seguridad", seguridad), ("preparar", preparar), ("flujos_servicios", flujos_servicios), ("oracion_final_reunion", oracion_final_reunion), ("pwa", pwa), ("reparto", reparto), ("coordinar", coordinar), ("comodidad", comodidad), ("modos", modos), ("bloques", bloques_y_estadisticas), ("discursos", discursos), ("oradores", discursos_oradores), ("enlinea", entrada_y_enlinea), ("permisos", permisos), ("cuentas", cuentas), ("cero", desde_cero), ("admin", admin_y_permisos), ("plantillas", plantillas), ("plano", plano), ("diseno", diseno_servicios), ("cada", cada_reunion), ("importar", importar), ("ppoc", ppoc), ("salidas_congregacion", salidas_congregacion), ("quien_sale_tabla", quien_sale_tabla), ("ficha_hermano", ficha_hermano), ("copia_mapas", copia_mapas)]:
                 if not que or nombre in que or (nombre == "enlinea" and "entrada" in que):
                     await fn(b)
             await b.close()

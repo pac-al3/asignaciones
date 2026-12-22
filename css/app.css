@@ -2577,7 +2577,7 @@ html[data-tema="oscuro"] .carta .btn.peq.acento[data-a=hojita] { color: var(--pc
 .semana-nav button { min-height: 40px; padding: 6px 12px; border: 1px solid var(--linea-2); border-radius: 10px; background: var(--carta); font-weight: 600;
   font-size: 14px; white-space: nowrap; cursor: pointer; }
 .semana-nav button.activa { background: var(--pc); border-color: var(--pc); color: #fff; }
-.reunion-dos { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 18px; align-items: start; }
+.con-lateral { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 18px; align-items: start; }
 .prog-semana { padding: 16px 18px; }
 .prog-semana > h2 { margin: 0 8px 4px; font-size: 18px; }
 .prog-sec { margin: 16px 0 2px; padding: 0 8px 5px; border-bottom: 2px solid var(--c); color: var(--c); font-size: 14px; font-weight: 700; }
@@ -2591,7 +2591,7 @@ html[data-tema="oscuro"] .carta .btn.peq.acento[data-a=hojita] { color: var(--pc
 .prog-fila > svg { width: 16px; height: 16px; color: var(--tenue); }
 .pf-q { font-weight: 600; }
 .pf-q .suave { font-weight: 400; }
-.reunion-dos .falta, .lateral .falta { color: #a63d00; font-weight: 600; }
+.con-lateral .falta, .lateral .falta { color: #a63d00; font-weight: 600; }
 .lateral { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; padding: 14px; }
 .lat-cab { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
 .lat-cab h2 { overflow-wrap: anywhere; }
@@ -2626,7 +2626,7 @@ html[data-tema="oscuro"] .carta .btn.peq.acento[data-a=hojita] { color: var(--pc
 body[data-pag=reunion] .revisa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 14px; }
 body[data-pag=reunion] .revisa h3 { flex: 1; flex-wrap: wrap; gap: 0 8px; margin: 0; }
 body[data-pag=reunion] .revisa .aviso-fila { flex-basis: 100%; }
-html[data-tema="oscuro"] .reunion-dos .falta, html[data-tema="oscuro"] .lateral .falta { color: #ffb088; }
+html[data-tema="oscuro"] .con-lateral .falta, html[data-tema="oscuro"] .lateral .falta { color: #ffb088; }
 html[data-tema="oscuro"] .prog-sec { color: color-mix(in srgb, var(--c) 45%, white); }
 html[data-tema="oscuro"] .lat-op .lat-ico { background: color-mix(in srgb, var(--c) 40%, var(--carta)); color: #fff; }
 @media (hover: hover) {
@@ -2636,8 +2636,8 @@ html[data-tema="oscuro"] .lat-op .lat-ico { background: color-mix(in srgb, var(-
   .lat-persona:hover { background: var(--hover); }
 }
 @media (max-width: 1080px) {
-  .reunion-dos { display: block; }
-  .reunion-dos > .lateral { display: none; }
+  .con-lateral { display: block; }
+  .con-lateral > .lateral { display: none; }
   .lateral.en-hoja { position: static; max-height: none; overflow: visible; padding: 0; }
   .lateral.en-hoja .lat-cab h2, .lateral.en-hoja .lat-cerrar { display: none; }
   .lateral-abrir { display: block; position: sticky; bottom: 16px; z-index: 15; margin-top: 14px; }
@@ -2710,4 +2710,51 @@ html[data-tema="oscuro"] .lat-ahora .btn.acento { color: #fff; }
 .guias-bajar li .btn { flex: none; }
 @media (max-width: 860px) {
   .guias-rejilla { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+}
+
+/* 1.0.135 El lateral, en todos los apartados de Preparar; la ficha de lo que se toca se abre dentro de él */
+.lat-columna { min-width: 0; }
+.lateral.ocupado > :not(.velo) { display: none; }
+.sel-lat { outline: 2px solid var(--pc); outline-offset: -1px; border-radius: 8px; }
+@media (min-width: 1081px) {
+  .lateral.ocupado { padding: 0; overflow: hidden; display: flex; }
+  .velo.en-lateral { position: static; flex: 1; min-width: 0; padding: 0; align-items: stretch; background: none; z-index: auto; }
+  .velo.en-lateral > .dialogo { width: 100%; max-height: calc(100vh - 34px); border: 0; box-shadow: none; animation: none; }
+  .velo.en-lateral .cab { padding: 14px 14px 8px; }
+  .velo.en-lateral .cab h2 { min-width: 0; overflow-wrap: anywhere; }
+  .velo.en-lateral .cuerpo { padding: 4px 14px 14px; }
+  .velo.en-lateral .pie { padding: 10px 14px 12px; gap: 8px; }
+  .velo.en-lateral .pie .btn { flex: 1 1 auto; }
+}
+@media (max-width: 1080px) {
+  .con-lateral > .lateral.ocupado { display: contents; }
+}
+.lat-ahora .btn:hover, .lat-ahora .btn.acento:hover { background: color-mix(in srgb, var(--pc) 86%, black); border-color: transparent; }
+.ppoc-aviso { padding: 12px 14px; }
+.terr-busca-fila { flex-wrap: wrap; }
+.terr-busca-fila .terr-busca { flex: 1 1 130px; min-width: 0; }
+@media (min-width: 1081px) {
+  .velo.en-lateral .pie .btn.acento:not(.peligro) { background: var(--pc); border-color: var(--pc); color: #fff; }
+  .velo.en-lateral .campo > input:not([type=checkbox]):not([type=radio]), .velo.en-lateral .campo > select { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--linea-2);
+    border-radius: 10px; background: var(--carta); color: var(--tinta); font: inherit; }
+  .velo.en-lateral .disc-2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .velo.en-lateral .terr-reg { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .velo.en-lateral .terr-reg > input, .velo.en-lateral .terr-reg-bot { grid-column: 1 / -1; }
+  .velo.en-lateral .terr-reg label { min-width: 0; }
+  .velo.en-lateral .terr-reg label input { width: 100%; padding: 6px 4px; font-size: 13px; }
+  .velo.en-lateral .como-fila { gap: 2px 10px; }
+}
+/* la tabla de Servicios cabe entera al lado del lateral */
+@media (min-width: 1081px) and (max-width: 1560px) {
+  body[data-pag=servicios] .con-lateral { grid-template-columns: minmax(0, 1fr) 264px; gap: 14px; }
+  .con-lateral .tabla-serv { min-width: 0; font-size: 13px; }
+  .con-lateral .tabla-serv th { padding: 8px 2px; font-size: 10.5px; letter-spacing: 0; overflow-wrap: anywhere; }
+  .con-lateral .tabla-serv th.mes { font-size: 13px; }
+  .con-lateral .tabla-serv th.mes, .con-lateral .tabla-serv td.fecha { width: 92px; }
+  .con-lateral .tabla-serv td.fecha button { padding: 6px; }
+  .con-lateral .tabla-serv td.nombre-c .n { padding: 4px 2px; }
+  .con-lateral .tabla-serv td.nombre-c .n .tras { display: block; margin: 0; }
+}
+@media (max-width: 860px) {
+  body[data-pag=servicios] .barra .btn.elegir-meses { flex: 1 1 100%; }
 }

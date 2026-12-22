@@ -7,6 +7,7 @@ export { mandarMapa, recortarSolos } from "./territorios-mapas.js";
 // y sacar el S-13 (Registro de asignación de territorio) sin tener que escribirlo a mano en el Drive.
 import { ir, refrescar } from "../app.js";
 import { avisoPlantilla } from "../comun/editor-plantilla.js";
+import { conLateral, repartirOpciones } from "../comun/lateral.js";
 import * as L from "../comun/logica.js";
 import { $, $$, cargando, confirmar, dialogo, el, elegirArchivo, esc, ico, leerBytes, mensaje, menuOpciones, pantallaInicio, toast } from "../comun/ui.js";
 import * as S from "../datos/store.js";
@@ -82,8 +83,8 @@ export function paginaTerritorios(cont, sub = "") {
         cont.appendChild(c);
         return;
     }
-    recortarSolos().then((n) => { if (n)
-        refrescar(); });
+    recortarSolos().then((n) => { if (n && !document.querySelector("#pagina .velo"))
+        refrescar(); }); // sin llevarse la ficha abierta en el lateral
     const estados = new Map(datos.lista.map((x) => [x.numero, T.estado(datos, x.numero, hoy, mesesAviso())]));
     const visibles = datos.lista.filter((x) => !x.oculto).map((x) => estados.get(x.numero));
     const ocultos = datos.lista.length - visibles.length;
@@ -92,42 +93,12 @@ export function paginaTerritorios(cont, sub = "") {
     const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Territorios"))}</h1>
       <span class="suave peq">${esc(t("{a} entregados · {l} libres", { a: fuera, l: visibles.length - fuera }))}</span></div><div class="esp"></div>
     ${Atras.hay() ? `<button class="btn" data-a="deshacer" title="${esc(t("Deshacer: {q}", { q: Atras.ultimo() }))}">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
-    <button class="btn acento" data-a="entregar">${ico("mas1")}<span>${esc(t("Entregar"))}</span></button>
-    <button class="btn" data-a="s13">${ico("pdf")}<span>${esc(t("S-13"))}</span></button>
-    <button class="btn" data-a="mapas">${ico("mapa")}<span>${esc(t("Mapas"))}</span></button>
-    <button class="btn" data-a="plano">${ico("plano")}<span>${esc(t("Plano"))}</span></button>
-    <button class="btn icono-solo" data-a="mas-op" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
-    $("[data-a=entregar]", barra).onclick = () => entregar();
+</div>`);
     const bd = $("[data-a=deshacer]", barra);
     if (bd)
         bd.onclick = deshacerYa;
-    $("[data-a=s13]", barra).onclick = abrirS13;
-    $("[data-a=mapas]", barra).onclick = abrirMapas;
-    $("[data-a=plano]", barra).onclick = () => ir("territorios", "plano");
-    // 1.0.68: lo que se usa menos, en «⋯» (antes eran tres botones más)
-    $("[data-a=mas-op]", barra).onclick = async () => {
-        const v = await menuOpciones(t("Más opciones"), [
-            { valor: "nuevo", icono: "mas1", color: "#8a5a2b", titulo: t("Añadir territorio"), texto: t("Uno nuevo, con su número y su mapa.") },
-            { valor: "importar", icono: "subir", color: "#2c5aa0", titulo: t("Importar"), texto: t("El S-13 en Word (.docx) o una lista de territorios (.csv)") },
-            { valor: "opciones", icono: "ajustes", color: "#5c6b73", titulo: t("Opciones"), texto: t("Cuándo avisarte y dónde está el Salón del Reino.") },
-            { valor: "kml", icono: "plano", color: "#1f9d55", titulo: t("Archivo de Google Earth"), texto: t("KML o KMZ con los territorios dibujados: salen en el plano.") },
-            { valor: "bajar", icono: "descargar", color: "#2c5aa0", titulo: t("Descargar los mapas"), texto: t("Todas las imágenes en una carpeta, en orden.") },
-            { valor: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("El S-13: el de ejemplo o el vuestro.") },
-        ]);
-        if (v === "nuevo")
-            anadirTerritorio();
-        else if (v === "importar")
-            importarS13();
-        else if (v === "opciones")
-            opciones();
-        else if (v === "kml")
-            importarKml();
-        else if (v === "bajar")
-            descargarMapas();
-        else if (v === "plantilla")
-            import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("territorios"));
-    };
     cont.appendChild(barra);
+    cont = conLateral(cont, opcionesTerritorios(tarde, () => elegirFiltro("tarde")), { ayuda: t("Toca un territorio para ver su ficha y su mapa."), ayudaMas: t("Añadir, importar, descargar los mapas…") });
     // 1.0.73: la pantalla, en bloques: cómo están, la campaña (o los que toca entregar), la visita y la lista
     const panel = el(`<div class="terr-panel"></div>`);
     cont.appendChild(panel);
@@ -203,6 +174,32 @@ export function paginaTerritorios(cont, sub = "") {
     }
     pintarLista();
 }
+/** Lo que se puede hacer en Territorios, con lo que toca ahora lo primero. */
+function opcionesTerritorios(tarde, verTarde) {
+    const O = {
+        entregar: { a: "entregar", icono: "mas1", color: "#8a5a2b", titulo: t("Entregar un territorio"), fn: () => entregar() },
+        s13: { a: "s13", icono: "pdf", color: "#2c5aa0", titulo: t("Ver o imprimir el S-13"), texto: t("El registro de asignación de territorio."), fn: abrirS13 },
+        plano: { a: "plano", icono: "plano", color: "#1f7a45", titulo: t("Plano con todos"), texto: t("Todos los territorios sobre el mapa."), fn: () => ir("territorios", "plano") },
+        mapas: { a: "mapas", icono: "mapa", color: "#1f7a45", titulo: t("Mapas"), texto: t("Las imágenes de los territorios."), fn: abrirMapas },
+        nuevo: { a: "nuevo", icono: "mas1", color: "#8a5a2b", titulo: t("Añadir territorio"), texto: t("Uno nuevo, con su número y su mapa."), fn: anadirTerritorio },
+        importar: { a: "importar", icono: "subir", color: "#2c5aa0", titulo: t("Importar"), texto: t("El S-13 en Word (.docx) o una lista de territorios (.csv)"), fn: importarS13 },
+        kml: { a: "kml", icono: "plano", color: "#1f7a45", titulo: t("Archivo de Google Earth"), texto: t("KML o KMZ con los territorios dibujados: salen en el plano."), fn: () => importarKml() },
+        bajar: { a: "bajar", icono: "descargar", color: "#2c5aa0", titulo: t("Descargar los mapas"), texto: t("Todas las imágenes en una carpeta, en orden."), fn: () => descargarMapas() },
+        plantilla: { a: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("El S-13: el de ejemplo o el vuestro."), fn: () => import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("territorios")) },
+        opciones: { a: "opciones", icono: "ajustes", color: "#5c6b73", titulo: t("Opciones"), texto: t("Cuándo avisarte y dónde está el Salón del Reino."), fn: opciones },
+    };
+    const hoy = L.hoyIso(), libre = T.sugeridos(D(), hoy)[0];
+    const e = libre ? T.estado(D(), libre, hoy) : null;
+    const ahora = faltaReservarVisita(hoy) ? { titulo: t("Viene el superintendente"), texto: t("Aparta dos territorios para él y su esposa."),
+        opcion: { a: "apartar", icono: "estrella", color: "#5b3a99", titulo: t("Apartar los territorios"), fn: () => reservarVisita() } }
+        : tarde ? { titulo: tarde === 1 ? t("Un territorio lleva más de {m} meses", { m: mesesAviso() }) : t("{n} territorios llevan más de {m} meses", { n: tarde, m: mesesAviso() }), texto: t("Quizá toque preguntar cómo van."),
+            opcion: { a: "ver-tarde", icono: "buscar", color: "#8a5a2b", titulo: t("Ver cuáles son"), fn: verTarde } }
+            : e ? { titulo: t("Entregar el {n}", { n: T.numTxt(libre) }), texto: e.ultima ? t("Es el que más tiempo lleva sin hacerse ({h}).", { h: haceTxt(e.sinTrabajar) }) : t("Aún no se ha hecho nunca."),
+                opcion: { a: "entregar-sugerido", icono: "mas1", color: "#8a5a2b", titulo: t("Entregar este"), fn: () => entregar(libre) } } : null;
+    return repartirOpciones(O, ahora, ["entregar", "s13", "plano", "mapas"]);
+}
+/** La fila de un territorio en la lista (para marcarla mientras se ve su ficha). */
+const marcaFila = (n) => `.terr-fila[data-n="${Number(n)}"]`;
 function filaTerritorio(n, e, c = null) {
     const x = T.territorio(D(), n);
     const h = e.libre ? null : hermanoDe(e.hermano);
@@ -212,7 +209,7 @@ function filaTerritorio(n, e, c = null) {
        ${e.tarde ? `<span class="chip repite">${esc(t("Más de {m} meses", { m: mesesAviso() }))}</span>` : ""}
        ${e.prestado ? `<span class="chip ficha">${esc(t("Otra congregación"))}</span>` : ""}
        ${h && h.sin_app ? `<span class="chip seguido">${esc(t("Sin la app"))}</span>` : ""}`;
-    const li = el(`<li class="toca terr-fila ${e.libre ? "libre" : ""} ${x.oculto ? "oculto-t" : ""}"><span class="terr-num">${T.numTxt(n)}</span>
+    const li = el(`<li data-n="${n}" class="toca terr-fila ${e.libre ? "libre" : ""} ${x.oculto ? "oculto-t" : ""}"><span class="terr-num">${T.numTxt(n)}</span>
     <div class="esp"><div>${linea}${x.oculto ? ` <span class="chip ficha">${esc(t("Oculto"))}</span>` : ""}</div>${x.nombre || chipsComo(c) ? `<div class="suave peq terr-sub">${esc(x.nombre || "")}${chipsComo(c)}</div>` : ""}</div>
     <button class="btn peq">${ico(e.libre ? "mas1" : "devolver")}<span>${esc(e.libre ? t("Entregar") : t("Devuelto"))}</span></button></li>`);
     $("button", li).onclick = (ev) => { ev.stopPropagation(); if (e.libre)
@@ -289,7 +286,7 @@ export function entregar(numero = null) {
     };
     quien.oninput = ponNota;
     ponNota();
-    dialogo({ titulo: t("Entregar un territorio"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Entregar"), clase: "acento", accion: (d) => {
+    dialogo({ titulo: t("Entregar un territorio"), cuerpo, lateral: numero ? marcaFila(numero) : true, pie: [{ texto: t("Cancelar") }, { texto: t("Entregar"), clase: "acento", accion: (d) => {
                     const nombre = L.capitalizar(quien.value.trim());
                     if (!nombre) {
                         quien.focus();
@@ -491,7 +488,7 @@ export function devolver(numero) {
     $$("input[name=terr-que]", cuerpo).forEach((i) => (i.onchange = () => {
         $("[data-c=etq]", cuerpo).textContent = que() === "renovado" ? t("Fecha en que se renovó") : t("Fecha en que se completó");
     }));
-    dialogo({ titulo: t("Devuelto o renovado"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", accion: (d) => {
+    dialogo({ titulo: t("Devuelto o renovado"), cuerpo, lateral: marcaFila(numero), pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", accion: (d) => {
                     const fecha = $("input[type=date]", cuerpo).value || L.hoyIso();
                     const q = que(), avisar = leerCasillaGrupo(cuerpo);
                     if (q === "renovado") {
@@ -659,7 +656,7 @@ export function ficha(numero) {
     pintar();
     vistaMapa(numero, $(".terr-mapa", cuerpo));
     const e = T.estado(D(), numero, L.hoyIso());
-    dialogo({ titulo: t("Territorio {n}", { n: T.numTxt(numero) }) + (x.oculto ? " · " + t("Oculto") : ""), cuerpo, ancho: true, alCerrar: () => refrescar(), pie: [
+    dialogo({ titulo: t("Territorio {n}", { n: T.numTxt(numero) }) + (x.oculto ? " · " + t("Oculto") : ""), cuerpo, ancho: true, lateral: marcaFila(numero), alCerrar: () => refrescar(), pie: [
             { texto: t("Editar"), icono: "ajustes", accion: (d) => { d.cerrar(); editarTerritorio(numero); } },
             { texto: t("Mandar el mapa"), icono: "whatsapp", accion: () => mandarMapa(numero) },
             e.libre ? { texto: t("Entregar"), icono: "mas1", clase: "acento", accion: (d) => { d.cerrar(); entregar(numero); } }

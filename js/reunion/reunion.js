@@ -89,7 +89,7 @@ export function paginaReunion(cont) {
     const contexto = { p, s, opciones: opcionesSemana(p, s), puedoCambiar: async () => !bloqueado(p) || (await desbloquear(p)) };
     const { aside, boton } = lateral(contexto, !sinR && !bloqueado(p));
     const izq = el(`<div class="reunion-prog"></div>`);
-    const dos = el(`<div class="reunion-dos"></div>`);
+    const dos = el(`<div class="con-lateral reunion-dos"></div>`);
     dos.append(izq, aside);
     cont.append(dos, boton);
     // 1.0.68: la visita se apunta en Eventos (antes había también aquí una casilla); aquí solo se ve lo que hay esa semana

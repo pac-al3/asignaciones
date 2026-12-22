@@ -17,7 +17,7 @@ export const guardar = () => S.guardar("territorios");
 export function deshacerYa() {
   const que = Atras.deshacer();
   if (!que) return;
-  document.querySelectorAll("#capas .velo .cerrar").forEach((b) => /** @type {HTMLElement} */ (b as HTMLElement).click());
+  document.querySelectorAll(".velo .cerrar").forEach((b) => /** @type {HTMLElement} */ (b as HTMLElement).click());
   refrescar();
   toast(t("Deshecho: {q}.", { q: que }));
 }

@@ -226,6 +226,8 @@ export function abrirRecordatorios(mierInicial = semanaQueViene()) {
     dialogo({ titulo: t("Recordatorios"), cuerpo, pie: [{ texto: t("Cerrar"), clase: "acento" }], alCerrar: () => refrescar() });
 }
 // ---------------------------------------------------------------- aviso el día elegido
+/** Cuántos recordatorios faltan por mandar para la semana que viene. */
+export const recordatoriosPendientes = () => pendientes(semanaQueViene(L.hoyIso()));
 export function bandaRecordatorios(cont) {
     if (cfg().sin_aviso || S.enEjemplo())
         return;

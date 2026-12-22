@@ -7,10 +7,13 @@ import * as X from "./ppoc-logica.js";
 import * as PDF from "../pdfs.js";
 import { t, idiomaActual } from "../i18n.js";
 import { el, esc, ico, $, $$, toast, dialogo, confirmar, menuOpciones, esMovil } from "../ui.js";
+import { conLateral, repartirOpciones } from "../comun/lateral.js";
 import { refrescar, ir } from "../app.js";
 import { verPdf } from "../hojitas.js";
 const estado = { a: 0, m: 0, pest: "mes", q: "", g: "", franja: "", vista: "dia" };
 let deshacer = null;
+/** Salidas con huecos que quedaron al rellenar: nadie más quiere salir ese día. */
+let sinGente = -1;
 export const COLOR = "#c2410c";
 export const datos = () => X.normalizar(S.datos.cfg.ppoc);
 function guardar(P) { if (!P)
@@ -76,21 +79,17 @@ export function paginaPpoc(cont, sub = "") {
       <button class="btn icono-solo" data-a="sig" aria-label="${esc(t("Mes siguiente"))}" title="${esc(t("Mes siguiente"))}">${ico("der")}</button></div>
     <div class="esp"></div>
     ${deshacer ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
-    <button class="btn acento" data-a="rellenar">${ico("varita")}<span>${esc(t("Rellenar el mes"))}</span></button>
-    <button class="btn" data-a="pdf" title="${esc(t("Imprimir o compartir"))}">${ico("imprimir")}<span>${esc(t("PDF"))}</span></button>
-    <button class="btn icono-solo" data-a="opciones" title="${esc(t("Más opciones"))}" aria-label="${esc(t("Más opciones"))}">${ico("mas")}</button></div>`);
+</div>`);
     $("[data-a=ant]", barra).onclick = () => { moverMes(-1); refrescar(); };
     $("[data-a=sig]", barra).onclick = () => { moverMes(1); refrescar(); };
     if ($("[data-a=deshacer]", barra))
         $("[data-a=deshacer]", barra).onclick = () => { guardar(deshacer); deshacer = null; refrescar(); toast(t("Deshecho.")); };
-    $("[data-a=rellenar]", barra).onclick = () => rellenar(true);
-    $("[data-a=pdf]", barra).onclick = verProgramaPdf;
-    $("[data-a=opciones]", barra).onclick = opciones;
     cont.appendChild(barra);
     const seg = el(`<div class="segmento ppoc-seg"><button data-p="mes">${esc(t("Mes"))}</button>
     <button data-p="turnos">${esc(t("Turnos y zonas"))}</button><button data-p="hermanos">${esc(t("Quién sale"))}</button><button data-p="publicaciones">${esc(t("Publicaciones"))}</button></div>`);
     $$("[data-p]", seg).forEach((b) => { b.classList.toggle("activa", b.dataset.p === estado.pest); b.onclick = () => { estado.pest = b.dataset.p || "mes"; refrescar(); }; });
     cont.appendChild(seg);
+    cont = conLateral(cont, opcionesPpoc(P, a, m), { ayuda: estado.pest === "mes" ? t("Toca una salida para cambiarla, o un día para añadir otra.") : "", ayudaMas: t("Repartir de nuevo, vaciar…") });
     const cuerpo = el(`<div class="ppoc"></div>`);
     cont.appendChild(cuerpo);
     if (estado.pest === "turnos")
@@ -102,32 +101,42 @@ export function paginaPpoc(cont, sub = "") {
     else
         vistaMes(cuerpo, P, a, m);
 }
-async function opciones() {
-    const v = await menuOpciones(t("Más opciones"), [
-        { valor: "salida", icono: "mas1", color: COLOR, titulo: t("Añadir una salida"), texto: t("Un día suelto, fuera de los turnos de cada semana.") },
-        { valor: "wa", icono: "whatsapp", color: "#2c7a4b", titulo: t("Texto para WhatsApp"), texto: t("El programa del mes en texto, para pegarlo en el grupo.") },
-        { valor: "nuevo", icono: "varita", color: "#c0532f", titulo: t("Repartir todo de nuevo"), texto: t("Vuelve a poner encargados y hermanos desde hoy (lo pasado se queda). Con Deshacer.") },
-        { valor: "vaciar", icono: "papelera", color: "#8b2824", titulo: t("Vaciar el mes"), texto: t("Quita todas las salidas de este mes. Con Deshacer.") },
-    ]);
+/** Lo que se puede hacer en Predicación pública, con lo que toca ahora lo primero. */
+function opcionesPpoc(P, a, m) {
+    const irA = (pest) => () => { estado.pest = pest; refrescar(); };
+    const O = {
+        rellenar: { a: "rellenar", icono: "varita", color: COLOR, titulo: t("Rellenar el mes"), texto: t("Pone a todos sin que nadie repita."), fn: () => rellenar(true) },
+        salida: { a: "salida", icono: "mas1", color: COLOR, titulo: t("Añadir una salida"), texto: t("Un día suelto, fuera de los turnos de cada semana."), fn: async () => { const f = await pedirFecha(); if (f)
+                nuevaSalida(f); } },
+        pdf: { a: "pdf", icono: "imprimir", color: "#2c7a4b", titulo: t("PDF para imprimir o compartir"), fn: verProgramaPdf },
+        wa: { a: "wa", icono: "whatsapp", color: "#2c7a4b", titulo: t("Texto para WhatsApp"), texto: t("El programa del mes en texto, para pegarlo en el grupo."), fn: textoWhatsApp },
+        nuevo: { a: "nuevo", icono: "varita", color: "#c0532f", titulo: t("Repartir todo de nuevo"), texto: t("Vuelve a poner encargados y hermanos desde hoy (lo pasado se queda). Con Deshacer."), fn: () => rellenar(false) },
+        vaciar: { a: "vaciar", icono: "papelera", color: "#8b2824", titulo: t("Vaciar el mes"), texto: t("Quita todas las salidas de este mes. Con Deshacer."), fn: vaciarMes },
+    };
+    const salidas = X.mesDe(P, a, m).salidas;
+    const paso = (titulo, texto, opcion) => repartirOpciones(O, { titulo, texto, opcion }, salidas.length ? ["pdf", "wa", "rellenar", "salida"] : ["rellenar", "salida"]);
+    if (!P.turnos.length && !P.salidasCongregacion.length && !salidas.length)
+        return paso(t("Empieza por los turnos"), t("Qué días hay salida, a qué hora y en qué zona."), { a: "ir-turnos", icono: "calendario", color: COLOR, titulo: t("Poner los turnos"), fn: irA("turnos") });
+    if (P.turnos.length && !hermanosDentro().some((h) => X.disponibilidad(h).length))
+        return paso(t("Falta marcar quién sale"), t("Qué días quiere salir cada hermano."), { a: "ir-quien", icono: "hermanos", color: COLOR, titulo: t("Marcar quién sale"), fn: irA("hermanos") });
+    if (!salidas.length)
+        return paso(t("Este mes aún está vacío"), t("Atril pone las salidas y a los hermanos."), O.rellenar);
+    const faltan = X.avisos(P, a, m).filter((x) => x.tipo === "faltan" || x.tipo === "sin_enc").length;
+    if (faltan && faltan === sinGente)
+        return paso(faltan === 1 ? t("En 1 salida falta gente") : t("En {n} salidas falta gente", { n: faltan }), t("No hay más hermanos que quieran ese día."), { a: "ir-quien", icono: "hermanos", color: COLOR, titulo: t("Ver quién sale"), fn: irA("hermanos") });
+    if (faltan)
+        return paso(faltan === 1 ? t("En 1 salida falta gente") : t("En {n} salidas falta gente", { n: faltan }), t("Atril busca a quien quiere salir ese día."), { ...O.rellenar, titulo: t("Rellenar los huecos") });
+    return paso(t("El mes está completo"), t("Ya lo puedes mandar o imprimir."), { ...O.pdf, titulo: t("Ver el PDF") });
+}
+async function vaciarMes() {
     const [a, m] = mesActual();
-    if (v === "salida") {
-        const f = await pedirFecha();
-        if (f)
-            nuevaSalida(f);
-    }
-    else if (v === "wa")
-        textoWhatsApp();
-    else if (v === "nuevo")
-        rellenar(false);
-    else if (v === "vaciar") {
-        if (!await confirmar(t("Vaciar el mes"), t("Se quitan todas las salidas de {m}.", { m: nomMes(a, m) }), { si: t("Vaciar"), peligro: true }))
-            return;
-        const P = datos();
-        deshacer = JSON.parse(JSON.stringify(P));
-        delete P.meses[X.claveMes(a, m)];
-        guardar(P);
-        refrescar();
-    }
+    if (!await confirmar(t("Vaciar el mes"), t("Se quitan todas las salidas de {m}.", { m: nomMes(a, m) }), { si: t("Vaciar"), peligro: true }))
+        return;
+    const P = datos();
+    deshacer = JSON.parse(JSON.stringify(P));
+    delete P.meses[X.claveMes(a, m)];
+    guardar(P);
+    refrescar();
 }
 function pedirFecha() {
     const [a, m] = mesActual();
@@ -158,8 +167,9 @@ function rellenar(soloHuecos) {
     const R = X.repartirMes(P, S.datos.hermanos.lista, S.datos.cfg, a, m, { soloHuecos, desde });
     guardar(R);
     estado.pest = "mes";
-    refrescar();
     const faltan = X.avisos(R, a, m).filter((x) => x.tipo === "faltan" || x.tipo === "sin_enc").length;
+    sinGente = faltan;
+    refrescar();
     if (!P.turnos.length && P.salidasCongregacion.length)
         toast(faltan ? t("Hecho. Hay salidas sin encargado: revisa los días para dirigir en «Quién sale».") : t("Hecho. Se han preparado las salidas de la congregación."));
     else if (!hermanosDentro().some((h) => X.disponibilidad(h).length))
@@ -216,14 +226,14 @@ function vistaMes(cont, P, a, m) {
 }
 function tarjeta(s, av, mes) {
     if (s.tipo === "salida_congregacion") {
-        const b = el(`<button class="ppoc-sal ppoc-salida-congregacion"><span class="ppoc-hora">${esc(t("Salida de la congregación"))} · ${esc(s.ini)}</span><span>${esc(s.zona || t("Sin lugar"))}</span><span class="ppoc-enc ${s.enc ? "" : "falta"}">${esc(s.enc || t("Sin encargado"))}</span></button>`);
+        const b = el(`<button data-id="${esc(s.id)}" class="ppoc-sal ppoc-salida-congregacion"><span class="ppoc-hora">${esc(t("Salida de la congregación"))} · ${esc(s.ini)}</span><span>${esc(s.zona || t("Sin lugar"))}</span><span class="ppoc-enc ${s.enc ? "" : "falta"}">${esc(s.enc || t("Sin encargado"))}</span></button>`);
         b.onclick = () => editarSalida(s.id);
         return b;
     }
     const salida = X.salidaVinculada(mes, s);
     const faltan = av.find((x) => x.s === s && x.tipo === "faltan");
     const sinEnc = av.find((x) => x.s === s && x.tipo === "sin_enc");
-    const b = el(`<button class="ppoc-sal ${s.grupo ? "grupo" : ""}">
+    const b = el(`<button data-id="${esc(s.id)}" class="ppoc-sal ${s.grupo ? "grupo" : ""}">
     <span class="ppoc-hora">${esc(horas(s))}${s.zona ? ` <span class="ppoc-zona">${esc(s.zona.toUpperCase())}</span>` : ""}</span>
     ${salida && salida.ini !== s.ini ? `<span class="ppoc-resp">${esc(t("Salida a las {hora}", { hora: salida.ini }))}</span>` : ""}
     ${s.grupo
@@ -373,7 +383,7 @@ function editarSalida(sid) {
         cuerpo.appendChild(el(`<p class="suave peq" style="margin:0">${esc(t("✓ = quiere salir ese día. Entre paréntesis, cuántas veces sale este mes."))}</p>`));
     };
     pintar();
-    const d = dialogo({ titulo: L.fechaLarga(s.f, idiomaActual()), cuerpo,
+    const d = dialogo({ titulo: L.fechaLarga(s.f, idiomaActual()), cuerpo, lateral: `.ppoc-sal[data-id="${s.id}"]`,
         pie: [
             { texto: t("Quitar salida"), icono: "papelera", clase: "peligro", accion: (d) => {
                     deshacer = JSON.parse(JSON.stringify(P));

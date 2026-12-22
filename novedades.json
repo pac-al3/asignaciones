@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.135": {
+   "es": ["Hojitas, Servicios, Territorios, Discursos y Predicación pública tienen ahora sus opciones en un lateral, como Reunión. En el móvil se abren con «¿Qué quieres hacer?».", "En cada apartado, «Ahora toca» te dice el siguiente paso y lo haces con un botón.", "En el ordenador, al tocar un nombre, un territorio, un discurso o una salida, se abre en el lateral y no tapa lo demás."],
+   "va": ["Fulletes, Serveis, Territoris, Discursos i Predicació pública tenen ara les seues opcions en un lateral, com Reunió. En el mòbil s'obrin amb «Què vols fer?».", "En cada apartat, «Ara toca» et diu el pas següent i el fas amb un botó.", "En l'ordinador, en tocar un nom, un territori, un discurs o una eixida, s'obri en el lateral i no tapa la resta."]
+  },
    "1.0.134": {
     "es": ["Puedes elegir si la oración final entre semana se asigna en Servicios o en el programa de la reunión. Si eliges el programa, el presidente hace la oración inicial."],
     "va": ["Pots triar si l'oració final entre setmana s'assigna en Serveis o en el programa de la reunió. Si tries el programa, el president fa l'oració inicial."]

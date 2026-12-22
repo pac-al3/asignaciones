@@ -7,10 +7,11 @@ import { pantallaInicio } from "../comun/ui.js";
 import { avisoPlantilla } from "../comun/editor-plantilla.js";
 import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esMovil, menuOpciones } from "../comun/ui.js";
 import { elegirPersona } from "./reunion.js";
+import { conLateral, repartirOpciones } from "../comun/lateral.js";
 import { conComprobacion } from "../comun/comprobar.js";
 import { refrescar } from "../app.js";
 import { importarHecho } from "./hecho.js";
-import { abrirRecordatorios } from "./recordatorios.js";
+import { abrirRecordatorios, recordatoriosPendientes } from "./recordatorios.js";
 const estado = { a: null, m: null };
 const dia = () => Number(S.datos.cfg.dia_reunion ?? 2);
 function mesElegido() {
@@ -130,6 +131,27 @@ function segmento(cont, sub) {
         b.onclick = () => { location.hash = "#hojitas" + (b.dataset.s ? "/" + b.dataset.s : ""); };
     cont.appendChild(seg);
 }
+/** Lo que se puede hacer en Hojitas, con lo que toca ahora lo primero. */
+function opcionesHojitas(p, asigs, idioma) {
+    const O = {
+        recordar: { a: "recordar", icono: "whatsapp", color: "#2c7a4b", titulo: t("Recordatorios"), texto: t("Los mensajes para los de la semana que viene."), fn: () => abrirRecordatorios() },
+        todas: { a: "todas", icono: "imprimir", color: "#2c5aa0", titulo: t("Imprimir o PDF"), texto: t("Eliges qué hojitas imprimir."), fn: () => elegirParaImprimir(p, asigs, idioma) },
+        sustituciones: { a: "sustituciones", icono: "persona", color: "#8b2824", titulo: t("Alguien no puede"), texto: t("Eliges quién es y te propongo a otro."), fn: () => { location.hash = "#hojitas/sustituciones"; } },
+        hecho: { a: "hecho", icono: "subir", color: "#2c5aa0", titulo: t("Añadir programa"), texto: t("El PDF del mes con los nombres puestos"), fn: anadirHecho },
+        plantilla: { a: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("La de ejemplo o la vuestra."), fn: () => import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("hojitas")) },
+    };
+    if (!asigs.length) {
+        delete O.todas;
+        return repartirOpciones(O, { titulo: t("Faltan los estudiantes"), texto: t("Añade el programa con los nombres o ponlos en «Reunión»."), opcion: O.hecho }, ["recordar"]);
+    }
+    const hoy = L.hoyIso();
+    const porMandar = asigs.filter((a) => !hojitaHecha(a) && L.diaReunion(a.fecha, a.visita, dia()) >= hoy).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
+    const n = porMandar.length, a = porMandar[0], rec = recordatoriosPendientes();
+    const ahora = n ? { titulo: n === 1 ? t("Falta 1 hojita por mandar") : t("Faltan {n} hojitas por mandar", { n }), texto: t("La siguiente es la de {n}.", { n: a.estudiante }),
+        opcion: { a: "mandar-siguiente", icono: "hojitas", color: "#2c7a4b", titulo: t("Mandar la siguiente"), fn: () => mandarHojita(a, asigs.filter((x) => x.fecha === a.fecha), idioma, p) } }
+        : rec ? { titulo: t("Faltan los recordatorios"), texto: t("{n} pendientes para la semana que viene", { n: rec }), opcion: { ...O.recordar, titulo: t("Mandar los recordatorios") } } : null;
+    return repartirOpciones(O, ahora, ["recordar", "todas", "sustituciones"]);
+}
 export function paginaHojitas(cont, sub = "") {
     if (sub === "sustituciones") {
         cont.appendChild(barraDeshacer(t("Sustituciones")));
@@ -155,20 +177,16 @@ export function paginaHojitas(cont, sub = "") {
     const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Hojitas"))}</h1></div>
     <select style="width:auto;min-width:150px"></select><div class="esp"></div>
     ${S.puedeDeshacer() ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
-    <button class="btn" data-a="recordar">${ico("whatsapp")}<span>${esc(t("Recordatorios"))}</span></button>
-    <button class="btn" data-a="hecho" title="${esc(t("El PDF del mes con los nombres puestos"))}">${ico("subir")}<span>${esc(t("Añadir programa"))}</span></button>
-    <button class="btn acento" data-a="todas" ${asigs.length ? "" : "disabled"}>${ico("imprimir")}<span>${esc(t("Imprimir o PDF"))}</span></button></div>`);
+</div>`);
     const sel = $("select", barra);
     for (const [a, m] of S.meses())
         sel.appendChild(el(`<option value="${a}-${m}" ${a === estado.a && m === estado.m ? "selected" : ""}>${esc(L.may(L.mesTxt(m, idiomaActual())))} ${a}</option>`));
     sel.onchange = () => { [estado.a, estado.m] = sel.value.split("-").map(Number); refrescar(); };
-    $("[data-a=todas]", barra).onclick = () => elegirParaImprimir(p, asigs, idioma);
-    $("[data-a=hecho]", barra).onclick = anadirHecho;
-    $("[data-a=recordar]", barra).onclick = () => abrirRecordatorios();
     if ($("[data-a=deshacer]", barra))
         $("[data-a=deshacer]", barra).onclick = deshacerHojitas;
     cont.appendChild(barra);
     segmento(cont, "");
+    cont = conLateral(cont, opcionesHojitas(p, asigs, idioma), { ayuda: t("Toca «Hojita» en una persona para mandársela."), ayudaMas: t("Añadir un programa, plantilla…") });
     if (!asigs.length) {
         cont.appendChild(el(`<div class="carta vacio"><h2>${esc(t("Aún no hay estudiantes puestos"))}</h2>
       <p>${esc(t("Pon los nombres de la Lectura y de «Seamos mejores maestros» en «Reunión» y aparecerán aquí."))}</p></div>`));
