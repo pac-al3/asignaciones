@@ -1,5 +1,5 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
-const VERSION = "1.0.144";
+const VERSION = "1.0.145";
 const CACHE = "asignaciones-" + VERSION;
 const ARCHIVOS = [
   "js/servicios/servicios-base.js", "js/servicios/servicios-ajustes.js", "js/servicios/servicios-pdf.js",
@@ -16,7 +16,7 @@ const ARCHIVOS = [
   "js/comun/lateral.js", "js/comun/ui.js", "js/datos/admin.js", "js/datos/avisos.js", "js/datos/enlinea.js", "js/datos/nube-fusion.js",
   "js/datos/nube.js", "js/datos/papelera.js", "js/datos/pin-hash.js", "js/datos/pin.js", "js/datos/store.js",
   "js/discursos/discursos-datos.js", "js/discursos/discursos.js", "js/hermanos/equilibrio.js", "js/hermanos/estadisticas.js", "js/hermanos/hermanos.js",
-  "js/hermanos/revisar-datos.js", "js/idiomas/i18n.js", "js/idiomas/va.js", "js/reunion/asistencia.js", "js/reunion/coordinacion.js",
+  "js/hermanos/revisar-datos.js", "js/idiomas/i18n.js", "js/idiomas/va.js", "js/reunion/asistencia.js", "js/reunion/coordinacion.js", "js/reunion/superintendente.js",
   "js/reunion/coordinar.js", "js/reunion/hecho.js", "js/reunion/hojitas.js", "js/reunion/modo-reunion.js", "js/reunion/recordatorios.js",
   "js/reunion/reparto.js", "js/reunion/reunion.js", "js/reunion/finde.js", "js/comun/finde.js", "js/reunion/reunion-lateral.js", "js/reunion/semanas.js", "js/reunion/sustituciones.js", "js/servicios/reparto-servicios.js",
   "js/servicios/servicios.js", "js/servicios/turnos-servicios.js", "js/territorios/editor-mapa.js", "js/territorios/mapas.js", "js/territorios/s13-cambios.js", "js/territorios/s13word.js",

@@ -614,6 +614,44 @@ export async function recortes(bytes: any) {
 }
 export const aBlob = (canvas: any, tipo: string = "image/png") => new Promise((ok: (value: any) => void) => canvas.toBlob(ok, tipo, 0.92));
 
+// ---------------------------------------------------------------- asistencia a las reuniones de un año de servicio
+/** Una hoja A4 con la asistencia de cada mes (lo que pide el S-88). Los textos llegan ya traducidos. */
+export async function generarAsistencia({ titulo, subtitulo, grupos, columnas, mes, filas, media }: {
+  titulo: string; subtitulo: string; grupos: string[]; columnas: string[]; mes: string; filas: string[][]; media: string[] }) {
+  const { lib, doc, F } = await prepararDoc(`${titulo} ${subtitulo}`);
+  const negro = lib.rgb(0, 0, 0), gris = lib.rgb(0.93, 0.93, 0.93), W = 595.28, M = 40;
+  const pg = doc.addPage([W, 841.89]);
+  const cMes = 110, c = (W - 2 * M - cMes) / 6, h = 24;
+  const celda = (txt: string, x: number, y: number, w: number, { f = F.N, fondo = null, izq = false }: { f?: any; fondo?: any; izq?: boolean } = {}) => {
+    pg.drawRectangle({ x, y, width: w, height: h, borderColor: negro, borderWidth: 0.6, color: fondo || undefined });
+    let tam = 10;
+    while (tam > 6 && f.widthOfTextAtSize(txt, tam) > w - 8) tam -= 0.25;
+    pg.drawText(txt, { x: izq ? x + 6 : x + (w - f.widthOfTextAtSize(txt, tam)) / 2, y: y + 8, size: tam, font: f, color: negro });
+  };
+  let y = 841.89 - M - 14;
+  pg.drawText(titulo, { x: M, y, size: 15, font: F.B, color: negro });
+  y -= 20;
+  pg.drawText(subtitulo, { x: M, y, size: 10.5, font: F.N, color: negro });
+  y -= 18 + h;
+  celda("", M, y, cMes, { fondo: gris });
+  grupos.forEach((g, i) => celda(g, M + cMes + i * 3 * c, y, 3 * c, { f: F.B, fondo: gris }));
+  y -= h;
+  celda(mes, M, y, cMes, { f: F.S, fondo: gris, izq: true });
+  for (let i = 0; i < 6; i++) celda(columnas[i % 3], M + cMes + i * c, y, c, { f: F.S, fondo: gris });
+  for (const fila of filas) {
+    y -= h;
+    fila.forEach((txt, i) => celda(txt, i ? M + cMes + (i - 1) * c : M, y, i ? c : cMes, { izq: !i, f: i % 3 === 0 && i ? F.B : F.N }));
+  }
+  y -= h;
+  celda(media[0], M, y, cMes, { f: F.B, fondo: gris, izq: true });
+  [1, 2].forEach((i) => {
+    const x = M + cMes + (i - 1) * 3 * c;
+    celda("", x, y, 2 * c, { fondo: gris });
+    celda(media[i], x + 2 * c, y, c, { f: F.B, fondo: gris });
+  });
+  return doc.save();
+}
+
 // ---------------------------------------------------------------- S-13: Registro de asignación de territorio
 /** El S-13 de un año de servicio con el diseño del impreso: 20 territorios por hoja, 4 asignaciones por fila. */
 export async function generarS13(filas: any, anio: any, { fechaTxt = (x: any) => x || "", congregacion = "" }: { fechaTxt?: (x: any) => any; congregacion?: string; } = {}) {

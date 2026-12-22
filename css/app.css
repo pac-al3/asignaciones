@@ -1927,6 +1927,24 @@ html[data-tema="oscuro"] .sem-paso.ahora .sem-ir { color: #2350b0; }
 .form-col { display: flex; flex-direction: column; gap: 10px; }
 .form-col label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--suave); }
 .form-col input { width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid var(--linea-2); border-radius: 11px; background: var(--carta); color: inherit; }
+/* 1.0.145 superintendente */
+.cs-cab { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
+.cs-cab .esp { flex: 1 1 260px; }
+.cs-cab h2, .cs-cab p { margin: 0; }
+.cs-cab p { margin-top: 4px; }
+.cs-cab .campo { flex: 0 1 180px; margin: 0; }
+.cs-fila { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--linea); }
+.cs-fila:last-child { padding-bottom: 0; }
+.cs-fila .esp { flex: 1; min-width: 0; }
+.cs-fila .esp b, .cs-fila .esp span { display: block; }
+.cs-bots { display: flex; gap: 8px; }
+@media (max-width: 860px) {
+  .cs-cab .campo { flex: 1 1 100%; }
+  .cs-fila { flex-wrap: wrap; }
+  .cs-fila .esp { flex: 1 1 60%; }
+  .cs-bots { flex: 1 1 100%; }
+  .cs-bots .btn { flex: 1; justify-content: center; }
+}
 /* asistencia */
 .asis-fila { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid #eee; }
 .asis-fila .esp { flex: 1; }

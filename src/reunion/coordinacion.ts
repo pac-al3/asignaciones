@@ -22,19 +22,23 @@ function grupoDe(h: any) {
 }
 
 export function paginaCoordinacion(cont: any, sub: string = "") {
-  if (["mes", "anio", "reparto", "asistencia", "cambios"].includes(sub)) estado.pest = sub;
+  if (["mes", "anio", "reparto", "asistencia", "superintendente", "cambios"].includes(sub)) estado.pest = sub;
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Coordinación"))}</h1></div></div>`);
   cont.appendChild(barra);
   const seg = el(`<div class="segmento coord-seg" role="tablist">
     <button data-p="mes">${esc(t("Mes"))}</button><button data-p="anio">${esc(t("Año"))}</button><button data-p="reparto">${esc(t("Reparto"))}</button>
     <button data-p="asistencia">${esc(t("Asistencia"))}</button>
+    <button data-p="superintendente">${esc(t("Superintendente"))}</button>
     <button data-p="cambios">${esc(t("Cambios"))}</button></div>`);
   $$("button", seg).forEach((b) => { b.classList.toggle("activa", b.dataset.p === estado.pest); b.onclick = () => { estado.pest = b.dataset.p!; ir("coordinacion", b.dataset.p!); }; });
   cont.appendChild(seg);
+  // en el móvil no caben todas: que se vea entera la elegida
+  requestAnimationFrame(() => { const b = $(".activa", seg); if (b) seg.scrollLeft = b.offsetLeft - seg.offsetLeft - (seg.clientWidth - b.offsetWidth) / 2; });
   if (estado.pest === "anio") return vistaAnio(cont);
   if (estado.pest === "cambios") return vistaCambios(cont);
   if (estado.pest === "reparto") return import("./reparto.js").then((R) => R.vistaReparto(cont));
   if (estado.pest === "asistencia") return import("./asistencia.js").then((A) => A.vistaAsistencia(cont));
+  if (estado.pest === "superintendente") return import("./superintendente.js").then((V) => V.vistaSuperintendente(cont));
   vistaMes(cont);
 }
 

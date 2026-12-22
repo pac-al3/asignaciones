@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.145": {
+   "es": ["En Coordinación hay un apartado nuevo, «Superintendente», con lo que pide el superintendente de circuito en su visita.", "Desde ahí descargas el S-13 del año de servicio (PDF o Word) y la asistencia a las reuniones mes a mes (PDF o Excel). Arriba eliges el año.", "El S-13 solo lo descarga quien lleva los territorios."],
+   "va": ["En Coordinació hi ha un apartat nou, «Superintendent», amb el que demana el superintendent de circuit en la seua visita.", "Des d'ahí descarregues el S-13 de l'any de servei (PDF o Word) i l'assistència a les reunions mes a mes (PDF o Excel). Dalt tries l'any.", "El S-13 només el descarrega qui porta els territoris."]
+  },
   "1.0.144": {
    "es": ["El número rojo de «Reunión entre semana» ya no se sale del menú.", "En Territorios, la visita del superintendente ocupa todo el ancho, con el botón al lado, y ya no deja huecos.", "En las dos reuniones, las semanas salen ordenadas debajo de los meses. En Servicios, la etiqueta de la visita cabe en su columna.", "En el tema oscuro se leen mejor los botones, los números y los iconos."],
    "va": ["El número roig de «Reunió entre setmana» ja no s'ix del menú.", "En Territoris, la visita del superintendent ocupa tot l'ample, amb el botó al costat, i ja no deixa buits.", "En les dos reunions, les setmanes ixen ordenades davall dels mesos. En Servicis, l'etiqueta de la visita cap en la seua columna.", "En el tema fosc es lligen millor els botons, els números i les icones."]
