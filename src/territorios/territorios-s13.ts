@@ -2,37 +2,128 @@
 import { refrescar } from "../app.js";
 import * as L from "../comun/logica.js";
 import type { Dialogo } from "../comun/ui.js";
-import { $, $$, cargando, compartir, descargar, dialogo, el, elegirArchivo, esMovil, esc, leerBytes, mensaje, toast } from "../comun/ui.js";
+import { $, $$, cargando, compartir, descargar, dialogo, el, elegirArchivo, esMovil, esc, ico, leerBytes, mensaje, toast } from "../comun/ui.js";
 import * as S from "../datos/store.js";
-import { t } from "../idiomas/i18n.js";
+import { idiomaActual, t } from "../idiomas/i18n.js";
 import { verPdf } from "../reunion/hojitas.js";
+import { aplicarS13, compararS13, type CambioS13, type S13Leido } from "./s13-cambios.js";
 import * as Atras from "./terr-deshacer.js";
 import * as T from "./terr.js";
 import { D, cfg, guardar, hecho, hermanoDe, opcionesHermanos } from "./territorios-base.js";
 // ---------------------------------------------------------------- importar el S-13 de Word (o una lista en CSV)
+const TIPO_WORD = ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const TIPOS_CSV = ".csv,.tsv,.txt,.dsv,text/csv,text/tab-separated-values,text/plain";
 const esCsv = (a: any) => /\.(csv|tsv|txt|dsv)$/i.test(a.name) || /^text\//.test(a.type || "");
 export async function importarS13() {
-  const a = await elegirArchivo(".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document," + TIPOS_CSV);
+  const a = await elegirArchivo(TIPO_WORD + "," + TIPOS_CSV);
   if (!a) return;
   if (esCsv(a)) return importarCsv(a);
+  await abrirS13Word(a);
+}
+/** «Actualizar el S-13»: se elige el Word del Drive y se revisa lo que ha cambiado. */
+async function actualizarS13() {
+  const a = await elegirArchivo(TIPO_WORD);
+  if (a) await abrirS13Word(a);
+}
+async function abrirS13Word(a: File) {
   if (!/\.docx$/i.test(a.name)) { mensaje(t("Importar el S-13"), t("Necesito el S-13 en Word (.docx). En el Drive: abre el documento y toca Archivo › Descargar › Microsoft Word.")); return; }
   const fin = cargando(t("Leyendo el S-13…"));
   try {
     const leido = await T.leerS13Docx(await leerBytes(a));
     if (!leido.lista.length) { mensaje(t("Importar el S-13"), t("No he encontrado territorios en ese documento. ¿Es el S-13?")); return; }
-    const antes = D().lista.length;
+    // con territorios ya puestos, primero se enseña lo que cambia
+    if (D().lista.length) { revisarS13(leido); return; }
     Atras.antes(t("importar el S-13"));
     const nuevos = T.juntarS13(D(), leido);
+    D().s13_fecha = L.hoyIso();
     guardar();
     const desconocidos = [...new Set(leido.registros.map((r) => r.hermano).filter((n) => n && !T.esPrestado(n) && !hermanoDe(n)))];
-    await mensaje(t("S-13 importado"), t("{t} territorios ({n} nuevos) y {r} entregas.", { t: leido.lista.length, n: D().lista.length - antes, r: nuevos })
+    await mensaje(t("S-13 importado"), t("{t} territorios ({n} nuevos) y {r} entregas.", { t: leido.lista.length, n: D().lista.length, r: nuevos })
       + (desconocidos.length ? "\n\n" + t("Estos nombres no están en Hermanos (se quedan tal cual): {l}", { l: desconocidos.slice(0, 12).join(", ") + (desconocidos.length > 12 ? "…" : "") }) : ""));
     refrescar();
   } catch (e) {
     S.registrarError(e, "importar S-13");
     mensaje(t("Importar el S-13"), t("No he podido leer ese documento."));
   } finally { fin(); }
+}
+
+// ---------------------------------------------------------------- 1.0.140: revisar lo que ha cambiado antes de guardarlo
+const GRUPOS_CAMBIO: [CambioS13["tipo"], string][] = [["territorios", "Territorios que no tenías"], ["nuevo", "Nuevo en el Drive"],
+  ["devuelto", "Devuelto"], ["corregido", "Corregido en el Drive"], ["ultima", "Última fecha en que se completó"]];
+const quienEs = (n: string) => n || t("Sin nombre");
+function entregaTxt(r: T.RegistroTerritorio) {
+  if (!r.asignado) return t("Sin fecha de entrega");
+  return t("Entregado el {f}", { f: T.fechaS13(r.asignado) }) + (r.completado ? " · " + t("Completado el {f}", { f: T.fechaS13(r.completado) }) : "");
+}
+/** De un cambio: el número, a quién y qué cambia (en HTML). */
+function lineaCambio(c: CambioS13): [string, string, string] {
+  if (c.tipo === "territorios") return ["", c.numeros.map(T.numTxt).join(", "), ""];
+  const n = T.numTxt(c.numero);
+  if (c.tipo === "ultima") return [n, T.fechaS13(c.fecha), ""];
+  const r = c.registro;
+  if (c.tipo === "nuevo") {
+    const raro = r.hermano && !T.esPrestado(r.hermano) && !hermanoDe(r.hermano);
+    return [n, quienEs(r.hermano), esc(entregaTxt(r)) + (raro ? "<br>" + esc(t("Este nombre no está en Hermanos.")) : "")];
+  }
+  if (c.tipo === "devuelto") return [n, quienEs(r.hermano), esc(t("Completado el {f}", { f: T.fechaS13(c.datos.completado) }))];
+  const cambio = (titulo: string, antes: string, ahora: string) => `${esc(titulo)}: ${antes ? `<s>${esc(antes)}</s> → ` : ""}${esc(ahora)}`;
+  const partes: string[] = [];
+  if (c.datos.hermano) partes.push(cambio(t("Nombre"), r.hermano, c.datos.hermano));
+  if (c.datos.asignado) partes.push(cambio(t("Se asignó"), T.fechaS13(r.asignado), T.fechaS13(c.datos.asignado)));
+  if (c.datos.completado) partes.push(cambio(t("Se completó"), T.fechaS13(r.completado), T.fechaS13(c.datos.completado)));
+  return [n, quienEs(c.datos.hermano || r.hermano), partes.join("<br>")];
+}
+function revisarS13(leido: S13Leido) {
+  const { cambios, solo } = compararS13(D(), leido);
+  const anotarFecha = () => { D().s13_fecha = L.hoyIso(); guardar(); };
+  if (!cambios.length && !solo.length) {
+    anotarFecha();
+    mensaje(t("Actualizar el S-13"), t("No hay nada que cambiar: Atril ya está igual que ese S-13."));
+    return;
+  }
+  const cuerpo = el(`<div class="s13-cambios"><p class="suave">${esc(cambios.length ? t("Esto es lo distinto entre el S-13 que has subido y Atril. Quita la marca de lo que no quieras cambiar.")
+    : t("El S-13 que has subido no trae nada nuevo."))}</p></div>`);
+  const grupo = (titulo: string) => {
+    cuerpo.appendChild(el(`<h3>${esc(titulo)}</h3>`));
+    return cuerpo.appendChild(el(`<ul></ul>`));
+  };
+  const linea = (n: string, quien: string, que: string) => `${n ? `<span class="s13-n">${n}</span>` : ""}<span class="esp"><b>${esc(quien)}</b>${que ? `<span class="suave peq">${que}</span>` : ""}</span>`;
+  for (const [tipo, titulo] of GRUPOS_CAMBIO) {
+    const suyos = cambios.map((c, i) => ({ c, i })).filter((x) => x.c.tipo === tipo);
+    if (!suyos.length) continue;
+    const ul = grupo(t(titulo));
+    for (const { c, i } of suyos) {
+      // una entrega sin nombre o sin fecha en el Word no se marca sola
+      const completa = c.tipo !== "nuevo" || (c.registro.hermano && c.registro.asignado);
+      ul.appendChild(el(`<li><label><input type="checkbox" data-i="${i}" ${completa ? "checked" : ""}>${linea(...lineaCambio(c))}</label></li>`));
+    }
+  }
+  if (solo.length) {
+    const ul = grupo(t("Solo está en Atril"));
+    for (const { registro: r, sinDevolver, loTiene } of solo) {
+      const que = sinDevolver ? t("Completado el {f}. En el Drive sigue sin devolver.", { f: T.fechaS13(r.completado) })
+        : entregaTxt(r) + ". " + (loTiene ? t("En el Drive lo tiene {h}: revísalo.", { h: loTiene }) : t("Se queda como está."));
+      ul.appendChild(el(`<li><div>${linea(T.numTxt(r.numero), quienEs(r.hermano), esc(que))}</div></li>`));
+    }
+  }
+  if (!cambios.length) { anotarFecha(); dialogo({ titulo: t("Cambios en el S-13"), cuerpo, pie: [{ texto: t("Listo"), clase: "acento" }] }); return; }
+  const elegidos = () => $$("input:checked", cuerpo).map((x) => cambios[Number(x.dataset.i)]);
+  const d: Dialogo = dialogo({ titulo: t("Cambios en el S-13"), cuerpo, pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", accion: () => {
+    const los = elegidos();
+    Atras.antes(t("actualizar el S-13"));
+    aplicarS13(D(), los);
+    anotarFecha();
+    d.cerrar(); refrescar();
+    hecho(los.length === 1 ? t("S-13 actualizado: 1 cambio.") : t("S-13 actualizado: {n} cambios.", { n: los.length }));
+  } }] });
+  const boton = $(".acento", d.pie) as HTMLButtonElement;
+  const contar = () => {
+    const n = elegidos().length;
+    boton.disabled = !n;
+    boton.textContent = n === 1 ? t("Guardar 1 cambio") : n ? t("Guardar los {n} cambios", { n }) : t("Guardar");
+  };
+  cuerpo.addEventListener("change", contar);
+  contar();
 }
 
 /** Una lista de territorios en CSV (de Excel, Google Sheets, Hourglass…): añade los que faltan y completa los demás. */
@@ -64,11 +155,13 @@ export function abrirS13() {
   const anios = new Set([actual]);
   for (const r of D().registros) if ((r as any).asignado) anios.add(T.anioServicio((r as any).asignado));
   const cuerpo = el(`<div><p class="suave" style="margin-top:0">${esc(t("El Registro de asignación de territorio con todo lo apuntado aquí. Lo puedes corregir, verlo e imprimirlo, o descargarlo en Word para subirlo al Drive."))}</p>
-    <label class="campo" style="max-width:260px"><span>${esc(t("Año de servicio"))}</span><select></select></label></div>`);
+    <label class="campo" style="max-width:260px"><span>${esc(t("Año de servicio"))}</span><select></select></label>
+    <div class="s13-act"><div class="esp"><b>${esc(t("¿Ha cambiado el S-13 del Drive?"))}</b><span class="suave peq">${esc(t("Descárgalo en Word y súbelo aquí."))}${D().s13_fecha ? " " + esc(t("Última vez: {f}.", { f: L.fechaLarga(D().s13_fecha, idiomaActual()) })) : ""}</span></div>
+      <button class="btn" data-a="actualizar">${ico("subir")}<span>${esc(t("Actualizar el S-13"))}</span></button></div></div>`);
   const sel = $("select", cuerpo);
   [...anios].sort((a, b) => b - a).forEach((a) => sel.appendChild(el(`<option value="${a}" ${a === actual ? "selected" : ""}>${T.textoAnio(a)}</option>`)));
   const nombre = (ext: any) => `S-13 ${T.textoAnio(Number(sel.value))}.${ext}`;
-  dialogo({ titulo: t("S-13"), cuerpo, pie: [
+  const d: Dialogo = dialogo({ titulo: t("S-13"), cuerpo, pie: [
     { texto: t("Editar"), icono: "texto", accion: (d: Dialogo) => { d.cerrar(); editarS13(Number(sel.value)); } },
     { texto: t("Descargar en Word"), icono: "descargar", accion: async () => {
       const W = await import("./s13word.js");
@@ -96,6 +189,7 @@ export function abrirS13() {
       } finally { fin(); }
     } },
   ] });
+  $("[data-a=actualizar]", cuerpo).onclick = () => { d.cerrar(); actualizarS13(); };
 }
 
 // ---------------------------------------------------------------- corregir el S-13 en Atril, casilla a casilla

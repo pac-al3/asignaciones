@@ -689,6 +689,26 @@ async def territorios(b):
     await pg.click(".barra [data-a=deshacer]"); await pg.wait_for_timeout(500)
     despues_ = await pg.evaluate("(async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');return T.mapaDe(S.datos.territorios,5)})()")
     comprobar(antes_.startswith("territorio-5") and not despues_.startswith("territorio-5"), "«Deshacer» vuelve a como estaba")
+    # 1.0.140: actualizar con el S-13 del Drive, revisando antes de guardar
+    word = await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');const W=await import('./js/s13word.js');const L=await import('./js/logica.js');
+      const D=S.datos.territorios, hoy=L.hoyIso(), anio=T.anioServicio(hoy), copia=JSON.parse(JSON.stringify(D));
+      T.entregar(D,7,'Persona Corregida',L.masDias(hoy,-2)); T.entregar(D,8,'Persona Solo Atril',hoy); S.guardar('territorios');
+      T.entregar(copia,7,'Persona Corregida',hoy); T.entregar(copia,9,'Persona del Drive',hoy);
+      return [...W.generarS13Word(T.filasS13(copia,anio),anio,{fechaTxt:T.fechaS13})]})()""")
+    regs = "(async()=>{const S=await import('./js/store.js');return S.datos.territorios.registros.map(r=>[r.numero,r.hermano,r.asignado].join('|')).sort()})()"
+    r0 = await pg.evaluate(regs)
+    await pg.click("[data-a=s13]"); await pg.wait_for_timeout(300)
+    async with pg.expect_file_chooser() as fc: await pg.click(".velo [data-a=actualizar]")
+    await (await fc.value).set_files(files=[{"name": "S-13.docx", "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "buffer": bytes(word)}])
+    await pg.wait_for_selector(".s13-cambios")
+    revisar = await pg.inner_text(".s13-cambios")
+    comprobar("Persona del Drive" in revisar and "Corregido en el Drive" in revisar and "Persona Solo Atril" in revisar, "Actualizar el S-13: enseña lo nuevo, lo corregido y lo que solo está en Atril")
+    comprobar(await pg.evaluate(regs) == r0, "y no guarda nada hasta que se acepta")
+    await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(500)
+    r1 = await pg.evaluate(regs)
+    comprobar(len(r1) == len(r0) + 1 and sum("Persona Corregida" in x for x in r1) == 1 and any("Persona Solo Atril" in x for x in r1), "al guardar, lo corregido no sale dos veces y lo de Atril se queda")
+    await pg.click(".barra [data-a=deshacer]"); await pg.wait_for_timeout(400)
+    comprobar(await pg.evaluate(regs) == r0, "y se puede deshacer")
     # editar el S-13: una entrega nueva en una casilla vacía y luego borrarla
     await pg.click("[data-a=s13]"); await pg.wait_for_timeout(300)
     await pg.click(".velo .pie .btn >> nth=0"); await pg.wait_for_timeout(800)

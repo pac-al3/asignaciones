@@ -301,3 +301,39 @@ test("zona desde la imagen del mapa: encuentra el contorno rojo y su forma (con 
   const [cx, cy] = Z.centroPx(p);
   assert.ok(cx < 90 && cy < 80, `centro ${cx},${cy}`);
 });
+
+test("territorios: actualizar con el S-13 del Drive, revisando los cambios (1.0.140)", async () => {
+  const C = await import("../js/territorios/s13-cambios.js");
+  const D = T.vacio();
+  T.entregar(D, 1, "Persona Uno", "2026-10-01");
+  T.entregar(D, 2, "Persona Dos", "2026-10-02");
+  T.entregar(D, 3, "Persona Tres", "2026-10-03");
+  T.entregar(D, 4, "Persona Cuatro", "2026-10-04");
+  T.entregar(D, 5, "Persona Cinco", "2026-10-05"); T.devolver(D, 5, "2026-11-05");
+  T.entregar(D, 6, "Persona Seis", "2024-10-06"); T.devolver(D, 6, "2024-12-06");
+  T.territorio(D, 6);
+  const r = (numero, hermano, asignado, completado = "") => ({ id: `w${numero}${asignado}`, numero, hermano, asignado, completado });
+  const leido = { anio: 2026, lista: [1, 2, 3, 4, 5, 6, 7].map((numero) => ({ numero, ultima: numero === 6 ? "2025-06-01" : "" })), registros: [
+    r(1, "persona  uno", "2026-10-01", "2026-12-01"),      // devuelto (y el nombre escrito de otra forma no cuenta)
+    r(1, "Persona Uno", "2026-12-01"),                     // renovado: es nueva
+    r(2, "Persona Dos", "2026-10-12"),                     // fecha corregida
+    r(3, "Persona Otra", "2026-10-03"),                    // nombre corregido
+    r(5, "Persona Cinco", "2026-10-05"),                   // en el Drive aún sin devolver
+    r(7, "Persona Siete", "2026-12-07")] };
+  const foto = JSON.stringify(D);
+  const { cambios, solo } = C.compararS13(D, leido);
+  assert.equal(JSON.stringify(D), foto, "comparar no cambia nada");
+  assert.deepEqual(cambios.map((c) => [c.tipo, c.numero ?? c.numeros]), [["territorios", [7]], ["devuelto", 1], ["nuevo", 1], ["corregido", 2], ["corregido", 3], ["ultima", 6], ["nuevo", 7]]);
+  assert.deepEqual(solo.map((s) => [s.registro.numero, !!s.sinDevolver]), [[4, false], [5, true]], "lo de otros años no sale");
+  C.aplicarS13(D, cambios.filter((c) => c.numero !== 3));
+  const de = (n) => T.registrosDe(D, n).map((x) => [x.hermano, x.asignado, x.completado]);
+  assert.deepEqual(de(1), [["Persona Uno", "2026-10-01", "2026-12-01"], ["Persona Uno", "2026-12-01", ""]]);
+  assert.deepEqual(de(2), [["Persona Dos", "2026-10-12", ""]], "corregido: no sale dos veces");
+  assert.deepEqual(de(3), [["Persona Tres", "2026-10-03", ""]], "sin marcar no cambia");
+  assert.equal(de(4).length, 1, "lo que solo está en Atril se queda");
+  assert.equal(de(5)[0][2], "2026-11-05", "lo devuelto en Atril no se vuelve a abrir");
+  assert.equal(T.ultimaVez(D, 6), "2025-06-01");
+  assert.deepEqual(C.compararS13(D, leido).cambios.map((c) => c.numero), [3], "otra vez el mismo: solo queda lo que no se marcó");
+  const otro = C.compararS13(D, { anio: 2026, lista: [{ numero: 4 }], registros: [r(4, "Persona Nueva", "2026-12-10")] });
+  assert.equal(Object(otro.solo[0]).loTiene, "Persona Nueva", "avisa si en el Drive lo tiene otra persona");
+});

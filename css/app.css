@@ -1158,6 +1158,20 @@ html[data-tema="oscuro"] .mm-op svg { color: var(--acento); }
 .em-qr { position: absolute; z-index: 500; left: 8.4%; bottom: 13.4%; width: 19.9%; aspect-ratio: 1; background: #fff; padding: 1.1%; pointer-events: none; }
 .em-qr canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .em-enlace { margin: 0; }
+/* actualizar el S-13 y revisar lo que cambia (1.0.140) */
+.s13-act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; padding: 14px; border: 1px solid var(--linea-2); border-radius: 10px; }
+.s13-act .esp { flex: 1; min-width: 190px; }
+.s13-act b { display: block; }
+.s13-cambios > p { margin: 0; }
+.s13-cambios h3 { margin: 18px 0 4px; font-size: 14px; }
+.s13-cambios ul { list-style: none; margin: 0; padding: 0; }
+.s13-cambios li { border-top: 1px solid var(--linea-2); }
+.s13-cambios li > * { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; }
+.s13-cambios label { cursor: pointer; }
+.s13-cambios input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
+.s13-cambios .s13-n { min-width: 28px; font-weight: 700; }
+.s13-cambios .esp { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.s13-cambios .esp > * { display: block; }
 /* editar el S-13 (1.0.54) */
 .dialogo.ancho.dlg-s13 { width: min(1180px, 96vw); max-width: none; }
 .s13-herr { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }

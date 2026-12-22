@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.140": {
+   "es": ["En Territorios, la ventana del S-13 tiene ahora «Actualizar el S-13»: descargas el del Drive en Word, lo subes y ves qué ha cambiado antes de guardarlo.", "Si en el Drive corrigen un nombre o una fecha, se corrige también en Atril y la entrega ya no sale dos veces. Lo que solo está en Atril se queda."],
+   "va": ["En Territoris, la finestra del S-13 té ara «Actualitzar el S-13»: descarregues el del Drive en Word, el puges i veus què ha canviat abans de guardar-ho.", "Si en el Drive corregixen un nom o una data, es corregix també en Atril i el lliurament ja no ix dos vegades. El que només està en Atril es queda."]
+  },
   "1.0.139": {
    "es": ["En Predicación pública, «Salidas» tiene su propia lista de lugares, aparte de las zonas de los carritos. Puedes unir una salida y un turno del mismo día aunque estén en sitios distintos: en el mes verás los dos."],
    "va": ["En Predicació pública, «Eixides» té la seua pròpia llista de llocs, a part de les zones dels carrets. Pots unir una eixida i un torn del mateix dia encara que estiguen en llocs diferents: en el mes voràs els dos."]
