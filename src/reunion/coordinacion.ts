@@ -7,7 +7,7 @@ import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, toast, confirmar, esMovil, dialogo, menuOpciones } from "../comun/ui.js";
+import { el, esc, ico, $, $$, toast, confirmar, esTactil, dialogo, menuOpciones } from "../comun/ui.js";
 import { ir, refrescar, veo } from "../app.js";
 
 const estado: { pest: string; mes: [number, number] | null } = { pest: "mes", mes: null };
@@ -57,7 +57,7 @@ function cuentaMes(p: any) {
   let huecos = 0, puestas = 0;
   if (!p) return { n, porGrupo, huecos, puestas };
   for (const s of p.semanas) {
-    if (s.asamblea || Sem.asamblea(s.fecha)) continue;
+    if (s.asamblea || Sem.sinReunion(s.fecha, "entre")) continue;
     for (const [dic, k, rol] of L.huecos(s, cfg().sala_auxiliar !== false)) {
       if (rol === "oracion") continue;
       const v = (dic[k] || "").trim();
@@ -174,7 +174,7 @@ function textoResumen(p: any) {
 }
 async function mandarResumen(p: any) {
   const txt = textoResumen(p);
-  if (navigator.share && esMovil()) { try { await navigator.share({ text: txt }); return; } catch { /* cancelado */ } }
+  if (navigator.share && esTactil()) { try { await navigator.share({ text: txt }); return; } catch { /* cancelado */ } }
   try { await navigator.clipboard.writeText(txt); toast(t("Resumen copiado. Pégalo en el grupo de los ancianos.")); }
   catch { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank"); }
 }

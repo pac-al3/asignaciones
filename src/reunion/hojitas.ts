@@ -6,7 +6,7 @@ import * as PDF from "../comun/pdfs.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { pantallaInicio } from "../comun/ui.js";
 import { avisoPlantilla } from "../comun/editor-plantilla.js";
-import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esMovil, menuOpciones } from "../comun/ui.js";
+import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esTactil, menuOpciones } from "../comun/ui.js";
 import { elegirPersona } from "./reunion.js";
 import { conLateral, repartirOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import { conComprobacion } from "../comun/comprobar.js";
@@ -322,7 +322,7 @@ async function todasLasHojitas(p: any, asigs: any, idioma: any) {
 export function verPdf(bytes: any, nombre: any, titulo: any, extra: any[] = [], comprobacion: any = null) {
   const cuerpo = el(`<div class="vista-pdf"><p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p></div>`);
   const fuera = comprobacion ? conComprobacion(cuerpo, comprobacion) : cuerpo;
-  const movil = esMovil();
+  const movil = esTactil();
   const pie = [
     ...extra,
     { texto: movil ? t("Compartir") : t("Descargar"), icono: movil ? "compartir" : "descargar", accion: () => (movil ? compartir(bytes, nombre) : descargar(bytes, nombre)) },

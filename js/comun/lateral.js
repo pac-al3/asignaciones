@@ -5,7 +5,7 @@ import { $, dialogo, el, esc, ico } from "./ui.js";
 /** Qué hoja está abierta (solo en pantallas estrechas). */
 let hoja = null;
 let masAbierto = false;
-export const conHoja = () => window.matchMedia("(max-width: 1080px)").matches;
+export const conHoja = () => window.matchMedia("(max-width: 1000px)").matches;
 export const hojaAbierta = () => hoja;
 /** Reparte las opciones: primero «Ahora toca», después las que sirven en este momento y el resto, en «Más opciones». */
 export function repartirOpciones(todas, ahora, tambien) {
@@ -64,17 +64,23 @@ export function abrirHoja(contenido, alCerrar) {
     pintar();
 }
 /** El lateral y, para las pantallas estrechas, el botón que abre su hoja. */
-export function crearLateral(contenido, abrir) {
+export function crearLateral(contenido, abrir, ahora = null) {
     const aside = el(`<aside class="carta lateral" aria-label="${esc(t("Opciones"))}"></aside>`);
     aside.append(...contenido());
-    const boton = el(`<div class="lateral-abrir"><button type="button" class="btn acento" data-a="abrir-opciones">${ico("menu")}<span>${esc(t("¿Qué quieres hacer?"))}</span></button></div>`);
+    const boton = el(`<div class="lateral-abrir"><button type="button" class="btn ${ahora ? "" : "acento"}" data-a="abrir-opciones">${ico("menu")}<span>${esc(ahora ? t("Opciones") : t("¿Qué quieres hacer?"))}</span></button></div>`);
     $("button", boton).onclick = abrir;
+    // 1.0.166: lo que toca ahora, a un toque (antes había que abrir la hoja)
+    if (ahora) {
+        const b = el(`<button type="button" class="btn acento la-ahora">${ico(ahora.opcion.icono)}<span>${esc(ahora.opcion.titulo)}</span></button>`);
+        b.onclick = () => ahora.opcion.fn();
+        boton.prepend(b);
+    }
     return { aside, boton };
 }
 /** Pone en la página el lateral con sus opciones y devuelve la columna donde va lo demás. */
 export function conLateral(cont, opciones, textos) {
     const contenido = () => panelOpciones(opciones, textos);
-    const { aside, boton } = crearLateral(contenido, () => abrirHoja(contenido));
+    const { aside, boton } = crearLateral(contenido, () => abrirHoja(contenido), opciones.ahora);
     const columna = el(`<div class="lat-columna"></div>`);
     const dos = el(`<div class="con-lateral"></div>`);
     dos.append(columna, aside);

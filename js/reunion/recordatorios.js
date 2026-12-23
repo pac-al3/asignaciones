@@ -42,20 +42,22 @@ export function personasSemana(mier, { ayudantes = !!cfg().rec_ayudantes, servic
         const idiomaP = p.idioma || "es";
         const s = p.semanas.find((x) => x.fecha === mier);
         const fecha = L.diaReunion(mier, Boolean(s && s.visita), diaE());
+        // 1.0.165 con las flechas se puede mirar otra semana: ahí no es «la semana que viene»
+        const cuando = mier !== semanaQueViene() ? "" : idiomaP === "va" ? "la setmana que ve, " : "la semana que viene, ";
         for (const a of L.aAsignaciones(p, idiomaP).filter((x) => x.fecha === mier)) {
             const largo = L.tipoTxt(a.tipo, 1, idiomaP);
             const sala = a.sala === "P" ? "principal" : "auxiliar";
             const pila = a.estudiante.split(" ")[0];
             const con = L.TIPOS[a.tipo][2] && a.ayudante;
             const texto = idiomaP === "va"
-                ? `Bones, ${pila}, et recorde que la setmana que ve, ${fechaTxt(fecha, "va")}, tens ${largo} (n.º ${a.parte})${con ? ` amb ${a.ayudante}` : ""} a la sala ${sala}. Una salutació!`
-                : `Buenas, ${pila}, te recuerdo que la semana que viene, ${fechaTxt(fecha, "es")}, tienes ${largo} (n.º ${a.parte})${con ? ` con ${a.ayudante}` : ""} en la sala ${sala}. ¡Un saludo!`;
+                ? `Bones, ${pila}, et recorde que ${cuando}${fechaTxt(fecha, "va")}, tens ${largo} (n.º ${a.parte})${con ? ` amb ${a.ayudante}` : ""} a la sala ${sala}. Una salutació!`
+                : `Buenas, ${pila}, te recuerdo que ${cuando}${fechaTxt(fecha, "es")}, tienes ${largo} (n.º ${a.parte})${con ? ` con ${a.ayudante}` : ""} en la sala ${sala}. ¡Un saludo!`;
             res.push({ id: `e|${a.parte}|${a.sala}`, nombre: a.estudiante, que: `${a.intervencion} · ${t(a.sala === "P" ? "Sala principal" : "Sala auxiliar")}`, texto });
             if (ayudantes && con) {
                 const pa = a.ayudante.split(" ")[0];
                 const txt = idiomaP === "va"
-                    ? `Bones, ${pa}, et recorde que la setmana que ve, ${fechaTxt(fecha, "va")}, eres ajudant de ${a.estudiante} en ${largo} (n.º ${a.parte}) a la sala ${sala}. Una salutació!`
-                    : `Buenas, ${pa}, te recuerdo que la semana que viene, ${fechaTxt(fecha, "es")}, eres ayudante de ${a.estudiante} en ${largo} (n.º ${a.parte}) en la sala ${sala}. ¡Un saludo!`;
+                    ? `Bones, ${pa}, et recorde que ${cuando}${fechaTxt(fecha, "va")}, eres ajudant de ${a.estudiante} en ${largo} (n.º ${a.parte}) a la sala ${sala}. Una salutació!`
+                    : `Buenas, ${pa}, te recuerdo que ${cuando}${fechaTxt(fecha, "es")}, eres ayudante de ${a.estudiante} en ${largo} (n.º ${a.parte}) en la sala ${sala}. ¡Un saludo!`;
                 res.push({ id: `a|${a.parte}|${a.sala}`, nombre: a.ayudante, que: `${t("Ayudante")} · ${a.intervencion}`, texto: txt });
             }
         }
@@ -110,19 +112,23 @@ export function personasSemana(mier, { ayudantes = !!cfg().rec_ayudantes, servic
     return res;
 }
 const enviados = (mier) => new Set(((cfg().recordados || {})[mier]) || []);
-function marcar(mier, id, si = true) {
+/** 1.0.165 La marca lleva el nombre: si la parte pasa a otro hermano, a él aún hay que recordárselo. (Las de antes no lo llevaban.) */
+const marca = (x) => `${x.id}|${L.clave(x.nombre)}`;
+const enviado = (hechos, x) => hechos.has(marca(x)) || hechos.has(x.id);
+function marcar(mier, x, si = true) {
     const r = cfg().recordados || {};
     const limite = L.masDias(L.hoyIso(), -60);
     for (const k of Object.keys(r))
         if (k < limite)
             delete r[k];
-    r[mier] = si ? [...new Set([...(r[mier] || []), id])] : (r[mier] || []).filter((x) => x !== id);
+    const id = marca(x);
+    r[mier] = si ? [...new Set([...(r[mier] || []), id])] : (r[mier] || []).filter((y) => y !== id && y !== x.id);
     cfg().recordados = r;
     S.guardar("cfg");
 }
 export function pendientes(mier = semanaQueViene()) {
     const hechos = enviados(mier);
-    return personasSemana(mier).filter((x) => !hechos.has(x.id)).length;
+    return personasSemana(mier).filter((x) => !enviado(hechos, x)).length;
 }
 // ---------------------------------------------------------------- ventana
 export function abrirRecordatorios(mierInicial = semanaQueViene()) {
@@ -158,7 +164,7 @@ export function abrirRecordatorios(mierInicial = semanaQueViene()) {
         $(".rec-tit", cuerpo).innerHTML = `<b>${esc(L.rangoSemana(mier, idiomaActual()))}</b><div class="suave peq">${esc(mier === semanaQueViene() ? t("La semana que viene") : "")}</div>`;
         const personas = personasSemana(mier);
         const hechos = enviados(mier);
-        const n = personas.filter((x) => hechos.has(x.id)).length;
+        const n = personas.filter((x) => enviado(hechos, x)).length;
         $(".rec-progreso", cuerpo).innerHTML = personas.length
             ? `<div class="barra-prog"><i style="width:${Math.round((100 * n) / personas.length)}%"></i></div><div class="peq suave">${esc(t("{n} de {t} enviados", { n, t: personas.length }))}</div>` : "";
         lista.innerHTML = "";
@@ -167,17 +173,17 @@ export function abrirRecordatorios(mierInicial = semanaQueViene()) {
             return;
         }
         // primero los que faltan; los enviados, abajo
-        const orden = [...personas.filter((x) => !hechos.has(x.id)), ...personas.filter((x) => hechos.has(x.id))];
+        const orden = [...personas.filter((x) => !enviado(hechos, x)), ...personas.filter((x) => enviado(hechos, x))];
         for (const x of orden) {
             const h = L.buscarHermano(S.datos.hermanos, x.nombre);
             const tel = h && h.telefono ? normalizarTelefono(h.telefono) : "";
-            const hecho = hechos.has(x.id);
+            const hecho = enviado(hechos, x);
             const fila = el(`<div class="rec-fila ${hecho ? "hecho" : ""}">
         <button class="check-hoj" title="${esc(hecho ? t("Enviado. Toca para quitar la marca") : t("Marcar como enviado"))}">${ico("check")}</button>
         <div class="rec-txt"><div><b>${esc(x.nombre)}</b> <span class="suave peq">· ${esc(x.que)}</span></div>
         ${hecho ? "" : `<div class="rec-msg">${esc(x.texto)}</div>`}
         <div class="rec-acc"></div></div></div>`);
-            $(".check-hoj", fila).onclick = () => { marcar(mier, x.id, !hecho); pintar(); };
+            $(".check-hoj", fila).onclick = () => { marcar(mier, x, !hecho); pintar(); };
             const acc = $(".rec-acc", fila);
             if (!hecho) {
                 const copiar = el(`<button class="btn peq acento">${ico("copia")}<span>${esc(t("Copiar mensaje"))}</span></button>`);

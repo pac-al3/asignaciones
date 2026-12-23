@@ -17,11 +17,13 @@ test("Coordinación y Estadísticas van las últimas, justo encima de «Más» (
   const l = claves(app, "const PAGINAS = {", "\n};");
   const i = l.indexOf("mas");
   assert.deepEqual(l.slice(i - 2, i + 1), ["coordinacion", "estadisticas", "mas"]);
+  assert.equal(l[i + 1], "mishoras", "«Mis horas», abajo del todo (1.0.166)");
 });
 
 test("…y también en «Todos los apartados»", () => {
   const l = claves(mas, "function apartados", "export function abrirApartados");
-  assert.deepEqual(l.slice(-2), ["coordinacion", "estadisticas"]);
+  // 1.0.166: después solo va lo personal, en su propio grupo
+  assert.deepEqual(l.slice(-3), ["coordinacion", "estadisticas", "mishoras"]);
 });
 
 test("todos los apartados de Preparar tienen sus opciones en el lateral", () => {

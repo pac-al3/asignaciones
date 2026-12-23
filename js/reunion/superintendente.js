@@ -5,13 +5,13 @@ import * as S from "../datos/store.js";
 import * as T from "../territorios/terr.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, cargando, compartir, descargar, esMovil, toast } from "../comun/ui.js";
+import { el, esc, ico, $, cargando, compartir, descargar, esTactil, toast } from "../comun/ui.js";
 import { ir, refrescar, veo } from "../app.js";
 import { asistencia, filasAnio, promedioAnio } from "./asistencia.js";
 const estado = { anio: null };
 const cfg = () => S.datos.cfg;
 const nombreAsistencia = (anio, ext) => `${t("Asistencia")} ${T.textoAnio(anio)}.${ext}`;
-const entregar = (datos, nombre, tipo) => (esMovil() ? compartir(datos, nombre, tipo) : descargar(datos, nombre, tipo));
+const entregar = (datos, nombre, tipo) => (esTactil() ? compartir(datos, nombre, tipo) : descargar(datos, nombre, tipo));
 /** Prepara un archivo con su aviso; si falla, lo dice. */
 async function preparar(fn) {
     const fin = cargando(t("Preparando el archivo…"));

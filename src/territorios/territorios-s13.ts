@@ -2,7 +2,7 @@
 import { refrescar } from "../app.js";
 import * as L from "../comun/logica.js";
 import type { Dialogo } from "../comun/ui.js";
-import { $, $$, cargando, compartir, descargar, dialogo, el, elegirArchivo, esMovil, esc, ico, leerBytes, mensaje, toast } from "../comun/ui.js";
+import { $, $$, cargando, compartir, descargar, dialogo, el, elegirArchivo, esTactil, esc, ico, leerBytes, mensaje, toast } from "../comun/ui.js";
 import * as S from "../datos/store.js";
 import { idiomaActual, t } from "../idiomas/i18n.js";
 import { verPdf } from "../reunion/hojitas.js";
@@ -175,7 +175,7 @@ export async function descargarS13Word(anio: number) {
   const W = await import("./s13word.js");
   const bytes = W.generarS13Word(T.filasS13(D(), anio), anio, { fechaTxt: T.fechaS13, congregacion: cfg().congregacion || "" });
   const tipo = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-  return esMovil() ? compartir(bytes, nombreS13(anio, "docx"), tipo) : (descargar(bytes, nombreS13(anio, "docx"), tipo), true);
+  return esTactil() ? compartir(bytes, nombreS13(anio, "docx"), tipo) : (descargar(bytes, nombreS13(anio, "docx"), tipo), true);
 }
 export function abrirS13() {
   const actual = T.anioServicio(L.hoyIso());

@@ -10,7 +10,7 @@ import { htmlInfo } from "./trata.js";
 import { agendaFinde } from "./finde.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, toast } from "../comun/ui.js";
+import { capaConAtras, el, esc, ico, $, toast } from "../comun/ui.js";
 
 export interface ParteReunion {
   id: string; sec: "" | "tes" | "mae" | "vida" | "dis" | "ata" | "sup"; tit: string; min: number; quien: string;
@@ -181,11 +181,21 @@ export function abrirModoReunion(mier: string, cual: Reunion = "entre") {
     else if (e.key === " " && e.target === document.body) { e.preventDefault(); go.click(); }
   };
   let wake: any = null;
-  const cerrar = () => { clearInterval(timer); document.removeEventListener("keydown", teclas); capa.remove(); try { wake?.release(); } catch { /* nada */ } };
+  // al salir a otra app el móvil suelta el bloqueo: al volver, se pide otra vez para que no se apague la pantalla
+  const despierta = () => {
+    if (document.visibilityState !== "visible" || !capa.isConnected) return;
+    try { navigator.wakeLock?.request("screen").then((w) => { if (capa.isConnected) wake = w; else w.release(); }).catch(() => {}); } catch { /* sin bloqueo de pantalla */ }
+  };
+  const cerrar = () => {
+    clearInterval(timer); document.removeEventListener("keydown", teclas); document.removeEventListener("visibilitychange", despierta);
+    capa.remove(); soltar(); try { wake?.release(); } catch { /* nada */ }
+  };
   $(".mr-salir", capa).onclick = cerrar;
   document.addEventListener("keydown", teclas);
   document!.getElementById("capas")!.appendChild(capa);
+  const soltar = capaConAtras(cerrar);
   timer = setInterval(tic, 500);
-  try { navigator.wakeLock?.request("screen").then((w) => { wake = w; }).catch(() => {}); } catch { /* sin bloqueo de pantalla */ }
+  document.addEventListener("visibilitychange", despierta);
+  despierta();
   pintar();
 }

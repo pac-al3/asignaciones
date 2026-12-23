@@ -12,6 +12,7 @@ import * as T from "../territorios/terr.js";
 import { quienSoy, loQueMeToca, elegirQuienSoy } from "./yo.js";
 import { alguienNoPuede } from "../reunion/sustituciones.js";
 import * as RD from "../hermanos/revisar-datos.js";
+import { acceso } from "../hermanos/permisos-hermanos.js";
 import { tarjetaPreparar } from "./preparar.js";
 import { carpetaPidePermiso, guardarEnCarpetaAhora } from "../datos/avisos.js";
 import { abrirFinde, resumenFinde } from "../reunion/finde.js";
@@ -63,17 +64,17 @@ const usoC = (progs) => unaVez("uso", () => L.usoPorPersona(progs, S.datos.histo
 const rolesC = (progs) => unaVez("roles", () => L.rolesPorPersona(progs, S.datos.historial));
 /** 1.0.147 Lo que le falta a una semana: partes, y servicios de cada reunión. */
 function huecosSemana(mier) {
-    const r = { partes: 0, entre: 0, finde: 0 };
-    const s = Sem.semanaDe(mier);
-    if (s)
-        for (const [dic, k, rol] of L.huecos(s, true))
-            if (rol !== "oracion" && !(dic[k] || "").trim())
-                r.partes++;
+    const r = { partes: Sem.partesSinNadie(Sem.semanaDe(mier)), entre: 0, finde: 0 };
     const sv = S.datos.servicios[mier] || {};
+    const sinEntre = !!Sem.sinReunion(mier, "entre"), sinFinde = !!Sem.sinReunion(mier, "finde"); // 1.0.165: sin reunión no falta nadie
+    if (sinEntre && sinFinde)
+        return r;
     for (const pu of L.PUESTOS_SEMANA) {
-        if (pu === "atalaya" && sv.sin_atalaya)
+        if (pu === "atalaya" && (sv.sin_atalaya || sinFinde))
             continue;
         for (const cual of L.cualesPuesto(pu, cfg())) { // 1.0.100: o cada reunión por separado
+            if ((cual === "entre" && sinEntre) || (cual === "finde" && sinFinde))
+                continue;
             const ns = (cual === "finde" ? sv.finde || {} : sv)[pu] || [];
             for (let j = 0; j < (L.cuantos(cfg())[pu] ?? 1); j++)
                 if (!(ns[j] || "").trim())
@@ -140,7 +141,7 @@ function porHacerYa(hoy) {
         if (n)
             items.push({ paso: "territorios", n, pag: "territorios", ico: "mapa", color: "#6b4f2a", tit: (n === 1 ? t("Un territorio lleva más de {m} meses", { m: mesesAviso() }) : t("{n} territorios llevan más de {m} meses", { n, m: mesesAviso() })), txt: t("Quizá toque preguntar cómo van."), fn: () => ir("territorios", "tarde") });
     }
-    if (!S.datos.hermanos.lista.length)
+    if (!S.datos.hermanos.lista.length && acceso().todo)
         items.unshift({ paso: "hermanos", pag: "hermanos", ico: "hermanos", color: "#5b3a99", tit: t("Añade a los hermanos"), txt: t("Es lo primero: con ellos se reparte todo."), fn: () => ir("hermanos") });
     return items;
 }
@@ -526,7 +527,7 @@ function cajaAtencion(hoy, mier) {
         filas.push({ ico: "persona", color: "#c0392b", tit: nc.length === 1 ? t("1 parte que ya no le corresponde") : t("{n} partes que ya no les corresponden", { n: nc.length }),
             txt: [...new Map(nc.map((x) => [x.nombre, `${x.nombre} (${x.motivo})`])).values()].slice(0, 2).join(", ") + (new Set(nc.map((x) => x.nombre)).size > 2 ? "…" : ""), boton: t("Ver"), fn: () => RD.verNoCorresponden(nc) });
     if (veo("hermanos")) {
-        const np = unaVez("np", () => RD.nombresParecidos());
+        const np = acceso().todo ? unaVez("np", () => RD.nombresParecidos()) : [];
         if (np.length)
             filas.push({ ico: "hermanos", color: "#a86b00", tit: np.length === 1 ? t("1 nombre puede estar repetido") : t("{n} nombres pueden estar repetidos", { n: np.length }),
                 txt: np.slice(0, 2).map(([a, b]) => `${a.nombre} / ${b.nombre}`).join(", "), boton: t("Revisar"), fn: () => RD.verParecidos(np) });

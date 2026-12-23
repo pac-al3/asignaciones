@@ -7,7 +7,7 @@ import * as S from "../datos/store.js";
 import * as T from "./terr.js";
 import * as Atras from "./terr-deshacer.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, dialogo, toast, confirmar, mensaje, menuOpciones, elegirArchivo, leerBytes, descargar, compartir, cargando, pantallaInicio, esMovil } from "../comun/ui.js";
+import { el, esc, ico, $, $$, dialogo, toast, confirmar, mensaje, menuOpciones, elegirArchivo, leerBytes, descargar, compartir, cargando, pantallaInicio, esTactil } from "../comun/ui.js";
 import { CAPAS, urlsDe, leaflet } from "./editor-mapa.js";
 import { ir, refrescar } from "../app.js";
 import { ficha, mesesAviso } from "./territorios.js";
@@ -303,8 +303,8 @@ export function textoCampana(c: any) {
 function resumenCampana(c: any) {
   const texto = textoCampana(c);
   dialogo({ titulo: c.nombre, cuerpo: `<p style="margin:0;white-space:pre-line">${esc(texto)}</p>`, pie: [
-    { texto: esMovil() ? t("Compartir") : t("Copiar"), icono: esMovil() ? "compartir" : "copia", accion: async () => {
-      if (esMovil() && navigator.share) { try { await navigator.share({ text: texto }); } catch (e) { /* cancelado */ } return; }
+    { texto: esTactil() ? t("Compartir") : t("Copiar"), icono: esTactil() ? "compartir" : "copia", accion: async () => {
+      if (esTactil() && navigator.share) { try { await navigator.share({ text: texto }); } catch (e) { /* cancelado */ } return; }
       try { await navigator.clipboard.writeText(texto); toast(t("Copiado.")); } catch (e) { toast(t("No he podido copiarlo."), { error: true }); }
     } },
     { texto: t("Listo"), clase: "acento" },
@@ -411,7 +411,7 @@ async function imprimirPlano(conZona: any, conPunto: any, tipoN: any, modo: any,
   const url = URL.createObjectURL(blob);
   const cuerpo = el(`<div><img src="${url}" alt="" style="width:100%;border-radius:8px;border:1px solid var(--borde)"></div>`);
   dialogo({ titulo: t("Plano de la congregación"), cuerpo, ancho: true, alCerrar: () => setTimeout(() => URL.revokeObjectURL(url), 1000), pie: [
-    { texto: esMovil() ? t("Compartir") : t("Descargar"), icono: esMovil() ? "compartir" : "descargar", accion: () => (esMovil() ? compartir(blob, nombre, "image/png") : descargar(blob, nombre, "image/png")) },
+    { texto: esTactil() ? t("Compartir") : t("Descargar"), icono: esTactil() ? "compartir" : "descargar", accion: () => (esTactil() ? compartir(blob, nombre, "image/png") : descargar(blob, nombre, "image/png")) },
     { texto: t("Imprimir"), icono: "imprimir", clase: "acento", accion: () => imprimirImagen(url) },
   ] });
 }

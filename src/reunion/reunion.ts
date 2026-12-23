@@ -8,7 +8,7 @@ import { t, idiomaActual } from "../idiomas/i18n.js";
 import { pantallaInicio } from "../comun/ui.js";
 import { conComprobacion, comprobarPrograma } from "../comun/comprobar.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, elegirArchivo, leerBytes, descargar,
-  compartir, cargando, esMovil, b64, imprimirPdf } from "../comun/ui.js";
+  compartir, cargando, esMovil, esTactil, b64, imprimirPdf } from "../comun/ui.js";
 import { refrescar, enMenu, ir, veo } from "../app.js";
 import { importarHecho } from "./hecho.js";
 import { PROXY_JW } from "../config.js";
@@ -178,7 +178,8 @@ function nombreMeses(meses: [number, number][], corto = false) {
 function botonesMeses(caja: HTMLElement) {
   const todos = S.meses() as [number, number][];
   const falta = mesesQueFaltan();
-  const caben = esMovil() && (falta || todos.length > 3) ? 2 : 3;
+  const movil = esMovil();   // 1.0.166: en el móvil, una sola lista con el mes puesto (así cabe en una línea)
+  const caben = movil ? 0 : 3;
   const i = todos.findIndex(([a, m]) => a === estado.a && m === estado.m);
   const desde = Math.max(0, Math.min(i - 1, todos.length - caben));
   const hoy = L.partes(L.hoyIso());
@@ -190,8 +191,9 @@ function botonesMeses(caja: HTMLElement) {
     caja.appendChild(b);
   }
   if (todos.length > caben) {
-    const sel = el(`<select class="mes" aria-label="${esc(t("Otro mes"))}" title="${esc(t("Otro mes"))}"><option value="">${esc(t("Otro mes"))}</option>
+    const sel = el(`<select class="mes" aria-label="${esc(t("Otro mes"))}" title="${esc(t("Otro mes"))}">${movil ? "" : `<option value="">${esc(t("Otro mes"))}</option>`}
       ${todos.map(([a, m]) => `<option value="${a}-${m}">${esc(etiquetaMes(a, m))}</option>`).join("")}</select>`);
+    if (movil) sel.value = `${estado.a}-${estado.m}`;
     sel.onchange = () => { if (sel.value) { const [a, m] = sel.value.split("-").map(Number); irASemana(a, m, 0); } };
     caja.appendChild(sel);
   }
@@ -305,7 +307,7 @@ export function textoSemana(p: any, s: any) {
 }
 const compartirSemana = (p: any, s: any) => compartirTexto(textoSemana(p, s));
 export async function compartirTexto(txt: string) {
-  if (navigator.share && esMovil()) { try { await navigator.share({ text: txt }); return; } catch { /* cancelado */ } }
+  if (navigator.share && esTactil()) { try { await navigator.share({ text: txt }); return; } catch { /* cancelado */ } }
   try { await navigator.clipboard.writeText(txt); toast(t("Texto copiado. Pégalo en el grupo de WhatsApp.")); }
   catch { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank"); }
 }

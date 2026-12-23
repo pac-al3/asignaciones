@@ -70,6 +70,11 @@ export function sinReunion(mier: any, cual: any, cfg: { congregacion: string; id
   if (x) return MAYUS(TIPOS_EVENTO.cancelada[idioma(cfg)]) + (x.nota ? ` · ${x.nota}` : "");
   return "";
 }
+/** 1.0.165 Cuántas partes de esa semana están sin nadie (sin contar oraciones, la sala auxiliar si no se usa ni las semanas sin reunión). */
+export function partesSinNadie(s: any, cfg: any = S.datos.cfg) {
+  if (!s || s.asamblea || sinReunion(s.fecha, "entre", cfg)) return 0;
+  return L.huecos(s, cfg.sala_auxiliar !== false).filter(([dic, k, rol]) => rol !== "oracion" && !(dic[k] || "").trim()).length;
+}
 /** tipo: "" (hay reunión), "circuito" o "regional". */
 export function ponerAsamblea(mier: any, tipo: any) {
   S.datos.cfg.eventos = eventos().filter((e: any) => !(["circuito", "regional"].includes(e.tipo) && miercolesDe(e.fecha) === mier));

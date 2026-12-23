@@ -2,6 +2,7 @@
 import * as L from "../comun/logica.js";
 import * as T from "../territorios/terr.js";
 import * as H from "../horas/horas-logica.js";
+import { fusion, igual } from "./nube-fusion.js";
 
 const PREFIJO = "asig.";
 /** @type {(keyof typeof datos)[]} */
@@ -136,6 +137,41 @@ export function guardarRemoto(...claves: Array<keyof Datos>) {
   ultimo = foto();
   return r;
 }
+/** 1.0.165 Pone un cambio que llega de otro. Lo suyo entra también en lo que guarda «Deshacer»: así solo se deshace lo
+ *  mío. Y si aquí había algo a medio guardar, se avisa igual para que se suba. */
+export function aplicarRemoto(poner: () => keyof Datos | undefined) {
+  const antes = foto(), mios = [...pendientes];
+  const clave = poner();
+  if (!clave) return undefined;
+  pendientes.add(clave);
+  guardarYaSinAviso();
+  const despues = foto();
+  if (antes !== despues) {
+    const A = JSON.parse(antes), D = JSON.parse(despues), cambiado: Array<[string, string]> = [];
+    for (const parte of ["programas", "servicios", "cfg"])
+      for (const k of new Set([...Object.keys(A[parte]), ...Object.keys(D[parte])])) if (!igual(A[parte][k], D[parte][k])) cambiado.push([parte, k]);
+    const sumar = (f: string) => {
+      const o = JSON.parse(f);
+      for (const [parte, k] of cambiado) {
+        const v = fusion(A[parte][k], D[parte][k], o[parte][k]);          // si los dos tocaron lo mismo, manda lo que llegó
+        if (v === undefined) delete o[parte][k]; else o[parte][k] = v;
+      }
+      return o;
+    };
+    ultimo = ultimo === antes || ultimo === null ? despues : JSON.stringify(sumar(ultimo));
+    // lo que ya no cambiaría nada, fuera: «Deshacer» no puede quedarse sin hacer nada
+    let sig = JSON.parse(ultimo);
+    for (let i = pila.length - 1; i >= 0; i--) {
+      const o = sumar(pila[i]);
+      if (igual(o, sig)) pila.splice(i, 1); else { pila[i] = JSON.stringify(o); sig = o; }
+    }
+    if (baseCambios) baseCambios = JSON.stringify(sumar(baseCambios));    // y no se apunta como un cambio mío
+  }
+  if (mios.length && !respaldo) window.dispatchEvent(new CustomEvent("datos-guardados", { detail: mios }));
+  return clave;
+}
+/** Al cambiar de congregación: lo de antes no se puede recuperar con «Deshacer». */
+export function olvidarDeshacer() { pila.length = 0; ultimo = foto(); baseCambios = null; }
 function guardarYaSinAviso() {
   clearTimeout(temporizador);
   for (const k of pendientes) {
@@ -209,7 +245,7 @@ function avisosDeCambio(nuevos: any) {
     if (!x.antes || x.fecha < L.masDias(hoy, -6)) continue;
     const k = L.clave(x.antes);
     const hojita = Object.keys(hechas).some((h) => h.startsWith(x.fecha + "|") && h.endsWith("|" + k));
-    const recordado = (rec[x.fecha] || []).length > 0;
+    const recordado = (rec[x.fecha] || []).some((id: string) => id.split("|").length < 4 || id.endsWith("|" + k));
     if (hojita || recordado) av.push({ ts: x.ts, fecha: x.fecha, que: x.que, antes: x.antes, despues: x.despues });
     // un mes con visto bueno que se cambia después: queda apuntado en la revisión
     const p = datos.programas[x.mes];

@@ -4,7 +4,7 @@ import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, toast, confirmar, esMovil, dialogo, menuOpciones } from "../comun/ui.js";
+import { el, esc, ico, $, $$, toast, confirmar, esTactil, dialogo, menuOpciones } from "../comun/ui.js";
 import { ir, refrescar, veo } from "../app.js";
 const estado = { pest: "mes", mes: null };
 const cfg = () => S.datos.cfg;
@@ -69,7 +69,7 @@ function cuentaMes(p) {
     if (!p)
         return { n, porGrupo, huecos, puestas };
     for (const s of p.semanas) {
-        if (s.asamblea || Sem.asamblea(s.fecha))
+        if (s.asamblea || Sem.sinReunion(s.fecha, "entre"))
             continue;
         for (const [dic, k, rol] of L.huecos(s, cfg().sala_auxiliar !== false)) {
             if (rol === "oracion")
@@ -209,7 +209,7 @@ function textoResumen(p) {
 }
 async function mandarResumen(p) {
     const txt = textoResumen(p);
-    if (navigator.share && esMovil()) {
+    if (navigator.share && esTactil()) {
         try {
             await navigator.share({ text: txt });
             return;

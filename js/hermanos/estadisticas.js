@@ -130,6 +130,7 @@ export function paginaEstadisticas(cont) {
     const so = $("select", caja), q = $("input", caja);
     so.value = estado.orden;
     const maxP = Math.max(1, ...con.map((f) => f.total));
+    let verTodos = false;
     const pinta = () => {
         const z = $(".est-tabla", caja);
         z.innerHTML = "";
@@ -141,7 +142,9 @@ export function paginaEstadisticas(cont) {
         if (!esMovil())
             z.appendChild(el(`<div class="est-fila cab"><span>${esc(t("Nombre"))}</span><span>${esc(t("Partes"))}</span><span>${esc(t("Qué ha hecho"))}</span>
       <span>${esc(t("Repite"))}</span><span>${esc(t("Última"))}</span><span>${esc(t("Próxima"))}</span></div>`));
-        for (const f of lista) {
+        // 1.0.166: en el móvil, los primeros y un botón para ver los demás
+        const corta = esMovil() && !k && !verTodos && lista.length > 14 ? 12 : lista.length;
+        for (const f of lista.slice(0, corta)) {
             const tipos = Object.entries(f.porTipo).sort((a, b) => b[1] - a[1]).map(([k2, n]) => `${nombreAsig(k2)}${n > 1 ? ` ×${n}` : ""}`).join(", ");
             const repTxt = [f.repite ? t("{n} la misma", { n: f.repite }) : "", f.pareja ? t("{n} misma pareja", { n: f.pareja }) : ""].filter(Boolean).join(" · ");
             const fila = el(`<button type="button" class="est-fila ${f.total ? "" : "cero"}">
@@ -153,6 +156,11 @@ export function paginaEstadisticas(cont) {
         <span class="suave">${esc(f.proxima ? L.fechaCorta(f.proxima, id) : "—")}</span></button>`);
             fila.onclick = () => ficha(f.h);
             z.appendChild(fila);
+        }
+        if (corta < lista.length) {
+            const b = el(`<button type="button" class="btn est-todos">${esc(t("Ver los {n}", { n: lista.length }))}</button>`);
+            b.onclick = () => { verTodos = true; pinta(); };
+            z.appendChild(b);
         }
         if (!lista.length)
             z.appendChild(el(`<p class="suave">${esc(t("Nadie coincide con la búsqueda."))}</p>`));

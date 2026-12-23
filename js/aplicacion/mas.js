@@ -13,25 +13,27 @@ const RESUMEN_MODO = { sencillo: "letra grande y pocos botones.", normal: "lo de
 import * as N from "../datos/nube.js";
 import * as Mapas from "../territorios/mapas.js";
 import { textoEstado } from "../datos/enlinea.js";
+import { acceso } from "../hermanos/permisos-hermanos.js";
 /** Todos los apartados con su icono, color y para qué sirve (en «Más» y en la hoja de abajo del móvil). */
 function apartados() {
     return [
-        ["mishoras", "horas", "#5a4fd6", t("Mis horas"), t("Organiza tu predicación: precursorado, días fijos, PPAM y PPOC.")],
         ["reunion", "reunion", "#2c5aa0", t("Reunión entre semana"), t("El programa de cada semana y el PDF.")],
         ["finde", "atalaya", "#3f6212", t("Reunión fin de semana"), t("Presidente, discurso público y estudio de La Atalaya.")],
-        ["hojitas", "hojitas", "#2c7a4b", t("Hojitas"), t("Mandar las hojitas y los recordatorios.")],
-        ["servicios", "servicios", "#a8770f", t("Servicios"), t("Acomodadores, micros, vídeo, sonido y plataforma.")],
-        ["territorios", "mapa", "#6b4f2a", t("Territorios"), t("Entregar y recoger territorios, mapas por WhatsApp y el S-13.")],
         ["discursos", "discurso", "#6d2e5b", t("Discursos"), t("Bosquejos, quién los tiene preparados y cuándo se dio cada uno.")],
+        ["servicios", "servicios", "#a8770f", t("Servicios"), t("Acomodadores, micros, vídeo, sonido y plataforma.")],
+        ["hojitas", "hojitas", "#2c7a4b", t("Hojitas"), t("Mandar las hojitas y los recordatorios.")],
         ["ppoc", "carrito", "#c2410c", t("Predicación pública"), t("Las salidas con los carritos de todo el mes (PPOC)")],
+        ["territorios", "mapa", "#6b4f2a", t("Territorios"), t("Entregar y recoger territorios, mapas por WhatsApp y el S-13.")],
         ["hermanos", "hermanos", "#5b3a99", t("Hermanos"), t("La lista de hermanos y lo que puede hacer cada uno.")],
         ["grupos", "grupos", "#4a54a8", t("Grupos"), t("Quién va en cada grupo, su responsable y su auxiliar.")],
+        ["horas", "reloj", "#0e7490", t("Horas"), t("Los informes de cada mes y las horas de los precursores.")],
         ["eventos", "estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…")],
         ["equilibrio", "balanza", "#8b3a2b", t("Equilibrio"), t("Cuánto sale cada hermano y ajustarlo.")],
-        ["horas", "reloj", "#0e7490", t("Horas"), t("Los informes de cada mes y las horas de los precursores.")],
-        // Coordinación y Estadísticas, siempre las últimas (un apartado nuevo va encima de ellas)
+        // Coordinación y Estadísticas, siempre las últimas de la congregación (un apartado nuevo va encima de ellas)
         ["coordinacion", "grafica", "#0f766e", t("Coordinación"), t("Revisión del mes, resumen, asistencia y cambios.")],
         ["estadisticas", "barras", "#4f6b2a", t("Estadísticas"), t("Quién ha tenido partes, cuántas y quién repite.")],
+        // 1.0.166: lo personal, aparte y abajo
+        ["mishoras", "horas", "#5a4fd6", t("Mis horas"), t("Organiza tu predicación: precursorado, días fijos, PPAM y PPOC.")],
     ];
 }
 // 1.0.126: en el móvil, «Más» abre una hoja con todos los apartados que no caben abajo (Discursos, Predicación pública…)
@@ -42,14 +44,21 @@ export function abrirApartados() {
     <div class="ha-pie"><button class="btn" data-a="mas">${ico("ajustes")}<span>${esc(t("Ajustes y más"))}</span></button>
     <button class="btn enlace" data-a="barra">${esc(t("Cambiar la barra de abajo"))}</button></div></div>`);
     let d;
-    const rejilla = $(".ha-rejilla", cuerpo);
+    const hueco = $(".ha-rejilla", cuerpo);
+    let rejilla = hueco, grupoAnterior = "";
     for (const [k, icono, color, tit] of l) {
+        // 1.0.166: por grupos, como en el menú del ordenador, con lo personal al final
+        const grupo = grupoMenu(k);
+        if (grupo !== grupoAnterior) {
+            rejilla = el(`<div class="ha-rejilla"></div>`);
+            hueco.before(el(`<h3 class="ha-tit">${esc(t(grupo))}</h3>`), rejilla);
+            grupoAnterior = grupo;
+        }
         const b = el(`<button class="ha-op" data-pag="${k}"><span class="ico" style="background:${color}">${ico(icono)}</span><span>${esc(tit)}</span></button>`);
         b.onclick = () => { d.cerrar(null); ir(k); };
         rejilla.appendChild(b);
     }
-    if (!l.length)
-        rejilla.remove();
+    hueco.remove();
     $("[data-a=mas]", cuerpo).onclick = () => { d.cerrar(null); ir("mas"); };
     $("[data-a=barra]", cuerpo).onclick = () => { d.cerrar(null); setTimeout(cambiarBarra, 30); };
     d = dialogo({ titulo: t("Apartados"), cuerpo, clase: "dlg-apartados" });
@@ -128,7 +137,10 @@ export function paginaMas(cont, sub) {
     g1.appendChild(opcion("pdf", "#8a5a2b", t("Plantillas"), t("El programa, las hojitas, los servicios y el S-13: la de ejemplo o la vuestra."), () => import("../comun/editor-plantilla.js").then((E) => E.dialogoPlantillas((k) => veo(k)))));
     menu.appendChild(g1);
     const g2 = el(`<div class="carta"></div>`);
-    g2.appendChild(opcion("copia", "#2c7a4b", t("Copia de seguridad"), t("Guarda todo en un archivo o pásalo a otro dispositivo."), copiaSeguridad));
+    // 1.0.164: la copia lleva todas las fichas; quien tiene permisos limitados ya tiene lo suyo guardado en línea
+    const conCopia = acceso().todo;
+    if (conCopia)
+        g2.appendChild(opcion("copia", "#2c7a4b", t("Copia de seguridad"), t("Guarda todo en un archivo o pásalo a otro dispositivo."), copiaSeguridad));
     const enPapelera = S.papelera().length;
     g2.appendChild(opcion("papelera", "#8b2824", t("Papelera"), enPapelera ? (enPapelera === 1 ? t("1 cosa borrada que puedes recuperar.") : t("{n} cosas borradas que puedes recuperar.", { n: enPapelera })) : t("Lo que borres se queda aquí 30 días."), () => import("../datos/papelera.js").then((P) => P.abrirPapelera())));
     g2.appendChild(opcion("candado", "#14294f", t("Bloqueo con PIN"), localStorage.getItem("asig.pin") ? t("Activado en este dispositivo.") : t("Que Atril pida un PIN al abrirla."), () => import("../datos/pin.js").then((P) => P.configurarPin().then(() => setTimeout(() => ir("mas"), 400)))));
@@ -144,9 +156,9 @@ export function paginaMas(cont, sub) {
     cont.appendChild(menu);
     const ultima = S.datos.cfg.ultima_copia;
     const dias = ultima ? L.diasEntre(ultima.slice(0, 10), L.hoyIso()) : null;
-    if (S.datos.hermanos.lista.length && (dias === null || dias > 14)) {
+    if (conCopia && S.datos.hermanos.lista.length && (dias === null || dias > 14)) {
         const av = el(`<div class="carta pad" style="margin-top:14px;border-left:4px solid #e0a526"><b>${esc(t("Te recomiendo hacer una copia de seguridad"))}</b>
-      <div class="suave peq">${esc(dias === null ? t("Aún no has hecho ninguna. Los datos solo están en este dispositivo.") : t("La última fue hace {n} días.", { n: dias }))}</div></div>`);
+      <div class="suave peq">${esc(dias === null ? (N.activo() ? t("Aún no has hecho ninguna.") : t("Aún no has hecho ninguna. Los datos solo están en este dispositivo.")) : t("La última fue hace {n} días.", { n: dias }))}</div></div>`);
         av.onclick = copiaSeguridad;
         av.style.cursor = "pointer";
         cont.appendChild(av);
@@ -368,7 +380,7 @@ function copiaSeguridad() {
         }
         const resumen = t("{h} hermanos y {m} meses de programa.", { h: (obj.hermanos?.lista || obj.hermanos?.hermanos || []).length,
             m: Object.keys(obj.programas || {}).length });
-        if (!(await confirmar(t("Abrir la copia"), t("Se cambiarán los datos de este dispositivo por los de la copia: {r}", { r: resumen }), { si: t("Abrir la copia") })))
+        if (!(await confirmar(t("Abrir la copia"), t("Se cambiarán los datos de este dispositivo por los de la copia: {r}", { r: resumen }) + (N.activo() ? " " + t("Estás en línea: también cambiarán para los demás de tu congregación.") : ""), { si: t("Abrir la copia") })))
             return;
         try {
             S.restaurar(obj);

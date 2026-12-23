@@ -6,6 +6,7 @@ import { el, esc, ico, $, $$, dialogo, confirmar, toast, esMovil } from "../comu
 import { ir, refrescar } from "../app.js";
 import * as PP from "../predicacion/ppoc-logica.js";
 import * as G from "../comun/grupos-logica.js";
+import { acceso } from "./permisos-hermanos.js";
 /** Los grupos cuya lista se ha abierto o cerrado a mano (en el móvil empiezan cerradas). */
 const abiertos = new Map();
 const iniciales = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -38,8 +39,10 @@ export function paginaGrupos(cont) {
         cont.appendChild(v);
         return;
     }
+    // 1.0.164: los grupos los cambia quien lleva las fichas; los demás los ven
+    const todo = acceso().todo;
     if (!n) {
-        cont.appendChild(empezar());
+        cont.appendChild(todo ? empezar() : el(`<div class="carta vacio"><p>${esc(t("Los grupos los pone el responsable de la congregación."))}</p></div>`));
         return;
     }
     const cab = el(`<div class="carta gr-cab">
@@ -53,7 +56,8 @@ export function paginaGrupos(cont) {
     $("[data-a=mas]", cab).onclick = () => { G.cambiarNumero(cfg, S.datos.hermanos.lista, n + 1); guardar(); };
     if (sin.length)
         $("[data-a=colocar]", cab).onclick = () => colocarLista(sin);
-    cont.appendChild(cab);
+    if (todo)
+        cont.appendChild(cab);
     const rejilla = el(`<div class="gr-rejilla"></div>`);
     for (let i = 1; i <= n; i++)
         rejilla.appendChild(tarjeta(i, hs));
@@ -110,6 +114,16 @@ function tarjeta(n, hs) {
     else if (!todos.length)
         gente.appendChild(el(`<p class="suave peq">${esc(t("Aún no hay nadie."))}</p>`));
     $("[data-a=anadir]", c).onclick = () => anadir(n, hs);
+    if (!acceso().todo) {
+        $("[data-a=anadir]", c).remove();
+        for (const b of $$(".gr-cargo, .gr-fila", c))
+            b.disabled = true;
+        for (const b of $$(".gr-cargo.vacio b", c))
+            b.textContent = t("Sin elegir");
+        if (!acceso().privilegios)
+            for (const s of $$(".gr-fila small", c))
+                s.remove();
+    }
     return c;
 }
 /** Un buscador que deja a la vista solo las filas que coinciden. */

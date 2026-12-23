@@ -1,7 +1,7 @@
 // Arranque de la app: datos, idioma, navegación, actualizaciones y avisos de errores.
 import * as S from "./store.js";
 import { t, ponerIdioma } from "./i18n.js";
-import { el, esc, ico, toast, dialogo, $, $$, esMovil, compactarBarra, soltarAcoplado, trasAtras } from "./ui.js";
+import { el, esc, ico, toast, dialogo, $, $$, ANCHO_MOVIL, esMovil, compactarBarra, soltarAcoplado, trasAtras } from "./ui.js";
 import { CONTACTO, VERSION, ACCESO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
 import { paginaFinde, pasarAServicios } from "./reunion/finde.js";
@@ -26,8 +26,9 @@ import { sincronizar } from "./semanas.js";
 import { paginaMas, abrirApartados } from "./mas.js";
 import { paginaInicio, pendientesPorPagina } from "./inicio.js";
 import * as Tutorial from "./tutorial.js";
+import { bienvenida, botonesIdioma, esNuevoAqui, ladoMarca, marcarConocido, opcionesPortada } from "./aplicacion/bienvenida.js";
 import * as N from "./nube.js";
-import { paginaEnLinea, textoEstado, cajaCodigoNuevo } from "./enlinea.js";
+import { paginaEnLinea, textoEstado, cajaCodigoNuevo, congregacionCreada } from "./enlinea.js";
 import { montarBloqueo } from "./pin.js";
 // ---------------------------------------------------------------- errores: se guardan para el informe
 window.addEventListener("error", (e) => {
@@ -58,25 +59,28 @@ window.addEventListener("sin-espacio", () => toast(t("No queda espacio para guar
 // ---------------------------------------------------------------- páginas
 const PAGINAS = {
     inicio: { titulo: "Esta semana", corto: "Semana", icono: "inicio", fn: paginaInicio },
-    mishoras: { titulo: "Mis horas", icono: "horas", fn: paginaMisHoras, movil: false }, // 1.0.156 lo de cada uno: lo ven todos
+    // Preparar: primero las reuniones y lo que cuelga de ellas; después, la predicación (1.0.166)
     // 1.0.143: las dos reuniones, cada una en su apartado
     reunion: { titulo: "Reunión entre semana", corto: "Reunión", icono: "reunion", fn: paginaReunion },
     finde: { titulo: "Reunión fin de semana", corto: "Finde", icono: "atalaya", fn: paginaFinde, movil: false },
-    hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
-    servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
-    territorios: { titulo: "Territorios", icono: "mapa", fn: paginaTerritorios },
     discursos: { titulo: "Discursos", icono: "discurso", fn: paginaDiscursos, movil: false },
+    servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
+    hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
     ppoc: { titulo: "Predicación pública", corto: "PPOC", icono: "carrito", fn: paginaPpoc, movil: false },
+    territorios: { titulo: "Territorios", icono: "mapa", fn: paginaTerritorios },
+    // Congregación: las personas, lo que cambia las semanas y, al final, los resúmenes
     hermanos: { titulo: "Hermanos", icono: "hermanos", fn: paginaHermanos },
     grupos: { titulo: "Grupos", icono: "grupos", fn: paginaGrupos, movil: false }, // 1.0.150
+    horas: { titulo: "Horas", icono: "reloj", fn: paginaHoras, movil: false }, // 1.0.156
     eventos: { titulo: "Eventos", icono: "estrella", fn: paginaEventos },
     equilibrio: { titulo: "Equilibrio", icono: "balanza", fn: paginaEquilibrio, movil: false },
-    horas: { titulo: "Horas", icono: "reloj", fn: paginaHoras, movil: false }, // 1.0.156
     // Coordinación y Estadísticas van SIEMPRE las últimas, justo encima de «Más» (lo pidió el dueño):
     // un apartado nuevo se pone encima de ellas, aquí y en «Todos los apartados» de mas.ts.
     coordinacion: { titulo: "Coordinación", icono: "grafica", fn: paginaCoordinacion, movil: false },
     estadisticas: { titulo: "Estadísticas", icono: "barras", fn: paginaEstadisticas, movil: false },
     mas: { titulo: "Más", icono: "mas", fn: paginaMas },
+    // 1.0.166: lo personal, abajo del todo, en su propio grupo (lo pidió el dueño)
+    mishoras: { titulo: "Mis horas", icono: "horas", fn: paginaMisHoras, movil: false }, // 1.0.156 lo de cada uno: lo ven todos
     enlinea: { titulo: "En línea", icono: "nube", fn: paginaEnLinea, movil: false },
     admin: { titulo: "Administración de Atril", icono: "candado", fn: paginaAdmin, movil: false }, // 1.0.96 (solo se llega desde Más)
 };
@@ -153,6 +157,13 @@ export const textoTareas = (v = perfil()) => {
     const l = v === "todo" ? ["todo"] : String(v).split("+").filter((k) => PERFILES[k]);
     return (l.length ? l : ["todo"]).map((k) => t(PERFILES[k].titulo)).join(" · ");
 };
+/** Guarda lo que hace cada uno (aquí y, si está en línea, en su congregación). */
+export function guardarTareas(l) {
+    S.datos.cfg.perfiles = l;
+    S.datos.cfg.perfil = l.length === 1 ? l[0] : l.length === TAREAS.length ? "todo" : "varios";
+    S.guardar("cfg");
+    N.cambiarMiPerfil(l.length === TAREAS.length ? "todo" : l.join("+")).catch(() => { });
+}
 export function elegirPerfil({ primeraVez = false } = {}) {
     if (N.mandaOtro()) {
         if (!primeraVez)
@@ -194,11 +205,7 @@ export function elegirPerfil({ primeraVez = false } = {}) {
         cuerpo.appendChild(listo);
         let d;
         listo.onclick = () => {
-            const l = TAREAS.filter((k) => elegidas.has(k));
-            S.datos.cfg.perfiles = l;
-            S.datos.cfg.perfil = l.length === 1 ? l[0] : l.length === TAREAS.length ? "todo" : "varios";
-            S.guardar("cfg");
-            N.cambiarMiPerfil(l.length === TAREAS.length ? "todo" : l.join("+")).catch(() => { });
+            guardarTareas(TAREAS.filter((k) => elegidas.has(k)));
             d.cerrar(true);
         };
         pinta();
@@ -272,6 +279,13 @@ function pintar() {
     for (const b of document.querySelectorAll("[data-pag]"))
         b.classList.toggle("activa", /** @type {HTMLElement} */ b.dataset.pag === (PAGINAS[nombre] ? nombre : "inicio"));
     document.body.dataset.pag = PAGINAS[nombre] ? nombre : "inicio";
+    // 1.0.166: en el iPad el menú no cabe entero: el apartado abierto, siempre a la vista
+    const nav = document.getElementById("nav"), enNav = nav?.querySelector(".activa");
+    if (nav && enNav && nav.scrollHeight > nav.clientHeight) {
+        const r = enNav.getBoundingClientRect(), rn = nav.getBoundingClientRect();
+        if (r.top < rn.top || r.bottom > rn.bottom - 24)
+            nav.scrollTop += r.top - rn.top - (rn.height - r.height) / 2;
+    }
     marcarPestanaMas(PAGINAS[nombre] ? nombre : "inicio");
     const cont = document.getElementById("pagina");
     soltarAcoplado();
@@ -302,6 +316,7 @@ function pintar() {
         const barra = $$(":scope > .barra", cont).find((b) => b.querySelector(".titulo-pag"));
         if (barra)
             compactarBarra(barra, cont);
+        tituloMovil(PAGINAS[nombre] ? nombre : "inicio", cont);
     }
     catch (e) {
         S.registrarError(e, "pintar " + nombre);
@@ -310,6 +325,18 @@ function pintar() {
         avisarError();
     }
     window.scrollTo(0, 0);
+}
+/** 1.0.166 En el móvil, el nombre del apartado va en la barra de arriba, con su color (antes había dos cabeceras). */
+function tituloMovil(nombre, cont) {
+    let c = document.getElementById("cab-titulo");
+    if (!c) {
+        c = el(`<div class="cab-titulo" id="cab-titulo"></div>`);
+        document.querySelector(".cabecera .marca")?.after(c);
+    }
+    const p = PAGINAS[nombre];
+    // con «Entre semana» y «Fin de semana» justo debajo, basta con «Reunión»
+    const titulo = cont.querySelector(".cambio-reunion") ? t("Reunión") : cont.querySelector(".barra h1")?.textContent?.trim() || t(p.titulo);
+    c.innerHTML = `${ico(p.icono)}<b>${esc(titulo)}</b>`;
 }
 /** 1.0.68: el icono del apartado, pequeño y con su color, al lado del título. */
 function iconoTitulo(cont, nombre, sub) {
@@ -365,8 +392,31 @@ window.addEventListener("nube-permisos", (e) => {
     else if (antes.perfil !== undefined && N.mandaOtro())
         toast(t("El responsable ha cambiado lo que puedes hacer en la app."));
 });
-window.matchMedia("(max-width: 860px)").addEventListener("change", () => { if (document.getElementById("pagina").childElementCount)
+window.matchMedia(ANCHO_MOVIL).addEventListener("change", () => { if (document.getElementById("pagina").childElementCount)
     refrescar(); });
+// 1.0.166: en el móvil y el iPad, se pasa de semana deslizando el programa con el dedo
+{
+    let x0 = 0, y0 = 0, vale = false;
+    const pag = document.getElementById("pagina");
+    pag.addEventListener("touchstart", (e) => {
+        const d = e.touches[0];
+        // desde el borde no: es el gesto de «atrás» del iPhone y de Android
+        vale = e.touches.length === 1 && d.clientX > 28 && d.clientX < window.innerWidth - 28 && !!e.target.closest(".prog-semana, .sm-semana");
+        x0 = d.clientX;
+        y0 = d.clientY;
+    }, { passive: true });
+    pag.addEventListener("touchend", (e) => {
+        if (!vale)
+            return;
+        vale = false;
+        const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+        if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) / 2)
+            return;
+        const act = pag.querySelector(".semana-nav .activa");
+        const otra = (dx < 0 ? act?.nextElementSibling : act?.previousElementSibling);
+        otra?.click();
+    }, { passive: true });
+}
 export function refrescar() {
     const y = window.scrollY;
     pintar();
@@ -381,7 +431,7 @@ export function enMenu(k) {
         return !["equilibrio", "coordinacion", "enlinea"].includes(k);
     return k === "hermanos" || misTareas().includes(k);
 }
-/** Las pestañas de abajo en el móvil (como mucho 6, con «Más» al final). */
+/** Las pestañas de abajo en el móvil (cinco, o hasta seis si las elige, con «Más» al final). */
 export function pestanasMovil() {
     if (N.esperando())
         return ["mas"];
@@ -395,7 +445,7 @@ export function pestanasMovil() {
         return [...new Set(["inicio", ...misTareas()])].filter((k) => PAGINAS[k] && veo(k)).slice(0, 3).concat("mas");
     const orden = ["inicio", ...misTareas(), "hermanos", "eventos"];
     const l = [...new Set(orden)].filter((k) => PAGINAS[k] && (PAGINAS[k].movil !== false || misTareas().includes(k)) && k !== "mas" && veo(k));
-    return [...l.slice(0, 5), "mas"];
+    return [...l.slice(0, 4), "mas"]; // 1.0.166: cinco, para que se lean y se acierte con el dedo
 }
 /** 1.0.126 Los apartados que eligió para la barra de abajo del móvil (sin Semana ni Más), o null si no ha elegido. */
 export function pestanasElegidas() {
@@ -467,11 +517,11 @@ function montarNavegacion() {
             puesto[gk] = 1;
             nav.appendChild(el(`<div class="nav-grupo">${esc(t(gk))}</div>`));
         }
-        const b1 = el(`<button data-pag="${k}" title="${esc(t(p.titulo))}" class="${k === "mas" ? "derecha" : ""}"><span class="nav-ico">${ico(p.icono)}</span><span>${esc(t(p.titulo))}</span><span class="nav-n oculto"></span></button>`);
+        const b1 = el(`<button data-pag="${k}" title="${esc(t(p.titulo))}" class="${k === "mas" ? "derecha" : ""}"><span class="nav-ico">${ico(p.icono)}</span><span class="nav-largo">${esc(t(p.titulo))}</span><span class="nav-corto" aria-hidden="true">${esc(t(p.corto || p.titulo))}</span><span class="nav-n oculto"></span></button>`);
         b1.addEventListener("click", () => ir(k));
         nav.appendChild(b1);
     }
-    // en el móvil caben 6: Inicio, tus tareas y, si queda sitio, Hermanos y Eventos; lo demás, en «Más»
+    // en el móvil: Inicio, tus tareas y, si queda sitio, Hermanos y Eventos; lo demás, en «Más»
     for (const k of pestanasMovil()) {
         const p = PAGINAS[k];
         const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span class="pest-txt">${esc(t(p.corto || p.titulo))}</span><span class="nav-n oculto"></span></button>`);
@@ -654,6 +704,8 @@ async function tieneAcceso() {
 /** La entrada: con tu cuenta (correo y contraseña). La primera vez, al crear la cuenta, se escribe el código de la
  *  congregación; después, al iniciar sesión, ya entras en ella. Una congregación nueva (1.0.93) se crea al momento con
  *  tu cuenta, sin código de acceso ni aprobación. */
+/** 1.0.167: quien llega por primera vez ve antes la portada (qué es Atril y por dónde empezar).
+ *  Devuelve el código si acaba de crear su congregación. */
 function pantallaAcceso() {
     return new Promise((ok) => {
         document.querySelector(".cabecera").classList.add("oculto");
@@ -661,12 +713,13 @@ function pantallaAcceso() {
         document.body.classList.add("en-acceso"); // 1.0.96: centrado
         const cont = document.getElementById("pagina");
         const hayDatos = S.datos.hermanos.lista.length || Object.keys(S.datos.programas).length || Object.keys(S.datos.servicios).length;
-        const hecho = () => {
+        const hecho = (codigo) => {
+            marcarConocido();
             localStorage.setItem("asig.acceso", ACCESO || "si");
             document.body.classList.remove("en-acceso");
             document.querySelector(".cabecera").classList.remove("oculto");
             document.getElementById("pestanas").classList.remove("oculto");
-            ok();
+            ok(codigo);
         };
         const error = (c, m) => { const e = $(".error-acceso", c); e.textContent = m; e.classList.remove("oculto"); };
         const ocupado = async (c, fn) => {
@@ -685,37 +738,71 @@ function pantallaAcceso() {
                 b.innerHTML = txt;
             }
         };
-        const cabeza = (titulo, texto) => `<img src="iconos/icono-192.png" alt="" width="64" height="64"><h1>${esc(titulo)}</h1>
+        let deNuevo = false; // ha entrado por la portada: ya eligió, y «Volver» le lleva allí
+        const cabeza = (titulo, texto) => `<img src="iconos/icono-192.png" alt="" width="56" height="56" class="ent-icono"><h1>${esc(titulo)}</h1>
       ${texto ? `<p class="suave">${esc(texto)}</p>` : ""}`;
-        const pestanas = (activa) => `<div class="segmento acceso-seg" role="tablist">
+        const pestanas = (activa) => deNuevo ? "" : `<div class="segmento acceso-seg" role="tablist">
       <button type="button" role="tab" data-v="entrar" class="${activa === "entrar" ? "activa" : ""}" aria-selected="${activa === "entrar"}">${esc(t("Iniciar sesión"))}</button>
       <button type="button" role="tab" data-v="cuenta" class="${activa === "cuenta" ? "activa" : ""}" aria-selected="${activa === "cuenta"}">${esc(t("Crear cuenta"))}</button></div>`;
-        const campoCorreo = `<input data-c="correo" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="${esc(t("Correo electrónico"))}" class="normal" aria-label="${esc(t("Correo electrónico"))}">`;
-        const campoClave = (nueva) => `<input data-c="clave" type="password" autocomplete="${nueva ? "new-password" : "current-password"}" placeholder="${esc(nueva ? t("Contraseña (mínimo 8)") : t("Contraseña"))}" class="normal" aria-label="${esc(t("Contraseña"))}">
+        const campo = (texto, input) => `<label class="ent-campo"><span>${esc(texto)}</span>${input}</label>`;
+        const campoCorreo = () => campo(t("Correo electrónico"), `<input data-c="correo" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" class="normal">`);
+        const campoClave = (nueva) => `${campo(nueva ? t("Contraseña (mínimo 8)") : t("Contraseña"), `<input data-c="clave" type="password" autocomplete="${nueva ? "new-password" : "current-password"}" class="normal">`)}
       <label class="check peq"><input type="checkbox" data-c="ver"> ${esc(t("Mostrar la contraseña"))}</label>`;
-        const campoCodigo = `<input data-c="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t("Código de tu congregación"))}" aria-label="${esc(t("Código de tu congregación"))}">`;
-        const campoYo = `<input data-c="yo" type="text" autocomplete="name" autocapitalize="words" placeholder="${esc(t("Nombre y apellidos"))}" class="normal" aria-label="${esc(t("Nombre y apellidos"))}">`;
+        const campoCodigo = () => campo(t("Código de tu congregación"), `<input data-c="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">`);
+        const campoYo = () => campo(t("Nombre y apellidos"), `<input data-c="yo" type="text" autocomplete="name" autocapitalize="words" class="normal">`);
         const completo = (n) => String(n || "").trim().split(/\s+/).length >= 2;
-        const campoJuntar = hayDatos ? `<label class="check peq"><input type="checkbox" data-c="juntar"> ${esc(t("Juntar con lo que ya tengo en este dispositivo"))}</label>` : "";
-        const montar = (html, foco) => {
+        const campoJuntar = () => hayDatos ? `<label class="check peq"><input type="checkbox" data-c="juntar"> ${esc(t("Juntar con lo que ya tengo en este dispositivo"))}</label>` : "";
+        /** La entrada tiene dos lados: la marca (solo la portada en el móvil) y lo que toca hacer. Arriba, el idioma. */
+        let repintar = null;
+        const poner = (c, portada = false) => {
             cont.innerHTML = "";
+            const caja = el(`<div class="entrada ${portada ? "portada" : ""}"><div class="ent-lado"><div class="ent-idioma"></div><div class="ent-centro"></div></div></div>`);
+            caja.prepend(ladoMarca());
+            $(".ent-centro", caja).appendChild(c);
+            const otra = repintar;
+            if (otra)
+                $(".ent-idioma", caja).appendChild(botonesIdioma(() => {
+                    const antes = $$("input[data-c]", c).map((x) => [x.dataset.c, x.value]); // lo escrito no se pierde
+                    otra();
+                    for (const [k, v] of antes) {
+                        const x = $(`[data-c=${k}]`, cont);
+                        if (x && x.type !== "checkbox")
+                            x.value = v;
+                    }
+                }));
+            repintar = null;
+            cont.appendChild(caja);
+            window.scrollTo(0, 0);
+        };
+        function portada() {
+            deNuevo = true;
+            repintar = portada;
+            poner(opcionesPortada((que) => ({ cuenta, nueva: crear, entrar }[que]())), true);
+        }
+        const volverPortada = () => `<button class="enlace peq" data-a="portada">${esc(deNuevo ? t("Volver") : t("Soy nuevo en Atril"))}</button>`;
+        const montar = (html, foco) => {
             const c = el(`<div class="carta acceso">${html}<p class="error-acceso oculto" role="alert"></p></div>`);
-            cont.appendChild(c);
+            poner(c);
             for (const b of c.querySelectorAll(".acceso-seg [data-v]")) /** @type {HTMLElement} */
                 b.onclick = () => ( /** @type {HTMLElement} */b.dataset.v === "entrar" ? entrar() : cuenta());
+            const aPortada = $("[data-a=portada]", c);
+            if (aPortada)
+                aPortada.onclick = portada;
             const ver = /** @type {HTMLInputElement} */ $("[data-c=ver]", c);
             if (ver)
                 ver.onchange = () => { /** @type {HTMLInputElement | HTMLButtonElement} */ $("[data-c=clave]", c).type = ver.checked ? "text" : "password"; };
-            setTimeout(() => { const f = $(`[data-c=${foco}]`, c); if (f)
-                f.focus(); }, 50);
+            const f = foco && $(`[data-c=${foco}]`, c);
+            if (f)
+                f.focus(); // enseguida: si tarda, le quita el sitio a quien ya escribe
             return c;
         };
         const valor = (c, k) => /** @type {HTMLInputElement | null} */ $(`[data-c=${k}]`, c)?.value.trim() || "";
         const quiereJuntar = (c) => /** @type {HTMLInputElement | null} */ $("[data-c=juntar]", c)?.checked === true;
         function entrar() {
-            const c = montar(`${cabeza("Atril", t("Entra con tu correo y tu contraseña."))}${pestanas("entrar")}
-        <form class="acceso-form" novalidate>${campoCorreo}${campoClave(false)}
-          <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>`, "correo");
+            repintar = entrar;
+            const c = montar(`${cabeza(t("Iniciar sesión"), t("Entra con tu correo y tu contraseña."))}${pestanas("entrar")}
+        <form class="acceso-form" novalidate>${campoCorreo()}${campoClave(false)}
+          <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>${volverPortada()}`, "correo");
             $("form", c).onsubmit = (e) => {
                 e.preventDefault();
                 const correo = valor(c, "correo"), clave = /** @type {ControlFormulario} */ $("[data-c=clave]", c).value;
@@ -731,13 +818,16 @@ function pantallaAcceso() {
         }
         const dentro = (nombre) => { toast(t("Ya estás en el espacio de {c}.", { c: nombre || t("tu congregación") })); hecho(); };
         function cuenta() {
-            const c = montar(`${cabeza("Atril", t("Crea tu cuenta con tu correo. Después, el responsable de tu congregación te acepta y entras sin escribir ningún código."))}${pestanas("cuenta")}
-        <form class="acceso-form" novalidate>${campoYo}${campoCorreo}${campoClave(true)}
-          <div class="con-codigo oculto">${campoCodigo}${campoJuntar}</div>
+            repintar = cuenta;
+            const c = montar(`${cabeza(t("Crea tu cuenta"), t("Después, el responsable de tu congregación te acepta y entras."))}${pestanas("cuenta")}
+        <form class="acceso-form" novalidate>${campoYo()}${campoCorreo()}${campoClave(true)}
+          <div class="con-codigo oculto">${campoCodigo()}${campoJuntar()}</div>
           <button class="btn acento" type="submit">${esc(t("Crear cuenta"))}</button></form>
         <button class="enlace peq" data-a="codigo">${esc(t("Tengo el código de mi congregación"))}</button>
-        <button class="enlace peq" data-a="nueva">${esc(t("Mi congregación aún no está en Atril"))}</button>`, "yo");
-            $("[data-a=nueva]", c).onclick = crear;
+        ${deNuevo ? volverPortada() : `<button class="enlace peq" data-a="nueva">${esc(t("Mi congregación aún no está en Atril"))}</button>`}`, "yo");
+            const nueva = $("[data-a=nueva]", c);
+            if (nueva)
+                nueva.onclick = crear;
             $("[data-a=codigo]", c).onclick = (e) => { $(".con-codigo", c).classList.remove("oculto"); /** @type {HTMLElement} */ /** @type {HTMLElement} */ e.currentTarget.remove(); $("[data-c=codigo]", c).focus(); };
             $("form", c).onsubmit = (e) => {
                 e.preventDefault();
@@ -766,7 +856,7 @@ function pantallaAcceso() {
             if (!N.faltaNombre())
                 return seguir();
             const c = montar(`${cabeza(t("¿Cómo te llamas?"), t("Escribe tu nombre y tus apellidos, como en la congregación. Solo te lo pido esta vez."))}
-        <form class="acceso-form" novalidate>${campoYo}<button class="btn acento" type="submit">${esc(t("Seguir"))}</button></form>`, "yo");
+        <form class="acceso-form" novalidate>${campoYo()}<button class="btn acento" type="submit">${esc(t("Seguir"))}</button></form>`, "yo");
             $("form", c).onsubmit = (e) => {
                 e.preventDefault();
                 const yo = valor(c, "yo");
@@ -786,6 +876,7 @@ function pantallaAcceso() {
         <button class="enlace peq" data-a="codigo">${esc(t("Tengo el código de mi congregación"))}</button>
         <button class="enlace peq" data-a="salir">${esc(t("Cerrar sesión"))}</button>`);
             c.classList.add("acceso-espera");
+            marcarConocido();
             let parar = false;
             const mirar = async () => {
                 const nombre = await N.comprobarAceptado();
@@ -814,7 +905,7 @@ function pantallaAcceso() {
         }
         function pedirCodigo(correo, yoAntes) {
             const c = montar(`${cabeza(t("Tu congregación"), t("Escribe el código de tu congregación. Te lo da el responsable."))}
-        <form class="acceso-form" novalidate>${campoCodigo}${campoYo}${campoJuntar}
+        <form class="acceso-form" novalidate>${campoCodigo()}${campoYo()}${campoJuntar()}
           <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>
         <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "codigo");
             /** @type {ControlFormulario} */ $("[data-c=yo]", c).value = yoAntes || "";
@@ -836,16 +927,17 @@ function pantallaAcceso() {
         /** Mi congregación no está en Atril: cuenta + congregación y entras ya como responsable (1.0.93, sin aprobación).
          *  1.0.97: con el número oficial de la congregación; si ya está en Atril, no se crea otra. */
         function crear() {
-            const c = montar(`${cabeza(t("Mi congregación no está en Atril"), t("Escribe el número y el nombre de tu congregación y crea tu cuenta. Entras al momento como responsable, sin ningún código."))}
+            repintar = crear;
+            const c = montar(`${cabeza(t("Crea tu congregación"), t("Entras al momento y serás el responsable: tú decides quién entra y qué hace cada uno."))}
         <form class="acceso-form" novalidate>
-          <input data-c="num" type="text" inputmode="numeric" autocomplete="off" placeholder="${esc(t("Número de la congregación"))}" class="normal" aria-label="${esc(t("Número de la congregación"))}">
-          <input data-c="cong" type="text" autocomplete="off" placeholder="${esc(t("Nombre de la congregación"))}" class="normal" aria-label="${esc(t("Nombre de la congregación"))}">
+          ${campo(t("Número de la congregación"), `<input data-c="num" type="text" inputmode="numeric" autocomplete="off" class="normal">`)}
+          ${campo(t("Nombre de la congregación"), `<input data-c="cong" type="text" autocomplete="off" class="normal">`)}
           <a class="enlace peq" href="${HUB_JW}" target="_blank" rel="noopener">${esc(t("¿No sabes el número? Búscala en JW Hub"))}</a>
-          ${campoYo}${campoCorreo}${campoClave(true)}
+          ${campoYo()}${campoCorreo()}${campoClave(true)}
           <button class="btn acento" type="submit">${esc(t("Crear mi congregación"))}</button></form>
         <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "num");
             /** @type {ControlFormulario} */ $("[data-c=cong]", c).value = S.datos.cfg.congregacion || "";
-            $("[data-a=volver]", c).onclick = cuenta;
+            $("[data-a=volver]", c).onclick = () => (deNuevo ? portada() : cuenta());
             $("form", c).onsubmit = (e) => {
                 e.preventDefault();
                 const num = valor(c, "num"), cong = valor(c, "cong"), yo = valor(c, "yo"), correo = valor(c, "correo"), clave = /** @type {ControlFormulario} */ $("[data-c=clave]", c).value;
@@ -871,17 +963,27 @@ function pantallaAcceso() {
                 });
             };
         }
-        async function creada(cong, codigo) {
+        function creada(cong, codigo) {
             if (!S.datos.cfg.congregacion) {
                 S.datos.cfg.congregacion = cong;
                 S.guardar("cfg");
             }
-            hecho();
-            const { verCodigo } = await import("./enlinea.js");
-            verCodigo(codigo, true);
+            hecho(codigo);
         }
-        entrar();
+        if (esNuevoAqui())
+            portada();
+        else
+            entrar();
     });
+}
+/** La primera vez: la bienvenida y, si quiere, lo básico con el ejemplo. */
+async function estrenar() {
+    const verBasico = await bienvenida();
+    Tutorial.marcarVisto();
+    montarNavegacion();
+    pintar();
+    if (verBasico)
+        await Tutorial.basico(misTareas());
 }
 // ---------------------------------------------------------------- arranque
 S.cargar();
@@ -893,8 +995,7 @@ montarBloqueo(); // 1.0.80: si hay PIN, se pide antes de ver nada
 registrarSW();
 (async () => {
     await tieneAcceso(); // el enlace antiguo con ?c= ya no basta: hay que estar en una congregación
-    if (!N.activo())
-        await pantallaAcceso();
+    const codigoNuevo = N.activo() ? undefined : await pantallaAcceso();
     aplicarPermisos();
     montarNavegacion();
     window.addEventListener("hashchange", pintar);
@@ -906,19 +1007,32 @@ registrarSW();
     import("./avisos.js").then((A) => A.montarAvisos()).catch((e) => S.registrarError(e, "avisos")); // 1.0.81
     N.arrancar();
     montarHoras();
-    // la primera vez, el tutorial; después de una actualización, solo lo nuevo
-    // 1.0.85: quien empieza elige primero el modo (quien ya usaba Atril sigue en «avanzado», como estaba)
+    if (codigoNuevo)
+        await congregacionCreada(codigoNuevo);
+    // 1.0.167: quien empieza ve la bienvenida (y, si quiere, lo básico); después de una actualización, solo lo nuevo
+    const tuto = S.enEjemplo() ? null : Tutorial.pendiente();
+    if (tuto && tuto.nuevo) {
+        if (!N.esperando())
+            await estrenar();
+        else
+            window.addEventListener("nube-permisos", function alAceptar() {
+                if (N.esperando())
+                    return;
+                window.removeEventListener("nube-permisos", alAceptar);
+                estrenar();
+            });
+        return;
+    }
     if (!S.datos.cfg.perfil && !hayModo() && !S.enEjemplo())
         await elegirModo({ primeraVez: true });
     if (!S.datos.cfg.perfil && !S.enEjemplo() && !N.mandaOtro()) {
         await elegirPerfil({ primeraVez: true });
         pintar();
     }
-    const tuto = N.esperando() ? null : Tutorial.pendiente();
-    if (tuto) {
+    if (tuto && !N.esperando()) {
         const pasos = tuto.pasos.filter((p) => (veo(p.pagina.split("/")[0]) || p.pagina === "enlinea"));
         if (pasos.length)
-            await Tutorial.mostrar(pasos, { novedades: !tuto.nuevo });
+            await Tutorial.mostrar(pasos);
     }
 })();
 // ---------------------------------------------------------------- en línea: el estado arriba y los cambios de los demás

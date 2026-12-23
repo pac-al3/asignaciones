@@ -131,21 +131,22 @@ export function documentosLocales() {
         r["serv:" + m] = v;
     return r;
 }
-/** Pone un documento en los datos del dispositivo (null = ya no existe). */
-function ponerDocumento(clave, v) {
-    const d = S.datos;
+/** Pone un documento en los datos del dispositivo (null = ya no existe). 1.0.165: sobre lo que ya hay, sin cambiarlo por
+ *  otro, para que una ventana abierta no se quede con los datos de antes. */
+function ponerDocumento(clave, valor) {
+    const d = S.datos, v = valor == null ? null : structuredClone(valor);
     if (clave === "hermanos") {
         if (!v)
             return;
-        d.hermanos = { correcciones: {}, dudosos: [], ...v, lista: (v.lista || []).map((x) => ({ ...L.CAMPOS_HERMANO, puede: {}, ...x })) };
+        volcar(d.hermanos, { correcciones: {}, dudosos: [], ...v, lista: (v.lista || []).map((x) => ({ ...L.CAMPOS_HERMANO, puede: {}, ...x })) });
         return "hermanos";
     }
     if (clave === "historial") {
-        d.historial = v || [];
+        volcar(d.historial, v || []);
         return "historial";
     }
     if (clave === "terr") {
-        d.territorios = { lista: [], registros: [], mapas: {}, ...(v || {}) };
+        volcar(d.territorios, { lista: [], registros: [], mapas: {}, ...(v || {}) });
         return "territorios";
     }
     if (clave === "cfg") {
@@ -154,14 +155,15 @@ function ponerDocumento(clave, v) {
         for (const k of Object.keys(d.cfg))
             if (!CFG_PROPIA.has(k) && !k.startsWith("mig_") && !(k in v))
                 delete d.cfg[k];
-        Object.assign(d.cfg, v);
+        for (const [k, x] of Object.entries(v))
+            d.cfg[k] = volcar(d.cfg[k], x);
         return "cfg";
     }
     if (clave.startsWith("prog:")) {
         const k = clave.slice(5);
         if (v) {
             v.semanas.forEach(L.completarSemana);
-            d.programas[k] = v;
+            d.programas[k] = volcar(d.programas[k], v);
         }
         else
             delete d.programas[k];
@@ -170,15 +172,15 @@ function ponerDocumento(clave, v) {
     if (clave.startsWith("serv:")) {
         const m = clave.slice(5);
         for (const f of Object.keys(d.servicios))
-            if (mesDe(f) === m)
+            if (mesDe(f) === m && !(v && f in v))
                 delete d.servicios[f];
-        if (v)
-            Object.assign(d.servicios, v);
+        for (const [f, x] of Object.entries(v || {}))
+            d.servicios[f] = volcar(d.servicios[f], x);
         return "servicios";
     }
 }
 // ---------------------------------------------------------------- juntar cambios (base = última versión común)
-import { fusion, igual } from "./nube-fusion.js";
+import { fusion, igual, volcar } from "./nube-fusion.js";
 export { fusion } from "./nube-fusion.js";
 // ---------------------------------------------------------------- conexión
 let sesionId = null;
@@ -378,9 +380,8 @@ async function recibir(fila, avisarYa = true) {
     guardarBase();
     let cambio = null;
     if (!igual(junto, local)) {
-        const k = ponerDocumento(fila.clave, junto);
+        const k = S.aplicarRemoto(() => ponerDocumento(fila.clave, junto));
         if (k) {
-            S.guardarRemoto(k);
             cambio = { clave: fila.clave, por: fila.por };
         }
     }
@@ -421,11 +422,8 @@ async function subir() {
         for (const clave of claves) {
             if (!puedoGuardar(clave)) { // no me dejan cambiarlo (el servidor tampoco lo aceptaría):
                 const b = base[clave]; // vuelve a lo de la congregación
-                if (b && !igual(JSON.parse(b.j), locales[clave] ?? null)) {
-                    const k = ponerDocumento(clave, JSON.parse(b.j));
-                    if (k)
-                        S.guardarRemoto(k);
-                }
+                if (b && !igual(JSON.parse(b.j), locales[clave] ?? null))
+                    S.aplicarRemoto(() => ponerDocumento(clave, JSON.parse(b.j)));
                 continue;
             }
             const valor = locales[clave] ?? null;
@@ -815,6 +813,7 @@ async function vaciarDispositivo({ desactivarAvisos = false } = {}) {
     for (const k of ["cfg", "hermanos", "programas", "servicios", "historial", "archivos", "territorios", "horas"])
         S.guardar(k);
     S.guardarYa();
+    S.olvidarDeshacer();
     localStorage.removeItem(K_BASE);
     base = {};
     // 1.0.156: «Mis horas» solo se borra del dispositivo al cerrar sesión borrando los datos o al eliminar la cuenta
@@ -1149,6 +1148,8 @@ export async function unirse({ codigo, yo, modo = "suyos" }) {
     }
     for (const k of ["hermanos", "programas", "servicios", "historial", "cfg", "horas"])
         S.guardarRemoto(k);
+    if (modo === "suyos")
+        S.olvidarDeshacer(); // «Deshacer» no puede traer (ni subir) lo de la congregación de antes
     await escuchar();
     await subir();
     if (nombre && !S.datos.cfg.congregacion) {

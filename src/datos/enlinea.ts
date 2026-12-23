@@ -3,7 +3,8 @@ import type { Dialogo } from "../comun/ui.js";
 import * as S from "./store.js";
 import * as N from "./nube.js";
 import { t } from "../idiomas/i18n.js";
-import { el, esc, ico, $, dialogo, confirmar, toast, cargando } from "../comun/ui.js";
+import { el, esc, ico, $, dialogo, confirmar, mensaje, toast, cargando } from "../comun/ui.js";
+import { TEXTO_HERMANOS } from "../hermanos/permisos-hermanos.js";
 import { ir, refrescar, textoTareas, misTareas, PERFILES } from "../app.js";
 
 const ENLACE = new URL(".", location.href).href;
@@ -189,6 +190,12 @@ function conEspacio(cont: any) {
     $(".botones", yo).appendChild(b);
   }
   $("[data-a=salir]", yo).onclick = async () => {
+    // 1.0.165: sin responsable, nadie podría dar permisos ni aceptar a otros
+    const { miembros, yoId } = N.info(), otros = miembros.filter((m) => m.usuario !== yoId);
+    if (N.soyResponsable() && otros.length && !otros.some((m) => m.admin)) {
+      void mensaje(t("Salir de este espacio"), t("Eres el único responsable de una congregación con más hermanos. Antes, haz responsable a otro en En línea › Permisos."));
+      return;
+    }
     if (!(await confirmar(t("¿Salir de este espacio?"), t("Dejarán de llegarte los cambios de los demás. Para volver a usar Atril tendrás que escribir otra vez el código de la congregación."), { si: t("Salir"), peligro: true }))) return;
     await N.salir();
     location.reload();
@@ -313,11 +320,12 @@ async function quitar(m: any, rechazar: any) {
 /** Solo el responsable: qué puede hacer alguien en la app. */
 function editarPermisos(m: any) {
   const actuales = new Set(m.perfil === "todo" ? TAREAS : String(m.perfil || "").split("+").filter((k) => TAREAS.includes(k)));
-  const cuerpo = el(`<div class="permisos"><p class="suave" style="margin-top:0">${esc(t("Marca lo que puede hacer {n}. Solo verá y podrá cambiar eso (los hermanos los ven todos).", { n: m.nombre || "?" }))}</p></div>`);
+  const cuerpo = el(`<div class="permisos"><p class="suave" style="margin-top:0">${esc(t("Marca lo que puede hacer {n}. Solo verá y podrá cambiar eso (la lista de hermanos la ven todos; de cada ficha, solo lo de su tarea).", { n: m.nombre || "?" }))}</p></div>`);
   for (const k of TAREAS) {
     const p = (PERFILES as Record<string, any>)[k];
-    cuerpo.appendChild(el(`<label class="check"><input type="checkbox" data-t="${k}" ${actuales.has(k) ? "checked" : ""}> <span><b>${esc(t(p.titulo))}</b><br><span class="suave peq">${esc(t(p.texto))}</span></span></label>`));
+    cuerpo.appendChild(el(`<label class="check"><input type="checkbox" data-t="${k}" ${actuales.has(k) ? "checked" : ""}> <span><b>${esc(t(p.titulo))}</b><br><span class="suave peq">${esc(t(p.texto))}<br>${esc(t(TEXTO_HERMANOS[k]!))}</span></span></label>`));
   }
+  cuerpo.appendChild(el(`<p class="suave peq">${esc(t("Con todo marcado, o como responsable, lleva las fichas enteras: añade y borra hermanos, y cambia privilegios y grupos. Su propia disponibilidad la puede poner cada uno, lleve lo que lleve."))}</p>`));
   cuerpo.appendChild(el(`<label class="check" style="margin-top:8px"><input type="checkbox" data-t="admin" ${m.admin ? "checked" : ""}> <span><b>${esc(t("Responsable"))}</b><br><span class="suave peq">${esc(t("Puede hacerlo todo, dar permisos y quitar a otros."))}</span></span></label>`));
   dialogo({ titulo: t("Permisos de {n}", { n: m.nombre || "?" }), cuerpo, pie: [
     { texto: t("Cancelar"), valor: null }, { texto: t("Guardar"), clase: "acento", valor: "ok" }],
@@ -393,6 +401,16 @@ export function verCodigo(codigo: any, nuevo: any) {
       if (v === "copiar") { await navigator.clipboard.writeText(codigo).catch(() => {}); toast(t("Código copiado.")); }
       if (v === "mandar") mandarInvitacion(codigo);
     } });
+}
+/** 1.0.167 Recién creada la congregación: el código, sin prisas, y a la bienvenida. */
+export function congregacionCreada(codigo: string) {
+  return new Promise((ok: (v?: unknown) => void) => {
+    const cuerpo = el(`<div><p style="margin-top:0">${esc(t("Con este código pueden entrar los demás. No hace falta que lo apuntes: lo tienes siempre en Más › En línea."))}</p>
+      <div class="codigo-caja"><code>${esc(codigo)}</code></div></div>`);
+    dialogo({ titulo: t("Tu congregación ya está en Atril"), cuerpo, alCerrar: ok, pie: [
+      { texto: t("Copiar"), accion: async () => { await navigator.clipboard.writeText(codigo).catch(() => {}); toast(t("Código copiado.")); } },
+      { texto: t("Seguir"), clase: "acento", valor: true }] });
+  });
 }
 function mandarInvitacion(codigo: any) {
   const msg = t("Te invito a Atril para preparar juntos la reunión, las hojitas y los servicios.\n\n1. Abre {e}\n2. Escribe este código y tu nombre: {c}\n\nNo lo pases a nadie más: con él se ven los datos de la congregación.", { e: ENLACE, c: codigo });
