@@ -8,6 +8,12 @@
     "Cada setmana pot reunir-se en un lloc diferent, i davall veus les parelles de grups d'este mes i les del que ve.",
     "El dia, l'hora, els llocs i els extres queden arreplegats i s'obrin en tocar-los. El que ja tenies posat es conserva."]
   },
+  "1.0.160": {
+   "es": ["Predicación pública: al rellenar el mes, si los dos de un matrimonio pueden ese día, van los dos o ninguno, también en los turnos de 3 y aunque el hermano dirija la salida.",
+    "Predicación pública: quien fue a un carrito la semana anterior deja paso a los demás, y al empezar el mes van antes quienes fueron menos el mes anterior."],
+   "va": ["Predicació pública: en omplir el mes, si els dos d'un matrimoni poden eixe dia, van els dos o cap, també en els torns de 3 i encara que el germà dirigisca l'eixida.",
+    "Predicació pública: qui va anar a un carret la setmana anterior deixa pas als altres, i en començar el mes van abans els qui van anar menys el mes anterior."]
+  },
   "1.0.159": {
    "es": ["Mis horas: «Registrar tiempo» está arriba del todo. Toca cuánto has predicado hoy o escríbelo tú.",
     "Mis horas: un cronómetro cuenta el tiempo de predicación, también con Atril cerrado.",
