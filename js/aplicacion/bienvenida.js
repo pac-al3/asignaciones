@@ -37,12 +37,13 @@ export function ladoMarca() {
     const fila = (icono, color, titulo, estado) => `<div class="ent-fila"><span class="ini-ico" style="--c:${color}">${ico(icono)}</span>
     <span>${esc(titulo)}</span><span class="ent-ok">${ico("check")}${esc(estado)}</span></div>`;
     return el(`<section class="ent-marca"><div class="ent-logo"><img src="iconos/icono-192.png" alt="" width="44" height="44"><b>Atril</b></div>
-    <div class="ent-lema"><h1>${esc(t("Las reuniones, preparadas entre todos"))}</h1>
-      <p>${esc(t("El programa, las hojitas, los servicios y los territorios de tu congregación, en un solo sitio."))}</p></div>
+    <div class="ent-lema"><h1>${esc(t("Tu congregación, organizada. Tus horas, al día.")).replace(". ", ".<br>")}</h1>
+      <p>${esc(t("Reuniones, servicios, territorios y predicación, junto con tu actividad de cada mes, en un solo sitio."))}</p></div>
     <div class="ent-muestra" aria-hidden="true"><b>${esc(t("Esta semana"))}</b>
       ${fila("reunion", "#2c5aa0", t("Programa"), t("Completo"))}
       ${fila("hojitas", "#2c7a4b", t("Hojitas"), t("Enviadas"))}
-      ${fila("servicios", "#b5651d", t("Servicios"), t("Completos"))}</div></section>`);
+      ${fila("servicios", "#b5651d", t("Servicios"), t("Completos"))}
+      ${fila("horas", "#5a4fd6", t("Mis horas"), t("Al día"))}</div></section>`);
 }
 /** Las tres formas de empezar. `elegir`: «cuenta», «nueva» o «entrar». */
 export function opcionesPortada(elegir) {
