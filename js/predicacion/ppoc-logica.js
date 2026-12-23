@@ -355,12 +355,12 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
     for (const f of dias) {
         if (fest.has(f) || (desde && f < desde))
             continue;
+        if (ex.especiales && diaAsamblea(cfg, f))
+            continue; // 1.0.155: ni salidas ni carritos
         for (const tu of P.salidasCongregacion.filter((x) => Number(x.dia) === L.diaSemana(f) && x.hora && x.lugar?.trim())) {
             if (mes.salidas.some((s) => s.f === f && s.turno === tu.id && s.tipo === "salida_congregacion"))
                 continue;
             if (soloHuecos && mes.quitadas && mes.quitadas.includes(`${f}|${tu.id}`))
-                continue;
-            if (ex.especiales && diaAsamblea(cfg, f))
                 continue;
             mes.salidas.push({ id: id(), turno: tu.id, tipo: "salida_congregacion", f, ini: tu.hora, fin: "", zona: tu.lugar, plazas: 0, grupo: false, enc: "", hs: [] });
         }

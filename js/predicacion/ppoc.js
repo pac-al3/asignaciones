@@ -900,7 +900,7 @@ function vistaSalidas(cont, P) {
     const ex = X.extras(S.datos.cfg);
     const xc = el(`<div class="carta ppoc-extras"><h2>${esc(t("Extras al rellenar"))}</h2><p class="suave peq">${esc(t("Solo si los activas. Lo que ya está puesto en el mes no cambia."))}</p>
     <label class="check"><input type="checkbox" data-x="encGrupo" ${ex.encGrupo ? "checked" : ""}><span><b>${esc(t("Encargado del grupo"))}</b><small>${esc(t("Si salen uno o varios grupos, dirige el responsable de uno de ellos."))}</small></span></label>
-    <label class="check"><input type="checkbox" data-x="especiales" ${ex.especiales ? "checked" : ""}><span><b>${esc(t("Semanas especiales"))}</b><small>${esc(t("En la visita del superintendente sale toda la congregación. El fin de semana de la asamblea no hay salidas. Se apuntan en Eventos."))}</small></span></label></div>`);
+    <label class="check"><input type="checkbox" data-x="especiales" ${ex.especiales ? "checked" : ""}><span><b>${esc(t("Semanas especiales"))}</b><small>${esc(t("En la visita del superintendente sale toda la congregación. El fin de semana de la asamblea no hay salidas ni carritos. Se apuntan en Eventos."))}</small></span></label></div>`);
     $$("input", xc).forEach((i) => { i.onchange = () => { S.datos.cfg.ppoc_extras = { ...X.extras(S.datos.cfg), [i.dataset.x]: i.checked }; S.guardar("cfg"); refrescar(); }; });
     cont.appendChild(xc);
 }

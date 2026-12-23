@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.155": {
+   "es": ["Predicación pública: con «Semanas especiales» marcado (en «Salidas»), los días de asamblea tampoco se ponen carritos al rellenar el mes. Son el sábado y el domingo y, en la regional, también el viernes."],
+   "va": ["Predicació pública: amb «Setmanes especials» marcat (en «Eixides»), els dies d'assemblea tampoc es posen carrets en omplir el mes. Són el dissabte i el diumenge i, en la regional, també el divendres."]
+  },
   "1.0.154": {
    "es": ["Predicación pública: si un hermano dirige la salida de la congregación y ese día también puede ir al carrito, al rellenar el mes sale con su cónyuge (o con quien prefiere), aunque la salida y el turno no estén vinculados."],
    "va": ["Predicació pública: si un germà dirigix l'eixida de la congregació i eixe dia també pot anar al carret, en omplir el mes ix amb el seu cònjuge (o amb qui preferix), encara que l'eixida i el torn no estiguen vinculats."]

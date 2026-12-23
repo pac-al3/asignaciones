@@ -435,6 +435,14 @@ test("ppoc 1.0.149: extras de las salidas, apagados si no se activan", () => {
   const E = mes(salida(turno), { ...base, ppoc_extras: { especiales: true } });
   assert.deepEqual(E.map((s) => [s.f.slice(8), s.grupos.join()]), [["02", "1"], ["09", "2"], ["16", ""], ["30", "3"]]);
   assert.deepEqual(mes(salida([]), { ...base, ppoc_extras: { especiales: true } }).map((s) => s.grupos), [undefined, undefined, [], undefined]);
+  // 1.0.155: esos días tampoco hay carritos; en la regional, desde el viernes. Lo puesto a mano se queda
+  const conCarros = (tipo, extras, meses = {}) => mes({ ...salida([]), meses, turnos: [3, 4, 5, 6].map((dia) => ({ id: `c${dia}`, dia, ini: "10:00", fin: "12:00", zona: "Plaza", plazas: 2, grupo: dia === 5 })) },
+    { ...base, eventos: [{ id: "a", tipo, fecha: "2027-01-23" }], ppoc_extras: extras }).filter((s) => s.f >= "2027-01-18" && s.f <= "2027-01-24").map((s) => s.f.slice(8) + (s.tipo ? "s" : "c"));
+  assert.deepEqual(conCarros("circuito", { especiales: true }), ["21c", "22c"]);
+  assert.deepEqual(conCarros("regional", { especiales: true }), ["21c"]);
+  assert.equal(conCarros("circuito", {}).length, 5, "sin activarlo, todo sigue igual");
+  const puesto = { id: "p", turno: "c6", f: "2027-01-24", ini: "10:00", fin: "12:00", zona: "Plaza", plazas: 2, enc: "", hs: ["Abel", "Bruno"] };
+  assert.deepEqual(conCarros("circuito", { especiales: true }, { "2027-01": { salidas: [puesto], festivos: [] } }), ["21c", "22c", "24c"]);
   // cada grupo en su sitio
   const C = X.repartirMes(salida([{ id: "c", quien: "cada", grupos: [], veces: 1, cuando: 1 }], { lugaresGrupo: { 2: "Parque" } }), hs, base, 2027, 1), c = C.meses["2027-01"].salidas[0];
   assert.deepEqual(c.sitios.map((x) => [x.g, x.lugar, x.enc]), [[1, "Salón", "Abel"], [2, "Parque", "Bruno"], [3, "Salón", "Carlos"], [4, "Salón", "David"]]);
