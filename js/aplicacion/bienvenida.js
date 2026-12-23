@@ -7,6 +7,7 @@ import * as N from "../datos/nube.js";
 import { t, idiomaActual, ponerIdioma } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, esMovil } from "../comun/ui.js";
 import { modoElegido, hayModo, ponerModo } from "./tema.js";
+import { muestra } from "./muestra.js";
 import { guardarTareas, misTareas } from "../app.js";
 // ---------------------------------------------------------------- ¿es nuevo este dispositivo?
 const CONOCIDO = "asig.conocido";
@@ -32,18 +33,13 @@ export function botonesIdioma(alCambiar) {
     return s;
 }
 // ---------------------------------------------------------------- portada (sin cuenta)
-/** El lado azul de la entrada: la marca y una muestra de cómo queda una semana preparada. */
+/** El lado azul de la entrada: la marca y Atril en marcha (la muestra, solo donde cabe: en el móvil, en la portada). */
 export function ladoMarca() {
-    const fila = (icono, color, titulo, estado) => `<div class="ent-fila"><span class="ini-ico" style="--c:${color}">${ico(icono)}</span>
-    <span>${esc(titulo)}</span><span class="ent-ok">${ico("check")}${esc(estado)}</span></div>`;
-    return el(`<section class="ent-marca"><div class="ent-logo"><img src="iconos/icono-192.png" alt="" width="44" height="44"><b>Atril</b></div>
+    const c = el(`<section class="ent-marca"><div class="ent-logo"><img src="iconos/icono-192.png" alt="" width="44" height="44"><b>Atril</b></div>
     <div class="ent-lema"><h1>${esc(t("Tu congregación, organizada. Tus horas, al día.")).replace(". ", ".<br>")}</h1>
-      <p>${esc(t("Reuniones, servicios, territorios y predicación, junto con tu actividad de cada mes, en un solo sitio."))}</p></div>
-    <div class="ent-muestra" aria-hidden="true"><b>${esc(t("Esta semana"))}</b>
-      ${fila("reunion", "#2c5aa0", t("Programa"), t("Completo"))}
-      ${fila("hojitas", "#2c7a4b", t("Hojitas"), t("Enviadas"))}
-      ${fila("servicios", "#b5651d", t("Servicios"), t("Completos"))}
-      ${fila("horas", "#5a4fd6", t("Mis horas"), t("Al día"))}</div></section>`);
+      <p>${esc(t("Reuniones, servicios, territorios y predicación, junto con tu actividad de cada mes, en un solo sitio."))}</p></div></section>`);
+    c.appendChild(muestra());
+    return c;
 }
 /** Las tres formas de empezar. `elegir`: «cuenta», «nueva» o «entrar». */
 export function opcionesPortada(elegir) {
@@ -156,10 +152,11 @@ export function bienvenida({ otraVez = false } = {}) {
             const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
             const instalar = instalada() ? "" : iOS ? t("Para tenerla como una app: Compartir › «Añadir a pantalla de inicio».")
                 : esMovil() ? t("Para tenerla como una app: menú ⋮ › «Instalar aplicación».") : t("Para tenerla como un programa: el icono de instalar, en la barra de direcciones.");
-            dentro.innerHTML = `<div class="bv-hecho">${ico("check")}</div>${cabeza(t("Todo listo"), t("Si quieres, te enseño lo básico con una congregación de ejemplo. Es un minuto y tus datos no se tocan."))}
+            dentro.innerHTML = `${cabeza(t("Todo listo"), t("Si quieres, te enseño lo básico con una congregación de ejemplo. Es un minuto y tus datos no se tocan."))}
         <ul class="bv-notas"><li>${ico("libro")}<span>${esc(t("El tutorial completo, por temas, está en «Más › Tutorial»."))}</span></li>
           ${instalar ? `<li>${ico("descargar")}<span>${esc(instalar)}</span></li>` : ""}</ul>`;
             dentro.classList.add("centro");
+            dentro.prepend(muestra());
             boton(t("Entrar en Atril"), "grande", () => cerrar(false), "entrar");
             boton(t("Enséñame lo básico"), "acento grande", () => cerrar(true), "basico");
         };

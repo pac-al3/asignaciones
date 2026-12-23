@@ -43,6 +43,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // ---------------------------------------------------------------- los pasos
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+    { desde: "1.0.170", pagina: "mas", sel: ["[data-op=libro]"],
+        titulo: "Atril en marcha", texto: "La bienvenida enseña ahora cómo funciona Atril: el programa que se rellena, las hojitas, los territorios y tus horas. Está en «Tutorial › La bienvenida»." },
     { desde: "1.0.167", pagina: "mas", sel: ["[data-op=libro]"],
         titulo: "Una bienvenida nueva", texto: "Quien entra por primera vez contesta dos preguntas y, si quiere, ve lo básico en un minuto. En «Tutorial › La bienvenida» puedes verla tú también." },
     { desde: "1.0.135", pagina: "servicios", antes: abrirLateral, sel: [".con-lateral > .lateral", ".velo .lateral"], despues: cerrarVentanas,

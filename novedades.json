@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.170": {
+   "es": ["Eslogan nuevo en la bienvenida: «Tu congregación, organizada. Tus horas, al día.»", "La bienvenida se mueve: enseña sola el programa que se rellena, las hojitas que se mandan, los territorios y tus horas. Se puede parar."],
+   "va": ["Eslògan nou en la benvinguda: «La teua congregació, organitzada. Les teues hores, al dia.»", "La benvinguda es mou: ensenya a soles el programa que s'ompli, les fulletes que s'envien, els territoris i les teues hores. Es pot parar."]
+  },
   "1.0.168": {
    "es": ["Se ha quitado de «Más» la opción de avisar de un error o sugerencia por WhatsApp. Las hojitas, los recordatorios y los territorios se siguen mandando por WhatsApp como siempre."],
    "va": ["S'ha llevat de «Més» l'opció d'avisar d'un error o suggeriment per WhatsApp. Les fulletes, els recordatoris i els territoris es continuen enviant per WhatsApp com sempre."]

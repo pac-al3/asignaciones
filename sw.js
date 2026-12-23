@@ -1,5 +1,5 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
-const VERSION = "1.0.168";
+const VERSION = "1.0.170";
 const CACHE = "asignaciones-" + VERSION;
 const ARCHIVOS = [
   "js/servicios/servicios-base.js", "js/servicios/servicios-ajustes.js", "js/servicios/servicios-pdf.js",
@@ -11,7 +11,7 @@ const ARCHIVOS = [
   // Módulos organizados por función; las rutas antiguas siguen disponibles.
   "js/aplicacion/atajos.js", "js/aplicacion/buscar.js", "js/aplicacion/calendario.js", "js/aplicacion/ejemplo.js", "js/aplicacion/eventos.js",
   "js/aplicacion/inicio.js", "js/aplicacion/mas.js", "js/aplicacion/perfil.js", "js/aplicacion/preparar.js", "js/aplicacion/tema.js",
-  "js/aplicacion/bienvenida.js", "js/aplicacion/tutorial.js", "js/aplicacion/yo.js", "js/comun/comprobar.js", "js/comun/editor-plantilla.js", "js/comun/leer-archivo.js",
+  "js/aplicacion/bienvenida.js", "js/aplicacion/muestra.js", "js/aplicacion/tutorial.js", "js/aplicacion/yo.js", "js/comun/comprobar.js", "js/comun/editor-plantilla.js", "js/comun/leer-archivo.js",
   "js/comun/logica.js", "js/comun/ocr.js", "js/comun/pdfs.js", "js/comun/plantillas.js", "js/comun/plantillas-columnas.js", "js/comun/tablas.js",
   "js/comun/lateral.js", "js/comun/ui.js", "js/datos/admin.js", "js/datos/avisos.js", "js/datos/enlinea.js", "js/datos/nube-fusion.js",
   "js/datos/nube.js", "js/datos/papelera.js", "js/datos/pin-hash.js", "js/datos/pin.js", "js/datos/store.js",
