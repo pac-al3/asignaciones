@@ -62,6 +62,8 @@ alter table public.congregaciones add column if not exists clave_ver int not nul
 
 -- (si las tablas ya existían: quien entre a partir de ahora, esperando permiso)
 alter table public.miembros alter column perfil set default 'pendiente';
+-- 1.0.171 Lo que cada uno pide hacer. Es solo una petición: no da acceso a nada (lo que vale es «perfil», que solo cambia el responsable).
+alter table public.miembros add column if not exists pide text not null default '';
 
 alter table public.congregaciones enable row level security;
 alter table public.miembros       enable row level security;
@@ -247,8 +249,22 @@ begin
   if not p_admin and not exists (select 1 from public.miembros where cong = p_cong and admin and usuario <> p_usuario) then
     raise exception 'tiene que quedar un responsable';
   end if;
-  update public.miembros set perfil = p_perfil, admin = p_admin where cong = p_cong and usuario = p_usuario;
+  update public.miembros set perfil = p_perfil, admin = p_admin, pide = '' where cong = p_cong and usuario = p_usuario;   -- con esto, su petición queda contestada
 end $$;
+
+-- 1.0.171 Pedir al responsable lo que quiero hacer ('' = retirar la petición). Solo cambia mi petición, nunca mis permisos.
+create or replace function public.pedir_tareas(p_cong uuid, p_pide text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.soy_miembro(p_cong) then raise exception 'no eres de esta congregación'; end if;
+  if p_pide is null or length(p_pide) > 200
+      or p_pide !~ '^(|todo|(reunion|hojitas|servicios|territorios|discursos|ppoc|horas)(\+(reunion|hojitas|servicios|territorios|discursos|ppoc|horas))*)$' then
+    raise exception 'permisos no válidos';
+  end if;
+  update public.miembros set pide = p_pide where cong = p_cong and usuario = auth.uid() and not admin;
+end $$;
+revoke all on function public.pedir_tareas(uuid, text) from public, anon;
+grant execute on function public.pedir_tareas(uuid, text) to authenticated;
 
 revoke all on function public.crear_congregacion(text, text, text, text, text), public.unirse(text, text, text),
   public.guardar_doc(uuid, text, text, bigint), public.hacer_admin(uuid, uuid, boolean),
@@ -511,7 +527,7 @@ begin
   if p_perfil !~ '^(todo|pendiente|(reunion|hojitas|servicios|territorios|discursos|ppoc|horas)(\+(reunion|hojitas|servicios|territorios|discursos|ppoc|horas))*)$' then
     raise exception 'permisos no válidos';
   end if;
-  update public.miembros set perfil = p_perfil, admin = p_admin where cong = p_cong and usuario = p_usuario;
+  update public.miembros set perfil = p_perfil, admin = p_admin, pide = '' where cong = p_cong and usuario = p_usuario;
 end $$;
 -- eliminar la cuenta de otro (y las congregaciones donde solo estaba él)
 create or replace function public.admin_borrar_cuenta(p_usuario uuid)

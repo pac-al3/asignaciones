@@ -335,15 +335,34 @@ async def permisos(b):
     comprobar(n == 0, f"esperando no recibe nada ({n})")
     nav = await B.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
     comprobar(nav == ["mas"], f"esperando solo ve «Más» ({nav})")
+    # 1.0.171: dice qué va a hacer, pero es una petición: ni pidiéndolo todo, ni llamando directamente al servidor, entra ni se da permisos
+    await B.click(".esperando [data-a=pedir]"); await B.locator(".velo .perfil-op").first.click(); await B.click(".velo [data-a=listo]"); await B.wait_for_timeout(1500)
+    comprobar("Has pedido" in await B.inner_text(".esperando"), "elige lo que va a hacer y queda como petición")
+    trampa = await B.evaluate("""(async()=>{const N=await import('./js/nube.js');await N.ahora();const c=N.info().conf,x=await N.conexionHoras();
+      const C=await import('./js/config.js');
+      const k=Object.keys(localStorage).find(k=>{try{return JSON.parse(localStorage[k]).access_token}catch{return false}});
+      const cab={apikey:C.NUBE_CLAVE,authorization:'Bearer '+JSON.parse(localStorage[k]).access_token,'content-type':'application/json'};
+      const u=JSON.parse(localStorage[k]).user.id,r=(m,p,b)=>fetch(C.NUBE_URL+'/rest/v1/'+p,{method:m,headers:cab,body:b&&JSON.stringify(b)});
+      const permiso=await r('POST','rpc/poner_permisos',{p_cong:c.cong,p_usuario:u,p_perfil:'todo',p_admin:true});
+      const resp=await r('POST','rpc/hacer_admin',{p_cong:c.cong,p_usuario:u,p_si:true});
+      const raro=await r('POST','rpc/pedir_tareas',{p_cong:c.cong,p_pide:'admin'});
+      const docs=await (await r('GET','docs?select=clave&cong=eq.'+c.cong)).json();
+      await N.ahora();return {permiso:permiso.ok,resp:resp.ok,raro:raro.ok,docs:docs.length,perfil:N.info().conf.perfil,admin:N.info().conf.admin,horas:!!x}})()""")
+    comprobar(trampa == {"permiso": False, "resp": False, "raro": False, "docs": 0, "perfil": "pendiente", "admin": False, "horas": False}, f"el servidor no le deja darse permisos ni ver nada ({trampa})")
     await A.goto(A.url.split("#")[0] + "#enlinea"); await A.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await A.wait_for_timeout(800)
     comprobar(await A.is_visible(".miembros-espera [data-a=dar]"), "el responsable ve a quien espera")
+    comprobar("Pide: " in await A.inner_text(".miembros-espera"), "y qué pide")
     await A.click(".miembros-espera [data-a=dar]"); await A.wait_for_timeout(300)
+    marcadas = await A.locator(".velo .permisos [data-t]:checked").evaluate_all("e=>e.map(x=>x.dataset.t)")
+    comprobar(len(marcadas) == 7 and "admin" not in marcadas, f"sale marcado lo que pide, nunca «Responsable» ({marcadas})")
+    for k in marcadas:
+        await A.uncheck(f".velo .permisos [data-t={k}]")
     await A.check(".velo .permisos [data-t=servicios]"); await A.click(".velo .pie .acento"); await A.wait_for_timeout(1200)
     await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await B.wait_for_timeout(3000)
     n = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.length})()")
     comprobar(n == 50, f"al darle permiso recibe los datos ({n})")
     # 1.0.167: al darle permiso le sale la bienvenida, sin preguntarle qué hace (lo decide el responsable)
-    comprobar(await B.locator(".bv").count() == 1 and await B.locator(".bv [data-t]").count() == 0 and await B.is_visible(".bv [data-a=sig]"), "y le sale la bienvenida, sin preguntarle qué prepara")
+    comprobar(await B.locator(".bv").count() == 1 and await B.locator(".bv [data-t]").count() == 0 and await B.is_visible(".bv [data-a=sig]"), "y le sale la bienvenida, sin volver a preguntarle qué hace")
     await B.click(".bv [data-a=sig]"); await B.click(".bv [data-a=entrar]"); await B.wait_for_timeout(400)
     nav = await B.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
     comprobar("servicios" in nav and "reunion" not in nav, f"solo ve lo que le dejan ({nav})")
@@ -356,6 +375,25 @@ async def permisos(b):
     comprobar(est == "al-dia", f"y no se queda con error ({est})")
     pb = await B.evaluate(f"(async()=>{{const S=await import('./js/store.js');return S.datos.programas['{k}'].semanas[0].presidente}})()")
     comprobar(pb == p, "y en su dispositivo vuelve a lo de la congregación")
+    # 1.0.171: ya dentro pide otra tarea: no cambia nada hasta que el responsable la acepta; si la deja como estaba, se le dice
+    pedir = "(async()=>{const N=await import('./js/nube.js');await N.pedirTareas(['servicios','territorios']);const A=await import('./js/app.js');return [N.miPeticion(),A.misTareas()]})()"
+    ahora = "(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"
+    r = await B.evaluate(pedir)
+    comprobar(r == ["servicios+territorios", ["servicios"]], f"pedir más no da más ({r})")
+    await A.evaluate(ahora); await A.wait_for_timeout(800)
+    comprobar("Piden hacer otra cosa" in await A.inner_text(".miembros"), "el responsable ve que pide otra cosa")
+    await A.click(".piden [data-a=dejar]"); await A.wait_for_timeout(1200)
+    comprobar(await A.locator(".piden").count() == 0, "la deja como está y se quita de la lista")
+    await B.evaluate(ahora); await B.wait_for_timeout(800)
+    r = await B.evaluate("(async()=>{const N=await import('./js/nube.js');return [N.miPeticion(),N.info().conf.perfil]})()")
+    comprobar(r == ["", "servicios"], f"y sigue como estaba ({r})")
+    await B.evaluate(pedir); await A.evaluate(ahora); await A.wait_for_timeout(800)
+    await A.click(".piden [data-a=ver]"); await A.wait_for_timeout(300); await A.click(".velo .pie .acento"); await A.wait_for_timeout(1200)
+    await B.evaluate(ahora); await B.wait_for_timeout(800)
+    r = await B.evaluate("(async()=>{const N=await import('./js/nube.js');return [N.miPeticion(),N.info().conf.perfil]})()")
+    comprobar(r == ["", "servicios+territorios"], f"al aceptarla, ya puede ({r})")
+    await A.evaluate("(async()=>{const N=await import('./js/nube.js');const m=N.info().miembros.find(x=>!x.admin);await N.ponerPermisos(m.usuario,'servicios',false)})()")
+    await B.evaluate(ahora); await B.wait_for_timeout(500)
     # mapas de territorios: A añade uno; B (solo servicios) no lo recibe; con territorios, sí
     await A.evaluate("""(async()=>{const S=await import('./js/store.js');const M=await import('./js/mapas.js');
       const c=document.createElement('canvas');c.width=40;c.height=30;const b=await new Promise(o=>c.toBlob(o,'image/png'));
@@ -966,8 +1004,9 @@ async def cuentas(b):
     # A le acepta por su correo, solo para los servicios
     await A.goto(A.url.split("#")[0] + "#enlinea"); await A.wait_for_timeout(1500)
     await A.fill(".aceptar [data-c=correo]", correo_b)
-    for k in ["reunion", "hojitas", "territorios"]:
-        await A.uncheck(f".aceptar [data-t={k}]")
+    comprobar(await A.locator(".aceptar [data-t]:checked").count() == 0, "1.0.171: al aceptar por correo no sale nada marcado")
+    for k in ["servicios", "discursos", "ppoc", "horas"]:
+        await A.check(f".aceptar [data-t={k}]")
     await A.click(".aceptar [data-a=aceptar]"); await A.wait_for_timeout(2500)
     comprobar("ya está dentro" in await A.inner_text("#toasts, .toasts, body"), "el responsable le acepta por su correo")
     await B.click(".acceso-espera button[type=submit]"); await B.wait_for_timeout(4000)
@@ -1008,7 +1047,7 @@ async def cuentas(b):
     await ctxn.close()
     # al revés: primero le acepta y luego crea la cuenta (con su nombre como en la lista: ya sabe quién es)
     correo_h = correo_nuevo("h")
-    await A.fill(".aceptar [data-c=correo]", correo_h); await A.click(".aceptar [data-a=aceptar]"); await A.wait_for_timeout(2000)
+    await A.fill(".aceptar [data-c=correo]", correo_h); await A.check(".aceptar [data-t=reunion]"); await A.click(".aceptar [data-a=aceptar]"); await A.wait_for_timeout(2000)
     comprobar(correo_h in await A.inner_text(".invitados"), "aceptado antes de tener cuenta: sale en la lista")
     ctxh, H, eh = await pagina(b, datos=False, espacio=False, mock=True); errores += eh
     await H.evaluate(sin_tuto)
@@ -1023,7 +1062,7 @@ async def cuentas(b):
     comprobar(correo_h not in await A.inner_text(".invitados"), "y ya no sale como pendiente")
     await ctxh.close()
     correo_x = correo_nuevo("x")
-    await A.fill(".aceptar [data-c=correo]", correo_x); await A.click(".aceptar [data-a=aceptar]"); await A.wait_for_timeout(1500)
+    await A.fill(".aceptar [data-c=correo]", correo_x); await A.check(".aceptar [data-t=reunion]"); await A.click(".aceptar [data-a=aceptar]"); await A.wait_for_timeout(1500)
     await A.click(".invitados [data-a=quitar]"); await A.wait_for_timeout(1500)
     comprobar(correo_x not in await A.inner_text(".aceptar"), "se puede quitar a un aceptado que aún no entró")
     # B en otro dispositivo: solo correo y contraseña

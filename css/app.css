@@ -3151,3 +3151,11 @@ body.en-acceso #pagina { padding: 0; align-items: stretch; }
 .op-contacto { margin-top: 12px; }
 .op-contacto > input { width: 100%; }
 .op-estado { margin: 12px 0 0; font-weight: 600; }
+/* 1.0.171 lo que cada uno pide hacer */
+.m-pide { color: var(--acento); font-weight: 600; }
+.permisos-pide { margin: 0 0 6px; padding: 8px 12px; border-radius: 10px; background: var(--selec); }
+.esp-pide { display: grid; gap: 2px; margin: 12px 0; padding: 10px 14px; border-radius: 10px; background: var(--selec); }
+@media (max-width: 760px) {
+  .miembros-espera .miembro { flex-wrap: wrap; } .miembros-espera .miembro > div:first-child { flex: 1 0 100% !important; }
+  .esperando .botones { row-gap: 8px; } .esperando [data-a=pedir] { flex: 1 0 100%; }
+}

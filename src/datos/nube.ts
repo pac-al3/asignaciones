@@ -46,6 +46,24 @@ export function misPermisos() {
   if (!mandaOtro() || !conf.perfil || conf.perfil === "pendiente") return null;
   return conf.perfil === "todo" ? [...TAREAS] : conf.perfil.split("+");
 }
+// 1.0.171 Lo que uno elige hacer es una petición: no cambia nada hasta que el responsable la acepta.
+/** ¿Puedo pedirle tareas al responsable? (no, si soy yo el responsable o si el servidor aún no tiene el paso de la 1.0.171) */
+export const puedoPedir = () => mandaOtro() && typeof conf.pide === "string";
+/** Lo que he pedido y aún no me han contestado («» si nada). */
+export const miPeticion = (): string => (mandaOtro() && conf.pide) || "";
+/** ¿He pedido algo alguna vez en este dispositivo? (la bienvenida no lo vuelve a preguntar) */
+export const yaPedi = () => !!conf && !!conf.yaPidio;
+export const textoPermiso = (l: string[]) => (TAREAS.every((k) => l.includes(k)) ? "todo" : TAREAS.filter((k) => l.includes(k)).join("+"));
+/** Quien espera permiso o pide hacer otras cosas (solo lo ve el responsable). */
+export const peticiones = () => (conf && conf.admin ? miembros.filter((m) => !m.admin && (m.perfil === "pendiente" || m.pide)) : []);
+/** Pide al responsable hacer estas tareas (si es lo que ya tengo, retira la petición). */
+export async function pedirTareas(l: string[]) {
+  const c = await sesion(), texto = textoPermiso(l), pide = texto === conf.perfil ? "" : texto;
+  const { error: e } = await c.rpc("pedir_tareas", { p_cong: conf.cong, p_pide: pide });
+  if (e) throw new Error(sinFuncion(e) ? "Falta poner al día el servidor de Atril para dar ese permiso." : textoError(e));
+  conf.pide = pide; conf.yaPidio = true; guardarConf();
+  await cargarMiembros().catch(() => {}); avisar();
+}
 /** Lo mismo que comprueba el servidor (puedo_guardar): qué documentos puedo cambiar. */
 /** ¿Veo los mapas de los territorios? (responsable, «todo» o con territorios; igual que el servidor) */
 export function llevoTerritorios(c: any = conf) {
@@ -364,7 +382,7 @@ async function escuchar() {
 
 async function cargarMiembros() {
   const c = await sesion();
-  const { data, error: e } = await c.from("miembros").select("usuario,nombre,perfil,admin,desde,visto").eq("cong", conf.cong).order("desde");
+  const { data, error: e } = await c.from("miembros").select("*").eq("cong", conf.cong).order("desde");   // todas: «pide» puede no estar aún en el servidor
   if (e) throw e;
   if (!data.some((m: any) => m.usuario === sesionId)) {
     // te quitaron (o se borró el espacio): vuelve a pedir el código
@@ -372,19 +390,29 @@ async function cargarMiembros() {
     setTimeout(() => location.reload(), 3000);
     throw new Error("Ya no estás en este espacio.");
   }
+  const pedian = new Set(peticiones().map((m) => m.usuario));
   miembros = await Promise.all(data.map(async (m: any) => ({ ...m, nombre: await descifrar(m.nombre).catch(() => "?") })));
   // mi nombre en la congregación es el que está en línea (así es el mismo en todos mis dispositivos)
   const mio = miembros.find((m) => m.usuario === sesionId);
   if (mio && mio.nombre && mio.nombre !== "?" && mio.nombre !== conf.yo) { conf.yo = mio.nombre; guardarConf(); avisar({ yo: true }); }
   const yo = data.find((m: any) => m.usuario === sesionId);
   // lo que el responsable me deja hacer: si ha cambiado, la app se pone al día
-  if (conf.perfil !== yo.perfil || conf.admin !== yo.admin) {
+  const cambio = conf.perfil !== yo.perfil || conf.admin !== yo.admin;
+  if (cambio) {
     const antes = { perfil: conf.perfil, admin: conf.admin };
     conf.perfil = yo.perfil; conf.admin = !!yo.admin; guardarConf();
     window.dispatchEvent(new CustomEvent("nube-permisos", { detail: { antes } }));
     // me acaban de aceptar: traer los datos de la congregación
     if (antes.perfil === "pendiente" && (yo.admin || yo.perfil !== "pendiente")) setTimeout(() => sondeoTodo(), 0);
   }
+  // 1.0.171: lo que he pedido (o que me han contestado) y, para el responsable, si alguien nuevo pide algo
+  if (conf.pide !== yo.pide) {
+    const contestada = !!conf.pide && !yo.pide && !cambio;
+    conf.pide = yo.pide; guardarConf();
+    window.dispatchEvent(new CustomEvent("nube-pide", { detail: { contestada } }));
+  }
+  const nuevas = peticiones().filter((m) => !pedian.has(m.usuario));
+  if (nuevas.length || peticiones().length !== pedian.size) window.dispatchEvent(new CustomEvent("nube-peticiones", { detail: { nuevas } }));
   // que los demás vean cuándo entró cada uno (como mucho, una vez cada hora)
   if (yo && Date.now() - new Date(yo.visto).getTime() > 3600e3) c.from("miembros").update({ visto: new Date().toISOString() }).eq("cong", conf.cong).eq("usuario", sesionId).then(() => {});
   return miembros;

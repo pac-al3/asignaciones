@@ -158,11 +158,29 @@ function conEspacio(cont) {
         <p class="suave peq" style="margin:0 0 6px">${esc(t("Han entrado con el código. Hasta que les des permiso no ven ni cambian nada."))}</p></div>`);
             for (const m of espera) {
                 const f = el(`<div class="miembro"><div style="flex:1;min-width:0"><b>${esc(m.nombre || "?")}</b>
-          <div class="suave peq">${esc(t("pidió entrar"))} ${esc(hace(new Date(m.visto).getTime()))}</div></div>
+          <div class="suave peq">${esc(t("pidió entrar"))} ${esc(hace(new Date(m.visto).getTime()))}</div>
+          ${m.pide ? `<div class="peq m-pide">${esc(t("Pide: {x}", { x: textoTareas(m.pide) }))}</div>` : ""}</div>
           <div class="botones"><button class="btn peq acento" data-a="dar">${esc(t("Dar permiso"))}</button>
           <button class="btn peq peligro" data-a="quitar">${esc(t("Rechazar"))}</button></div></div>`);
                 $("[data-a=dar]", f).onclick = () => editarPermisos(m);
                 $("[data-a=quitar]", f).onclick = () => quitar(m, true);
+                bloque.appendChild(f);
+            }
+            caja.appendChild(bloque);
+        }
+        // 1.0.171: quien ya está dentro y pide hacer otra cosa
+        const piden = soyAdmin ? x.miembros.filter((m) => !m.admin && m.perfil !== "pendiente" && m.pide) : [];
+        if (piden.length) {
+            const bloque = el(`<div class="miembros-espera piden"><h3>${esc(t("Piden hacer otra cosa"))}</h3>
+        <p class="suave peq" style="margin:0 0 6px">${esc(t("Hasta que lo aceptes, siguen como estaban."))}</p></div>`);
+            for (const m of piden) {
+                const f = el(`<div class="miembro"><div style="flex:1;min-width:0"><b>${esc(m.nombre || "?")}</b>
+          <div class="peq m-pide">${esc(t("Pide: {x}", { x: textoTareas(m.pide) }))}</div>
+          <div class="suave peq">${esc(t("Ahora: {x}", { x: textoTareas(m.perfil) }))}</div></div>
+          <div class="botones"><button class="btn peq acento" data-a="ver">${esc(t("Ver y aceptar"))}</button>
+          <button class="btn peq" data-a="dejar">${esc(t("Dejarlo como está"))}</button></div></div>`);
+                $("[data-a=ver]", f).onclick = () => editarPermisos(m);
+                $("[data-a=dejar]", f).onclick = async (ev) => ocupado(ev.currentTarget, async () => { await N.ponerPermisos(m.usuario, m.perfil, false); toast(t("Se queda como estaba.")); });
                 bloque.appendChild(f);
             }
             caja.appendChild(bloque);
@@ -244,7 +262,7 @@ function cajaAceptar() {
     <div class="invitados"></div></div>`);
     for (const k of TAREAS) {
         const p = PERFILES[k];
-        $(".permisos", c).appendChild(el(`<label class="check"><input type="checkbox" data-t="${k}" checked> <span><b>${esc(t(p.titulo))}</b></span></label>`));
+        $(".permisos", c).appendChild(el(`<label class="check"><input type="checkbox" data-t="${k}"> <span><b>${esc(t(p.titulo))}</b></span></label>`)); // 1.0.171: nada marcado de serie
     }
     $("[data-a=aceptar]", c).onclick = async (ev) => {
         const correo = /** @type {ControlFormulario} */ $("[data-c=correo]", c).value.trim();
@@ -376,8 +394,11 @@ async function quitar(m, rechazar) {
 }
 /** Solo el responsable: qué puede hacer alguien en la app. */
 function editarPermisos(m) {
-    const actuales = new Set(m.perfil === "todo" ? TAREAS : String(m.perfil || "").split("+").filter((k) => TAREAS.includes(k)));
+    const parte = m.pide || m.perfil; // 1.0.171: si pide algo, sale ya marcado; no vale hasta que se guarda
+    const actuales = new Set(parte === "todo" ? TAREAS : String(parte || "").split("+").filter((k) => TAREAS.includes(k)));
     const cuerpo = el(`<div class="permisos"><p class="suave" style="margin-top:0">${esc(t("Marca lo que puede hacer {n}. Solo verá y podrá cambiar eso (la lista de hermanos la ven todos; de cada ficha, solo lo de su tarea).", { n: m.nombre || "?" }))}</p></div>`);
+    if (m.pide)
+        cuerpo.appendChild(el(`<p class="permisos-pide">${esc(t("Está marcado lo que ha pedido. Quita lo que no le toque y guarda."))}</p>`));
     for (const k of TAREAS) {
         const p = PERFILES[k];
         cuerpo.appendChild(el(`<label class="check"><input type="checkbox" data-t="${k}" ${actuales.has(k) ? "checked" : ""}> <span><b>${esc(t(p.titulo))}</b><br><span class="suave peq">${esc(t(p.texto))}<br>${esc(t(TEXTO_HERMANOS[k]))}</span></span></label>`));
@@ -397,6 +418,9 @@ function editarPermisos(m) {
                 return;
             }
             const perfil = admin || l.length === TAREAS.length ? "todo" : l.join("+");
+            // 1.0.171: ser responsable es poder con todo, también con los permisos de los demás: que no se marque sin querer
+            if (admin && !m.admin && !(await confirmar(t("¿Hacer responsable a {n}?", { n: m.nombre || "?" }), t("Podrá verlo y cambiarlo todo, dar permisos y quitar a otros, también a ti."), { si: t("Hacer responsable") })))
+                return;
             try {
                 await N.ponerPermisos(m.usuario, perfil, admin);
                 toast(t("Permisos guardados."));

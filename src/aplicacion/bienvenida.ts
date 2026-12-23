@@ -5,9 +5,9 @@
 import * as S from "../datos/store.js";
 import * as N from "../datos/nube.js";
 import { t, idiomaActual, ponerIdioma } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, esMovil } from "../comun/ui.js";
+import { el, esc, ico, $, $$, esMovil, toast } from "../comun/ui.js";
 import { modoElegido, hayModo, ponerModo, type Modo } from "./tema.js";
-import { guardarTareas, misTareas } from "../app.js";
+import { guardarTareas, misTareas, textoTareas } from "../app.js";
 
 // ---------------------------------------------------------------- ¿es nuevo este dispositivo?
 const CONOCIDO = "asig.conocido";
@@ -83,9 +83,11 @@ const primerNombre = () => (N.nombreCuenta() || "").trim().split(/\s+/)[0] || ""
 /** La bienvenida. Devuelve true si quiere ver lo básico con el ejemplo. `otraVez`: desde el tutorial (no cambia nada si se cierra). */
 export function bienvenida({ otraVez = false }: { otraVez?: boolean } = {}) {
   return new Promise((ok: (verBasico: boolean) => void) => {
-    // lo que hace cada uno lo elige él, salvo que lo decida el responsable
-    const pasos = [...(N.mandaOtro() ? [] : ["tareas"]), "modo", "listo"];
-    const elegidas = new Set<string>(S.datos.cfg.perfil ? misTareas() : []);
+    // 1.0.171: lo que hace cada uno lo elige él, pero si hay un responsable es solo una petición: hasta que la acepte no cambia nada
+    const pedir = N.puedoPedir() && !N.yaPedi() && misTareas().length < N.TAREAS.length;
+    const pasos = [...(N.mandaOtro() && !pedir ? [] : ["tareas"]), "modo", "listo"];
+    const elegidas = new Set<string>(pedir || S.datos.cfg.perfil ? misTareas() : []);
+    const cambia = () => N.textoPermiso([...elegidas]) !== N.textoPermiso(misTareas());
     let modo: Modo = hayModo() ? modoElegido() : "normal", i = 0;
     const capa = el(`<div class="bv" role="dialog" aria-modal="true" aria-labelledby="bv-tit"><div class="bv-cab">
         <img src="iconos/icono-192.png" alt="" width="32" height="32"><div class="bv-pasos" role="img"></div><div class="bv-cab-der"></div></div>
@@ -94,7 +96,8 @@ export function bienvenida({ otraVez = false }: { otraVez?: boolean } = {}) {
     const dentro = $(".bv-dentro", capa), pie = $(".bv-pie-dentro", capa);
 
     const guardar = () => {
-      if (pasos.includes("tareas")) guardarTareas(elegidas.size ? N.TAREAS.filter((k) => elegidas.has(k)) : [...N.TAREAS]);
+      if (pedir) { if (elegidas.size && cambia()) N.pedirTareas([...elegidas]).catch((e) => toast(t(e.message), { error: true })); }
+      else if (pasos.includes("tareas")) guardarTareas(elegidas.size ? N.TAREAS.filter((k) => elegidas.has(k)) : [...N.TAREAS]);
       ponerModo(modo);
     };
     const cerrar = (ver: boolean, conservar: boolean = true) => {
@@ -114,7 +117,8 @@ export function bienvenida({ otraVez = false }: { otraVez?: boolean } = {}) {
     const pasoTareas = () => {
       const n = primerNombre();
       dentro.innerHTML = `${n && !otraVez ? `<p class="bv-hola">${esc(t("Hola, {n}. Te damos la bienvenida.", { n }))}</p>` : ""}
-        ${cabeza(t("¿Qué vas a preparar?"), t("Marca lo tuyo y verás solo eso. Lo puedes cambiar cuando quieras."))}
+        ${pedir ? cabeza(t("¿Qué vas a hacer en la congregación?"), t("Está marcado lo que ya puedes hacer. Si marcas algo más, se lo pido al responsable: hasta que lo acepte, no cambia nada."))
+          : cabeza(t("¿Qué vas a preparar?"), t("Marca lo tuyo y verás solo eso. Lo puedes cambiar cuando quieras."))}
         <button type="button" class="bv-todo" data-a="todo"></button><div class="bv-tareas"></div>`;
       const caja = $(".bv-tareas", dentro), todo = $(".bv-todo", dentro);
       for (const [k, x] of Object.entries(tareas())) {
@@ -154,7 +158,8 @@ export function bienvenida({ otraVez = false }: { otraVez?: boolean } = {}) {
       const instalar = instalada() ? "" : iOS ? t("Para tenerla como una app: Compartir › «Añadir a pantalla de inicio».")
         : esMovil() ? t("Para tenerla como una app: menú ⋮ › «Instalar aplicación».") : t("Para tenerla como un programa: el icono de instalar, en la barra de direcciones.");
       dentro.innerHTML = `<div class="bv-hecho">${ico("check")}</div>${cabeza(t("Todo listo"), t("Si quieres, te enseño lo básico con una congregación de ejemplo. Es un minuto y tus datos no se tocan."))}
-        <ul class="bv-notas"><li>${ico("libro")}<span>${esc(t("El tutorial completo, por temas, está en «Más › Tutorial»."))}</span></li>
+        <ul class="bv-notas">${pedir && cambia() ? `<li class="bv-pide">${ico("candado")}<span>${esc(t("Le pido al responsable: {x}. Cuando lo acepte, te aparecerá solo.", { x: textoTareas(N.textoPermiso([...elegidas])) }))}</span></li>` : ""}
+          <li>${ico("libro")}<span>${esc(t("El tutorial completo, por temas, está en «Más › Tutorial»."))}</span></li>
           ${instalar ? `<li>${ico("descargar")}<span>${esc(instalar)}</span></li>` : ""}</ul>`;
       dentro.classList.add("centro");
       boton(t("Entrar en Atril"), "grande", () => cerrar(false), "entrar");

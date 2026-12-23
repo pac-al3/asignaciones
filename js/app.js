@@ -159,22 +159,27 @@ export const textoTareas = (v = perfil()) => {
 };
 /** Guarda lo que hace cada uno (aquí y, si está en línea, en su congregación). */
 export function guardarTareas(l) {
+    if (N.mandaOtro())
+        return; // 1.0.171: lo decide el responsable; aquí solo se puede pedir (N.pedirTareas)
     S.datos.cfg.perfiles = l;
     S.datos.cfg.perfil = l.length === 1 ? l[0] : l.length === TAREAS.length ? "todo" : "varios";
     S.guardar("cfg");
     N.cambiarMiPerfil(l.length === TAREAS.length ? "todo" : l.join("+")).catch(() => { });
 }
 export function elegirPerfil({ primeraVez = false } = {}) {
-    if (N.mandaOtro()) {
+    const pedir = N.puedoPedir(); // 1.0.171: con un responsable, elegir es pedírselo
+    if (N.mandaOtro() && !pedir) {
         if (!primeraVez)
             toast(t("Lo que haces en la app lo decide el responsable de tu congregación (Más › En línea)."));
         return Promise.resolve();
     }
     return new Promise((ok) => {
-        const cuerpo = el(`<div class="perfiles"><p class="suave" style="margin-top:0">${esc(primeraVez
+        const cuerpo = el(`<div class="perfiles"><p class="suave" style="margin-top:0">${esc(pedir
+            ? t("Elige una o varias. Es una petición: hasta que el responsable la acepte, no cambia nada.") : primeraVez
             ? t("Elige una o varias. Así te enseño solo lo que necesitas; lo puedes cambiar cuando quieras en «Más».")
             : t("Elige una o varias."))}</p></div>`);
-        const elegidas = new Set(S.datos.cfg.perfil ? misTareas() : []);
+        const deTexto = (p) => (p === "todo" ? [...TAREAS] : p.split("+").filter((k) => TAREAS.includes(k)));
+        const elegidas = new Set(pedir ? deTexto(N.miPeticion() || (N.esperando() ? "" : misTareas().join("+"))) : S.datos.cfg.perfil ? misTareas() : []);
         const botones = {};
         const pinta = () => {
             for (const k of TAREAS)
@@ -201,15 +206,32 @@ export function elegirPerfil({ primeraVez = false } = {}) {
             botones[k] = b;
             cuerpo.appendChild(b);
         }
-        const listo = el(`<button class="btn acento" data-a="listo" style="width:100%;margin-top:6px">${esc(t("Listo"))}</button>`);
+        const listo = el(`<button class="btn acento" data-a="listo" style="width:100%;margin-top:6px">${esc(pedir ? t("Pedírselo al responsable") : t("Listo"))}</button>`);
         cuerpo.appendChild(listo);
         let d;
-        listo.onclick = () => {
+        listo.onclick = async () => {
+            if (pedir) {
+                listo.disabled = true;
+                try {
+                    await N.pedirTareas([...elegidas]);
+                    toast(N.miPeticion() ? t("Pedido. El responsable lo tiene que aceptar.") : t("Eso ya lo puedes hacer: no hace falta pedirlo."));
+                    d.cerrar(true);
+                }
+                catch (e) {
+                    listo.disabled = false;
+                    toast(t(e.message), { error: true });
+                }
+                return;
+            }
             guardarTareas(TAREAS.filter((k) => elegidas.has(k)));
             d.cerrar(true);
         };
         pinta();
-        d = dialogo({ titulo: t("¿Qué vas a hacer con la app?"), cuerpo, alCerrar: (v) => {
+        d = dialogo({ titulo: pedir ? t("¿Qué vas a hacer en la congregación?") : t("¿Qué vas a hacer con la app?"), cuerpo, alCerrar: (v) => {
+                if (pedir) {
+                    refrescar();
+                    return ok(v);
+                }
                 if (!S.datos.cfg.perfil) {
                     S.datos.cfg.perfil = "todo";
                     S.datos.cfg.perfiles = [...TAREAS];
@@ -353,13 +375,18 @@ function iconoTitulo(cont, nombre, sub) {
 function pantallaEsperando() {
     const cont = document.getElementById("pagina");
     cont.innerHTML = "";
+    const pide = N.miPeticion();
     const c = el(`<div class="carta pad esperando">${ico("nube")}<h2>${esc(t("Esperando permiso"))}</h2>
     <p class="suave">${esc(t("Ya has pedido entrar en el espacio de tu congregación. Cuando el responsable te dé permiso, aquí te aparecerá lo que te toca hacer."))}</p>
+    ${pide ? `<div class="esp-pide"><b>${esc(t("Has pedido"))}</b><span>${esc(textoTareas(pide))}</span></div>` : ""}
     <p class="suave peq">${esc(t("No hace falta que cierres la app: se pone al día sola."))}</p>
-    <div class="botones"><button class="btn" data-a="ya">${esc(t("Comprobar ahora"))}</button>
+    <div class="botones">${N.puedoPedir() ? `<button class="btn ${pide ? "" : "acento"}" data-a="pedir">${esc(pide ? t("Cambiar lo que pido") : t("Decir qué voy a hacer"))}</button>` : ""}<button class="btn" data-a="ya">${esc(t("Comprobar ahora"))}</button>
     <button class="btn" data-a="enlinea">${esc(t("En línea"))}</button></div></div>`);
     $("[data-a=ya]", c).onclick = () => N.ahora().catch(() => { });
     $("[data-a=enlinea]", c).onclick = () => ir("enlinea");
+    const bp = $("[data-a=pedir]", c);
+    if (bp)
+        bp.onclick = () => void elegirPerfil();
     cont.appendChild(c);
 }
 // el responsable me ha cambiado lo que puedo hacer: la app se pone al día
@@ -391,6 +418,18 @@ window.addEventListener("nube-permisos", (e) => {
         toast(t("El responsable ya te ha dado permiso."));
     else if (antes.perfil !== undefined && N.mandaOtro())
         toast(t("El responsable ha cambiado lo que puedes hacer en la app."));
+});
+// 1.0.171: mi petición ha cambiado (o me han contestado) · al responsable: alguien pide hacer algo
+window.addEventListener("nube-pide", (e) => {
+    if (e.detail?.contestada)
+        toast(t("El responsable ha visto tu petición y lo deja como estaba."));
+    refrescarCuandoSePueda();
+});
+window.addEventListener("nube-peticiones", (e) => {
+    const nuevas = e.detail?.nuevas || [];
+    if (nuevas.length)
+        toast(nuevas.length === 1 ? t("{n} espera tu permiso. Míralo en «En línea».", { n: nuevas[0].nombre || "?" }) : t("{n} personas esperan tu permiso. Míralo en «En línea».", { n: nuevas.length }));
+    refrescarCuandoSePueda();
 });
 window.matchMedia(ANCHO_MOVIL).addEventListener("change", () => { if (document.getElementById("pagina").childElementCount)
     refrescar(); });

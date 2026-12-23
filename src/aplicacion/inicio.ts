@@ -1,6 +1,7 @@
 import type { Hermanos, Programa } from "../../tipos/dominio.js";
 // Inicio: de un vistazo, la próxima reunión, lo que falta por hacer y los atajos.
 import * as L from "../comun/logica.js";
+import * as N from "../datos/nube.js";
 import * as S from "../datos/store.js";
 import * as Sem from "../reunion/semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
@@ -124,6 +125,8 @@ function porHacerYa(hoy: any) {
     if (faltaReservarVisita(hoy)) items.push({ paso: "territorios", pag: "territorios", ico: "estrella", color: "#5b3a99", tit: t("Aparta dos territorios para la visita"), txt: t("Para el superintendente y su esposa."), fn: () => reservarVisita() });
     if (n) items.push({ paso: "territorios", n, pag: "territorios", ico: "mapa", color: "#6b4f2a", tit: (n === 1 ? t("Un territorio lleva más de {m} meses", { m: mesesAviso() }) : t("{n} territorios llevan más de {m} meses", { n, m: mesesAviso() })), txt: t("Quizá toque preguntar cómo van."), fn: () => ir("territorios", "tarde") });
   }
+  const piden = N.peticiones().length;           // 1.0.171: solo al responsable
+  if (piden) items.unshift({ paso: "permisos", n: piden, pag: "enlinea", ico: "candado", color: "#2b4f9e", tit: piden === 1 ? t("Una persona espera tu permiso") : t("{n} personas esperan tu permiso", { n: piden }), txt: t("Mira lo que pide y acéptalo o cámbialo."), fn: () => ir("enlinea") });
   if (!S.datos.hermanos.lista.length && acceso().todo) items.unshift({ paso: "hermanos", pag: "hermanos", ico: "hermanos", color: "#5b3a99", tit: t("Añade a los hermanos"), txt: t("Es lo primero: con ellos se reparte todo."), fn: () => ir("hermanos") });
   return items;
 }

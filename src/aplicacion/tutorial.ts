@@ -290,6 +290,8 @@ export const GUIA = [
     titulo: "La visita del superintendente, en una línea", texto: "Cuando se acerca la visita, sale aquí a todo lo ancho, con el botón «Apartar» al lado. Al apartar los dos territorios te dice cuáles son." },
   { desde: "1.0.140", pagina: "territorios", antes: abrirLateral, sel: [".lateral [data-a=s13]"], despues: cerrarVentanas,
     titulo: "Actualizar el S-13", texto: "Si el S-13 del Drive ha cambiado, descárgalo en Word y súbelo aquí, con «Actualizar el S-13». Ves qué es nuevo, qué se ha devuelto y qué se ha corregido, y guardas solo lo que dejes marcado." },
+  { desde: "1.0.171", pagina: "enlinea", sel: [".miembros", ".barra"],
+    titulo: "Lo que vas a hacer lo acepta el responsable", texto: "Cada uno elige qué va a hacer en la congregación, pero es una petición: no cambia nada hasta que el responsable la acepta. Para pedir otra cosa: tu nombre › «Editar perfil» › «Qué hago en la app». El responsable lo ve en «Quién está» y lo acepta, lo cambia o lo deja como estaba." },
   { desde: "1.0.167", pagina: "servicios", sel: [".tabla-serv-env", ".serv-movil"],
     titulo: "Quien está fuera, avisado", texto: "Si un hermano tiene apuntado en su ficha que estará fuera, al tocar un hueco de Servicios ya no sale entre los recomendados. Y si ya estaba puesto, sale en los avisos." },
   { desde: "1.0.167", pagina: "servicios", sel: [".lateral-abrir .la-ahora", ".lateral-abrir", ".lateral .lat-ahora"],

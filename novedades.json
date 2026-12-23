@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.171": {
+   "es": ["Seguridad: cada uno elige qué va a hacer en la congregación, pero es una petición. No ve ni cambia nada nuevo hasta que el responsable la acepta, y el servidor también lo comprueba.", "El responsable ve en «Esta semana» y en «En línea» quién espera y qué pide: lo acepta, lo cambia o lo deja como estaba.", "Para pedir otra tarea: tu nombre › «Editar perfil» › «Qué hago en la app».", "Al aceptar a alguien por correo ya no sale todo marcado: eliges tú lo que puede hacer. Y antes de hacer responsable a alguien, Atril te lo pregunta."],
+   "va": ["Seguretat: cadascú tria què farà en la congregació, però és una petició. No veu ni canvia res nou fins que el responsable l'accepta, i el servidor també ho comprova.", "El responsable veu en «Esta setmana» i en «En línia» qui espera i què demana: ho accepta, ho canvia o ho deixa com estava.", "Per a demanar una altra tasca: el teu nom › «Editar el perfil» › «Què faig en l'aplicació».", "En acceptar algú per correu ja no ix tot marcat: tries tu el que pot fer. I abans de fer responsable a algú, Atril t'ho pregunta."]
+  },
   "1.0.168": {
    "es": ["Se ha quitado de «Más» la opción de avisar de un error o sugerencia por WhatsApp. Las hojitas, los recordatorios y los territorios se siguen mandando por WhatsApp como siempre."],
    "va": ["S'ha llevat de «Més» l'opció d'avisar d'un error o suggeriment per WhatsApp. Les fulletes, els recordatoris i els territoris es continuen enviant per WhatsApp com sempre."]
