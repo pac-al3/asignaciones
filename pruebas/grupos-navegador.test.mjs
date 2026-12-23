@@ -19,7 +19,7 @@ test("grupos: cada función de prueba de web_test.py está en la lista", () => {
   assert.deepEqual(funciones.filter((f) => !pruebas.some((m) => m[2] === f)), []);
 });
 
-test("grupos: las pruebas que necesitan En línea van en su grupo", () => {
+test("grupos: las pruebas que necesitan En línea van en sus grupos (los que empiezan por «enlinea»)", () => {
   const funciones = web.split(/^(?=async def |def )/m).filter((f) => /if not mock_listo\(\):\n\s+print\(.*SALTADO/.test(f)).map((f) => f.match(/def (\w+)/)?.[1]);
-  assert.deepEqual(pruebas.filter((m) => funciones.includes(m[2])).map((m) => m[1]).sort(), [...grupos.enlinea].sort());
+  assert.deepEqual(pruebas.filter((m) => funciones.includes(m[2])).map((m) => m[1]).sort(), Object.keys(grupos).filter((g) => g.startsWith("enlinea")).flatMap((g) => grupos[g]).sort());
 });

@@ -5,5 +5,6 @@
   "navegador-4": ["visita", "ahora", "coordinacion", "seguridad", "oracion_final_reunion", "bloques", "cada", "importar", "turnos_linea"],
   "navegador-5": ["semana", "modo", "superintendente", "flujos_servicios", "pwa", "coordinar", "comodidad", "discursos", "plano"],
   "navegador-6": ["iconos_deshacer", "equilibrio", "laterales", "finde", "reparto", "oradores", "plantillas", "ppoc", "matrimonios"],
-  "enlinea": ["enlinea", "permisos", "cuentas", "cero", "admin"]
+  "enlinea-1": ["cuentas", "cero"],
+  "enlinea-2": ["enlinea", "permisos", "admin"]
 }

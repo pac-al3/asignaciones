@@ -3214,7 +3214,7 @@ def elegir(args):
             sys.exit("pruebas/grupos.json: cada prueba tiene que estar en un grupo, y solo en uno")
         if len(args) != 2 or args[1] not in grupos:
             sys.exit("Grupos: " + ", ".join(grupos))
-        if args[1] == "enlinea" and not mock_listo():
+        if args[1].startswith("enlinea") and not mock_listo():
             sys.exit("En línea necesita la imitación de Supabase: bash pruebas/nube/preparar.sh")
         return grupos[args[1]]
     nombres = ["enlinea" if n == "entrada" else n for n in args]
