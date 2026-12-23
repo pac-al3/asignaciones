@@ -1,5 +1,5 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
-const VERSION = "1.0.164";
+const VERSION = "1.0.168";
 const CACHE = "asignaciones-" + VERSION;
 const ARCHIVOS = [
   "js/servicios/servicios-base.js", "js/servicios/servicios-ajustes.js", "js/servicios/servicios-pdf.js",
@@ -11,18 +11,18 @@ const ARCHIVOS = [
   // Módulos organizados por función; las rutas antiguas siguen disponibles.
   "js/aplicacion/atajos.js", "js/aplicacion/buscar.js", "js/aplicacion/calendario.js", "js/aplicacion/ejemplo.js", "js/aplicacion/eventos.js",
   "js/aplicacion/inicio.js", "js/aplicacion/mas.js", "js/aplicacion/perfil.js", "js/aplicacion/preparar.js", "js/aplicacion/tema.js",
-  "js/aplicacion/tutorial.js", "js/aplicacion/yo.js", "js/comun/comprobar.js", "js/comun/editor-plantilla.js", "js/comun/leer-archivo.js",
+  "js/aplicacion/bienvenida.js", "js/aplicacion/tutorial.js", "js/aplicacion/yo.js", "js/comun/comprobar.js", "js/comun/editor-plantilla.js", "js/comun/leer-archivo.js",
   "js/comun/logica.js", "js/comun/ocr.js", "js/comun/pdfs.js", "js/comun/plantillas.js", "js/comun/plantillas-columnas.js", "js/comun/tablas.js",
   "js/comun/lateral.js", "js/comun/ui.js", "js/datos/admin.js", "js/datos/avisos.js", "js/datos/enlinea.js", "js/datos/nube-fusion.js",
   "js/datos/nube.js", "js/datos/papelera.js", "js/datos/pin-hash.js", "js/datos/pin.js", "js/datos/store.js",
-  "js/discursos/discursos-datos.js", "js/discursos/discursos.js", "js/hermanos/equilibrio.js", "js/hermanos/estadisticas.js", "js/hermanos/hermanos.js", "js/hermanos/grupos.js", "js/comun/grupos-logica.js",
-  "js/hermanos/revisar-datos.js", "js/idiomas/i18n.js", "js/idiomas/va.js", "js/reunion/asistencia.js", "js/reunion/coordinacion.js", "js/reunion/superintendente.js",
+  "js/discursos/discursos-datos.js", "js/discursos/discursos.js", "js/hermanos/equilibrio.js", "js/hermanos/estadisticas.js", "js/hermanos/hermanos.js", "js/hermanos/permisos-hermanos.js", "js/hermanos/grupos.js", "js/comun/grupos-logica.js",
+  "js/hermanos/revisar-datos.js", "js/hermanos/cambiar-nombre.js", "js/idiomas/i18n.js", "js/idiomas/va.js", "js/reunion/asistencia.js", "js/reunion/coordinacion.js", "js/reunion/superintendente.js",
   "js/reunion/coordinar.js", "js/reunion/hecho.js", "js/reunion/hojitas.js", "js/reunion/modo-reunion.js", "js/reunion/recordatorios.js",
   "js/reunion/reparto.js", "js/reunion/reunion.js", "js/reunion/finde.js", "js/comun/finde.js", "js/reunion/reunion-lateral.js", "js/reunion/semanas.js", "js/reunion/sustituciones.js", "js/servicios/reparto-servicios.js",
   "js/servicios/servicios.js", "js/servicios/turnos-servicios.js", "js/territorios/editor-mapa.js", "js/territorios/mapas.js", "js/territorios/s13-cambios.js", "js/territorios/s13word.js",
   "js/territorios/terr-deshacer.js", "js/territorios/terr-plano.js", "js/territorios/terr-zona.js", "js/territorios/terr.js", "js/territorios/territorios.js",
   "js/territorios/zona-imagen.js",
-  "./", "index.html", "manifest.webmanifest", "css/app.css",
+  "./", "index.html", "manifest.webmanifest", "css/app.css", "css/movil.css", "css/tableta.css",
   "js/app.js", "js/config.js", "js/i18n.js", "js/va.js", "js/ui.js", "js/store.js", "js/logica.js", "js/pdfs.js",
   "js/reunion.js", "js/tutorial.js", "js/ejemplo.js", "js/hecho.js", "js/servicios.js", "js/semanas.js", "js/eventos.js", "js/tema.js", "js/recordatorios.js", "js/hojitas.js", "js/hermanos.js", "js/mas.js", "js/ocr.js", "js/inicio.js", "js/buscar.js", "js/modo-reunion.js", "js/coordinacion.js", "js/estadisticas.js", "js/discursos.js", "js/discursos-datos.js", "js/tablas.js", "js/leer-archivo.js", "js/asistencia.js", "js/revisar-datos.js", "js/papelera.js", "js/pin.js", "js/preparar.js", "js/calendario.js", "js/avisos.js", "js/reparto.js", "js/coordinar.js", "js/atajos.js", "js/yo.js", "js/perfil.js", "js/plantillas.js", "js/editor-plantilla.js",
   "js/terr-plano.js", "js/terr-zona.js", "js/zona-imagen.js", "js/sustituciones.js", "js/comprobar.js", "js/equilibrio.js", "js/terr.js", "js/mapas.js", "js/territorios.js", "js/editor-mapa.js", "js/s13word.js", "js/terr-deshacer.js", "js/pin-hash.js", "js/nube-fusion.js", "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "vendor/qrcode.js", "vendor/jsQR.js", "js/nube.js", "js/enlinea.js", "js/admin.js", "vendor/supabase.mjs",

@@ -6,7 +6,7 @@ import * as S from "../store.js";
 import * as X from "./ppoc-logica.js";
 import * as PDF from "../pdfs.js";
 import { t, idiomaActual } from "../i18n.js";
-import { el, esc, ico, $, $$, toast, dialogo, confirmar, menuOpciones, esMovil } from "../ui.js";
+import { el, esc, ico, $, $$, toast, dialogo, confirmar, menuOpciones, esTactil } from "../ui.js";
 import { conLateral, repartirOpciones } from "../comun/lateral.js";
 import { refrescar, ir } from "../app.js";
 import { verPdf } from "../hojitas.js";
@@ -1470,7 +1470,7 @@ export function textoGrupo(mes, g, a, m) {
 }
 function compartirTexto(txt) {
     (async () => {
-        if (navigator.share && esMovil()) {
+        if (navigator.share && esTactil()) {
             try {
                 await navigator.share({ text: txt });
                 return;

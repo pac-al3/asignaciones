@@ -1,10 +1,11 @@
-// Tutorial guiado: después de la bienvenida, recorre las pantallas de verdad señalando cada botón
+import { OPINIONES_LISTO } from "../config.js";
+// Tutorial guiado: recorre las pantallas de verdad señalando cada botón
 // (se oscurece todo menos lo que se explica, con un círculo y un globo con flecha).
 // Cada paso lleva la versión en la que apareció («desde»): tras una actualización, a quien ya lo vio
 // solo se le enseñan los pasos nuevos. Al añadir algo a la app, se añade aquí su paso.
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, esMovil, dialogo } from "../comun/ui.js";
+import { el, esc, ico, $, esMovil, dialogo } from "../comun/ui.js";
 // ---------------------------------------------------------------- abrir y cerrar cosas durante el recorrido
 const pulsar = (sel) => () => {
     const todos = [...document.querySelectorAll(sel)];
@@ -42,8 +43,10 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // ---------------------------------------------------------------- los pasos
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+    { desde: "1.0.167", pagina: "mas", sel: ["[data-op=libro]"],
+        titulo: "Una bienvenida nueva", texto: "Quien entra por primera vez contesta dos preguntas y, si quiere, ve lo básico en un minuto. En «Tutorial › La bienvenida» puedes verla tú también." },
     { desde: "1.0.135", pagina: "servicios", antes: abrirLateral, sel: [".con-lateral > .lateral", ".velo .lateral"], despues: cerrarVentanas,
-        titulo: "El lateral, en todos los apartados", texto: "Hojitas, Servicios, Territorios, Discursos y Predicación pública tienen ahora sus opciones a un lado, como Reunión. En el móvil se abren con «¿Qué quieres hacer?»." },
+        titulo: "El lateral, en todos los apartados", texto: "Hojitas, Servicios, Territorios, Discursos y Predicación pública tienen ahora sus opciones a un lado, como Reunión. En el móvil se abren con «Opciones»." },
     { desde: "1.0.135", pagina: "territorios", antes: abrirLateral, sel: [".lateral .lat-ahora", ".lateral .lat-grupo"], despues: cerrarVentanas,
         titulo: "Lo que toca en cada apartado", texto: "«Ahora toca» te dice el siguiente paso: la hojita que falta por mandar, el territorio que lleva mucho tiempo fuera, el próximo discurso sin poner…" },
     { desde: "1.0.135", pagina: "discursos", sel: [".disc-fila", ".disc-seg"],
@@ -108,7 +111,7 @@ export const GUIA = [
     { desde: "1.0.142", pagina: "reunion", sel: [".pf-trata", ".prog-semana"],
         titulo: "De qué trata cada parte", texto: "Con la Guía añadida, toca «De qué trata» debajo de una parte y verás lo que dice: dónde se hace, la lección, las preguntas y los vídeos. Si añadiste el mes hace tiempo, vuelve a añadir la Guía para verlo todo: los nombres se quedan." },
     { desde: "1.0.129", pagina: "reunion", antes: abrirLateral, sel: [".reunion-dos > .lateral", ".velo .lateral"], despues: cerrarVentanas,
-        titulo: "Todas las opciones, en el lateral", texto: "Aquí está todo lo que puedes hacer con la semana. En el móvil se abre con el botón «¿Qué quieres hacer?» de abajo." },
+        titulo: "Todas las opciones, en el lateral", texto: "Aquí está todo lo que puedes hacer con la semana. En el móvil se abre con el botón «Opciones» de abajo." },
     { desde: "1.0.130", pagina: "reunion", antes: abrirLateral, sel: [".lateral .lat-ahora", ".lateral .lat-grupo"], despues: cerrarVentanas,
         titulo: "Ahora toca", texto: "El botón grande es lo que sigue: rellenar si faltan nombres, ir a la semana que falta, el PDF si el mes está completo o el Modo reunión si es hoy. Lo que se usa poco está en «Más opciones»." },
     { desde: "1.0.129", pagina: "reunion", antes: parteReunion("maestros:0"), sel: [".lat-sitios", ".lat-persona"],
@@ -292,8 +295,22 @@ export const GUIA = [
         titulo: "La visita del superintendente, en una línea", texto: "Cuando se acerca la visita, sale aquí a todo lo ancho, con el botón «Apartar» al lado. Al apartar los dos territorios te dice cuáles son." },
     { desde: "1.0.140", pagina: "territorios", antes: abrirLateral, sel: [".lateral [data-a=s13]"], despues: cerrarVentanas,
         titulo: "Actualizar el S-13", texto: "Si el S-13 del Drive ha cambiado, descárgalo en Word y súbelo aquí, con «Actualizar el S-13». Ves qué es nuevo, qué se ha devuelto y qué se ha corregido, y guardas solo lo que dejes marcado." },
-    { desde: "1.0.164", pagina: "mas", sel: ["[data-op=error]"],
-        titulo: "Avisar de un error o sugerencia", texto: "Escribe qué ha pasado o qué te gustaría y toca «Enviar». Se manda desde Atril, sin abrir WhatsApp ni otra app. Si quieres respuesta, pon tu nombre o tu correo." },
+    { desde: "1.0.167", pagina: "servicios", sel: [".tabla-serv-env", ".serv-movil"],
+        titulo: "Quien está fuera, avisado", texto: "Si un hermano tiene apuntado en su ficha que estará fuera, al tocar un hueco de Servicios ya no sale entre los recomendados. Y si ya estaba puesto, sale en los avisos." },
+    { desde: "1.0.167", pagina: "servicios", sel: [".lateral-abrir .la-ahora", ".lateral-abrir", ".lateral .lat-ahora"],
+        titulo: "Lo que toca, a un toque", texto: "En el móvil y en el iPad de pie, abajo tienes siempre el botón con lo que toca hacer ahora. Todo lo demás está al lado, en «Opciones»." },
+    { desde: "1.0.167", pagina: "servicios", sel: [".sm-dias", ".tabla-serv-env"],
+        titulo: "Servicios, semana a semana", texto: "En el móvil ves una semana cada vez, con sus puestos y sus nombres. Cambia de semana arriba o deslizando con el dedo. El punto rojo dice dónde faltan nombres." },
+    { desde: "1.0.167", pagina: "reunion", sel: [".semana-nav"],
+        titulo: "Pasar de semana con el dedo", texto: "En el móvil y en el iPad, desliza el programa hacia un lado para ver la semana siguiente o la anterior. Vale para las dos reuniones." },
+    { desde: "1.0.167", pagina: "inicio", sel: ["#nav [data-pag=mishoras]", "#pestanas [data-pag=mas]"],
+        titulo: "El menú, mejor ordenado", texto: "«Mis horas» está ahora abajo del todo, en «Personal». Las reuniones, Discursos, Servicios y Hojitas van seguidos, y después la predicación. En el móvil los tienes en «Más», por grupos." },
+    { desde: "1.0.167", pagina: "inicio", sel: ["#perfil-btn"],
+        titulo: "Mi disponibilidad", texto: "Toca tu nombre y «Mi disponibilidad»: pones cuándo puedes, si estarás fuera y qué días sales en la predicación pública. Lo puede hacer cada uno con su ficha, aunque lleve otra tarea." },
+    { desde: "1.0.167", pagina: "enlinea", sel: [".miembros", ".barra"],
+        titulo: "Cada uno ve lo suyo de los hermanos", texto: "En «En línea › Permisos» eliges las tareas de cada uno. Todos ven la lista de hermanos, pero en cada ficha solo lo de su tarea: quien lleva la predicación pública, cuándo puede cada uno y qué días sale." },
+    { desde: "1.0.167", pagina: "hermanos", sel: [".h-limite", ".h-tarj"],
+        titulo: "Las fichas enteras, solo quien las lleva", texto: "Añadir o borrar hermanos, cambiar su privilegio, su situación o su grupo y hacer copias de seguridad lo hacen el responsable y quien tiene todas las tareas." },
     { desde: "1.0.163", pagina: "inicio", sel: [".sem-pie [data-a=abrir-modo]", ".sem-reunion"],
         titulo: "El Modo reunión, a la vista", texto: "En «Esta semana», cada reunión tiene su botón «Modo reunión»: cada parte en grande, con quién la hace y su tiempo. También lo tienes encima del programa, en las dos reuniones." },
     { desde: "1.0.163", pagina: "finde", sel: [".abre-modo", ".finde-dos .prog-semana"],
@@ -531,7 +548,7 @@ export const GUIA = [
     { desde: "1.0.76", pagina: "inicio", sel: ["#buscar-btn"],
         titulo: "Buscar", texto: "Toca la lupa (en el ordenador, también Ctrl K) y escribe un nombre: ves sus últimas partes y lo que tiene en las próximas semanas. También puedes buscar un territorio por su número." },
     { desde: "1.0.75", pagina: "inicio", sel: ["#nav .nav-grupo", "#pestanas .nav-n:not(.oculto)", "#pestanas"],
-        titulo: "El menú, por grupos", texto: "En el ordenador el menú está a la izquierda: arriba «Esta semana», luego lo que se prepara (Reunión, Servicios, Hojitas, Territorios) y luego la congregación (Hermanos, Eventos, Equilibrio). El número rojo dice cuánto falta en cada uno." },
+        titulo: "El menú, por grupos", texto: "En el ordenador el menú está a la izquierda: arriba «Esta semana», luego lo que se prepara (las reuniones, Discursos, Servicios, Hojitas, Predicación pública y Territorios), luego la congregación (Hermanos, Grupos, Horas…) y abajo del todo lo personal, «Mis horas». El número rojo dice cuánto falta en cada uno." },
     { desde: "1.0.73", pagina: "territorios", sel: [".tb-resumen", ".titulo-pag"],
         titulo: "Territorios, de un vistazo", texto: "Arriba ves cómo están: entregados, libres, los que llevan mucho y los que hace un año que no se hacen. Toca una casilla y la lista de abajo te enseña solo esos." },
     { desde: "1.0.73", pagina: "territorios", sel: [".tb-campana", ".tb-toca"],
@@ -570,8 +587,9 @@ export const GUIA = [
         titulo: "Permisos: los da el responsable", texto: "Quien entra con el código se queda esperando hasta que el responsable le da permiso. El responsable elige qué puede hacer cada uno (reunión, hojitas, servicios, territorios) con «Permisos», y con «Quitar» lo saca del espacio: si vuelve a entrar, tendrá que esperar otra vez." },
     { desde: "1.0.58", pagina: "territorios", antes: abrirLateral, sel: [".lateral [data-a=mapas]", ".barra"], despues: cerrarVentanas,
         titulo: "Mapas compartidos", texto: "Con En línea, las imágenes de los mapas que añade uno les llegan solas al responsable y a quien lleva los territorios. Los demás no las ven." },
-    { desde: "1.0.0", pagina: "mas", sel: ["[data-op=error]"],
-        titulo: "¿Algo no funciona?", texto: "Avísame desde aquí y lo arreglo. Te llegará la actualización sola." },
+    // al encender OPINIONES_LISTO, poner en «desde» la versión que lo publique
+    ...(OPINIONES_LISTO ? [{ desde: "1.0.168", pagina: "mas", sel: ["[data-op=error]"],
+            titulo: "Avisar de un error o sugerencia", texto: "Escribe qué ha pasado o qué te gustaría y toca «Enviar». Se manda desde Atril, sin abrir WhatsApp ni otra app. Si quieres respuesta, pon tu nombre o tu correo." }] : []),
     { desde: "1.0.0", pagina: "mas", sel: ["[data-op=libro]"],
         titulo: "Vuelve a verlo cuando quieras", texto: "Este tutorial está siempre aquí." },
 ];
@@ -583,7 +601,7 @@ const cmp = (a, b) => {
     return 0;
 };
 const ultimaVersion = () => GUIA.map((p) => p.desde).sort(cmp).at(-1);
-function marcarVisto() {
+export function marcarVisto() {
     S.datos.cfg.tutorial_visto = ultimaVersion();
     S.guardar("cfg");
 }
@@ -595,45 +613,6 @@ export function pendiente() {
     const nuevos = GUIA.filter((p) => cmp(p.desde, visto) > 0);
     return nuevos.length ? { pasos: nuevos, nuevo: false } : null;
 }
-// ---------------------------------------------------------------- tarjetas (bienvenida y final)
-function tarjeta({ icono, color, titulo, texto = "", puntos = [], ajustes = false, boton, saltar = true }) {
-    return new Promise((ok) => {
-        const capa = el(`<div class="tuto" role="dialog" aria-modal="true"><div class="tuto-caja">
-      ${saltar ? `<button class="tuto-saltar">${esc(t("Saltar"))}</button>` : ""}
-      <div class="tuto-cuerpo"></div>
-      <div class="tuto-pie"><div class="esp" style="flex:1"></div><button class="btn acento" data-a="sig"></button></div></div></div>`);
-        const cuerpo = $(".tuto-cuerpo", capa);
-        const pintar = () => {
-            cuerpo.innerHTML = `<div class="tuto-ico" style="background:${color}">${ico(icono)}</div>
-        <h2>${esc(t(titulo))}</h2>${texto ? `<p class="tuto-texto">${esc(t(texto))}</p>` : ""}
-        ${puntos.length ? `<ul>${puntos.map((x) => `<li>${esc(t(x))}</li>`).join("")}</ul>` : ""}`;
-            $("[data-a=sig]", capa).textContent = t(boton);
-            if (saltar)
-                $(".tuto-saltar", capa).textContent = t("Saltar");
-            if (ajustes) {
-                const f = el(`<div class="tuto-ajustes">
-          <div class="segmento"><button data-i="es">Castellano</button><button data-i="va">Valencià</button></div>
-          <label class="campo"><span>${esc(t("Nombre de la congregación"))}</span>
-            <input type="text" value="${esc(S.datos.cfg.congregacion || "")}" placeholder="${esc(t("Por ejemplo: La Torre"))}"></label></div>`);
-                $$("[data-i]", f).forEach((b) => {
-                    b.classList.toggle("activa", b.dataset.i === idiomaActual());
-                    b.onclick = async () => { (await import("../app.js")).cambiarIdioma(b.dataset.i); pintar(); };
-                });
-                $("input", f).oninput = (e) => {
-                    S.datos.cfg.congregacion = /** @type {ControlFormulario} */ e.target.value.trim();
-                    S.guardar("cfg");
-                    window.dispatchEvent(new CustomEvent("congregacion"));
-                };
-                cuerpo.appendChild(f);
-            }
-        };
-        pintar();
-        $("[data-a=sig]", capa).onclick = () => { capa.remove(); ok(true); };
-        if (saltar)
-            $(".tuto-saltar", capa).onclick = () => { capa.remove(); ok(false); };
-        document.getElementById("capas").appendChild(capa);
-    });
-}
 // ---------------------------------------------------------------- recorrido señalando la pantalla
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 function visible(e) {
@@ -641,6 +620,9 @@ function visible(e) {
     return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden";
 }
 async function buscar(sel) {
+    // 1.0.166: en el móvil, el nombre del apartado está en la barra de arriba
+    if (esMovil())
+        sel = sel.map((s) => (s === ".titulo-pag" ? "#cab-titulo" : s));
     for (let intento = 0; intento < 8; intento++) {
         for (const s of sel) {
             const e = [...document.querySelectorAll(s)].find(visible);
@@ -674,10 +656,12 @@ function recorrido(pasos, { novedades = false } = {}) {
         const colocar = () => {
             if (!objetivo || !objetivo.isConnected)
                 return;
-            const r = objetivo.getBoundingClientRect();
+            // con la letra grande, la página va ampliada: las medidas se pasan a la escala de la capa (si no, el globo se salía)
+            const z = Number(document.documentElement.style.zoom) || 1, q = objetivo.getBoundingClientRect();
+            const r = { left: q.left / z, top: q.top / z, bottom: q.bottom / z, width: q.width / z, height: q.height / z };
             const m = 6;
             Object.assign(foco.style, { left: `${r.left - m}px`, top: `${r.top - m}px`, width: `${r.width + 2 * m}px`, height: `${r.height + 2 * m}px` });
-            const W = window.innerWidth, H = window.innerHeight;
+            const W = window.innerWidth / z, H = window.innerHeight / z;
             const gw = Math.min(360, W - 24);
             globo.style.width = `${gw}px`;
             const gh = globo.offsetHeight;
@@ -788,6 +772,7 @@ async function conEjemplo(fn) {
     S.entrarEjemplo(datosEjemplo(idiomaActual()));
     const banda = el(`<div class="banda-ejemplo">${esc(t("Ejemplo del tutorial · tus datos no se tocan"))}</div>`);
     document.body.appendChild(banda);
+    (await import("../app.js")).refrescar(); // la pantalla de ahora, ya con el ejemplo
     try {
         return await fn();
     }
@@ -838,6 +823,10 @@ export function elegirTema(pasos = GUIA) {
       <span class="esp"><b>${esc(t("Todo, de principio a fin"))}</b><span class="suave peq">${esc(t("{n} pasos", { n: pasos.length }))}</span></span>${ico("der")}</button>`);
         todo.onclick = () => d.cerrar(pasos);
         cuerpo.appendChild(todo);
+        const bv = el(`<button class="perfil-op tema-bienvenida"><span class="ini-ico" style="--c:#2c7a4b">${ico("inicio")}</span>
+      <span class="esp"><b>${esc(t("La bienvenida"))}</b><span class="suave peq">${esc(t("Lo que ve quien entra por primera vez: qué preparas, cómo lo ves y lo básico."))}</span></span>${ico("der")}</button>`);
+        bv.onclick = () => d.cerrar("bienvenida");
+        cuerpo.appendChild(bv);
         for (const x of temas) {
             const b = el(`<button class="perfil-op"><span class="ini-ico" style="--c:${x.color}">${ico(x.icono)}</span>
         <span class="esp"><b>${esc(t(x.titulo))}</b><span class="suave peq">${esc(t(x.texto))} · ${esc(t("{n} pasos", { n: x.pasos.length }))}</span></span>${ico("der")}</button>`);
@@ -850,35 +839,51 @@ export function elegirTema(pasos = GUIA) {
 /** Desde «Más › Tutorial»: se elige el tema y se enseña. */
 export async function porTemas(pasos = GUIA) {
     const elegidos = await elegirTema(pasos);
+    if (elegidos === "bienvenida") {
+        const ver = await (await import("./bienvenida.js")).bienvenida({ otraVez: true });
+        const { misTareas, rehacerCabecera } = await import("../app.js");
+        rehacerCabecera();
+        if (ver)
+            await basico(misTareas());
+        return;
+    }
     if (!elegidos || !elegidos.length)
         return;
     const volver = location.hash;
     await conEjemplo(() => recorrido(elegidos));
     location.hash = volver || "#inicio";
 }
-export async function mostrar(pasos = GUIA, { novedades = false } = {}) {
-    if (novedades) {
-        await conEjemplo(() => recorrido(pasos, { novedades: true }));
-        marcarVisto();
-        return;
-    }
-    const seguir = await tarjeta({ icono: "reunion", color: "#2b4f9e", titulo: "Bienvenido a Atril",
-        texto: "Aquí preparas la reunión de entre semana sin papeles: el programa, quién hace cada parte, las hojitas, los recordatorios y los servicios. Te lo enseño con un ejemplo, sin tocar tus datos.",
-        ajustes: true, boton: "Ver cómo funciona" });
+/** Después de una actualización: solo lo nuevo. */
+export async function mostrar(pasos) {
+    await conEjemplo(() => recorrido(pasos, { novedades: true }));
     marcarVisto();
-    if (!seguir)
-        return;
-    const elegidos = await elegirTema(pasos);
-    if (!elegidos)
-        return;
-    const volver = location.hash;
-    const completo = await conEjemplo(() => recorrido(elegidos));
-    if (completo) {
-        await tarjeta({ icono: "hecho", color: "#2c7a4b", titulo: "¡Ya está!", saltar: false, boton: "Empezar",
-            puntos: ["Tus datos se guardan solo en este dispositivo.",
-                esMovil() ? "Instálala: en iPhone, Compartir › «Añadir a pantalla de inicio»; en Android, menú ⋮ › «Instalar aplicación»."
-                    : "Puedes instalarla desde el icono de la barra de direcciones del navegador.",
-                "Este tutorial está siempre en «Más › Tutorial»."] });
-    }
-    location.hash = S.datos.hermanos.lista.length ? (volver || "#inicio") : "#hermanos";
+}
+// ---------------------------------------------------------------- 1.0.167 lo básico, para quien empieza (un minuto)
+const BASICO = [
+    { pagina: "inicio", sel: [".sem-reuniones", ".sem-cab"],
+        titulo: "Todo empieza en «Esta semana»", texto: "Aquí ves las dos reuniones y lo que falta, en rojo. Toca una línea para completarla." },
+    { pagina: "reunion", tarea: "reunion", sel: [".prog-fila[data-sel^=tesoros]", ".prog-semana", ".barra"],
+        titulo: "El programa", texto: "Toca una parte y elige quién la hace. Atril pone primero a quien lleva más tiempo sin ninguna, y también puede rellenarlo todo." },
+    { pagina: "hojitas", tarea: "hojitas", sel: [".hoj-lista", ".barra"],
+        titulo: "Las hojitas", texto: "Salen solas del programa. Desde aquí se las mandas a cada uno y ves cuáles faltan." },
+    { pagina: "servicios", tarea: "servicios", sel: [".serv-tabla", ".tabla-serv", ".barra"],
+        titulo: "Los servicios", texto: "Acomodadores, micros, vídeo y sonido, repartidos sin que nadie coincida con su parte." },
+    { pagina: "territorios", tarea: "territorios", sel: [".barra"],
+        titulo: "Los territorios", texto: "Apunta quién se lleva cada uno y cuándo lo devuelve. El S-13 se hace solo." },
+    { pagina: "discursos", tarea: "discursos", sel: [".disc-seg", ".barra"],
+        titulo: "Los discursos", texto: "Los oradores, sus bosquejos y quién viene cada fin de semana." },
+    { pagina: "ppoc", tarea: "ppoc", sel: [".barra"],
+        titulo: "Los carritos", texto: "Los turnos del mes, las zonas y quién sale cada día." },
+    { pagina: "horas", tarea: "horas", sel: [".barra"],
+        titulo: "Las horas", texto: "Quién ha informado cada mes y los totales de la congregación." },
+    { pagina: "hermanos", sel: ["[data-a=nuevo]", ".barra"],
+        titulo: "Los hermanos", texto: "Añade a cada uno y di qué puede hacer. Con eso, Atril ya sabe a quién proponer." },
+    { pagina: "mas", sel: ["[data-op=libro]"],
+        titulo: "Si te pierdes", texto: "Aquí está el tutorial completo, por temas. Ya puedes empezar." },
+];
+/** Lo básico de lo que hace cada uno: como mucho, tres de sus tareas. */
+export async function basico(tareas) {
+    const suyas = tareas.slice(0, 3);
+    await conEjemplo(() => recorrido(BASICO.filter((p) => !p.tarea || suyas.includes(p.tarea))));
+    location.hash = "#inicio";
 }

@@ -54,15 +54,16 @@ export function corregir(hs, bruto) {
     if (!bruto || !bruto.trim())
         return ["", ""];
     const nombre = capitalizar(bruto), k = clave(nombre);
+    // 1.0.165 quien está en la lista con ese mismo nombre es él, aunque antes otro se llamara así
+    const exacto = hs.lista.find((h) => clave(h.nombre) === k);
+    if (exacto)
+        return [exacto.nombre, exacto.nombre === nombre ? "" : "corregido"];
     for (const [mal, bien] of Object.entries(hs.correcciones || {})) {
         if (deCasada(mal) !== deCasada(bien))
             continue; // una corrección vieja que mezclaba a dos personas
         if (clave(mal) === k)
             return [bien, bien === nombre ? "" : "corregido"];
     }
-    for (const h of hs.lista)
-        if (clave(h.nombre) === k)
-            return [h.nombre, h.nombre === nombre ? "" : "corregido"];
     for (const d of hs.dudosos || [])
         if (clave(d) === k)
             return [nombre, "revisar"];

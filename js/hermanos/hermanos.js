@@ -1,17 +1,18 @@
 // Hermanos: lista por grupos, ficha de cada uno y la tabla de «Responsabilidades».
 import * as L from "../comun/logica.js";
-import { renombrarFinde } from "../comun/finde.js";
-import { colocar, renombrarEnGrupos } from "../comun/grupos-logica.js";
-import { renombrarEnHoras } from "../horas/horas-logica.js";
+import { colocar } from "../comun/grupos-logica.js";
+import { cambiarNombreEnTodo } from "./cambiar-nombre.js";
+import { ponerQuienSoy, quienSoy } from "../aplicacion/yo.js";
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, dialogo, confirmar, toast, mensaje, cargando, menuOpciones, descargar, compartir, elegirArchivo, esMovil } from "../comun/ui.js";
+import { el, esc, ico, $, $$, dialogo, confirmar, toast, mensaje, cargando, menuOpciones, descargar, compartir, elegirArchivo, esMovil, esTactil } from "../comun/ui.js";
 import * as T from "../comun/tablas.js";
 import { leerLista, ACEPTA } from "../comun/leer-archivo.js";
 import * as PDF from "../comun/pdfs.js";
 import { verPdf } from "../reunion/hojitas.js";
 import { refrescar } from "../app.js";
 import * as PP from "../predicacion/ppoc-logica.js";
+import { acceso, accesoA, llevo } from "./permisos-hermanos.js";
 const SECCIONES = [
     ["quien", "persona", "#5c6b73", "Quién es", "La persona"], ["cuando", "calendario", "#2c7a4b", "Cuándo puede", "La persona"],
     ["contacto", "movil", "#5c6b73", "Contacto y notas", "La persona"],
@@ -31,8 +32,10 @@ const CABECERA = { presidente: "Pres.", consejero: "Cons.", oracion: "Orac.", te
     diria: "Diría", ayudante: "Ayud." };
 const ROLES_TABLA = [...L.ROLES_REUNION, ...L.ROLES_ESTUDIANTE];
 function filtrados() {
-    const q = L.clave(estado.q);
+    const q = L.clave(estado.q), todo = acceso().todo;
     return S.datos.hermanos.lista.filter((h) => {
+        if (!todo && h.situacion)
+            return false; // quien ya no está, y por qué, solo lo ve quien lleva las fichas
         if (q && !L.clave(h.nombre).includes(q))
             return false;
         const f = estado.filtro;
@@ -75,6 +78,20 @@ export function paginaHermanos(cont, sub = "") {
         location.replace("#grupos");
         return;
     } // 1.0.150: tienen su propio apartado
+    // 1.0.164: cada uno ve de los hermanos solo lo de su tarea (permisos-hermanos.ts)
+    const A = acceso();
+    if (!A.todo) {
+        estado.eligiendo = false;
+        if (estado.filtro === "fuera" || !A.privilegios)
+            estado.filtro = "todos";
+        if (!A.partes) {
+            estado.etq = "";
+            if (estado.orden === "menos")
+                estado.orden = "bloques";
+        }
+        if (!llevo("reunion"))
+            estado.vista = "lista";
+    }
     const hs = S.datos.hermanos.lista;
     const dentro = hs.filter((h) => !h.situacion);
     const nH = dentro.filter((h) => h.sexo === "H").length;
@@ -114,7 +131,15 @@ export function paginaHermanos(cont, sub = "") {
         else if (v === "equi")
             location.hash = "#equilibrio";
     };
+    if (!A.todo) {
+        $("[data-a=nuevo]", barra).remove();
+        $("[data-a=mas-op]", barra).remove();
+    }
     cont.appendChild(barra);
+    if (!A.todo)
+        cont.appendChild(el(`<p class="suave peq h-limite">${esc(A.secciones.length
+            ? t("Ves de cada hermano solo lo que necesitas para tu tarea. Lo demás lo lleva el responsable.")
+            : t("Es la lista de la congregación. Las fichas las lleva el responsable."))}</p>`));
     const herr = el(`<div class="barra herr-hermanos">
     <div class="segmento"><button data-v="lista">${esc(t("Fichas"))}</button><button data-v="tabla">${esc(t("Responsabilidades"))}</button></div>
     <input type="search" placeholder="${esc(t("Buscar"))}" value="${esc(estado.q)}" style="max-width:240px">
@@ -123,14 +148,26 @@ export function paginaHermanos(cont, sub = "") {
       <option value="menos">${esc(t("Menos asignaciones primero"))}</option></select>
     <div class="esp"></div>
     <button class="btn ${estado.eligiendo ? "acento" : ""}" data-a="elegir" ${estado.eligiendo ? "" : "data-menu-movil"}>${ico("hecho")}<span>${esc(estado.eligiendo ? t("Terminar") : t("Seleccionar varios"))}</span></button></div>`);
+    if (!A.todo) {
+        $("[data-a=elegir]", herr).remove();
+        if (!llevo("reunion"))
+            $(".segmento", herr).remove();
+        if (!A.partes)
+            $("[data-a=orden] [value=menos]", herr).remove();
+        if (!A.privilegios)
+            $("[data-a=orden]", herr).remove();
+    }
     $$("[data-v]", herr).forEach((b) => { b.classList.toggle("activa", b.dataset.v === estado.vista); b.onclick = () => { estado.vista = b.dataset.v; refrescar(); }; });
     const q = $("input", herr);
-    const so = /** @type {ControlFormulario} */ $("[data-a=orden]", herr);
-    so.value = estado.orden;
-    so.onchange = () => { estado.orden = so.value; pintarCuerpo(); };
+    const so = $("[data-a=orden]", herr);
+    if (so) {
+        so.value = estado.orden;
+        so.onchange = () => { estado.orden = so.value; pintarCuerpo(); };
+    }
     q.oninput = () => { estado.q = q.value; pintarCuerpo(); };
-    $("[data-a=elegir]", herr).onclick = () => { estado.eligiendo = !estado.eligiendo; estado.sel.clear(); if (estado.eligiendo)
-        estado.vista = "lista"; refrescar(); };
+    if (A.todo)
+        $("[data-a=elegir]", herr).onclick = () => { estado.eligiendo = !estado.eligiendo; estado.sel.clear(); if (estado.eligiendo)
+            estado.vista = "lista"; refrescar(); };
     // 1.0.88: los grupos son bloques (toca uno para ver solo a esos) y, debajo, las etiquetas
     const tiles = el(`<div class="h-grupos" role="tablist"></div>`);
     const tile = (k, txt, n, color, corto = txt) => {
@@ -142,7 +179,7 @@ export function paginaHermanos(cont, sub = "") {
     L.GRUPOS.slice(0, 10).forEach((g, i) => { const n = hs.filter((h) => L.grupo(h) === g).length; if (n)
         tile("g:" + g, t(g), n, COLOR_GRUPO[i], t(CORTO[i])); });
     const nFuera = hs.length - dentro.length;
-    if (nFuera)
+    if (nFuera && A.todo)
         tile("fuera", t("Ya no están"), nFuera, "#8c8c8c");
     const chips = el(`<div class="filtros h-etiquetas"><span class="suave peq h-etq-tit">${esc(t("Etiquetas"))}</span></div>`);
     for (const [k, , , pl] of L.ETIQUETAS) {
@@ -151,9 +188,10 @@ export function paginaHermanos(cont, sub = "") {
         b.onclick = () => { estado.etq = estado.etq === k ? "" : k; refrescar(); };
         chips.appendChild(b);
     }
-    cont.appendChild(tiles);
+    if (A.privilegios)
+        cont.appendChild(tiles);
     cont.appendChild(herr);
-    if (hs.length)
+    if (hs.length && A.partes)
         cont.appendChild(chips);
     const cuerpo = el(`<div></div>`);
     cont.appendChild(cuerpo);
@@ -161,7 +199,7 @@ export function paginaHermanos(cont, sub = "") {
         cuerpo.innerHTML = "";
         if (!hs.length) {
             cuerpo.appendChild(el(`<div class="carta vacio"><h2>${esc(t("Aún no hay hermanos"))}</h2>
-        <p>${esc(t("Añádelos uno a uno, pega una lista de nombres o pasa los datos desde la app de Windows (Más › Copia de seguridad)."))}</p></div>`));
+        <p>${esc(!A.todo ? t("Los añade el responsable de la congregación.") : t("Añádelos uno a uno, pega una lista de nombres o pasa los datos desde la app de Windows (Más › Copia de seguridad)."))}</p></div>`));
             return;
         }
         cuerpo.appendChild(estado.vista === "tabla" ? tabla() : lista(pintarCuerpo));
@@ -171,12 +209,13 @@ export function paginaHermanos(cont, sub = "") {
     pintarCuerpo();
 }
 function lista(repintar) {
+    const A = acceso();
     const usos = L.usoPorPersona(S.todosLosProgramas(), S.datos.historial);
     const hoy = L.hoyIso(), hace = L.masDias(hoy, -365), mes = hoy.slice(0, 7);
     const n12De = (h) => (usos[L.clave(h.nombre)] || []).filter(([f]) => f >= hace && f <= hoy).length;
     const c = el(`<div class="bloques"></div>`);
     let grupos;
-    if (estado.orden === "bloques")
+    if (estado.orden === "bloques" && A.privilegios)
         grupos = porGrupo(filtrados());
     else {
         const todos = [...filtrados()].sort((a, b) => (estado.orden === "menos" ? n12De(a) - n12De(b) : 0) || a.nombre.localeCompare(b.nombre));
@@ -211,13 +250,18 @@ function lista(repintar) {
             const n12 = u.filter(([f]) => f >= hace && f <= hoy).length, nMes = u.filter(([f]) => f.slice(0, 7) === mes).length;
             const est = estadoTxt(h);
             const marcado = estado.sel.has(h);
-            const etq = L.etiquetas(h).map((k) => `<span class="h-etq">${esc(t(L.etiquetaTxt(h, k)))}</span>`).join("");
-            const card = el(`<button type="button" class="h-tarj ${h.activo === false || h.situacion ? "fuera" : ""} ${marcado ? "sel" : ""}" style="--c:${colorDe(h)}">
+            const etq = !A.partes ? "" : L.etiquetas(h).map((k) => `<span class="h-etq">${esc(t(L.etiquetaTxt(h, k)))}</span>`).join("");
+            // lo que le interesa a cada uno: sus partes o, en la predicación, los días que quiere salir
+            const nDias = PP.disponibilidad(h).length;
+            const dato = A.partes ? `${esc(ult ? t("última: {f}", { f: L.fechaCorta(ult, idiomaActual()) }) : t("sin partes aún"))}${nMes ? ` · <b>${esc(t("{n} este mes", { n: nMes }))}</b>` : n12 ? " · " + esc(t("{n} en 12 meses", { n: n12 })) : ""}`
+                : A.secciones.includes("ppoc") ? esc(!nDias ? t("sin días marcados") : nDias === 1 ? t("1 día") : t("{n} días", { n: nDias }))
+                    : PP.grupos(S.datos.cfg).n && PP.grupoDe(h) ? esc(t("Grupo {n}", { n: PP.grupoDe(h) })) : "";
+            const card = el(`<button type="button" class="h-tarj ${h.activo === false || h.situacion ? "fuera" : ""} ${marcado ? "sel" : ""}" style="--c:${A.privilegios ? colorDe(h) : "var(--acento)"}" ${accesoA(h).secciones.length ? "" : "disabled"}>
         ${estado.eligiendo ? `<input type="checkbox" tabindex="-1" ${marcado ? "checked" : ""}>` : ""}
         <span class="h-ava">${esc(iniciales(h.nombre))}</span>
         <span class="h-cuerpo"><span class="h-nom">${esc(h.nombre)}</span>
           ${etq || est ? `<span class="h-etqs">${etq}${est ? `<span class="h-est">${esc(est)}</span>` : ""}</span>` : ""}
-          <span class="h-dato">${esc(ult ? t("última: {f}", { f: L.fechaCorta(ult, idiomaActual()) }) : t("sin partes aún"))}${nMes ? ` · <b>${esc(t("{n} este mes", { n: nMes }))}</b>` : n12 ? " · " + esc(t("{n} en 12 meses", { n: n12 })) : ""}</span></span></button>`);
+          <span class="h-dato">${dato}</span></span></button>`);
             card.onclick = () => {
                 if (!estado.eligiendo)
                     return ficha(h);
@@ -267,11 +311,13 @@ function tabla() {
     return c;
 }
 // ---------------------------------------------------------------- ficha
-export function ficha(h) {
+export function ficha(h, seccion) {
+    if (!accesoA(h).secciones.length || (!h && !acceso().todo))
+        return;
     const nuevo = !h;
     const x = h ? h : L.nuevoHermano("", { sexo: "H", lectura: true, discurso: true });
     // 1.0.148: secciones a la izquierda y su contenido al lado; en el móvil, primero la lista y se entra en cada una
-    let pest = nuevo ? "quien" : estado.seccion, dentro = nuevo;
+    let pest = nuevo ? "quien" : seccion || estado.seccion, dentro = nuevo || !!seccion;
     const cuerpo = el(`<div class="fi">
     ${nuevo ? `<label class="campo" style="margin-bottom:12px"><span>${esc(t("Nombre"))}</span><input type="text" class="nombre" placeholder="${esc(t("Nombre y apellido"))}"></label>` : `<div class="fi-cab"></div>`}
     <div class="fi-dos"><nav class="fi-indice" aria-label="${esc(t("Secciones de la ficha"))}"></nav>
@@ -345,6 +391,12 @@ export function ficha(h) {
             guardar();
             pintar();
         });
+        if (!llevo("reunion", "hojitas")) {
+            const n = $(".nuevo", g).closest("label");
+            n.nextElementSibling?.remove();
+            n.remove();
+            return g;
+        }
         $(".nuevo", g).onchange = (e) => { if ( /** @type {HTMLInputElement} */e.target.checked)
             x.nuevo_desde = L.hoyIso();
         else
@@ -456,6 +508,8 @@ export function ficha(h) {
         return g;
     };
     const nombrado = () => x.sexo === "H" && ["anciano", "siervo"].includes(x.privilegio || "");
+    /** ¿Sale lo de los discursos públicos? */
+    const conDiscursos = () => nombrado() && llevo("discursos");
     /** Un interruptor con su nombre. */
     const interruptor = (clave, txt, si, fn) => {
         const c = el(`<label class="fi-sw" data-k="${clave}"><span>${esc(txt)}</span><input type="checkbox" role="switch" ${si ? "checked" : ""}></label>`);
@@ -472,14 +526,15 @@ export function ficha(h) {
             return roles(L.ROLES_ESTUDIANTE);
         if (k === "servicios")
             return puestos(L.CAPACIDADES.filter((pu) => pu !== "atalaya"));
-        if (k === "finde" && x.sexo === "H")
+        if (k === "finde" && x.sexo === "H" && llevo("reunion", "servicios"))
             return [
                 ...(nombrado() ? [["presidente_finde", t("Presidente"), () => L.puedePresidir(x, "finde"), (v) => L.ponerPuesto(x, "presidente_finde", v)]] : []),
                 ...puestos(["atalaya"])
             ];
         return [];
     };
-    const seccionesVisibles = () => SECCIONES.filter(([k]) => !(x.sexo === "M" && (k === "entre" || k === "finde")));
+    const A = accesoA(h);
+    const seccionesVisibles = () => SECCIONES.filter(([k]) => A.secciones.includes(k) && !(x.sexo === "M" && (k === "entre" || k === "finde")));
     function pintarIndice() {
         // se cambia lo que hay, sin volver a crear los botones: si no, al salir de una casilla escrita se perdería el toque
         const nav = $(".fi-indice", cuerpo), visibles = seccionesVisibles();
@@ -498,8 +553,8 @@ export function ficha(h) {
         }
         for (const [k] of visibles) {
             const it = interruptores(k);
-            const n = k === "ppoc" ? PP.disponibilidad(x).length : it.filter(([, , si]) => si()).length + (k === "finde" && nombrado() && x.discursos ? 1 : 0);
-            const de = k === "finde" && nombrado() ? it.length + 1 : it.length;
+            const n = k === "ppoc" ? PP.disponibilidad(x).length : it.filter(([, , si]) => si()).length + (k === "finde" && conDiscursos() && x.discursos ? 1 : 0);
+            const de = k === "finde" && conDiscursos() ? it.length + 1 : it.length;
             const cuenta = k === "ppoc" ? (n ? (n === 1 ? t("1 día") : t("{n} días", { n })) : "") : de ? t("{n} de {m}", { n, m: de }) : "";
             const b = $(`[data-p=${k}]`, nav);
             b.classList.toggle("activa", k === pest);
@@ -517,14 +572,21 @@ export function ficha(h) {
         const est = estadoTxt(x);
         if (!cab.children.length) {
             cab.innerHTML = `<span class="h-ava"></span><span class="fi-quien"><b></b><span class="suave peq"></span></span><button type="button" class="fi-estado"></button>`;
-            $(".fi-estado", cab).onclick = () => verSeccion(x.situacion ? "quien" : "cuando");
+            const destino = () => (x.situacion ? "quien" : "cuando");
+            if (A.secciones.includes(destino()))
+                $(".fi-estado", cab).onclick = () => verSeccion(destino());
+            else
+                $(".fi-estado", cab).remove();
         }
-        $(".h-ava", cab).style.setProperty("--c", colorDe(x));
+        $(".h-ava", cab).style.setProperty("--c", A.privilegios ? colorDe(x) : "var(--acento)");
         $(".h-ava", cab).textContent = iniciales(x.nombre);
         $("b", cab).textContent = x.nombre;
-        $(".fi-quien span", cab).textContent = [t(PRIV_FICHA[L.GRUPOS.indexOf(priv)] || priv), nG ? t("Grupo {n}", { n: nG }) : ""].filter(Boolean).join(" · ");
-        $(".fi-estado", cab).textContent = est || t("Disponible");
-        $(".fi-estado", cab).classList.toggle("ojo", !!est);
+        $(".fi-quien span", cab).textContent = [A.privilegios ? t(PRIV_FICHA[L.GRUPOS.indexOf(priv)] || priv) : "", nG ? t("Grupo {n}", { n: nG }) : ""].filter(Boolean).join(" · ");
+        const pill = $$(".fi-estado", cab)[0];
+        if (pill) {
+            pill.textContent = est || t("Disponible");
+            pill.classList.toggle("ojo", !!est);
+        }
     }
     function verSeccion(k, entrar = true) {
         pest = k;
@@ -539,7 +601,7 @@ export function ficha(h) {
     $(".fi-volver", cuerpo).onclick = () => { verSeccion(pest, false); $(".fi-it.activa", cuerpo)?.focus({ preventScroll: true }); };
     const pintar = () => {
         if (!seccionesVisibles().some(([k]) => k === pest))
-            pest = "quien";
+            pest = seccionesVisibles()[0]?.[0] || "quien";
         cuerpo.classList.toggle("dentro", dentro);
         pintarIndice();
         $(".fi-tit", cuerpo).textContent = t(SECCIONES.find(([k]) => k === pest)[3]);
@@ -554,7 +616,7 @@ export function ficha(h) {
         }
         const no = pest === "entre" ? L.ROLES_REUNION : pest === "estudiante" ? L.ROLES_ESTUDIANTE : [];
         const fuera = no.filter((rol) => !L.permitido(x, rol)).map((rol) => L.rolTxt(rol, idiomaActual()));
-        if (!x.privilegio && ["entre", "finde", "servicios"].includes(pest))
+        if (!x.privilegio && ["entre", "finde", "servicios"].includes(pest) && A.todo)
             zona.appendChild(el(`<p class="suave peq">${esc(t("Elige su privilegio en «Quién es» para ver todo lo que puede hacer."))}</p>`));
         else if (fuera.length)
             zona.appendChild(el(`<p class="suave peq fi-no">${esc(t("Por su privilegio no le corresponde: {l}.", { l: fuera.join(", ") }))}</p>`));
@@ -604,7 +666,7 @@ export function ficha(h) {
         }
         else if (pest === "finde") {
             // 1.0.92 discursos públicos (ancianos y siervos): solo en la congregación o también fuera
-            if (nombrado()) {
+            if (conDiscursos()) {
                 const gd = grupoPildoras(t("Discursos públicos"), [["", t("No da discursos")], ["dentro", t("En la congregación")], ["fuera", t("También fuera")]], x.discursos || "", (v) => { x.discursos = v; });
                 gd.classList.add("h-discursos");
                 gd.appendChild(el(`<p class="suave peq" style="margin:6px 0 0">${esc(t("Sale en Discursos › Oradores. Allí apuntas sus bosquejos."))}</p>`));
@@ -649,13 +711,15 @@ export function ficha(h) {
                 };
                 return c;
             };
-            if (!nuevo)
+            if (!nuevo && A.todo)
                 zona.appendChild(campo("nombre", t("Nombre")));
             zona.appendChild(campo("telefono", t("Teléfono (para WhatsApp)"), "tel", t("Por ejemplo 664 12 34 56")));
             const sinApp = el(`<label class="check" style="margin-bottom:10px"><input type="checkbox" ${x.sin_app ? "checked" : ""}> ${esc(t("No tiene la app de territorios: mandarle el mapa por WhatsApp"))}</label>`);
             $("input", sinApp).onchange = (e) => { x.sin_app = /** @type {HTMLInputElement} */ e.target.checked; guardar(); };
-            zona.appendChild(sinApp);
-            zona.appendChild(campo("notas", t("Notas")));
+            if (llevo("territorios"))
+                zona.appendChild(sinApp);
+            if (A.todo)
+                zona.appendChild(campo("notas", t("Notas")));
         }
     };
     pintar();
@@ -680,26 +744,13 @@ export function ficha(h) {
             refrescar(); } });
 }
 function renombrar(h, nuevo) {
-    const viejo = h.nombre, casado = L.conyuge(S.datos.hermanos.lista, h);
+    const viejo = h.nombre, casado = L.conyuge(S.datos.hermanos.lista, h), soyYo = quienSoy() === viejo;
     if (casado)
         casado.conyuge = nuevo;
-    PP.renombrarPreferencias(S.datos.hermanos.lista, viejo, nuevo);
-    if (L.clave(viejo) !== L.clave(nuevo))
-        S.datos.hermanos.correcciones[viejo] = nuevo;
     h.nombre = nuevo;
-    for (const p of S.todosLosProgramas())
-        for (const s of p.semanas)
-            for (const [dic, k] of L.huecos(s, true))
-                if (dic[k] === viejo)
-                    dic[k] = nuevo;
-    for (const x of S.datos.historial)
-        for (const k of ["estudiante", "ayudante"])
-            if (x[k] === viejo)
-                x[k] = nuevo;
-    renombrarFinde(S.datos.cfg, viejo, nuevo);
-    renombrarEnGrupos(S.datos.cfg, viejo, nuevo);
-    renombrarEnHoras(S.datos.horas, viejo, nuevo);
-    S.guardar("programas", "historial", "hermanos", "cfg", "horas");
+    cambiarNombreEnTodo(viejo, nuevo);
+    if (soyYo)
+        ponerQuienSoy(nuevo).catch((e) => S.registrarError(e, "cambiar mi nombre"));
 }
 // ---------------------------------------------------------------- añadir varios (pegando una lista)
 function anadirVarios() {
@@ -1046,7 +1097,7 @@ async function pasarHermanos() {
     if (v === "archivo") {
         const datos = JSON.stringify({ app: "Asignaciones", tipo: "hermanos", fecha: hoy, hermanos: S.datos.hermanos }, null, 1);
         const nombre = `Hermanos ${S.datos.cfg.congregacion || ""} ${hoy}.json`.replace(/\s+/g, " ");
-        if (esMovil())
+        if (esTactil())
             await compartir(datos, nombre, "application/json", t("Hermanos de Atril"));
         else
             descargar(datos, nombre, "application/json");

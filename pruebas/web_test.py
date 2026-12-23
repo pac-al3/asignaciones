@@ -100,9 +100,9 @@ async def tutorial(b):
     for ancho in (1300, 390):
         print(f"Tutorial completo ({ancho}px)")
         ctx, pg, err = await pagina(b, ancho, datos=False, modo=None)
-        await pg.locator(".velo [data-modo=normal]").click(); await pg.wait_for_timeout(600)          # 1.0.85: primero el modo
-        await pg.locator(".perfil-op").first.click(); await pg.locator(".velo [data-a=listo]").click(); await pg.wait_for_timeout(800)
-        await pg.locator(".tuto [data-a=sig]").click(); await pg.wait_for_timeout(600)
+        await pg.click(".bv [data-a=todo]"); await pg.click(".bv [data-a=sig]"); await pg.click(".bv [data-a=sig]"); await pg.click(".bv [data-a=entrar]")   # 1.0.167: la bienvenida
+        await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(700)
+        await pg.locator("[data-op=libro]").first.click(); await pg.wait_for_timeout(400)
         await pg.locator(".tema-todo").click(); await pg.wait_for_timeout(1000)
         n = 0
         for n in range(120):
@@ -110,6 +110,50 @@ async def tutorial(b):
                 break
             await pg.locator(".guia [data-a=sig]").click(timeout=4000); await pg.wait_for_timeout(450)
         comprobar(n > 40, f"recorre {n} pasos hasta el final")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
+async def bienvenida(b):
+    print("1.0.167 La bienvenida de quien es nuevo")
+    cfg = "(async()=>{const S=await import('./js/store.js');const c=S.datos.cfg;return [c.idioma,c.perfiles,c.tutorial_visto,localStorage.getItem('asig.modo')]})()"
+    for ancho in (1300, 820, 390):
+        # sin cuenta: la portada, y desde ella los formularios (con lo escrito a salvo al cambiar de idioma)
+        ctx, pg, err = await pagina(b, ancho, datos=False, espacio=False, modo=None, aislada=True)
+        comprobar(await pg.locator(".entrada.portada .ent-op").count() == 2, f"{ancho}px: quien es nuevo ve la portada")
+        await pg.click("[data-i=va]")
+        comprobar("Com vols començar?" in await pg.inner_text(".ent-inicio"), f"{ancho}px: se elige el idioma antes de entrar")
+        await pg.click("[data-e=nueva]")
+        await pg.fill("[data-c=cong]", "Ejemplo"); await pg.click("[data-i=es]")
+        comprobar(await pg.input_value("[data-c=cong]") == "Ejemplo" and "Crea tu congregación" in await pg.inner_text(".acceso"), f"{ancho}px: al cambiar de idioma no se pierde lo escrito")
+        await pg.click("[data-a=volver]"); await pg.click("[data-e=cuenta]")
+        comprobar(await pg.is_visible(".acceso [data-c=yo]"), f"{ancho}px: «Mi congregación ya usa Atril» lleva a crear la cuenta")
+        await pg.click("[data-a=portada]"); await pg.click("[data-e=entrar]")
+        comprobar(await pg.is_visible(".acceso [data-c=clave]") and not await pg.is_visible(".acceso [data-c=yo]"), f"{ancho}px: y se puede iniciar sesión")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{ancho}px: la entrada no se sale por los lados")
+        # ya dentro: dos preguntas y lo básico
+        await pg.evaluate(ESPACIO_FALSO); await pg.reload(); await pg.wait_for_timeout(1000)
+        comprobar(await pg.locator(".bv").count() == 1 and await pg.locator(".velo").count() == 0, f"{ancho}px: una sola pantalla, sin ventanas encima")
+        comprobar(await pg.is_disabled(".bv [data-a=sig]"), f"{ancho}px: hay que marcar algo para seguir")
+        await pg.click(".bv [data-t=reunion]"); await pg.click(".bv [data-t=servicios]"); await pg.click(".bv [data-a=sig]")
+        await pg.click(".bv [data-modo=sencillo]"); await pg.click(".bv [data-a=sig]"); await pg.click(".bv [data-a=basico]")
+        await pg.wait_for_selector(".guia.lista")
+        comprobar("Sin añadir" not in await pg.inner_text(".sem-reuniones"), f"{ancho}px: lo básico se ve con el ejemplo")
+        n = 0
+        while await pg.locator(".guia").count() and n < 20:
+            n += 1; await pg.click(".guia [data-a=sig]"); await pg.wait_for_timeout(600)
+        comprobar(n == 5, f"{ancho}px: lo básico son 5 pasos, solo de lo suyo ({n})")
+        c = await pg.evaluate(cfg)
+        comprobar(c[0] == "es" and c[1] == ["reunion", "servicios"] and c[2] and c[3] == "sencillo", f"{ancho}px: se guarda lo elegido ({c})")
+        await pg.reload(); await pg.wait_for_timeout(1000)
+        comprobar(await pg.locator(".bv, .guia, .velo").count() == 0, f"{ancho}px: no vuelve a salir")
+        # otra vez desde el tutorial: al cerrarla no cambia nada
+        await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(600)
+        await pg.locator("[data-op=libro]").first.click(); await pg.click(".tema-bienvenida"); await pg.click(".bv [data-t=ppoc]"); await pg.click(".bv [data-a=cerrar]")
+        comprobar(await pg.evaluate(cfg) == c, f"{ancho}px: se puede volver a ver sin cambiar nada")
+        # quien ya usó Atril aquí y cerró la sesión va directo a su correo
+        await pg.evaluate("localStorage.removeItem('asig.nube')"); await pg.reload(); await pg.wait_for_timeout(800)
+        comprobar(await pg.is_visible(".acceso [data-c=clave]") and await pg.locator(".portada").count() == 0, f"{ancho}px: quien ya lo usaba va directo a iniciar sesión")
         comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
         await ctx.close()
 
@@ -175,29 +219,39 @@ async def equilibrio(b):
     await ctx.close()
 
 
+async def elegir_tareas(pg, *cuales):
+    """En la bienvenida: marca lo que prepara y entra."""
+    for k in cuales:
+        await pg.click(f".bv [data-t={k}]")
+    await pg.click(".bv [data-a=sig]"); await pg.click(".bv [data-a=sig]"); await pg.click(".bv [data-a=entrar]"); await pg.wait_for_timeout(600)
+
+
 async def tareas(b):
     print("Elegir varias tareas")
     ctx, pg, err = await pagina(b, datos=False)
-    comprobar(await pg.is_disabled(".velo [data-a=listo]"), "«Listo» desactivado sin elegir nada")
-    await pg.locator(".perfil-op").nth(1).click(); await pg.locator(".perfil-op").nth(3).click()
-    await pg.click(".velo [data-a=listo]"); await pg.wait_for_timeout(600)
+    await elegir_tareas(pg, "reunion", "servicios")                                                      # 1.0.167: en la bienvenida
     nav = await pg.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
     comprobar("reunion" in nav and "servicios" in nav and "hojitas" not in nav, f"reunión + servicios → {nav}")
     grupos = await pg.evaluate("[...document.querySelectorAll('#nav .nav-grupo')].map(g=>g.textContent)")
-    comprobar(grupos == ["Personal", "Preparar", "Congregación"], f"menú de la izquierda por grupos → {grupos}")
+    comprobar(grupos == ["Preparar", "Congregación", "Personal"], f"menú de la izquierda por grupos → {grupos}")
     comprobar((await pg.evaluate("document.querySelector('.cabecera').getBoundingClientRect().width")) < 300, "en el ordenador el menú está a la izquierda")
+    # y después se cambia en «Qué hago en la app»
+    await pg.evaluate("(async()=>{const A=await import('./js/app.js');A.elegirPerfil()})()"); await pg.wait_for_timeout(400)
+    await pg.locator(".perfil-op").nth(1).click(); await pg.locator(".perfil-op").nth(3).click()
+    comprobar(await pg.is_disabled(".velo [data-a=listo]"), "«Listo» desactivado sin elegir nada")
+    await pg.locator(".perfil-op").nth(2).click(); await pg.click(".velo [data-a=listo]"); await pg.wait_for_timeout(600)
+    nav = await pg.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
+    comprobar("hojitas" in nav and "servicios" not in nav, f"solo hojitas → {nav}")
     comprobar(not err, "sin errores")
     await ctx.close()
     # 1.0.111 discursos y predicación pública son tareas aparte; Coordinación y Estadísticas, las últimas encima de «Más»
     menu = "[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)"
-    for elegir, sale, no_sale in [(["Llevo los discursos"], ["discursos"], ["reunion", "ppoc", "coordinacion"]),
-                                  (["Preparo el programa", "Llevo los discursos"], ["reunion", "discursos", "coordinacion"], ["ppoc", "servicios"]),
-                                  (["Organizo la predicación"], ["ppoc", "hermanos"], ["discursos", "reunion"])]:
+    for elegir, sale, no_sale in [(["discursos"], ["discursos"], ["reunion", "ppoc", "coordinacion"]),
+                                  (["reunion", "discursos"], ["reunion", "discursos", "coordinacion"], ["ppoc", "servicios"]),
+                                  (["ppoc"], ["ppoc", "hermanos"], ["discursos", "reunion"])]:
         for ancho in (1300, 390):
             ctx, pg, err = await pagina(b, datos=False, ancho=ancho)
-            for txt in elegir:
-                await pg.locator(".perfil-op", has_text=txt).click()
-            await pg.click(".velo [data-a=listo]"); await pg.wait_for_timeout(600)
+            await elegir_tareas(pg, *elegir)
             nav = await pg.evaluate(menu)
             if ancho == 1300:
                 comprobar(all(k in nav for k in sale) and not any(k in nav for k in no_sale), f"{' + '.join(elegir)} → {nav}")
@@ -208,7 +262,7 @@ async def tareas(b):
             await ctx.close()
     ctx, pg, err = await pagina(b, perfil="todo")
     nav = await pg.evaluate(menu)
-    comprobar(nav[-3:] == ["coordinacion", "estadisticas", "mas"], f"Coordinación y Estadísticas, justo encima de «Más» → {nav}")
+    comprobar(nav[-4:] == ["coordinacion", "estadisticas", "mas", "mishoras"], f"Coordinación y Estadísticas, justo encima de «Más», y «Mis horas» abajo del todo → {nav}")
     await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(400)
     comprobar(not err, "sin errores")
     await ctx.close()
@@ -288,6 +342,9 @@ async def permisos(b):
     await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await B.wait_for_timeout(3000)
     n = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.length})()")
     comprobar(n == 50, f"al darle permiso recibe los datos ({n})")
+    # 1.0.167: al darle permiso le sale la bienvenida, sin preguntarle qué hace (lo decide el responsable)
+    comprobar(await B.locator(".bv").count() == 1 and await B.locator(".bv [data-t]").count() == 0 and await B.is_visible(".bv [data-a=sig]"), "y le sale la bienvenida, sin preguntarle qué prepara")
+    await B.click(".bv [data-a=sig]"); await B.click(".bv [data-a=entrar]"); await B.wait_for_timeout(400)
     nav = await B.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
     comprobar("servicios" in nav and "reunion" not in nav, f"solo ve lo que le dejan ({nav})")
     k = await B.evaluate("(async()=>{const S=await import('./js/store.js');const k=Object.keys(S.datos.programas).sort()[0];S.datos.programas[k].semanas[0].presidente='Cambio Prohibido';S.guardar('programas');return k})()")
@@ -667,6 +724,55 @@ async def movil(b):
     await ctx.close()
 
 
+async def movil_y_tableta(b):
+    print("Diseño propio del móvil y del iPad (1.0.166)")
+    PAGS = ["inicio", "reunion", "finde", "discursos", "servicios", "hojitas", "ppoc", "territorios", "hermanos", "grupos", "horas", "eventos", "equilibrio", "coordinacion", "estadisticas", "mas", "mishoras"]
+    for nom, ancho, alto in (("móvil pequeño", 360, 640), ("móvil tumbado", 844, 390), ("iPad mini de pie", 744, 1133), ("iPad de pie", 820, 1180), ("iPad tumbado", 1180, 820)):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.set_viewport_size({"width": ancho, "height": alto})
+        movil, mal = "móvil" in nom, []
+        for p in PAGS:
+            await pg.goto(WEB + "index.html#" + p); await pg.wait_for_timeout(250)
+            r = await pg.evaluate("""()=>{const v=s=>{const e=document.querySelector(s);return !!e&&e.getClientRects().length>0};
+              const n=document.querySelector('#nav .activa'),r=n&&n.getBoundingClientRect(),c=document.querySelector('#nav').getBoundingClientRect();
+              return {sobra:document.documentElement.scrollWidth-innerWidth,abajo:v('#pestanas'),menu:v('#nav'),titulo:document.querySelector('#cab-titulo').textContent.trim()&&v('#cab-titulo'),
+                activo:!n||(r.top>=c.top-1&&r.bottom<=c.bottom+1)}}""")
+            if r["sobra"] > 0: mal.append(f"{p}: se sale {r['sobra']}px")
+            if r["abajo"] != movil or r["menu"] == movil: mal.append(f"{p}: menú equivocado")
+            if movil and p != "inicio" and not r["titulo"]: mal.append(f"{p}: sin nombre arriba")
+            if not movil and not r["activo"]: mal.append(f"{p}: su botón no se ve en el menú")
+        comprobar(not mal, f"{nom}: los {len(PAGS)} apartados caben, con su menú" + (f" → {mal}" if mal else ""))
+        await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(400)
+        rapido = await pg.locator(".lateral-abrir .la-ahora").is_visible()
+        comprobar(rapido == (ancho <= 1000), f"{nom}: lo que toca hacer, a un toque")
+        if movil:
+            comprobar(await pg.locator(".sm-semana:visible").count() == 1, f"{nom}: Servicios, una semana cada vez")
+            otra = pg.locator(".sm-dias button").last
+            await otra.click(); await pg.wait_for_timeout(200)
+            comprobar(await pg.locator(".sm-semana:visible").get_attribute("data-mier") == await otra.get_attribute("data-mier"), f"{nom}: y se cambia arriba")
+            await pg.goto(WEB + "index.html#estadisticas"); await pg.wait_for_timeout(400)
+            antes = await pg.locator(".est-tabla .est-fila").count()
+            await pg.click(".est-todos"); await pg.wait_for_timeout(200)
+            comprobar(antes == 12 and await pg.locator(".est-tabla .est-fila").count() > 12, f"{nom}: Estadísticas, los primeros y «Ver los…»")
+            # deslizar el programa pasa de semana (y desde el borde, no: es el gesto de «atrás»)
+            await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(400)
+            await pg.locator(".semana-nav button").first.click(); await pg.wait_for_timeout(300)
+            desliza = """(x0)=>{const p=document.querySelector('.prog-semana'),ev=(n,x)=>{const t=new Touch({identifier:1,target:p,clientX:x,clientY:300});
+              p.dispatchEvent(new TouchEvent(n,{bubbles:true,touches:n==='touchend'?[]:[t],changedTouches:[t]}))};ev('touchstart',x0);ev('touchend',x0-150)}"""
+            cual = "[...document.querySelectorAll('.semana-nav button')].findIndex(x=>x.classList.contains('activa'))"
+            await pg.evaluate(desliza, 250); await pg.wait_for_timeout(300)
+            i = await pg.evaluate(cual)
+            await pg.evaluate(desliza, ancho - 5); await pg.wait_for_timeout(300)
+            comprobar(i == 1 and await pg.evaluate(cual) == 1, f"{nom}: se pasa de semana deslizando (semana {i + 1})")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+    # en el ordenador, el menú de siempre: un solo nombre en cada botón
+    ctx, pg, err = await pagina(b, 1300)
+    nombres = await pg.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(x=>[...x.querySelectorAll('.nav-largo,.nav-corto')].filter(y=>y.getClientRects().length).map(y=>y.className).join())")
+    comprobar(nombres and all(x == "nav-largo" for x in nombres), f"ordenador: un solo nombre en cada botón del menú → {set(nombres)}")
+    await ctx.close()
+
+
 async def territorios(b):
     print("Territorios")
     ctx, pg, err = await pagina(b)
@@ -806,7 +912,8 @@ async def territorios(b):
     await pg.click("[data-a=deshacer]"); await pg.wait_for_timeout(500)
     comprobar(await pg.is_visible(".pantalla-inicio"), "importar una lista en CSV: se puede deshacer")
     await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(600)
-    comprobar(await pg.locator("#pestanas [data-pag=territorios]").count() == 1, "móvil: Territorios abajo, con las tareas")
+    pest = await pg.evaluate("[...document.querySelectorAll('#pestanas [data-pag]')].map(b=>b.dataset.pag)")
+    comprobar(len(pest) == 5 and await pg.locator("[data-op=mapa]").count() == 1, f"móvil: cinco botones abajo y Territorios en «Más» → {pest}")
     comprobar(await pg.locator("[data-op=hermanos]").count() == 1, "móvil: Hermanos en «Más»")
     comprobar(not err, "sin errores en el móvil" + (f": {err[:2]}" if err else ""))
     await ctx.close()
@@ -823,7 +930,7 @@ async def visita_e_inicio(b):
     comprobar("visita" in (await pg.locator(".sem-hacer [data-paso=territorios]").first.inner_text()).lower(), "Esta semana: pide apartar territorios para la visita")
     comprobar(await pg.locator(".sem-hacer .sem-fila .btn").count() == await pg.locator(".sem-hacer .sem-fila").count(), "Esta semana: cada cosa por hacer, con su botón")
     comprobar(await pg.locator("#pestanas .nav-n:not(.oculto)").count() > 0, "las pestañas dicen cuánto falta")
-    await pg.click("#pestanas [data-pag=territorios]"); await pg.wait_for_timeout(800)
+    await pg.evaluate("document.querySelector('.nav [data-pag=territorios]').click()"); await pg.wait_for_timeout(800)
     comprobar("territorios" in pg.url, "la pestaña lleva directo a la tarea")
     await pg.click(".banda-visita .btn"); await pg.wait_for_timeout(400)
     await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(600)
@@ -1447,6 +1554,50 @@ async def reunion_modo(b):
         await ctx.close()
 
 
+async def revision(b):
+    print("Revisión a fondo: ausencias, «atrás» del móvil y Modo reunión (1.0.165)")
+    ctx, pg, err = await pagina(b, 390)
+    r = await pg.evaluate("""async () => {
+      const S = await import('./js/store.js'), L = await import('./js/logica.js'), V = await import('./js/servicios/servicios.js');
+      const mier = L.masDias((await import('./js/reunion/semanas.js')).miercolesDe(L.hoyIso()), 70);
+      const antes = V.candidatos(mier, 'semana', 'micros', 0), h = antes.find((x) => x.est === 'libre').h;
+      h.fuera = [[L.masDias(mier, -3), L.masDias(mier, 5)]];
+      const x = V.candidatos(mier, 'semana', 'micros', 0).find((y) => y.h === h);
+      h.fuera = []; return [x.est, x.info.join()];
+    }""")
+    comprobar(r[0] == "ocupado" and "fuera" in r[1], "quien está fuera no sale entre los recomendados en Servicios")
+    r = await pg.evaluate("""async () => {
+      const S = await import('./js/store.js'), L = await import('./js/logica.js'), Sem = await import('./js/reunion/semanas.js');
+      const Y = await import('./js/yo.js'), C = await import('./js/calendario.js'), hoy = L.hoyIso();
+      const s = S.todosLosProgramas().flatMap((p) => p.semanas).find((x) => x.fecha > L.masDias(hoy, 7) && x.fecha < L.masDias(hoy, 40) && x.presidente && !Sem.sinReunion(x.fecha, 'entre'));
+      const dia = L.diaReunion(s.fecha, !!s.visita, Number(S.datos.cfg.dia_reunion ?? 2)), hay = () => Y.loQueMeToca(s.presidente).some((x) => x.fecha === dia);
+      const antes = hay(), marcas = (n) => [...C.ics(n).texto.matchAll(/UID:(\\S+)/g)].map((x) => x[1]), m = marcas(s.presidente);
+      const eventos = S.datos.cfg.eventos; S.datos.cfg.eventos = [...(eventos || []), { id: 'x', tipo: 'cancelada', fecha: dia }];
+      const luego = hay(), m2 = marcas(s.presidente); S.datos.cfg.eventos = eventos;
+      return [antes, luego, new Set(m).size === m.length && m2.every((x) => m.includes(x))];
+    }""")
+    comprobar(r[0] and not r[1], "lo de una reunión cancelada no sale en «Lo que te toca»")
+    comprobar(r[2], "cada cita del calendario conserva su marca aunque cambien las demás")
+    await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(500)
+    # una ventana justo después de cerrar otra: «atrás» cierra la segunda y sigue en el apartado
+    await pg.evaluate("""async () => { const U = await import('./js/ui.js');
+      const a = U.dialogo({ titulo: 'Una', cuerpo: U.el('<p>1</p>') }); await new Promise((r) => setTimeout(r, 200));
+      a.cerrar(null); U.dialogo({ titulo: 'Dos', cuerpo: U.el('<p>2</p>') }); }""")
+    await pg.wait_for_timeout(500)
+    await pg.evaluate("history.back()"); await pg.wait_for_timeout(500)
+    comprobar(await pg.locator(".velo").count() == 0 and "#servicios" in pg.url, "«atrás» cierra la segunda ventana sin salir del apartado")
+    await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(600)
+    await pg.evaluate("""async () => { const Sem = await import('./js/reunion/semanas.js'), S = await import('./js/store.js');
+      const s = S.todosLosProgramas().flatMap((p) => p.semanas).find((x) => !x.asamblea);
+      (await import('./js/reunion/modo-reunion.js')).abrirModoReunion(s.fecha); }""")
+    await pg.wait_for_timeout(500)
+    abierto = await pg.locator(".modo-r").count()
+    await pg.evaluate("history.back()"); await pg.wait_for_timeout(500)
+    comprobar(abierto == 1 and await pg.locator(".modo-r").count() == 0 and "#inicio" in pg.url, "«atrás» cierra el Modo reunión y sigue en «Esta semana»")
+    comprobar(not err, f"sin errores ({err[:2]})")
+    await ctx.close()
+
+
 async def coordinacion(b):
     print("Coordinación, asistencia e intercambios (1.0.78)")
     for ancho in (1300, 390):
@@ -1962,6 +2113,9 @@ async def bloques_y_estadisticas(b):
         comprobar(j == 5, f"en la ficha se pone la etiqueta ({j})")
         await pg.goto(WEB + "index.html#estadisticas"); await pg.wait_for_timeout(900)
         comprobar(await pg.locator(".est-kpi").count() == 4, "Estadísticas: las cifras")
+        if ancho == 390:      # 1.0.166: en el móvil salen los primeros y un botón para ver los demás
+            comprobar(await pg.locator(".est-fila").count() == 12, "en el móvil, los 12 primeros")
+            await pg.click(".est-todos"); await pg.wait_for_timeout(300)
         comprobar(await pg.locator(".est-fila:not(.cab)").count() == 50, "y una fila por hermano")
         await pg.click("[data-g=que] [data-v=estudiante]"); await pg.wait_for_timeout(300)
         comprobar(await pg.locator(".est-barra").count() >= 3, "solo de estudiante")
@@ -2436,7 +2590,7 @@ async def salidas_veces(b):
         v = w[:4] + ["Grupo 1"]; v = v[:cuantos]
         # rellenar: los grupos salen en el mes
         await pg.click('.ppoc-seg [data-p=mes]'); await pg.wait_for_timeout(500)
-        if not await pg.locator("[data-a=rellenar]:visible").count(): await pg.locator("button:visible", has_text="¿Qué quieres hacer?").click(); await pg.wait_for_timeout(300)
+        if not await pg.locator("[data-a=rellenar]:visible").count(): await pg.locator("[data-a=abrir-opciones]:visible").click(); await pg.wait_for_timeout(300)
         await pg.locator("[data-a=rellenar]:visible").first.click()
         await pg.wait_for_timeout(400)
         comprobar([x.replace("\u00a0", " ") for x in await pg.locator(".ppoc-quienes").all_inner_texts()] == v, f"{ancho}px: en el mes sale lo mismo que en las semanas")
@@ -2516,7 +2670,7 @@ async def salidas_reparto(b):
         comprobar(limpia(await con(2)) == limpia(await con(4)) == "Grupos 1 y 3 · Grupos 2 y 4" and await pg.locator(".ppoc-rueda").count() == 0, f"{ancho}px: esas parejas, en todas las semanas de dos en dos ({await con(4)})")
         # rellenar el mes y cambiar un solo día
         await pg.click(".ppoc-seg [data-p=mes]"); await pg.wait_for_timeout(400)
-        if not await pg.locator("[data-a=rellenar]:visible").count(): await pg.locator("button:visible", has_text="¿Qué quieres hacer?").click(); await pg.wait_for_timeout(300)
+        if not await pg.locator("[data-a=rellenar]:visible").count(): await pg.locator("[data-a=abrir-opciones]:visible").click(); await pg.wait_for_timeout(300)
         await pg.locator("[data-a=rellenar]:visible").first.click(); await pg.wait_for_timeout(400)
         uno = pg.locator(".ppoc-sal", has_text="Grupos de dos en dos").first
         txt = " ".join((await uno.inner_text()).split())
@@ -2598,7 +2752,7 @@ async def salidas_extras(b):
         await pg.locator(".ppoc-extras").scroll_into_view_if_needed()
         if cap: await pg.screenshot(path=f"{cap}/x2-extras-{nom}.png")
         await pg.click(".ppoc-seg [data-p=mes]"); await pg.wait_for_timeout(400)
-        lateral = pg.locator("button:visible", has_text="¿Qué quieres hacer?")
+        lateral = pg.locator("[data-a=abrir-opciones]:visible")
         if not await pg.locator("[data-a=rellenar]:visible").count(): await lateral.click(); await pg.wait_for_timeout(300)
         await pg.locator("[data-a=rellenar]:visible").first.click(); await pg.wait_for_timeout(400)
         resp = await pg.evaluate("(async()=>(await import('./js/store.js')).datos.cfg.grupos_campo.resp)()")
@@ -3217,6 +3371,75 @@ async def grupos_congregacion(b):
         await ctx.close()
 
 
+async def permisos_hermanos(b):
+    print("\n== 1.0.164 Cada uno ve de los hermanos solo lo de su tarea")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    # secciones que se abren con cada permiso (con un hermano que es anciano)
+    casos = {"ppoc": ["cuando", "ppoc"], "territorios": ["contacto"], "servicios": ["cuando", "finde", "servicios"], "discursos": ["cuando", "finde"],
+             "hojitas": ["cuando", "contacto", "estudiante"], "reunion": ["cuando", "entre", "finde", "estudiante"], "horas": [],
+             "todo": ["quien", "cuando", "contacto", "entre", "finde", "estudiante", "servicios", "ppoc"]}
+    for ancho in (1300, 820, 390):
+        for perfil, secciones in casos.items():
+            if ancho == 820 and perfil not in ("ppoc", "todo"):
+                continue
+            ctx, pg, err = await pagina(b, ancho, espacio=False, perfil=perfil, aislada=True)
+            await pg.evaluate("""async(p)=>{const S=await import('./js/store.js');const l=S.datos.hermanos.lista;const h=l.find(x=>x.privilegio==='anciano');
+              h.notas='Nota privada';h.telefono='600000000';h.ppoc=['1m'];l[l.length-1].situacion='sacado';S.guardar('hermanos');S.guardarYa();
+              localStorage.setItem('asig.nube',JSON.stringify({cong:'00000000-0000-0000-0000-000000000000',codigo:'AAAA-AAAA-AAAA-AAAA-AAAA',yo:'Prueba',admin:false,perfil:p}))}""", perfil)
+            await pg.goto(WEB + "index.html#hermanos"); await pg.reload(); await pg.wait_for_timeout(900)
+            nombre, fuera = await pg.evaluate("(async()=>{const S=await import('./js/store.js');const l=S.datos.hermanos.lista;return [l.find(x=>x.privilegio==='anciano').nombre,l.find(x=>x.situacion).nombre]})()")
+            todo = perfil == "todo"
+            n = await pg.evaluate("['[data-a=nuevo]','[data-a=elegir]'].map(s=>document.querySelectorAll('#pagina '+s).length)")
+            comprobar((min(n) > 0) == todo and (max(n) > 0) == todo, f"{ancho}px {perfil}: añadir y cambiar a varios {'sí' if todo else 'no'} ({n})")
+            comprobar(await pg.locator(".h-tarj").count() >= 45, f"{ancho}px {perfil}: ve la lista")
+            if not todo:
+                comprobar(await pg.locator(".h-tarj", has_text=fuera).count() == 0, f"{ancho}px {perfil}: quien ya no está no sale")
+            if cap and perfil in ("ppoc", "todo"):
+                await pg.screenshot(path=f"{cap}/1-lista-{perfil}-{ancho}.png")
+            tarj = pg.locator(".h-tarj", has_text=nombre).first
+            if not secciones:
+                comprobar(await tarj.is_disabled(), f"{ancho}px {perfil}: la ficha no se abre")
+            else:
+                await tarj.click(); await pg.wait_for_timeout(300)
+                l = await pg.evaluate("[...document.querySelectorAll('.velo .fi-it')].map(x=>x.dataset.p)")
+                comprobar(l == secciones, f"{ancho}px {perfil}: secciones de la ficha ({l})")
+                if cap:
+                    await pg.screenshot(path=f"{cap}/2-ficha-{perfil}-{ancho}.png")
+                if "contacto" in secciones:
+                    await seccion_ficha(pg, "contacto")
+                    vals = await pg.evaluate("[...document.querySelectorAll('.velo .zona input')].map(x=>x.value)")
+                    comprobar("600000000" in vals and ("Nota privada" in vals) == todo, f"{ancho}px {perfil}: ve el teléfono y las notas {'también' if todo else 'no'}")
+                if perfil == "ppoc":
+                    await seccion_ficha(pg, "cuando")
+                    await pg.locator(".velo .zona").get_by_role("button", name="De momento no", exact=True).click()
+                    a = await pg.evaluate("async(n)=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.find(x=>x.nombre===n).activo}", nombre)
+                    comprobar(a is False, f"{ancho}px ppoc: puede poner su disponibilidad")
+            # ni por la puerta de atrás: ficha nueva, grupos y copia de seguridad
+            if await pg.locator(".velo .dialogo").count():
+                await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+            if not todo:
+                await pg.evaluate("(async()=>{const H=await import('./js/hermanos.js');H.ficha(null)})()"); await pg.wait_for_timeout(150)
+                comprobar(await pg.locator(".velo").count() == 0, f"{ancho}px {perfil}: no puede crear fichas")
+            await pg.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.cfg.grupos_campo={n:2};S.datos.hermanos.lista.forEach((h,i)=>h.grupo_campo=i%2+1);S.guardar('cfg','hermanos')})()")
+            await pg.goto(WEB + "index.html#grupos"); await pg.wait_for_timeout(500)
+            comprobar(await pg.locator(".gr").count() == 2 and (await pg.locator(".gr [data-a=anadir]").count() > 0) == todo, f"{ancho}px {perfil}: los grupos los ve{' y los cambia' if todo else ', sin cambiarlos'}")
+            # su propia ficha: cuándo puede y qué días sale, lleve lo que lleve (desde su nombre)
+            await pg.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.cfg.soy=S.datos.hermanos.lista[5].nombre;S.guardar('cfg')})()")
+            await pg.click("#perfil-btn"); await pg.locator(".pm-op", has_text="Mi disponibilidad").click(); await pg.wait_for_timeout(400)
+            l = await pg.evaluate("[...document.querySelectorAll('.velo .fi-it')].map(x=>x.dataset.p)")
+            comprobar({"cuando", "ppoc"} <= set(l) and set(l) <= set(secciones) | {"cuando", "ppoc"}, f"{ancho}px {perfil}: en la suya pone su disponibilidad ({l})")
+            comprobar(await pg.locator(".velo .f-mas").is_visible(), f"{ancho}px {perfil}: y se abre directamente en «Cuándo puede»")
+            if cap and perfil == "horas":
+                await pg.screenshot(path=f"{cap}/4-mi-disponibilidad-{ancho}.png")
+            await pg.locator(".velo .pie .btn").click(); await pg.wait_for_timeout(200)
+            await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(400)
+            comprobar((await pg.locator("[data-op=copia]").count() > 0) == todo, f"{ancho}px {perfil}: copia de seguridad {'sí' if todo else 'no'}")
+            w = await pg.evaluate("document.documentElement.scrollWidth")
+            comprobar(w <= ancho, f"{ancho}px {perfil}: nada se sale ({w})")
+            comprobar(not err, f"{ancho}px {perfil}: sin errores {err[:2]}")
+            await ctx.close()
+
+
 async def ficha_hermano(b):
     print("Ficha de hermanos: disponibilidad y eliminación")
     for ancho in (1300, 390):
@@ -3360,7 +3583,7 @@ async def horas(b):
         await pg.goto(WEB + "index.html#mishoras"); await pg.wait_for_timeout(700)
         if ancho == 1300:
             nav = await pg.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
-            comprobar(nav[:2] == ["inicio", "mishoras"] and nav[-4:] == ["horas", "coordinacion", "estadisticas", "mas"], f"los dos están en el menú, en su sitio ({nav})")
+            comprobar(nav[nav.index("horas") - 1] == "grupos" and nav[-2:] == ["mas", "mishoras"], f"los dos están en el menú, en su sitio ({nav})")
         # la primera vez: tres preguntas
         await foto("1-precursorado")
         await pg.click(".hr-casillas [data-v=aux30]"); await pg.click(".hr-q .dos [data-v=no]"); await pg.click("[data-a=seguir]"); await pg.wait_for_timeout(200)
@@ -3616,7 +3839,7 @@ async def horas_partes(b):
 
 
 async def opiniones(b):
-    print("\n== 1.0.164 Avisar de un error o sugerencia: va directo por correo, sin WhatsApp")
+    print("\n== 1.0.168 Avisar de un error o sugerencia: va directo por correo, sin WhatsApp")
     cap = os.environ.get("ATRIL_CAPTURAS")
     for ancho in (1300, 390):
         tag = "pc" if ancho == 1300 else "movil"
@@ -3629,6 +3852,20 @@ async def opiniones(b):
         await ctx.route(SUPABASE + "/functions/v1/opiniones", funcion)
         ctx.on("page", lambda p: abiertas.append(p.url))
         await pg.evaluate("location.hash='#mas'"); await pg.wait_for_timeout(500)
+        if not await pg.evaluate("import('./js/config.js').then(c => c.OPINIONES_LISTO)"):
+            comprobar(await pg.locator("[data-op=libro]").count() == 1 and await pg.locator("[data-op=error]").count() == 0, f"apagado: en «Más» no sale la opción ({tag})")
+            await pg.evaluate("window.dispatchEvent(new ErrorEvent('error', { message: 'fallo de prueba', error: new Error('fallo de prueba') }))")
+            await pg.wait_for_timeout(300)
+            comprobar(await pg.locator(".toast").count() >= 1 and await pg.locator(".toast button").count() == 0, "apagado: un fallo se avisa sin botón para escribir")
+            if cap:
+                await pg.evaluate("document.querySelectorAll('.toast').forEach(x => x.remove()); document.querySelector('[data-op=libro]').scrollIntoView({ block: 'center' })")
+                await pg.screenshot(path=f"{cap}/mas-sin-whatsapp-{tag}.png")
+        # encendido, como quedará cuando la función esté en Supabase
+        with open(os.path.join(RAIZ, "js", "config.js"), encoding="utf-8") as f:
+            encendida = f.read().replace("OPINIONES_LISTO = false", "OPINIONES_LISTO = true")
+        await ctx.route("**/js/config.js*", lambda ruta: ruta.fulfill(content_type="text/javascript", body=encendida))
+        await pg.evaluate("navigator.serviceWorker.getRegistrations().then(r => Promise.all(r.map(x => x.unregister())))")
+        await pg.reload(); await pg.wait_for_timeout(1000)
         await pg.click("[data-op=error]")
         enviar = pg.locator(".velo .pie .btn")
         comprobar(await enviar.all_inner_texts() == ["Enviar"], f"un solo botón, «Enviar» ({tag})")
@@ -3661,9 +3898,11 @@ PRUEBAS = {
     "horas_linea": horas_linea,
     "iconos_deshacer": iconos_deshacer,
     "tutorial": tutorial,
+    "bienvenida": bienvenida,
     "equilibrio": equilibrio,
     "tareas": tareas,
     "movil": movil,
+    "movil_y_tableta": movil_y_tableta,
     "territorios": territorios,
     "visita": visita_e_inicio,
     "semana": semana,
@@ -3673,6 +3912,7 @@ PRUEBAS = {
     "laterales": laterales,
     "finde": reunion_finde,
     "modo": reunion_modo,
+    "revision": revision,
     "coordinacion": coordinacion,
     "superintendente": superintendente,
     "seguridad": seguridad,
@@ -3712,6 +3952,7 @@ PRUEBAS = {
     "salidas_congregacion": salidas_congregacion,
     "quien_sale_tabla": quien_sale_tabla,
     "ficha_hermano": ficha_hermano,
+    "permisos_hermanos": permisos_hermanos,
     "grupos": grupos_congregacion,
     "copia_mapas": copia_mapas,
 }

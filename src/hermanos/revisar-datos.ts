@@ -6,7 +6,7 @@ import * as Sem from "../reunion/semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo, toast, confirmar } from "../comun/ui.js";
 import { ir, refrescar, veo } from "../app.js";
-import { renombrarPreferencias } from "../predicacion/ppoc-logica.js";
+import { cambiarNombreEnTodo } from "./cambiar-nombre.js";
 
 const cfg = () => S.datos.cfg;
 const dia = () => Number(cfg().dia_reunion ?? 2);
@@ -87,28 +87,22 @@ export function verParecidos(l: any) {
   }
   d = dialogo({ titulo: t("Nombres repetidos"), cuerpo });
 }
-function cambiarEn(o: any, viejo: any, nuevo: any) {
-  if (Array.isArray(o)) { o.forEach((x, i) => { if (x === viejo) o[i] = nuevo; else if (x && typeof x === "object") cambiarEn(x, viejo, nuevo); }); return; }
-  for (const [k, v] of Object.entries(o || {})) { if (v === viejo) o[k] = nuevo; else if (v && typeof v === "object") cambiarEn(v, viejo, nuevo); }
-}
 /** Une dos fichas: se queda `queda` y `sobra` pasa a la papelera. */
 export async function unir(queda: any, sobra: any) {
   if (!(await confirmar(t("Unir"), t("Todo lo de «{b}» pasa a «{a}», y la ficha de «{b}» va a la papelera.", { a: queda.nombre, b: sobra.nombre }), { si: t("Unir") }))) return false;
   const viejo = sobra.nombre, nuevo = queda.nombre;
-  for (const p of S.todosLosProgramas()) for (const s of p.semanas) for (const [dic, k] of L.huecos(s, true)) if (dic[k] === viejo) dic[k] = nuevo;
-  cambiarEn(S.datos.servicios, viejo, nuevo);
-  for (const x of S.datos.historial) for (const k of ["estudiante", "ayudante"]) if (x[k] === viejo) x[k] = nuevo;
-  if (L.clave(viejo) !== L.clave(nuevo)) S.datos.hermanos.correcciones[viejo] = nuevo;
   if (!queda.telefono && sobra.telefono) queda.telefono = sobra.telefono;
   S.aPapelera("hermano", sobra.nombre, sobra);
   const lista = S.datos.hermanos.lista, casado = L.conyuge(lista, sobra), suelto = casado ? casado.juntos_ppoc === false : false;
   L.casar(lista, sobra, null);
   if (casado && casado !== queda && !L.conyuge(lista, queda)) { L.casar(lista, queda, casado); if (suelto) L.ponerJuntos(lista, queda, false); }
   S.datos.hermanos.lista = S.datos.hermanos.lista.filter((h) => h !== sobra);
+  for (const n of sobra.no_con || []) if (!(queda.no_con || []).includes(n)) queda.no_con = [...(queda.no_con || []), n];
+  if (!queda.pareja && sobra.pareja) queda.pareja = sobra.pareja;
+  if (!queda.discursos && sobra.discursos) queda.discursos = sobra.discursos;
   if (!queda.ppoc_con && sobra.ppoc_con) queda.ppoc_con = sobra.ppoc_con;
-  renombrarPreferencias(S.datos.hermanos.lista, viejo, nuevo);
   if (queda.ppoc_con && L.clave(queda.ppoc_con) === L.clave(nuevo)) delete queda.ppoc_con;
-  S.guardar("programas", "servicios", "historial", "hermanos");
+  cambiarNombreEnTodo(viejo, nuevo);
   toast(t("Unidos en «{n}».", { n: nuevo }));
   return true;
 }

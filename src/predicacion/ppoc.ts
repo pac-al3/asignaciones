@@ -7,7 +7,7 @@ import * as S from "../store.js";
 import * as X from "./ppoc-logica.js";
 import * as PDF from "../pdfs.js";
 import { t, idiomaActual } from "../i18n.js";
-import { el, esc, ico, $, $$, toast, dialogo, confirmar, menuOpciones, esMovil } from "../ui.js";
+import { el, esc, ico, $, $$, toast, dialogo, confirmar, menuOpciones, esTactil } from "../ui.js";
 import { conLateral, repartirOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import { refrescar, ir } from "../app.js";
 import { verPdf } from "../hojitas.js";
@@ -1231,7 +1231,7 @@ export function textoGrupo(mes: ReturnType<typeof X.mesDe>, g: number, a: number
 }
 function compartirTexto(txt: string) {
   (async () => {
-    if (navigator.share && esMovil()) { try { await navigator.share({ text: txt }); return; } catch { /* cancelado */ } }
+    if (navigator.share && esTactil()) { try { await navigator.share({ text: txt }); return; } catch { /* cancelado */ } }
     try { await navigator.clipboard.writeText(txt); toast(t("Texto copiado. Pégalo en WhatsApp.")); }
     catch { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank"); }
   })();

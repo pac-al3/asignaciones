@@ -1,7 +1,7 @@
 // Vista, recorte, envío y descarga de mapas de Territorios.
 import { refrescar } from "../app.js";
 import type { Dialogo } from "../comun/ui.js";
-import { $, cargando, compartir, confirmar, descargar, dialogo, el, elegirArchivo, esMovil, esc, ico, leerBytes, mensaje, toast } from "../comun/ui.js";
+import { $, cargando, compartir, confirmar, descargar, dialogo, el, elegirArchivo, esTactil, esc, ico, leerBytes, mensaje, toast } from "../comun/ui.js";
 import * as N from "../datos/nube.js";
 import * as S from "../datos/store.js";
 import { idiomaActual, t } from "../idiomas/i18n.js";
@@ -84,7 +84,7 @@ export async function mandarMapa(numero: number) {
   if (rec) rec.onclick = () => { d.cerrar(); recortarMapa(numero, true); };
   d = dialogo({ titulo: t("Mapa del territorio {n}", { n: T.numTxt(numero) }) + (r && r.hermano ? ` · ${r.hermano}` : ""), cuerpo: vista, pie: [
     { texto: t("Descargar"), icono: "descargar", accion: () => descargar(blob, nombreArchivo, "image/png") },
-    { texto: t("Compartir"), icono: "compartir", clase: esMovil() ? "acento" : "", accion: () => compartir(blob, nombreArchivo, "image/png", ta.value) },
+    { texto: t("Compartir"), icono: "compartir", clase: esTactil() ? "acento" : "", accion: () => compartir(blob, nombreArchivo, "image/png", ta.value) },
   ] });
 }
 

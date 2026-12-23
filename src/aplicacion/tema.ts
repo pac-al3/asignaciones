@@ -27,6 +27,7 @@ export const letraElegida = () => localStorage.getItem("asig.letra") || "normal"
 export function aplicarLetra() {
   const z = (TAMANOS as Record<string, any>)[letraElegida()] || 1;
   document.documentElement.style.zoom = z === 1 ? "" : String(z);
+  document.documentElement.style.setProperty("--zoom", String(z));
   document.documentElement.dataset.letra = letraElegida();
 }
 export function ponerLetra(v: any) {

@@ -13,7 +13,7 @@ import { avisoPlantilla } from "../comun/editor-plantilla.js";
 import { conLateral, repartirOpciones } from "../comun/lateral.js";
 import * as L from "../comun/logica.js";
 import { ocupadoFinde } from "../comun/finde.js";
-import { $, $$, cargando, confirmar, dialogo, el, elegirArchivo, esc, esMovil, ico, mensaje, menuOpciones, pantallaInicio, toast } from "../comun/ui.js";
+import { $, $$, cargando, confirmar, dialogo, el, elegirArchivo, esc, esMovil, esTactil, ico, mensaje, menuOpciones, pantallaInicio, toast } from "../comun/ui.js";
 import * as S from "../datos/store.js";
 import { idiomaActual, t } from "../idiomas/i18n.js";
 import { verPdf } from "../reunion/hojitas.js";
@@ -261,6 +261,8 @@ export function paginaServicios(cont) {
         zona.appendChild(semanasMovil(aa, mm));
     }
     tablas.appendChild(zona);
+    if (esMovil())
+        unaSemana(zona);
     cont.append(avisoQuitadas(huecos), tablas);
 }
 /** 1.0.136: las columnas quitadas de la tabla y cuántos nombres les faltan, para que no se queden olvidadas. */
@@ -301,15 +303,7 @@ function comoEstaPrograma(a, m) {
     const p = S.programa(a, m);
     if (!p)
         return { hay: false, faltan: 0 };
-    let faltan = 0;
-    for (const s of p.semanas || []) {
-        if (Sem.asamblea(s.fecha))
-            continue;
-        for (const [dic, k, rol] of L.huecos(s, true))
-            if (rol !== "oracion" && !(dic[k] || "").trim())
-                faltan++;
-    }
-    return { hay: true, faltan };
+    return { hay: true, faltan: (p.semanas || []).reduce((n, s) => n + Sem.partesSinNadie(s), 0) };
 }
 const nombreMes = (a, m) => `${L.may(L.mesTxt(m, idiomaActual()))} ${a}`;
 function chipEstadoProg(e) {
@@ -428,6 +422,8 @@ function revisar() {
                     res.push({ ...base, tipo: "doble", texto: cada() ? t("tiene dos servicios en esta reunión") : t("tiene dos servicios esta semana") });
                 else if (!h && !/circuit/i.test(n))
                     res.push({ ...base, tipo: "ficha", texto: t("no está en Hermanos") });
+                if (h && ausente(h, mier, cual))
+                    res.push({ ...base, tipo: "ficha", texto: t("estará fuera esos días") });
                 // sirve tres semanas seguidas (se avisa una vez por persona)
                 if (pu !== "oracion" && !vistos.has(L.clave(n))) {
                     const semanasDe = new Set(uso.filter((u) => u[2] === L.clave(n) && !L.esOracionCap(u[1])).map((u) => u[3]));
@@ -484,7 +480,7 @@ function panelRevisa(avisos) {
         $("button", f).onclick = quienPuede;
         caja.appendChild(f);
     }
-    const max = 3;
+    const max = esMovil() ? 1 : 3; // 1.0.166: en el móvil, uno, para que la semana se vea sin bajar
     avisos.forEach((a, k) => {
         const sem = L.rangoSemana(a.mier, idiomaActual());
         const f = el(`<div class="aviso-fila av-serv ${k >= max ? "oculto mas-av" : ""}"><div class="av-txt"><span class="chip ${a.tipo === "choque" ? "doble" : a.tipo === "repite" || a.tipo === "seguido" ? "repite" : a.tipo === "doble" ? "servicio" : "ficha"}">${esc(t(TIPOS_AV[a.tipo]))}</span>
@@ -618,6 +614,33 @@ export async function anadirTablaHecha() {
                     toast(t("Tabla añadida. Revisa los avisos de arriba."));
                 } }] });
 }
+/** 1.0.166 En el móvil se ve una semana cada vez y se cambia arriba (o deslizando): antes salían todas, una debajo de otra. */
+let semanaVista = "";
+function unaSemana(zona) {
+    const caja = $$(".sm-semana", zona), fechas = caja.map((c) => c.dataset.mier);
+    if (!fechas.length)
+        return;
+    if (!fechas.includes(semanaVista))
+        semanaVista = fechas.find((f) => L.diaFinde(f, diaF()) >= L.hoyIso()) || fechas[0];
+    const nav = el(`<div class="semana-nav sm-dias" role="group" aria-label="${esc(t("Semana"))}"></div>`);
+    const ver = () => {
+        caja.forEach((c) => c.classList.toggle("oculto", c.dataset.mier !== semanaVista));
+        $$("button", nav).forEach((b) => { const si = b.dataset.mier === semanaVista; b.classList.toggle("activa", si); b.setAttribute("aria-pressed", String(si)); });
+        const act = $(".activa", nav);
+        if (act)
+            nav.scrollLeft = act.offsetLeft - (nav.clientWidth - act.offsetWidth) / 2;
+    };
+    for (const c of caja) {
+        const f = c.dataset.mier, huecos = c.querySelectorAll("button:not(:disabled) .vacio-n").length, { d, m } = L.partes(f);
+        const falta = huecos > 0 && L.diaFinde(f, diaF()) >= L.hoyIso();
+        const b = el(`<button type="button" data-mier="${f}" aria-label="${esc($(".sm-cab b", c).textContent)}"><b>${d}</b><small>${esc(L.mesTxt(m, idiomaActual()).slice(0, 3))}</small>${falta ? `<i title="${esc(t("Faltan nombres"))}"></i>` : ""}</button>`);
+        b.onclick = () => { semanaVista = f; ver(); };
+        nav.appendChild(b);
+    }
+    zona.prepend(nav);
+    ver();
+    requestAnimationFrame(ver);
+}
 /** En el móvil: cada semana en una tarjeta, de arriba abajo (como la hoja). */
 function semanasMovil(a, m) {
     const caja = el(`<div class="serv-movil"><div class="sm-mes">${esc(L.may(L.mesTxt(m, idiomaActual())))} ${a}</div></div>`);
@@ -625,7 +648,7 @@ function semanasMovil(a, m) {
     for (const mier of L.miercolesServicios(a, m)) {
         const asam = Sem.asamblea(mier);
         const evs = Sem.eventosSemana(mier).map(Sem.nombreEvento);
-        const c = el(`<div class="carta sm-semana"><div class="sm-cab"><b>${esc(textoFecha(mier, "entre", m))} · ${esc(textoFecha(mier, "finde", m))}</b>
+        const c = el(`<div class="carta sm-semana" data-mier="${mier}"><div class="sm-cab"><b>${esc(textoFecha(mier, "entre", m))} · ${esc(textoFecha(mier, "finde", m))}</b>
       ${evs.length ? `<span class="chip-mini">${esc(evs.join(", "))}</span>` : ""}</div></div>`);
         if (asam) {
             c.appendChild(el(`<div class="sm-asam">${esc(asam)}</div>`));
@@ -902,6 +925,11 @@ function usoTodos() {
     }
     return usoCache.l;
 }
+/** ¿Está fuera ese día (o esa semana, si el puesto es de toda la semana)? */
+function ausente(h, mier, cual) {
+    const f = cual === "semana" ? mier : fechaReunion(mier, cual);
+    return (cual === "semana" ? L.fueraEntre(h, L.masDias(mier, -2), L.masDias(mier, 4)) : L.fueraEntre(h, f)) || !L.semanaDisponible(h, f);
+}
 /** Los que pueden hacer ese hueco, de mejor a peor: {h, est: libre|cerca|ocupado, info: [...]} */
 export function candidatos(mier, cual, pu, i) {
     const s = semanaDe(mier);
@@ -943,6 +971,11 @@ export function candidatos(mier, cual, pu, i) {
         const info = [];
         if (presi)
             info.push(h.privilegio === "anciano" ? t("Anciano") : t("Siervo ministerial"));
+        // 1.0.165 igual que al rellenar: quien estará fuera esos días (o no puede esa semana) no se propone
+        if (ausente(h, mier, cual)) {
+            est = "ocupado";
+            info.push(t("Estará fuera esos días"));
+        }
         if (enEsta.has(kk)) {
             est = "ocupado";
             info.push(cual === "semana" ? t("Ya tiene otro puesto esta semana") : t("Ya tiene otro puesto en esta reunión"));
@@ -1239,7 +1272,7 @@ async function verServicios() {
     const textoWa = {
         texto: t("Texto para WhatsApp"), icono: "whatsapp", accion: async () => {
             const txt = textoMes();
-            if (navigator.share && esMovil()) {
+            if (navigator.share && esTactil()) {
                 try {
                     await navigator.share({ text: txt });
                     return;

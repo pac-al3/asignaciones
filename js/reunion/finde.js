@@ -253,7 +253,7 @@ export function paginaFinde(cont) {
     cont.appendChild(barra);
     if (sin)
         estado.sel = null;
-    const { aside, boton } = crearLateral(contenido, () => { estado.sel = null; refrescar(); abrirSemana(); });
+    const { aside, boton } = crearLateral(contenido, () => { estado.sel = null; refrescar(); abrirSemana(); }, opciones(mier).ahora);
     const columna = el(`<div class="lat-columna reunion-prog"></div>`), dos = el(`<div class="con-lateral finde-dos"></div>`);
     dos.append(columna, aside);
     cont.append(dos, boton);
@@ -275,6 +275,7 @@ export function paginaFinde(cont) {
         void traerTemas();
 }
 function botonesMeses(caja) {
+    const movil = esMovil(); // 1.0.166: en el móvil, una sola lista con el mes puesto
     const n0 = estado.a * 12 + estado.m - 1, hoy = L.partes(L.hoyIso());
     const deN = (n) => [Math.floor(n / 12), (n % 12) + 1];
     const boton = (n) => {
@@ -283,10 +284,12 @@ function botonesMeses(caja) {
         b.onclick = () => irA(L.miercolesDelMes(a, m)[0]);
         return b;
     };
-    for (const n of esMovil() ? [n0, n0 + 1] : [n0 - 1, n0, n0 + 1])
+    for (const n of movil ? [] : [n0 - 1, n0, n0 + 1])
         caja.appendChild(boton(n));
-    const sel = el(`<select class="mes" aria-label="${esc(t("Otro mes"))}" title="${esc(t("Otro mes"))}"><option value="">${esc(t("Otro mes"))}</option>
+    const sel = el(`<select class="mes" aria-label="${esc(t("Otro mes"))}" title="${esc(t("Otro mes"))}">${movil ? "" : `<option value="">${esc(t("Otro mes"))}</option>`}
     ${[...Array(13).keys()].map((k) => deN(n0 - 6 + k)).map(([a, m]) => `<option value="${a}-${m}">${esc(`${L.may(L.mesTxt(m, idiomaActual()))} ${a}`)}</option>`).join("")}</select>`);
+    if (movil)
+        sel.value = `${estado.a}-${estado.m}`;
     sel.onchange = () => { if (sel.value) {
         const [a, m] = sel.value.split("-").map(Number);
         irA(L.miercolesDelMes(a, m)[0]);

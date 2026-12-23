@@ -154,8 +154,10 @@ export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alC
     }
     document.getElementById("capas").appendChild(velo);
     pila.push(d);
-    ponerEnHistorial(d);
-    setTimeout(() => { const f = $("input, select, textarea", cuerpoEl); if (f && window.innerWidth > 860 && !clase.includes("sin-foco"))
+    // si acaba de cerrarse otra (menú → ventana), se espera a su «atrás»: si no, se llevaría el paso de esta
+    trasAtras(() => { if (velo.isConnected)
+        ponerEnHistorial(d); });
+    setTimeout(() => { const f = $("input, select, textarea", cuerpoEl); if (f && !esTactil() && !clase.includes("sin-foco"))
         f.focus(); }, 30);
     return d;
 }
@@ -178,12 +180,12 @@ export function soltarAcoplado() {
         if (pila[i].acoplado)
             pila.splice(i, 1);
 }
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pila.length)
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pila.length && !pila[pila.length - 1].teclasPropias)
     pila[pila.length - 1].cerrar(null); });
 // 1.0.126: en el móvil, el gesto o botón «atrás» cierra la ventana abierta (antes salía del apartado o de Atril)
 let atrasPropios = 0;
 function ponerEnHistorial(d) {
-    if (!esMovil())
+    if (!esTactil())
         return;
     try {
         history.pushState({ ...(history.state || {}), atrilVentana: pila.length }, "");
@@ -234,6 +236,21 @@ window.addEventListener("popstate", () => {
         d.cerrar(null);
     }
 });
+/** 1.0.165 Una pantalla que lo tapa todo (el Modo reunión): el «atrás» del móvil la cierra, en vez de cambiar lo de debajo.
+ *  Devuelve lo que hay que llamar al cerrarla. */
+export function capaConAtras(cerrar) {
+    const d = { cerrar, teclasPropias: true };
+    pila.push(d);
+    trasAtras(() => { if (pila.includes(d))
+        ponerEnHistorial(d); });
+    return () => {
+        const i = pila.indexOf(d);
+        if (i < 0)
+            return;
+        pila.splice(i, 1);
+        quitarDelHistorial(d);
+    };
+}
 export function confirmar(titulo, texto, { si = t("Sí"), no = t("Cancelar"), peligro = false } = {}) {
     return new Promise((ok) => {
         dialogo({ titulo, cuerpo: `<p style="margin:0 0 6px">${esc(texto).replace(/\n/g, "<br>")}</p>`,
@@ -338,7 +355,11 @@ export const b64 = {
         return b;
     },
 };
-export const esMovil = () => window.matchMedia("(max-width: 860px)").matches;
+/** Un teléfono, de pie o tumbado (1.0.166: el iPad ya no cuenta como móvil). Es el mismo ancho que en css/app.css y css/movil.css. */
+export const ANCHO_MOVIL = "(max-width: 700px), (max-width: 960px) and (max-height: 500px)";
+export const esMovil = () => window.matchMedia(ANCHO_MOVIL).matches;
+/** Se maneja con el dedo: un móvil o una tableta. Ahí, compartir abre WhatsApp, correo… y no descarga el archivo. */
+export const esTactil = () => esMovil() || window.matchMedia("(pointer: coarse)").matches;
 export function cargando(texto) {
     const n = el(`<div class="toast"><span>${esc(texto)}</span></div>`);
     document.getElementById("avisos").appendChild(n);

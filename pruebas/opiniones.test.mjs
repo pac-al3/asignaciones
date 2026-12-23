@@ -20,14 +20,14 @@ async function cargar(/** @type {Record<string, string>} */ secretos, estado = 2
   return { atender, mandar, correos };
 }
 const SECRETOS = { OPINIONES_CORREO: "buzon@ejemplo.es", RESEND_LLAVE: "llave-de-prueba" };
-const idea = { tipo: "idea", version: "1.0.164", texto: "Una idea", contacto: "ana@ejemplo.es" };
+const idea = { tipo: "idea", version: "1.0.168", texto: "Una idea", contacto: "ana@ejemplo.es" };
 
 test("opiniones: manda el correo solo al buzón guardado", async () => {
   const f = await cargar(SECRETOS);
   assert.equal((await f.mandar({ ...idea, to: "otro@ejemplo.es" })).status, 200);
   assert.deepEqual(f.correos[0].to, ["buzon@ejemplo.es"]);
   assert.equal(f.correos[0].reply_to, "ana@ejemplo.es");
-  assert.match(f.correos[0].subject, /1\.0\.164: una sugerencia/);
+  assert.match(f.correos[0].subject, /1\.0\.168: una sugerencia/);
   assert.equal(f.correos[0].html, undefined);
 });
 test("opiniones: el contacto no puede colar otras direcciones ni líneas", async () => {

@@ -7,7 +7,7 @@ import * as T from "./terr.js";
 import * as Mapas from "./mapas.js";
 import * as Atras from "./terr-deshacer.js";
 import { t } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, dialogo, toast, descargar, compartir, cargando, esMovil } from "../comun/ui.js";
+import { el, esc, ico, $, $$, dialogo, toast, descargar, compartir, cargando, esTactil } from "../comun/ui.js";
 
 const base = new URL("../../", import.meta.url).href;
 const D = () => S.datos.territorios;
@@ -330,7 +330,7 @@ function vistaPrevia(numero: any, blob: any, faltan: any, alGuardar: any) {
   const nombre = `Territorio ${T.numTxt(numero)}.png`;
   dialogo({ titulo: t("Tarjeta del territorio {n}", { n: T.numTxt(numero) }), cuerpo, pie: [
     { texto: t("Volver al mapa"), accion: (d: Dialogo) => { d.cerrar(); editorMapa(numero, { alGuardar }); } },
-    { texto: esMovil() ? t("Compartir") : t("Descargar"), icono: esMovil() ? "compartir" : "descargar", accion: () => (esMovil() ? compartir(blob, nombre, "image/png") : descargar(blob, nombre, "image/png")) },
+    { texto: esTactil() ? t("Compartir") : t("Descargar"), icono: esTactil() ? "compartir" : "descargar", accion: () => (esTactil() ? compartir(blob, nombre, "image/png") : descargar(blob, nombre, "image/png")) },
     { texto: t("Usar como su mapa"), clase: "acento", icono: "check", accion: async (d: Dialogo) => {
       await guardarComoMapa(numero, blob);
       d.cerrar(); toast(t("Mapa del territorio {n} guardado.", { n: T.numTxt(numero) })); alGuardar();

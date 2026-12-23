@@ -20,12 +20,11 @@ export function mesAPreparar(hoy: string = L.hoyIso()) {
 }
 export function pasos(a: any, m: any) {
   const p = S.programa(a, m), hoy = L.hoyIso();
-  const conAux = cfg().sala_auxiliar !== false;
   const guia = !!p && p.semanas.some((s) => (s.tesoros || []).length);
   let vacios = 0;
   if (p) for (const s of p.semanas) {
     if (s.asamblea || Sem.asamblea(s.fecha) || Sem.sinReunion(s.fecha, "entre")) continue;
-    vacios += L.huecos(s, conAux).filter(([dic, k, rol]) => rol !== "oracion" && !(dic[k] || "").trim()).length;
+    vacios += Sem.partesSinNadie(s);
     if (cfg().oracion_final_en_reunion && !(s.oracion_final || "").trim()) vacios++;
   }
   const res: Array<{ k: string; tit: string; hecho: boolean; txt: string; boton: string; espera?: boolean }> = [{ k: "guia", tit: t("La Guía"), hecho: guia, txt: guia ? t("Añadida") : t("Falta añadirla"), boton: t("Añadir la Guía") },

@@ -1,0 +1,146 @@
+/* 1.0.166 · Atril en el teléfono. Solo para él: la tableta va en tableta.css y el ordenador en app.css.
+   El ancho es el mismo que ANCHO_MOVIL (src/comun/ui.ts). */
+.cab-titulo, .nav-corto { display: none; }
+.nav button[data-pag] > .nav-corto { display: none !important; }
+.ha-tit { margin: 14px 2px 8px; color: var(--suave); font-size: 13px; font-weight: 600; }
+.ha-tit:first-child { margin-top: 0; }
+
+@media (max-width: 700px), (max-width: 960px) and (max-height: 500px) {
+  :root { --barra-abajo: calc(62px + var(--abajo)); --pc-osc: color-mix(in srgb, var(--pc, #1d3a6e) 80%, black); }
+
+  /* ---- arriba: una sola cabecera, con el nombre y el color del apartado */
+  body { --pc-osc: color-mix(in srgb, var(--pc, #1d3a6e) 80%, black); }
+  .cabecera { min-height: 56px; padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px; gap: 8px; }
+  body:not([data-pag=inicio]) .cabecera, html[data-tema="oscuro"] body:not([data-pag=inicio]) .cabecera { background: var(--pc-osc); border-bottom-color: transparent; }
+  body:not([data-pag=inicio]) .cabecera .marca > :not(.chip-nube) { display: none; }
+  body:not([data-pag=inicio]) .cab-titulo { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; order: -1; color: #fff; }
+  .cab-titulo svg { flex: none; width: 24px; height: 24px; }
+  .cab-titulo b { min-width: 0; font-size: 19px; font-weight: 600; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .perfil-btn { margin-left: 0; }
+  body[data-pag=inicio] .cabecera .marca { flex: 1 1 auto; min-width: 0; }
+  .chip-nube { justify-content: center; min-width: 40px; min-height: 44px; margin: 0; padding: 0; border-color: transparent; }
+  .chip-nube .punto { box-shadow: 0 0 0 2px #fff; }
+  .informe table { font-size: 13px; }
+  .informe td, .informe th { padding: 6px 4px; }
+  .informe th { font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+  .buscar-btn, .perfil-btn { flex: none; min-width: 44px; min-height: 44px; }
+
+  /* el título ya está arriba: en la página solo quedan los mandos */
+  .pagina { padding: 12px 12px calc(28px + var(--barra-abajo)); }
+  .pagina .titulo-pag, .pagina > .barra > h1, .pagina > .barra > .tit-ico { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pagina .barra:has(> .titulo-pag) { position: relative; padding: 0; border: 0; background: none; margin-bottom: 12px; }
+  .pagina .barra:has(> .titulo-pag):not(:has(button, select, input, a)), .pagina > .barra:has(> h1):not(:has(button, select, input, a)) { margin: 0; }
+  .barra .esp { flex: 0 0 0; }
+  .barra > .btn.acento { flex: 1 1 auto; min-height: 46px; }
+  .barra > .btn, .barra > select { min-height: 46px; }
+
+  /* ---- abajo: la barra de apartados y, encima, lo que toca hacer */
+  .pestanas { min-height: var(--barra-abajo); padding: 5px 4px calc(5px + var(--abajo)); }
+  .pestanas button { gap: 3px; padding: 4px 0; font-size: 12.5px; }
+  .lateral-abrir { position: fixed; z-index: 19; left: 0; right: 0; bottom: var(--barra-abajo); display: flex; gap: 8px; margin: 0; padding: 8px 12px; background: var(--carta); border-top: 1px solid var(--linea); }
+  .lateral-abrir .btn { flex: 0 0 auto; width: auto; min-height: 48px; box-shadow: none; font-size: 16px; background: var(--carta); border-color: var(--linea-2); color: var(--tinta); }
+  .lateral-abrir .btn.acento { flex: 1 1 0; min-width: 0; background: var(--pc-osc); border-color: var(--pc-osc); color: #fff; }
+  .lateral-abrir .btn.acento span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pestanas { box-shadow: none; }
+  .pagina:has(.lateral-abrir) { padding-bottom: calc(92px + var(--barra-abajo)); }
+  body:has(.lateral-abrir) .avisos { bottom: calc(76px + var(--barra-abajo)); }
+  body:has(.lateral-abrir) .barra-sel { bottom: calc(72px + var(--barra-abajo)); }
+
+  /* ---- mandos que se repiten */
+  .pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) button { min-height: 46px; padding: 9px 13px; white-space: nowrap; }
+  .pagina .cambio-reunion.segmento:not(.peq):not(.mini) { margin: -4px 0 12px; }
+  .pagina .cambio-reunion.segmento:not(.peq):not(.mini) button { flex: 1; }
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px; }   /* con menos, el iPhone amplía la pantalla al escribir */
+  .carta { box-shadow: none; }
+
+  /* ---- Reunión: el mes en una línea y las semanas en otra */
+  .meses-nav { flex-wrap: nowrap; gap: 8px; }
+  .barra .meses-nav select.mes { flex: 1 1 auto; min-height: 46px; padding: 0 12px; font-size: 17px; font-weight: 600; }
+  .meses-nav button { flex: 0 0 auto; min-height: 46px; padding: 6px 14px; }
+  .semana-nav { gap: 6px; }
+  .semana-nav button { min-height: 46px; font-size: 15px; }
+  .prog-semana { padding: 14px 6px; }
+  .prog-fila { grid-template-columns: minmax(0, 1fr) minmax(0, 42%) 14px; min-height: 52px; }
+  .abre-modo { padding: 8px 14px; min-height: 48px; margin-bottom: 12px; }
+  .abre-modo small { display: none; }
+
+  /* ---- Esta semana */
+  .sem-pie .btn { flex: 1 1 calc(50% - 4px); min-height: 46px; justify-content: center; }
+  .sem-pie .btn.acento { flex-basis: 100%; }
+  .sem-fila .btn { min-height: 44px; }
+
+  /* ---- Servicios: una semana cada vez, con los puestos uno debajo de otro */
+  .sm-mes { display: none; }
+  .sm-dias { overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
+  .sm-dias::-webkit-scrollbar { display: none; }
+  .sm-dias button { position: relative; flex: 1 0 54px; display: grid; justify-items: center; align-content: center; min-height: 54px; line-height: 1.1; }
+  .sm-dias button b { font-size: 18px; font-weight: 600; }
+  .sm-dias button small { font-size: 12.5px; font-weight: 400; color: var(--suave); }
+  .sm-dias button.activa { background: var(--pc-osc); border-color: var(--pc-osc); }
+  .sm-dias button.activa small { color: #fff; }
+  .sm-dias button i { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--rojo); }
+  .sm-dias button.activa i { background: #fff; }
+  .sm-cab { background: none; padding: 14px 14px 10px; }
+  .sm-cab b { font-size: 17px; }
+  .sm-fila { display: block; padding: 10px 12px 12px; }
+  .sm-que { padding: 0 2px 7px; background: none; font-size: 14.5px; color: var(--tinta); gap: 8px; }
+  .sm-que::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--c); }
+  html[data-tema="oscuro"] .sm-que { background: none; color: var(--tinta); }
+  .sm-quien { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .sm-quien button, .sm-quien button + button { flex-direction: column-reverse; justify-content: center; gap: 1px; min-height: 48px; padding: 6px 11px; border: 1px solid var(--linea-2); border-radius: 10px; background: color-mix(in srgb, var(--c) 9%, var(--carta)); font-weight: 600; overflow-wrap: anywhere; }
+  .sm-quien button:only-child { grid-column: 1 / -1; }
+  .sm-quien button:has(.vacio-n) { border-style: dashed; background: none; }
+  .sm-quien .sm-etq { font-size: 12.5px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+  .sm-quien .sm-etq::first-letter { text-transform: uppercase; }
+  .sm-quien .vacio-n { color: var(--suave); font-weight: 400; }
+
+  .serv-progs { flex-wrap: nowrap; overflow-x: auto; margin: 0 0 12px; scrollbar-width: none; }
+  .serv-progs > * { flex: none; }
+  .serv-progs > .suave { display: none; }
+  .serv-prog { min-height: 44px; }
+
+  /* ---- Predicación pública: las seis vistas, en dos filas iguales */
+  .pagina .segmento.ppoc-seg:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pagina .segmento.ppoc-seg:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) button { font-size: 15px; }
+
+  /* ---- Coordinación: los mandos del mes, de dos en dos */
+  .coord-mes:not(.asis-nav) .btn { flex: 1 1 40%; padding-inline: 8px; }
+  .coord-mes:not(.asis-nav) .btn[data-a=mas-coord] { flex: 0 0 48px; padding: 0; }
+  .coord-mes:not(.asis-nav) .btn[data-a=mas-coord] span { display: none; }
+  .coord-mes:not(.asis-nav) select { flex: 1 1 calc(100% - 60px); }
+  .coord-mes:not(.asis-nav) .btn[data-a=mas-coord] { order: 1; }
+  .coord-mes:not(.asis-nav) .btn:not([data-a=mas-coord]) { order: 2; }
+
+  /* ---- Hermanos: una lista, no tarjetas de dos en dos */
+  .h-tarjetas { display: block; margin: 0 0 12px; border: 1px solid var(--linea); border-radius: 12px; background: var(--carta); overflow: hidden; }
+  .h-tarj { width: 100%; align-items: center; min-height: 60px; gap: 12px; padding: 8px 12px; border: 0; border-radius: 0; box-shadow: none; }
+  .h-tarj + .h-tarj { border-top: 1px solid var(--linea); }
+  .h-tarj input { margin-top: 0; }
+  .h-ava { width: 38px; height: 38px; font-size: 14px; }
+  .h-cuerpo { gap: 2px; }
+  .h-nom { font-size: 16px; }
+  .h-dato { font-size: 13.5px; }
+  .h-grupo { min-height: 42px; }
+
+  /* ---- Estadísticas: cada hermano, en poco sitio */
+  .est-tip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .est-fila > .est-r:not(.si) { display: none; }
+  .est-todos { width: 100%; min-height: 48px; margin-top: 10px; justify-content: center; }
+
+  /* ---- la hoja «Apartados» */
+  .ha-rejilla { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin-bottom: 0; }
+  .ha-op { gap: 6px; min-height: 84px; padding: 8px 2px; border-color: transparent; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+  .ha-tit { margin: 12px 2px 4px; }
+  .ha-pie { margin-top: 14px; }
+  .ha-pie .btn { flex: 1 1 auto; min-height: 46px; justify-content: center; }
+}
+
+/* el teléfono tumbado: menos alto, así que las barras ocupan lo justo */
+@media (max-width: 960px) and (max-height: 500px) {
+  .cabecera { min-height: 46px; padding-top: 2px; padding-bottom: 2px; }
+  .pestanas button { flex-direction: row; justify-content: center; gap: 4px; }
+  .pestanas button svg, .pestanas button.activa svg { width: 40px; height: 26px; padding: 2px 9px; }
+  .pestanas .nav-n { left: calc(50% - 26px); }
+  :root { --barra-abajo: calc(44px + var(--abajo)); }
+  .pagina, .cabecera, .pestanas, .lateral-abrir { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+}

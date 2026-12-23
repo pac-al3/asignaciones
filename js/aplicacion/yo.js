@@ -65,7 +65,9 @@ export function loQueMeToca(nombre = quienSoy(), semanas = 8) {
             continue;
         const fE = Sem.visita(mier) ? L.masDias(mier, -1) : L.masDias(mier, diaE - 2), fF = L.diaFinde(mier, diaF);
         const s = Sem.semanaDe(mier);
-        if (s && fE >= hoy) {
+        // 1.0.165: lo de una reunión que no hay (cancelada, Conmemoración) no le toca a nadie
+        const hayE = fE >= hoy && !Sem.sinReunion(mier, "entre"), hayF = fF >= hoy && !Sem.sinReunion(mier, "finde");
+        if (s && hayE) {
             for (const [dic, k, rol, sala] of L.huecos(s, true)) {
                 if (!igual(dic[k], nombre))
                     continue;
@@ -80,7 +82,7 @@ export function loQueMeToca(nombre = quienSoy(), semanas = 8) {
                 res.push({ fecha: fE, que, con, detalle: [tit, sala === "A" ? t("Sala auxiliar") : ""].filter(Boolean).join(" · ") });
             }
         }
-        if (fF >= hoy && !Sem.sinReunion(mier, "finde")) {
+        if (hayF) {
             const dis = discursoFinde(cfg, mier);
             if (dis && dis.f >= hoy && igual(dis.o, nombre))
                 res.push({ fecha: dis.f, que: t("Discurso público"), detalle: t("Bosquejo {n}", { n: dis.n }) });
@@ -88,11 +90,11 @@ export function loQueMeToca(nombre = quienSoy(), semanas = 8) {
                 res.push({ fecha: fF, que: t("Conductor de La Atalaya"), detalle: "" });
         }
         const sv = S.datos.servicios[mier];
-        if (!sv || fF < hoy)
+        if (!sv || (!hayE && !hayF))
             continue;
-        const ora = [[sv.oracion || [], fE], [(sv.finde || {}).oracion || [], fF]];
-        for (const [os, f] of ora) {
-            if (f < hoy)
+        const ora = [[sv.oracion || [], fE, hayE], [(sv.finde || {}).oracion || [], fF, hayF]];
+        for (const [os, f, hay] of ora) {
+            if (!hay)
                 continue;
             if (igual(os[0], nombre))
                 res.push({ fecha: f, que: t("Oración de inicio"), detalle: "" });
@@ -103,20 +105,20 @@ export function loQueMeToca(nombre = quienSoy(), semanas = 8) {
         // 1.0.100: con «Cada reunión, otros hermanos», el sábado va aparte (sv.finde)
         const aparte = (pu) => L.PUESTOS_DIVIDIBLES.includes(pu) && Array.isArray((sv.finde || {})[pu]);
         for (const pu of L.PUESTOS_SEMANA) {
-            if (pu === "atalaya" && sv.sin_atalaya)
+            if (pu === "atalaya" && (sv.sin_atalaya || !hayF))
                 continue;
             const que = (j) => (pu === "audio" ? (j === 1 ? t("Vídeo") : t("Sonido")) : PUESTO[pu]);
             (sv[pu] || []).forEach((n, j) => {
                 if (!igual(n, nombre))
                     return;
                 if (aparte(pu)) {
-                    if (fE >= hoy)
+                    if (hayE)
                         res.push({ fecha: fE, que: que(j), detalle: "" });
                     return;
                 }
-                res.push({ fecha: pu === "atalaya" ? fF : (fE >= hoy ? fE : fF), que: que(j), detalle: pu === "atalaya" ? "" : (fE >= hoy ? t("Las dos reuniones de esa semana") : "") });
+                res.push({ fecha: pu === "atalaya" ? fF : (hayE ? fE : fF), que: que(j), detalle: pu === "atalaya" ? "" : (hayE && hayF ? t("Las dos reuniones de esa semana") : "") });
             });
-            if (aparte(pu))
+            if (aparte(pu) && hayF)
                 sv.finde[pu].forEach((n, j) => { if (igual(n, nombre))
                     res.push({ fecha: fF, que: que(j), detalle: "" }); });
         }

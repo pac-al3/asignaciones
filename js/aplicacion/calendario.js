@@ -1,7 +1,7 @@
 // 1.0.81 Las partes de un hermano en el calendario del móvil (archivo .ics con aviso el día antes).
 import * as S from "../datos/store.js";
 import { t } from "../idiomas/i18n.js";
-import { descargar, toast, esMovil } from "../comun/ui.js";
+import { descargar, toast, esTactil } from "../comun/ui.js";
 import { loQueMeToca } from "./yo.js";
 const esc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/[;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
 const sinGuiones = (iso) => iso.replace(/-/g, "");
@@ -10,9 +10,11 @@ export function ics(nombre) {
     const l = loQueMeToca(nombre, 26);
     const ahora = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
     const cong = S.datos.cfg.congregacion ? t("Congregación {c}", { c: S.datos.cfg.congregacion }) : "";
-    const ev = l.map((x, i) => [
+    // 1.0.165: la marca de cada cita depende solo de su día: al volver a pasarlas al calendario se ponen al día, sin repetirse
+    const orden = (x) => l.filter((y) => y.fecha === x.fecha).indexOf(x);
+    const ev = l.map((x) => [
         "BEGIN:VEVENT",
-        `UID:atril-${sinGuiones(x.fecha)}-${i}-${encodeURIComponent(nombre).replace(/%/g, "")}@atril`,
+        `UID:atril-${sinGuiones(x.fecha)}-${orden(x)}-${encodeURIComponent(nombre).replace(/%/g, "")}@atril`,
         `DTSTAMP:${ahora}`,
         `DTSTART;VALUE=DATE:${sinGuiones(x.fecha)}`,
         `DTEND;VALUE=DATE:${sinGuiones(diaSiguiente(x.fecha))}`,
@@ -31,12 +33,15 @@ export async function alCalendario(nombre) {
     }
     const archivo = `Atril - ${nombre}.ics`;
     const f = new File([texto], archivo, { type: "text/calendar" });
-    if (esMovil() && navigator.canShare && navigator.canShare({ files: [f] })) {
+    if (esTactil() && navigator.canShare && navigator.canShare({ files: [f] })) {
         try {
             await navigator.share({ files: [f], title: archivo });
             return;
         }
-        catch { /* cancelado */ }
+        catch (e) {
+            if (e?.name === "AbortError")
+                return;
+        }
     }
     descargar(texto, archivo, "text/calendar");
     toast(t("Ábrelo y se añaden {n} citas a tu calendario, con aviso el día antes.", { n }));

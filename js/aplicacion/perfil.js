@@ -5,7 +5,7 @@ import * as N from "../datos/nube.js";
 import { t } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo } from "../comun/ui.js";
 import { ir, elegirPerfil, perfil, PERFILES, textoTareas, misTareas, refrescar } from "../app.js";
-import { quienSoy, elegirQuienSoy } from "./yo.js";
+import { quienSoy, elegirQuienSoy, hermanoDe } from "./yo.js";
 export function miNombre() {
     return quienSoy() || (N.activo() ? (N.info().conf || {}).yo : "") || "";
 }
@@ -85,6 +85,10 @@ function abrirMenu(b) {
     // 1.0.87: «Elegir mi nombre» está aquí (ya no sale el recuadro «¿Quién eres?» en Esta semana)
     if (!quienSoy() && S.datos.hermanos.lista.length)
         op("hermanos", t("Elegir mi nombre"), () => elegirQuienSoy(() => { montarPerfil(); refrescar(); }));
+    // 1.0.164: cada uno pone cuándo puede y qué días sale en la predicación, sin buscarse en la lista
+    const mio = hermanoDe(quienSoy());
+    if (mio)
+        op("calendario", t("Mi disponibilidad"), async () => { const H = await import("../hermanos/hermanos.js"); H.ficha(mio, "cuando"); });
     op("persona", t("Editar perfil"), editarPerfil);
     if (N.conCuenta()) {
         op("hermanos", t("Cambiar de cuenta"), async () => { const E = await import("../datos/enlinea.js"); E.pedirCerrarSesion({ cambiar: true }); });

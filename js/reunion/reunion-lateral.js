@@ -187,7 +187,7 @@ export function lateral(c, cambiable) {
     ctx = c;
     if (estado.sel && (!cambiable || (estado.sel !== DATOS && !buscarFila(c.s, estado.sel))))
         soltarParte();
-    return crearLateral(contenido, () => { soltarParte(); refrescar(); abrirSemana(); });
+    return crearLateral(contenido, () => { soltarParte(); refrescar(); abrirSemana(); }, c.opciones.ahora);
 }
 /** Tras volver a pintar la página, la hoja abierta enseña lo mismo que ella. */
 export function ponerHojaAlDia() { hojaAbierta()?.pintar(); }
