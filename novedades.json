@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.151": {
+   "es": ["Predicación pública tiene un apartado nuevo, «Preferencias»: pones con qué hermano o hermana le gustaría salir a cada uno y, al rellenar el mes, Atril los pone juntos en el turno siempre que puede."],
+   "va": ["Predicació pública té un apartat nou, «Preferències»: poses amb quin germà o germana li agradaria eixir a cadascú i, en omplir el mes, Atril els posa junts en el torn sempre que pot."]
+  },
   "1.0.150": {
    "es": ["Nuevo apartado Grupos, en Congregación: cuántos grupos hay, quién va en cada uno, su responsable y su auxiliar. Lo que ya tenías puesto en Hermanos › Grupos sigue igual y ahora está aquí.", "«Ponerlos en su grupo» saca la lista de los que faltan: toca el número del grupo de cada uno.", "Toca un nombre para cambiarlo de grupo. Si te equivocas, toca «Deshacer»."],
    "va": ["Nou apartat Grups, en Congregació: quants grups hi ha, qui va en cadascun, el seu responsable i el seu auxiliar. El que ja tenies posat en Germans › Grups continua igual i ara està ací.", "«Posar-los en el seu grup» trau la llista dels que falten: toca el número del grup de cadascun.", "Toca un nom per a canviar-lo de grup. Si t'equivoques, toca «Desfer»."]

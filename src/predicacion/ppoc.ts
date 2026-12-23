@@ -61,7 +61,7 @@ function verPest(p: string) {
 
 // ---------------------------------------------------------------- página
 export function paginaPpoc(cont: HTMLElement, sub = "") {
-  if (["mes", "turnos", "salidas", "hermanos", "publicaciones"].includes(sub)) estado.pest = sub;
+  if (["mes", "turnos", "salidas", "hermanos", "preferencias", "publicaciones"].includes(sub)) estado.pest = sub;
   const P = datos();
   const [a, m] = mesActual();
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Predicación pública"))}</h1>
@@ -78,7 +78,7 @@ export function paginaPpoc(cont: HTMLElement, sub = "") {
   cont.appendChild(barra);
 
   const seg = el(`<div class="segmento ppoc-seg"><button data-p="mes">${esc(t("Mes"))}</button>
-    <button data-p="turnos">${esc(t("Turnos"))}</button><button data-p="salidas">${esc(t("Salidas"))}</button><button data-p="hermanos">${esc(t("Quién sale"))}</button><button data-p="publicaciones">${esc(t("Publicaciones"))}</button></div>`);
+    <button data-p="turnos">${esc(t("Turnos"))}</button><button data-p="salidas">${esc(t("Salidas"))}</button><button data-p="hermanos">${esc(t("Quién sale"))}</button><button data-p="preferencias">${esc(t("Preferencias"))}</button><button data-p="publicaciones">${esc(t("Publicaciones"))}</button></div>`);
   $$("[data-p]", seg).forEach((b) => { b.classList.toggle("activa", b.dataset.p === estado.pest); b.onclick = () => { verPest(b.dataset.p || "mes"); refrescar(); }; });
   cont.appendChild(seg);
   cont = conLateral(cont, opcionesPpoc(P, a, m), { ayuda: estado.pest === "mes" ? t("Toca una salida para cambiarla, o un día para añadir otra.") : "", ayudaMas: t("Repartir de nuevo, vaciar…") });
@@ -87,6 +87,7 @@ export function paginaPpoc(cont: HTMLElement, sub = "") {
   if (estado.pest === "turnos") vistaTurnos(cuerpo, P);
   else if (estado.pest === "salidas") vistaSalidas(cuerpo, P);
   else if (estado.pest === "hermanos") vistaHermanos(cuerpo, P);
+  else if (estado.pest === "preferencias") vistaPreferencias(cuerpo, P);
   else if (estado.pest === "publicaciones") vistaPublicaciones(cuerpo, P);
   else vistaMes(cuerpo, P, a, m);
 }
@@ -949,6 +950,52 @@ function vistaHermanos(cont: HTMLElement, P: Predicacion) {
   $("input", top).oninput = (e) => { estado.q = (e.target as HTMLInputElement).value; pintar(); };
   if ($(".g", top)) $(".g", top).onchange = (e) => { estado.g = (e.target as HTMLInputElement).value; pintar(); };
   pintar();
+}
+
+// ---------------------------------------------------------------- 1.0.151 preferencias: con quién le gustaría salir a cada uno
+function vistaPreferencias(cont: HTMLElement, P: Predicacion) {
+  const lista = S.datos.hermanos.lista, gente = hermanosDentro().filter((h) => h.activo !== false);
+  const buscar = (n: string) => lista.find((h) => L.clave(h.nombre) === L.clave(n));
+  /** Pone (o quita) la preferencia, con Deshacer. */
+  const poner = (nombre: string, con: string, aviso: string) => {
+    const h = buscar(nombre);
+    if (!h) return;
+    const antes = h.ppoc_con || "";
+    const cambia = (v: string) => { const x = buscar(nombre); if (!x) return; if (v) x.ppoc_con = v; else delete x.ppoc_con; S.guardar("hermanos"); refrescar(); };
+    cambia(con);
+    toast(aviso, { accion: { texto: t("Deshacer"), fn: () => cambia(antes) } });
+  };
+  const c = el(`<div class="carta ppoc-preferencias"><h2>${esc(t("Con quién le gustaría salir"))}</h2>
+    <p class="suave peq">${esc(t("Al rellenar el mes, Atril los pone juntos en el turno siempre que puede: si los dos quieren ese día y sin que nadie salga mucho más que los demás. Va antes que salir con el cónyuge."))}</p>
+    <div class="pref-lista"></div>
+    <div class="pref-nueva"><label>${esc(t("Hermano o hermana"))}<select class="quien"><option value="">${esc(t("Elige a alguien"))}</option>${gente.map((h) => `<option value="${esc(h.nombre)}">${esc(h.nombre)}</option>`).join("")}</select></label>
+      <label>${esc(t("Le gustaría salir con"))}<select class="con"></select></label>
+      <button class="btn" data-a="guardar-pref">${ico("mas1")}<span>${esc(t("Añadir"))}</span></button></div></div>`);
+  const zona = $(".pref-lista", c);
+  const con = gente.map((h) => ({ h, g: X.gustaCon(lista, h) })).filter((x) => x.g);
+  for (const { h, g } of con) {
+    const pega = X.pegaPreferencia(P, lista, h);
+    const nota = pega === "dias" ? t("Ahora no coinciden en ningún turno. Revisa sus días en «Quién sale».")
+      : pega === "mixto" ? t("En los turnos de dos no irán juntos, porque no constan como matrimonio. En los de más hermanos, sí.") : "";
+    const f = el(`<div class="pref-fila"><div><b>${esc(h.nombre)}</b> <span>${esc(t("con {n}", { n: g!.nombre }))}</span>${nota ? `<small>${esc(nota)}</small>` : ""}</div>
+      <button class="btn icono-solo" aria-label="${esc(t("Quitar la preferencia de {n}", { n: h.nombre }))}" title="${esc(t("Quitar"))}">✕</button></div>`);
+    $("button", f).onclick = () => poner(h.nombre, "", t("Preferencia quitada."));
+    zona.appendChild(f);
+  }
+  if (!con.length) zona.appendChild(el(`<p class="suave">${esc(t("Aún no hay preferencias."))}</p>`));
+  const quien = $(".quien", c) as HTMLSelectElement, conQuien = $(".con", c) as HTMLSelectElement;
+  const opciones = () => {
+    const h = buscar(quien.value), ya = X.gustaCon(lista, h);
+    conQuien.innerHTML = `<option value="">${esc(t("Elige a alguien"))}</option>` + gente.filter((x) => x !== h).map((x) => `<option value="${esc(x.nombre)}" ${x === ya ? "selected" : ""}>${esc(x.nombre)}</option>`).join("");
+    $("[data-a=guardar-pref] span", c).textContent = ya ? t("Cambiar") : t("Añadir");
+  };
+  quien.onchange = opciones;
+  opciones();
+  $("[data-a=guardar-pref]", c).onclick = () => {
+    if (!quien.value || !conQuien.value) { toast(t("Elige a las dos personas.")); return; }
+    poner(quien.value, conQuien.value, t("Preferencia guardada. Se tendrá en cuenta al rellenar el mes."));
+  };
+  cont.appendChild(c);
 }
 
 // ---------------------------------------------------------------- publicaciones de los carritos

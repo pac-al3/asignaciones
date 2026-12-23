@@ -287,6 +287,8 @@ export const GUIA = [
     titulo: "La visita del superintendente, en una línea", texto: "Cuando se acerca la visita, sale aquí a todo lo ancho, con el botón «Apartar» al lado. Al apartar los dos territorios te dice cuáles son." },
   { desde: "1.0.140", pagina: "territorios", antes: abrirLateral, sel: [".lateral [data-a=s13]"], despues: cerrarVentanas,
     titulo: "Actualizar el S-13", texto: "Si el S-13 del Drive ha cambiado, descárgalo en Word y súbelo aquí, con «Actualizar el S-13». Ves qué es nuevo, qué se ha devuelto y qué se ha corregido, y guardas solo lo que dejes marcado." },
+  { desde: "1.0.151", pagina: "ppoc", sel: ["[data-p=preferencias]", ".ppoc-seg"],
+    titulo: "Con quién le gustaría salir", texto: "En «Preferencias» eliges a un hermano o una hermana y con quién le gustaría salir en el turno. Al rellenar el mes, Atril los pone juntos siempre que puede. En un turno de dos, un hermano y una hermana siguen yendo juntos solo si son matrimonio." },
   { desde: "1.0.150", pagina: "grupos", sel: [".gr-cab", ".gr-empezar", ".barra"],
     titulo: "Grupos, en su propio apartado", texto: "En Congregación › Grupos dices cuántos grupos hay. Con «Ponerlos en su grupo» sale la lista de los que faltan: toca el número del grupo de cada uno." },
   { desde: "1.0.150", pagina: "grupos", sel: [".gr", ".gr-empezar", ".barra"],

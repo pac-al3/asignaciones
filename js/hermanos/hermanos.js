@@ -682,6 +682,7 @@ function renombrar(h, nuevo) {
     const viejo = h.nombre, casado = L.conyuge(S.datos.hermanos.lista, h);
     if (casado)
         casado.conyuge = nuevo;
+    PP.renombrarPreferencias(S.datos.hermanos.lista, viejo, nuevo);
     if (L.clave(viejo) !== L.clave(nuevo))
         S.datos.hermanos.correcciones[viejo] = nuevo;
     h.nombre = nuevo;

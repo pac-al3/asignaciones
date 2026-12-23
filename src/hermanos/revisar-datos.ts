@@ -6,6 +6,7 @@ import * as Sem from "../reunion/semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo, toast, confirmar } from "../comun/ui.js";
 import { ir, refrescar, veo } from "../app.js";
+import { renombrarPreferencias } from "../predicacion/ppoc-logica.js";
 
 const cfg = () => S.datos.cfg;
 const dia = () => Number(cfg().dia_reunion ?? 2);
@@ -104,6 +105,9 @@ export async function unir(queda: any, sobra: any) {
   L.casar(lista, sobra, null);
   if (casado && casado !== queda && !L.conyuge(lista, queda)) { L.casar(lista, queda, casado); if (suelto) L.ponerJuntos(lista, queda, false); }
   S.datos.hermanos.lista = S.datos.hermanos.lista.filter((h) => h !== sobra);
+  if (!queda.ppoc_con && sobra.ppoc_con) queda.ppoc_con = sobra.ppoc_con;
+  renombrarPreferencias(S.datos.hermanos.lista, viejo, nuevo);
+  if (queda.ppoc_con && L.clave(queda.ppoc_con) === L.clave(nuevo)) delete queda.ppoc_con;
   S.guardar("programas", "servicios", "historial", "hermanos");
   toast(t("Unidos en «{n}».", { n: nuevo }));
   return true;

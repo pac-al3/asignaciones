@@ -251,6 +251,30 @@ export const puedenIrLosDos = (lista: Hermano[], a: Hermano | undefined, b: Herm
 const esDeDos = (s: SalidaCampo) => !s.grupo && s.tipo !== "salida_congregacion" && Number(s.plazas) === 2;
 const fichaDe = (lista: Hermano[], n: string) => lista.find((h) => L.clave(h.nombre) === L.clave(n));
 
+// ---------------------------------------------------------------- 1.0.151 preferencias
+// h.ppoc_con = nombre de la persona con quien le gustaría salir. Va en la ficha, no en cfg.ppoc, para que un Atril anterior no lo borre.
+/** Con quién le gustaría salir, si esa persona sigue en la lista. */
+export function gustaCon(lista: Hermano[], h: Hermano | null | undefined): Hermano | null {
+  if (!h?.ppoc_con) return null;
+  const c = fichaDe(lista, h.ppoc_con);
+  return c && c !== h ? c : null;
+}
+/** Por qué no se podrá cumplir (del todo) una preferencia: no coinciden ningún día, o en los turnos de dos no pueden ir juntos. */
+export function pegaPreferencia(P: Predicacion, lista: Hermano[], h: Hermano): "" | "dias" | "mixto" {
+  const c = gustaCon(lista, h);
+  if (!c) return "";
+  const comunes = P.turnos.filter((tu) => !tu.grupo && quiere(h, Number(tu.dia), tu.ini) && quiere(c, Number(tu.dia), tu.ini));
+  if (!comunes.length) return "dias";
+  return comunes.some((tu) => Number(tu.plazas) === 2) && !puedenIrLosDos(lista, h, c) ? "mixto" : "";
+}
+/** Si alguien cambia de nombre, quienes lo prefieren lo siguen prefiriendo. */
+export function renombrarPreferencias(lista: Hermano[], viejo: string, nuevo: string) {
+  for (const h of lista) {
+    if (!h.ppoc_con || L.clave(h.ppoc_con) !== L.clave(viejo)) continue;
+    if (L.clave(h.nombre) === L.clave(nuevo)) delete h.ppoc_con; else h.ppoc_con = nuevo;
+  }
+}
+
 // ---------------------------------------------------------------- reparto
 /**
  * Pone las salidas del mes según los turnos y reparte encargados y hermanos.
@@ -259,6 +283,7 @@ const fichaDe = (lista: Hermano[], n: string) => lista.find((h) => L.clave(h.nom
  * hayan salido todos los que quieren ese turno; primero quien lleva más tiempo sin salir.
  * 1.0.138: los matrimonios salen juntos si pueden los dos, y en un turno de dos plazas un hermano y una hermana
  * solo van juntos si son matrimonio.
+ * 1.0.151: antes que los matrimonios van las preferencias de cada uno (con quién le gustaría salir), con esa misma regla.
  */
 export function repartirMes(P0: Predicacion, hermanos: Hermano[], cfg: Record<string, unknown>, a: number, m: number, { soloHuecos = true, desde = "" } = {}) {
   const P = normalizar(P0);
@@ -335,25 +360,41 @@ export function repartirMes(P0: Predicacion, hermanos: Hermano[], cfg: Record<st
   const eseDia = (h: Hermano, f: string) => mes.salidas.filter((s) => s.f === f && [...dirigen(s), ...(s.hs || [])].some((n) => L.clave(n || "") === L.clave(h.nombre)));
   const soloDirige = (f: string) => (h: Hermano) => eseDia(h, f).every((s) => s.tipo === "salida_congregacion");
   const soloCarrito = (f: string) => (h: Hermano) => eseDia(h, f).every((s) => s.tipo !== "salida_congregacion");
+  /** Quién va con quién ese día: primero quienes se prefieren los dos, luego quien prefiere a alguien sin otra pareja, los matrimonios y el resto. */
+  const parejas = (cands: Hermano[], s: SalidaCampo): Map<Hermano, Hermano> => {
+    const r = new Map<Hermano, Hermano>();
+    const sem = (h: Hermano) => u(h.nombre).semanas.has(lunes(s.f));
+    // juntos, salvo que uno haya salido ya esa semana o lleve dos salidas más que el otro
+    const vale = (x: Hermano, y: Hermano | null): y is Hermano => !!y && cands.includes(y) && sem(x) === sem(y) &&
+      Math.abs(u(x.nombre).n - u(y.nombre).n) < 2 && (!esDeDos(s) || puedenIrLosDos(hermanos, x, y));
+    const unir = (x: Hermano, y: Hermano | null) => { if (vale(x, y) && !r.has(x) && !r.has(y)) { r.set(x, y); r.set(y, x); } };
+    const gusta = (h: Hermano) => gustaCon(hermanos, h), casado = (h: Hermano) => L.vanJuntos(hermanos, h);
+    for (const h of cands) { const g = gusta(h); if (g && gusta(g) === h) unir(h, g); }
+    for (const h of cands) { const g = gusta(h); if (g && !vale(g, gusta(g)) && !vale(g, casado(g))) unir(h, g); }
+    for (const h of cands) unir(h, casado(h));
+    for (const h of cands) unir(h, gusta(h));
+    return r;
+  };
   type Turno1 = { hs: Hermano[]; n: number };
-  /** Quién va ahora, de uno en uno o el matrimonio entero, en el orden que les toca. */
-  const porTurnos = (cands: Hermano[], f: string): Turno1[] => {
+  /** Quién va ahora, de uno en uno o la pareja entera, en el orden que les toca. */
+  const porTurnos = (cands: Hermano[], s: SalidaCampo): Turno1[] => {
+    const f = s.f, van = parejas(cands, s);
     const vistos = new Set<Hermano>(), r: Array<Turno1 & { sem: number; ult: string }> = [];
     for (const h of cands) {
       if (vistos.has(h)) continue;
-      const x = u(h.nombre), c = L.vanJuntos(hermanos, h), y = c && cands.includes(c) ? u(c.nombre) : null;
+      const x = u(h.nombre), c = van.get(h);
       const sem = x.semanas.has(lunes(f)) ? 1 : 0;
-      // juntos, salvo que uno haya salido ya esa semana o lleve dos salidas más que el otro
-      if (y && (y.semanas.has(lunes(f)) ? 1 : 0) === sem && Math.abs(x.n - y.n) < 2) {
-        vistos.add(c!); r.push({ hs: [h, c!], n: (x.n + y.n) / 2, sem, ult: x.ult > y.ult ? x.ult : y.ult });
+      if (c) {
+        const y = u(c.nombre);
+        vistos.add(c); r.push({ hs: [h, c], n: (x.n + y.n) / 2, sem, ult: x.ult > y.ult ? x.ult : y.ult });
       } else r.push({ hs: [h], n: x.n, sem, ult: x.ult });
       vistos.add(h);
     }
     return r.sort((p, q) => p.sem - q.sem || p.n - q.n || (p.ult < q.ult ? -1 : p.ult > q.ult ? 1 : p.hs[0].nombre.localeCompare(q.hs[0].nombre)));
   };
-  /** Los siguientes para un turno con «libres» plazas. Un matrimonio solo se separa si no hay nadie más que lleve las mismas salidas o menos. */
+  /** Los siguientes para un turno con «libres» plazas. Una pareja solo se separa si no hay nadie más que lleve las mismas salidas o menos. */
   const siguientes = (cands: Hermano[], s: SalidaCampo, libres: number, cabe: (h: Hermano) => boolean): Hermano[] => {
-    const l = porTurnos(cands, s.f);
+    const l = porTurnos(cands, s);
     const uno = (vale: (h: Hermano) => boolean): Turno1 | null => {
       const solo = l.find((x) => x.hs.length === 1 && vale(x.hs[0]));
       const partido = l.filter((x) => x.hs.length === 2).flatMap((x) => x.hs).filter(vale).map((h) => ({ hs: [h], n: u(h.nombre).n })).sort((p, q) => p.n - q.n)[0];
@@ -361,7 +402,7 @@ export function repartirMes(P0: Predicacion, hermanos: Hermano[], cfg: Record<st
     };
     if (libres === 1) return uno(cabe)?.hs || [];
     if (!esDeDos(s)) return l[0]?.hs || [];
-    // turno de dos, vacío: el matrimonio al que le toque, o dos que puedan ir juntos
+    // turno de dos, vacío: la pareja a la que le toque, o dos que puedan ir juntos
     let espera: Turno1 | null = null;
     for (const x of l) {
       if (espera && espera.n < x.n) return espera.hs;
@@ -417,11 +458,14 @@ export function repartirMes(P0: Predicacion, hermanos: Hermano[], cfg: Record<st
     };
     const libres = () => (Number(s.plazas) || 0) - participantes(s);
     const pueden = () => elegir(hs.filter((x) => quiere(x, dia, s.ini) && !presentes().includes(x)), s.f, false, soloDirige(s.f));
-    // primero, el cónyuge de quien ya está puesto (a mano, o porque dirige)
+    // primero, con quien prefiere ir quien ya está puesto (a mano, o porque dirige), su cónyuge o quien lo prefiere a él
     for (const p of presentes()) {
-      const c = p && L.vanJuntos(hermanos, p);
-      if (!c || libres() < 1 || !pueden().includes(c) || !cabe(c)) continue;
-      if (aMano.includes(p) || (u(c.nombre).n - u(p.nombre).n < 2 && !u(c.nombre).semanas.has(lunes(s.f)))) poner(c);
+      if (!p) continue;
+      const suyos = [gustaCon(hermanos, p), L.vanJuntos(hermanos, p)];
+      for (const c of [...suyos, ...pueden().filter((x) => gustaCon(hermanos, x) === p)]) {
+        if (!c || libres() < 1 || !pueden().includes(c) || !cabe(c)) continue;
+        if ((aMano.includes(p) && suyos.includes(c)) || (u(c.nombre).n - u(p.nombre).n < 2 && !u(c.nombre).semanas.has(lunes(s.f)))) poner(c);
+      }
     }
     while (libres() > 0) {
       const elegidos = siguientes(pueden(), s, libres(), cabe);

@@ -19,6 +19,8 @@ export interface Hermano {
   pareja?: string;
   conyuge?: string;
   juntos_ppoc?: boolean;
+  /** Con quién le gustaría salir en los turnos de predicación (un nombre). */
+  ppoc_con?: string;
   lecciones?: Array<{ fecha: string; [clave: string]: any }>;
   demostracion?: boolean;
   ayudante?: boolean;

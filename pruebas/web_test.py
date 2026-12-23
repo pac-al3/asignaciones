@@ -2541,7 +2541,7 @@ async def salidas_linea(b):
         comprobar(g[1][0]["salidaCongregacion"] == "s0" and g[1][0]["zona"] == "Estación" and g[0][0]["lugar"] == "Plaza Mayor" and "Con la salida de las 10:00, en Plaza Mayor" in await pg.locator(".ppoc-turno .ppoc-fila-linea").first.inner_text(), f"{ancho}px: siguen unidos con lugares distintos")
         if cap: await pg.screenshot(path=f"{cap}/3-turnos-{nom}.png", full_page=True)
         seg = await pg.locator(".ppoc-seg").evaluate("x=>[x.children.length,x.scrollWidth-x.clientWidth]")
-        comprobar(seg[0] == 5 and seg[1] <= 1, f"{ancho}px: los cinco apartados caben ({seg})")
+        comprobar(seg[0] == 6 and seg[1] <= 1, f"{ancho}px: los seis apartados caben ({seg})")
         await pg.click(".ppoc-seg [data-p=salidas]"); await pg.wait_for_timeout(200)
         await lineas.first.click(); await pg.wait_for_timeout(200)
         antes = await guardado()
@@ -2653,6 +2653,41 @@ async def matrimonios(b):
         await pg.locator(".velo .pie .btn.acento").click(); await pg.wait_for_timeout(300)
         comprobar(await pg.locator(".ppoc-avisos .de-dos", has_text=distinto).count() == 1, f"{ancho}px: y queda en «Para revisar»")
         comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: la página no se desborda")
+        comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
+        await ctx.close()
+
+
+async def preferencias(b):
+    """1.0.151: con quién le gustaría salir a cada uno: poner, quitar, Deshacer, conservar y rellenar el mes."""
+    print("Predicación: preferencias")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho, aislada=True)
+        pg.set_default_timeout(6000)
+        J = lambda q: "(async()=>{const S=await import('./js/store.js'),l=S.datos.hermanos.lista;" + q + "})()"
+        uno, otro, ella = await pg.evaluate(J("""const v=l.filter(h=>!h.situacion&&h.activo!==false&&h.privilegio!=='estudiante').sort((a,b)=>a.nombre.localeCompare(b.nombre));const H=v.filter(h=>h.sexo==='H'),M=v.filter(h=>h.sexo==='M');
+          v.forEach(h=>{h.ppoc=[];h.ppoc_dias_enc=[]});[...H.slice(0,6),...M.slice(0,2)].forEach(h=>h.ppoc=['1m']);
+          S.datos.cfg.ppoc={zonas:['Plaza'],meses:{},turnos:[{id:'a',dia:1,ini:'10:00',fin:'12:00',zona:'Plaza',plazas:2}]};S.guardar();S.guardarYa();return [H[0].nombre,H[5].nombre,M[0].nombre]"""))
+        await pg.goto(WEB + "index.html#ppoc/mes"); await pg.reload(); await pg.wait_for_timeout(700)
+        await pg.click(".ppoc-seg [data-p=preferencias]"); await pg.wait_for_timeout(200)
+        filas = pg.locator(".pref-fila")
+        await pg.click("[data-a=guardar-pref]")
+        comprobar(await filas.count() == 0 and "Aún no hay preferencias" in await pg.locator(".pref-lista").inner_text(), f"{ancho}px: empieza vacío y no guarda sin elegir")
+        for quien in (uno, ella):
+            await pg.select_option(".pref-nueva .quien", quien); await pg.select_option(".pref-nueva .con", otro)
+            await pg.click("[data-a=guardar-pref]"); await pg.wait_for_timeout(200)
+        comprobar(await filas.count() == 2 and "matrimonio" in await filas.filter(has_text=ella).inner_text() and "matrimonio" not in await filas.filter(has_text=uno).inner_text(), f"{ancho}px: se ponen, y avisa si en un turno de dos no podrá ser")
+        if cap: await pg.screenshot(path=f"{cap}/preferencias-{ancho}.png")
+        await filas.filter(has_text=ella).locator("button").click(); await pg.wait_for_timeout(200)
+        comprobar(await filas.count() == 1, f"{ancho}px: se quita")
+        await pg.locator("#avisos .toast-deshacer").last.click(); await pg.wait_for_timeout(200)
+        await pg.evaluate(J("S.guardarYa()")); await pg.reload(); await pg.wait_for_timeout(600)
+        comprobar(await filas.count() == 2, f"{ancho}px: Deshacer la devuelve y se conserva al recargar")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: la página no se desborda")
+        await pg.click(".ppoc-seg [data-p=mes]"); await abrir_lateral(pg)
+        await pg.locator(".lateral [data-a=rellenar]:visible").first.click(); await pg.wait_for_timeout(600)
+        suyas = await pg.evaluate("async(n)=>{const S=await import('./js/store.js');return Object.values(S.datos.cfg.ppoc.meses)[0].salidas.map(s=>s.hs).filter(x=>x.includes(n))}", uno)
+        comprobar(suyas and all(otro in x for x in suyas), f"{ancho}px: al rellenar salen juntos ({suyas})")
         comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
         await ctx.close()
 
@@ -3160,6 +3195,7 @@ PRUEBAS = {
     "salidas_extras": salidas_extras,
     "lugares_distintos": lugares_distintos,
     "matrimonios": matrimonios,
+    "preferencias": preferencias,
     "salidas_congregacion": salidas_congregacion,
     "quien_sale_tabla": quien_sale_tabla,
     "ficha_hermano": ficha_hermano,

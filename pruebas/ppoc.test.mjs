@@ -432,3 +432,56 @@ test("ppoc 1.0.149: extras de las salidas, apagados si no se activan", () => {
   // rellenar otra vez no cambia nada
   const otra = JSON.stringify(C.meses); X.repartirMes(C, hs, base, 2027, 1); assert.equal(JSON.stringify(C.meses), otra);
 });
+
+// ---------------------------------------------------------------- 1.0.151 preferencias
+const prefiere = (hs, a, b) => { de(hs, a).ppoc_con = b; };
+test("preferencias: quien prefiere a alguien sale con esa persona, y todos salen por igual", () => {
+  const hs = gente(["Juan", "Luis", "Pedro", "Tomás", "Raúl", "Saúl"], []);
+  prefiere(hs, "Saúl", "Juan");
+  const ss = reparte(hs, 2);
+  assert.ok(van(ss, "Saúl", "Juan") >= 1);
+  assert.equal(con(ss, "Saúl"), van(ss, "Saúl", "Juan")); assert.equal(con(ss, "Juan"), van(ss, "Saúl", "Juan"));
+  const ns = hs.map((x) => con(ss, x.nombre)); assert.ok(Math.max(...ns) - Math.min(...ns) <= 1, String(ns));
+});
+test("preferencias: van antes que el matrimonio, pero la de otro no separa a un matrimonio", () => {
+  const hs = gente(["Juan", "Luis", "Pedro"], ["Eva", "Sara", "Rut"]); L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
+  prefiere(hs, "Sara", "Eva");
+  let ss = reparte(hs, 2); assert.equal(van(ss, "Sara", "Eva"), 0); assert.ok(van(ss, "Juan", "Eva") >= 1);
+  prefiere(hs, "Eva", "Sara");
+  ss = reparte(hs, 2); assert.ok(van(ss, "Sara", "Eva") >= 1); assert.equal(van(ss, "Juan", "Eva"), 0);
+});
+test("preferencias: si varios prefieren a la misma persona, se turnan; y si se prefieren los dos, van primero", () => {
+  const hs = gente(["Ana", "Berta", "Carla", "Diana"].map((n) => "H" + n), []);
+  prefiere(hs, "HAna", "HDiana"); prefiere(hs, "HBerta", "HDiana");
+  const seguidos = reparte(hs, 2);
+  assert.ok(van(seguidos, "HAna", "HDiana") >= 1 && van(seguidos, "HBerta", "HDiana") >= 1, JSON.stringify(seguidos.map(quienes)));
+  prefiere(hs, "HDiana", "HBerta");
+  const ss = reparte(hs, 2); assert.equal(van(ss, "HAna", "HDiana"), 0); assert.equal(con(ss, "HDiana"), van(ss, "HBerta", "HDiana"));
+});
+test("preferencias: en un turno de dos no saltan la regla de hermano y hermana; en uno de tres sí van juntos", () => {
+  const hs = gente(["Juan", "Luis", "Pedro"], ["Eva", "Sara", "Rut"]); prefiere(hs, "Rut", "Juan");
+  assert.equal(van(reparte(hs, 2), "Rut", "Juan"), 0);
+  const ss = reparte(hs, 3); assert.ok(van(ss, "Rut", "Juan") >= 2);
+  assert.ok(ss.every((s) => quienes(s).length === 3));
+  const P = X.normalizar({ turnos: [turno(2)] });
+  assert.equal(X.pegaPreferencia(P, hs, de(hs, "Rut")), "mixto");
+  assert.equal(X.pegaPreferencia(X.normalizar({ turnos: [turno(3)] }), hs, de(hs, "Rut")), "");
+  de(hs, "Juan").ppoc = ["3t"];
+  assert.equal(X.pegaPreferencia(P, hs, de(hs, "Rut")), "dias");
+});
+test("preferencias: acompaña a quien se pone a mano o dirige", () => {
+  const hs = gente(["Juan", "Luis", "Pedro", "Tomás"], []); prefiere(hs, "Juan", "Tomás");
+  const mano = { id: "a", turno: "t", f: "2027-03-02", ini: "10:00", fin: "12:00", zona: "Plaza", plazas: 2, enc: "", hs: ["Juan"] };
+  assert.deepEqual(reparte(hs, 2, [mano])[0].hs, ["Juan", "Tomás"]);
+  assert.deepEqual(reparte(hs, 2, [{ ...mano, hs: ["Tomás"] }])[0].hs, ["Tomás", "Juan"]);
+  de(hs, "Juan").ppoc_dias_enc = ["1m"];
+  assert.deepEqual(quienes(reparte(hs, 2, [], { reunionEnZona: true })[0]), ["Juan", "Tomás"]);
+});
+test("preferencias: siguen al cambiar el nombre, y no cuentan si la persona ya no está o es ella misma", () => {
+  const hs = gente(["Juan", "Luis"], []); prefiere(hs, "Juan", "Luis");
+  X.renombrarPreferencias(hs, "Luis", "Luis Nuevo"); de(hs, "Luis").nombre = "Luis Nuevo";
+  assert.equal(X.gustaCon(hs, hs[0]), hs[1]);
+  assert.equal(X.gustaCon([hs[0]], hs[0]), null);
+  prefiere(hs, "Juan", "Juan"); assert.equal(X.gustaCon(hs, hs[0]), null);
+  assert.ok(reparte(hs, 2).every((s) => quienes(s).length === 2));
+});

@@ -580,6 +580,7 @@ export function ficha(h: any) {
 function renombrar(h: any, nuevo: any) {
   const viejo = h.nombre, casado = L.conyuge(S.datos.hermanos.lista, h);
   if (casado) casado.conyuge = nuevo;
+  PP.renombrarPreferencias(S.datos.hermanos.lista, viejo, nuevo);
   if (L.clave(viejo) !== L.clave(nuevo)) S.datos.hermanos.correcciones[viejo] = nuevo;
   h.nombre = nuevo;
   for (const p of S.todosLosProgramas()) for (const s of p.semanas) for (const [dic, k] of L.huecos(s, true)) if (dic[k] === viejo) dic[k] = nuevo;

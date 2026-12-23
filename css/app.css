@@ -2430,6 +2430,13 @@ html[data-tema="oscuro"] .ppoc-quienes { color: #f6a77a; background: rgba(194, 6
 .ppoc-turno .pl.oculto { display: none; }
 .ppoc-turnos .tl, .ppoc-salidas .salidas-lista { margin: 8px 0 10px; }
 .ppoc-sab .btn { margin-top: 10px; }
+.ppoc-preferencias { padding: 16px 18px; }
+.pref-lista { margin: 8px 0 14px; }
+.pref-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 6px; border-top: 1px solid var(--linea); overflow-wrap: anywhere; }
+.pref-fila small { display: block; margin-top: 2px; color: var(--suave); font-size: 13px; }
+.pref-nueva { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
+.pref-nueva label { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13px; color: var(--suave); }
+.pref-nueva select { width: 100%; min-width: 0; min-height: 40px; }
 .ppoc-notas textarea { width: 100%; border: 1px solid var(--linea-2); border-radius: 10px; padding: 8px 10px; font: inherit; background: var(--carta); color: inherit; }
 .ppoc-hfiltro { gap: 8px; }
 .ppoc-vista { margin-bottom: 12px; }
@@ -2530,7 +2537,8 @@ html[data-tema="oscuro"] .ppoc-juntos { color: #c7a6f0; }
   .ppoc-publicacion-fila label { grid-column: 1; }
   .ppoc-publicacion-fila .quitar { grid-column: 2; grid-row: 1; }
 }
-/* cinco apartados a lo ancho del móvil */
+/* seis apartados en el móvil: en dos líneas, para que se vean todos */
+@media (max-width: 480px) { .pagina .segmento.ppoc-seg:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) { flex-wrap: wrap; overflow-x: visible; } .pref-nueva { grid-template-columns: minmax(0, 1fr); } .ppoc-preferencias { padding: 14px; } }
 @media (max-width: 480px) { .pagina .segmento.ppoc-seg:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) button { flex: 1 0 auto; padding: 9px 4px; font-size: 14px; white-space: nowrap; } }
 .ppoc-hfiltro select { width: auto; }
 
