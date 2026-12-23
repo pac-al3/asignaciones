@@ -3093,3 +3093,7 @@ html[data-tema="oscuro"] .modo-r :is(.dis, .sup) { --st: #dca3cb; } html[data-te
   .mr-parte { padding: 12px; } .mr-crono { margin-top: 14px; } .mr-despues { justify-content: flex-start; padding: 10px 14px; font-size: 16px; } .mr-desp { gap: 10px; } .mr-desp-et { flex-basis: 62px; } .mr-desp b, .mr-desp-aux { display: block; margin-left: 0; }
   .mr-pie .btn span { display: none; } .mr-pie :is(.mr-ant, .mr-sig) { width: 64px; } .mr-pie .mr-go { flex: 1; min-width: 0; }
 }
+/* 1.0.164 avisar de un error o sugerencia */
+.op-contacto { margin-top: 12px; }
+.op-contacto > input { width: 100%; }
+.op-estado { margin: 12px 0 0; font-weight: 600; }

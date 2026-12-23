@@ -137,7 +137,7 @@ export function paginaMas(cont: any, sub: any) {
   menu.appendChild(g2);
   const g3 = el(`<div class="carta"></div>`);
   g3.appendChild(opcion("libro", "#2c5aa0", t("Tutorial"), t("Elige qué quieres saber y te lo enseño."), () => Tutorial.porTemas(Tutorial.GUIA.filter((p) => (veo(p.pagina.split("/")[0]) || p.pagina === "enlinea")))));
-  g3.appendChild(opcion("error", "#a86b00", t("Avisar de un error o sugerencia"), t("Me llega a mí y, cuando esté arreglado, la app se actualiza sola."), () => abrirFeedback(false)));
+  g3.appendChild(opcion("error", "#a86b00", t("Avisar de un error o sugerencia"), t("Se manda desde aquí mismo. Cuando esté arreglado, la app se actualiza sola."), () => abrirFeedback(false)));
   g3.appendChild(opcion("info", "#6b6a66", t("Acerca de"), t("Versión {v}", { v: VERSION }), acerca));
   menu.appendChild(g3);
   cont.appendChild(menu);

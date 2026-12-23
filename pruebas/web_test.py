@@ -3615,7 +3615,48 @@ async def horas_partes(b):
         await ctx.close()
 
 
+async def opiniones(b):
+    print("\n== 1.0.164 Avisar de un error o sugerencia: va directo por correo, sin WhatsApp")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 390):
+        tag = "pc" if ancho == 1300 else "movil"
+        ctx, pg, err = await pagina(b, ancho)
+        recibidos, responde, abiertas = [], {"status": 200}, []
+        async def funcion(ruta):
+            if ruta.request.method == "POST":
+                recibidos.append(json.loads(ruta.request.post_data))
+            await ruta.fulfill(status=responde["status"], headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*"}, body="x")
+        await ctx.route(SUPABASE + "/functions/v1/opiniones", funcion)
+        ctx.on("page", lambda p: abiertas.append(p.url))
+        await pg.evaluate("location.hash='#mas'"); await pg.wait_for_timeout(500)
+        await pg.click("[data-op=error]")
+        enviar = pg.locator(".velo .pie .btn")
+        comprobar(await enviar.all_inner_texts() == ["Enviar"], f"un solo botón, «Enviar» ({tag})")
+        await enviar.click()
+        comprobar(not recibidos and await pg.is_visible(".op-estado"), "sin escribir nada no se manda y lo dice")
+        await pg.fill(".velo textarea", "Me gustaría ver la letra más grande"); await pg.fill(".op-contacto input", "persona@ejemplo.es")
+        if cap:
+            await pg.evaluate("document.querySelector('.op-estado').hidden = true")
+            await pg.screenshot(path=f"{cap}/opiniones-1-escribir-{tag}.png")
+        responde["status"] = 502
+        await enviar.click(); await expect(pg.locator(".op-estado")).to_contain_text("No se ha podido enviar")
+        comprobar(await pg.input_value(".velo textarea") == "Me gustaría ver la letra más grande" and await enviar.is_enabled(), "si falla, el texto sigue ahí y se puede repetir")
+        if cap:
+            await pg.screenshot(path=f"{cap}/opiniones-2-falla-{tag}.png")
+        responde["status"] = 200
+        await enviar.click(); await expect(pg.locator(".velo")).to_have_count(0)
+        comprobar("Gracias" in await pg.locator(".toast").last.inner_text(), "al enviarse, da las gracias")
+        if cap:
+            await pg.screenshot(path=f"{cap}/opiniones-3-enviado-{tag}.png")
+        d = recibidos[-1]
+        comprobar(d["tipo"] == "idea" and d["contacto"] == "persona@ejemplo.es" and d["texto"].startswith("Me gustaría"), "llega el tipo, el texto y el contacto")
+        comprobar(not abiertas, "no se abre WhatsApp ni otra ventana")
+        comprobar(not err, f"sin errores ({err})")
+        await ctx.close()
+
+
 PRUEBAS = {
+    "opiniones": opiniones,
     "horas": horas,
     "horas_linea": horas_linea,
     "iconos_deshacer": iconos_deshacer,

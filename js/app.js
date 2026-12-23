@@ -2,7 +2,7 @@
 import * as S from "./store.js";
 import { t, ponerIdioma } from "./i18n.js";
 import { el, esc, ico, toast, dialogo, $, $$, esMovil, compactarBarra, soltarAcoplado, trasAtras } from "./ui.js";
-import { CONTACTO, VERSION, ACCESO } from "./config.js";
+import { VERSION, ACCESO, OPINIONES } from "./config.js";
 import { paginaReunion } from "./reunion.js";
 import { paginaFinde, pasarAServicios } from "./reunion/finde.js";
 import { paginaHojitas } from "./hojitas.js";
@@ -595,6 +595,8 @@ export function abrirFeedback(porError = false) {
     </div>
     <textarea placeholder="${esc(t("Por ejemplo: al importar la Guía de marzo no salen las canciones…"))}"></textarea>
     <label class="check peq"><input type="checkbox" checked> ${esc(t("Incluir detalles técnicos (versión, móvil y errores; sin nombres de hermanos)"))}</label>
+    <label class="campo op-contacto"><span>${esc(t("Tu nombre o tu correo, si quieres respuesta (opcional)"))}</span><input type="text" maxlength="120" autocomplete="email"></label>
+    <p class="op-estado peq" role="status" hidden></p>
   </div>`);
     let tipo = porError ? "error" : "idea";
     cuerpo.querySelectorAll("[data-tipo]").forEach((b) => b.addEventListener("click", () => {
@@ -603,8 +605,8 @@ export function abrirFeedback(porError = false) {
     }));
     const informe = () => {
         const texto = $("textarea", cuerpo).value.trim();
-        const conDetalles = $("input", cuerpo).checked;
-        let r = `[Atril ${VERSION}] ${tipo === "error" ? "ERROR" : "SUGERENCIA"}\n\n${texto || "(sin descripción)"}`;
+        const conDetalles = $("input[type=checkbox]", cuerpo).checked;
+        let r = texto || "(sin descripción)";
         if (conDetalles) {
             r += `\n\n--- Detalles ---\nPantalla: ${location.hash || "#reunion"}\nIdioma: ${S.datos.cfg.idioma}\n` +
                 `Navegador: ${navigator.userAgent}\nPantalla: ${screen.width}x${screen.height}\n` +
@@ -615,19 +617,41 @@ export function abrirFeedback(porError = false) {
         }
         return r.slice(0, 3500);
     };
-    /** @type {import("./ui.js").BotonDialogo[]} */
-    const pie = [{ texto: t("WhatsApp"), icono: "whatsapp", clase: "acento", accion: (d) => {
-                window.open(`https://wa.me/${CONTACTO.whatsapp}?text=${encodeURIComponent(informe())}`, "_blank");
-                d.cerrar();
-                toast(t("¡Gracias! Lo reviso en cuanto pueda."));
-            } }];
-    if (CONTACTO.correo) {
-        pie.unshift({ texto: t("Correo"), icono: "correo", accion: (d) => {
-                location.href = `mailto:${CONTACTO.correo}?subject=${encodeURIComponent(`Atril ${VERSION}: ${tipo === "error" ? "error" : "sugerencia"}`)}&body=${encodeURIComponent(informe())}`;
-                d.cerrar();
-                toast(t("¡Gracias! Lo reviso en cuanto pueda."));
-            } });
-    }
+    const estado = $(".op-estado", cuerpo);
+    const decir = (texto) => { estado.textContent = texto; estado.hidden = !texto; };
+    let enviando = false;
+    // 1.0.164: va directo por correo (nube/opiniones.ts). Solo se da por enviado si el servidor lo confirma; si no, el texto sigue aquí.
+    const enviar = async (d) => {
+        if (enviando)
+            return;
+        if (!$("textarea", cuerpo).value.trim() && !(tipo === "error" && S.errores.length && $("input[type=checkbox]", cuerpo).checked)) {
+            decir(t("Escribe primero qué ha pasado o qué te gustaría."));
+            $("textarea", cuerpo).focus();
+            return;
+        }
+        const boton = $(".btn", d.pie);
+        enviando = boton.disabled = true;
+        decir(t("Enviando…"));
+        let codigo = 0;
+        try {
+            const r = await fetch(OPINIONES, {
+                method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(20000),
+                body: JSON.stringify({ tipo, version: VERSION, texto: informe(), contacto: $(".op-contacto input", cuerpo).value.trim() }),
+            });
+            codigo = r.status;
+        }
+        catch { /* sin internet o sin respuesta: se dice abajo */ }
+        enviando = boton.disabled = false;
+        if (codigo === 200) {
+            d.cerrar();
+            toast(t("¡Gracias! Lo reviso en cuanto pueda."));
+        }
+        else if (codigo === 429)
+            decir(t("Ya han llegado varios avisos seguidos. Prueba dentro de un rato: lo que has escrito sigue aquí."));
+        else
+            decir(t("No se ha podido enviar. Mira si tienes internet y toca «Enviar» otra vez: lo que has escrito sigue aquí."));
+    };
+    const pie = [{ texto: t("Enviar"), icono: "correo", clase: "acento", accion: enviar }];
     dialogo({ titulo: t("Avisar de un error o sugerencia"), cuerpo, pie });
 }
 // ---------------------------------------------------------------- acceso (app privada: solo con el código o el enlace)

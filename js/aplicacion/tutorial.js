@@ -292,6 +292,8 @@ export const GUIA = [
         titulo: "La visita del superintendente, en una línea", texto: "Cuando se acerca la visita, sale aquí a todo lo ancho, con el botón «Apartar» al lado. Al apartar los dos territorios te dice cuáles son." },
     { desde: "1.0.140", pagina: "territorios", antes: abrirLateral, sel: [".lateral [data-a=s13]"], despues: cerrarVentanas,
         titulo: "Actualizar el S-13", texto: "Si el S-13 del Drive ha cambiado, descárgalo en Word y súbelo aquí, con «Actualizar el S-13». Ves qué es nuevo, qué se ha devuelto y qué se ha corregido, y guardas solo lo que dejes marcado." },
+    { desde: "1.0.164", pagina: "mas", sel: ["[data-op=error]"],
+        titulo: "Avisar de un error o sugerencia", texto: "Escribe qué ha pasado o qué te gustaría y toca «Enviar». Se manda desde Atril, sin abrir WhatsApp ni otra app. Si quieres respuesta, pon tu nombre o tu correo." },
     { desde: "1.0.163", pagina: "inicio", sel: [".sem-pie [data-a=abrir-modo]", ".sem-reunion"],
         titulo: "El Modo reunión, a la vista", texto: "En «Esta semana», cada reunión tiene su botón «Modo reunión»: cada parte en grande, con quién la hace y su tiempo. También lo tienes encima del programa, en las dos reuniones." },
     { desde: "1.0.163", pagina: "finde", sel: [".abre-modo", ".finde-dos .prog-semana"],
