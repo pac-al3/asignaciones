@@ -27,6 +27,12 @@ export function hastaLaLeccion(info: string) {
   return m ? info.slice(0, (m.index ?? 0) + m[0].length) : info;
 }
 
+/** «Lectura de la Biblia: Eze 8:7-18» → el título y, aparte, el texto que se lee. */
+export function partirLectura(titulo: string): { titulo: string; texto: string } {
+  const m = String(titulo || "").match(/^(\s*(?:\d+\.\s*)?(?:Lectura de la B[ií]blia))\s*[:.]\s*(\S.*)$/iu);
+  return m ? { titulo: m[1].trim(), texto: m[2].trim() } : { titulo: String(titulo || ""), texto: "" };
+}
+
 export interface InfoParte { chips: { tipo: "lugar" | "leccion" | "video"; texto: string }[]; parrafos: { texto: string; punto: boolean }[] }
 
 /** Lo que se enseña de una parte; null si la Guía no dice nada más que el título. */

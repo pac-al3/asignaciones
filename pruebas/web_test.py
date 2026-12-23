@@ -594,6 +594,13 @@ async def reunion_finde(b):
         comprobar(len(set(quien.values())) == 3 and not any("Falta" in x for x in quien.values()), f"{ancho}px: rellena a tres hermanos distintos")
         enserv = await pg.evaluate("""async(m)=>{const B=await import('./js/servicios/servicios-base.js');return [B.nombres(m,'finde','oracion')[0],B.nombres(m,'semana','atalaya')[0]]}""", mier)
         comprobar(enserv == [quien["presidente"], quien["lector"]], f"{ancho}px: presidente y lector, los mismos en Servicios")
+        await pg.click(".abre-modo"); await pg.wait_for_selector(".mr-carta")
+        comprobar(await pg.locator(".mr-item").count() == 5 and quien["presidente"] in await pg.inner_text(".mr-carta") and "Orador Inventado" in await pg.inner_text(".mr-despues"), f"{ancho}px: el Modo reunión del fin de semana (1.0.163)")
+        await pg.click(".mr-horas"); await pg.fill(".hp-hora", "11:00"); fin = await pg.inner_text(".hp-fin"); await pg.click(".velo .pie .acento"); await pg.wait_for_selector(".mr-hora")
+        comprobar("12:45" in fin and not await pg.evaluate("import('./js/store.js').then(S=>!!S.datos.cfg.horas_partes)"), f"{ancho}px: con sus propias horas ({fin})")
+        for _ in range(3): await pg.click(".mr-sig")
+        txt = await pg.inner_text(".mr-carta"); comprobar(quien["conductor"] in txt and quien["lector"] in txt and "60 minutos" in txt, f"{ancho}px: La Atalaya, con conductor y lector")
+        await pg.click(".mr-salir")
         await fila("cancion").click(); await pg.wait_for_timeout(400)
         await pg.fill(".finde-cancion:visible", "88"); await pg.wait_for_timeout(200)
         comprobar("88" in await fila("cancion").inner_text(), f"{ancho}px: la canción se guarda al escribirla")
@@ -1404,12 +1411,21 @@ async def reunion_modo(b):
             document.querySelectorAll('.mr-item')[i].click();
             const txt = abajo.textContent, x = items[i + 1];
             if (!x) { if (getComputedStyle(abajo).display !== 'none') mal.push('última: ' + txt); continue; }
-            if (!txt.startsWith('Siguiente:') || !txt.includes(x.tit) || !txt.includes(x.cancion ? 'Luego:' : x.quien || 'Sin asignar')) mal.push(i + ': ' + txt);
+            if (!txt.startsWith('Siguiente') || !txt.includes(x.tit) || !txt.includes(x.cancion ? 'Luego' : x.quien || 'Sin asignar')) mal.push(i + ': ' + txt);
             if (x.cancion && !(txt.includes(items[i + 2].tit) && txt.includes(items[i + 2].quien || 'Sin asignar'))) mal.push(i + ': ' + txt);
           }
           document.querySelectorAll('.mr-item')[0].click();
           return [botones.length === items.length, mal];
         }""" % fecha)
+        await pg.evaluate("document.querySelectorAll('.mr-item')[1].click()")
+        txt = await pg.inner_text(".mr-despues")
+        comprobar("Tesoros de la Biblia" in txt and await pg.locator(".mr-desp b").count() == 1, f"{ancho}px: tras la introducción anuncia Tesoros, la parte y quién la hace (1.0.163)")
+        await pg.evaluate("[...document.querySelectorAll('.mr-item')].find(x=>x.textContent.includes('Lectura de la Biblia')).click()")
+        comprobar(await pg.inner_text(".mr-carta h2") == "Lectura de la Biblia" and "Sl " in await pg.inner_text(".mr-sub"), f"{ancho}px: el texto de la lectura va debajo")
+        if ancho < 500:
+            await pg.click(".mr-ver-lista"); comprobar(await pg.locator(".mr-item").first.is_visible(), "el móvil enseña todas las partes")
+            await pg.click(".mr-item >> nth=0"); comprobar(not await pg.locator(".mr-lista").is_visible() and await pg.inner_text(".mr-cuantas") == f"1 de {n}", "y al tocar una va a ella")
+        else: await pg.click(".mr-item >> nth=0")
         comprobar(mal == [True, []], f"abajo sale lo siguiente y quién lo hace (1.0.153): {mal}")
         cap = os.environ.get("ATRIL_CAPTURAS")
         if cap:
@@ -3581,9 +3597,10 @@ async def horas_partes(b):
         await P.click(".mr-horas"); await P.fill(".hp-hora", "19:00")
         comprobar("20:4" in await P.inner_text(".hp-fin"), f"{ancho}px: dice a qué hora termina")
         await P.click(".velo .pie .acento"); await P.wait_for_selector(".mr-hora")
-        comprobar(await P.inner_text(".mr-hora") == "De 19:00 a 19:05", f"{ancho}px: el Modo reunión pone las horas")
+        comprobar((await P.inner_text(".mr-hora")) == "De 19:00 a 19:05", f"{ancho}px: el Modo reunión pone las horas")
         for _ in range(5): await P.click(".mr-sig")
-        txt = await P.inner_text(".mr-info")
+        comprobar(not await P.locator(".mr-info > div").is_visible(), f"{ancho}px: «De qué trata» empieza cerrado (1.0.163)")
+        await P.click(".mr-info summary"); txt = await P.inner_text(".mr-info")
         comprobar("La persona no está en casa" in txt and "lmd lección 9 punto 3" in txt, f"{ancho}px: y de qué trata la parte")
         await P.click(".mr-horas"); await P.wait_for_timeout(150)
         comprobar(not await P.locator(".mr-hora").count(), f"{ancho}px: un toque las quita")

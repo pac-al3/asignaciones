@@ -28,6 +28,11 @@ export function hastaLaLeccion(info) {
     const m = info.match(new RegExp(LECCION.source.replace("|\\.?$)", ")"), "iu"));
     return m ? info.slice(0, (m.index ?? 0) + m[0].length) : info;
 }
+/** «Lectura de la Biblia: Eze 8:7-18» → el título y, aparte, el texto que se lee. */
+export function partirLectura(titulo) {
+    const m = String(titulo || "").match(/^(\s*(?:\d+\.\s*)?(?:Lectura de la B[ií]blia))\s*[:.]\s*(\S.*)$/iu);
+    return m ? { titulo: m[1].trim(), texto: m[2].trim() } : { titulo: String(titulo || ""), texto: "" };
+}
 /** Lo que se enseña de una parte; null si la Guía no dice nada más que el título. */
 export function infoDeParte(parte) {
     let txt = parte.info || parte.material || "";

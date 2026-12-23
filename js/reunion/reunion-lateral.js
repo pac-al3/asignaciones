@@ -12,7 +12,7 @@ import { iconoReunion } from "../comun/iconos-reunion.js";
 import { horario, textoRango } from "../comun/horario.js";
 import { horaDeInicio } from "./horas-partes.js";
 import { htmlInfo } from "./trata.js";
-import { infoDeParte } from "../comun/guia-info.js";
+import { infoDeParte, partirLectura } from "../comun/guia-info.js";
 import { chipPerfil, elegirPersona, rankingPersonas } from "./reunion.js";
 const estado = { sel: null, hueco: 0 };
 let ctx = null;
@@ -100,8 +100,9 @@ function textoAuxiliar(f) {
 }
 function pintarFila(f) {
     const sub = [f.hora ? `<b class="pf-hora">${esc(f.hora)}</b>` : "", f.min ? esc(t("{n} min", { n: f.min })) : "", textoAuxiliar(f)].filter(Boolean).join(" · ");
+    const lec = partirLectura(f.titulo);
     const b = el(`<button type="button" class="prog-fila ${estado.sel === f.id ? "sel" : ""}" data-sel="${f.id}" aria-pressed="${estado.sel === f.id}">
-    <span class="pf-t">${f.num ? `${f.num}. ` : ""}${esc(f.titulo || t("Parte sin título"))}${sub ? `<small>${sub}</small>` : ""}</span>
+    <span class="pf-t">${f.num ? `${f.num}. ` : ""}${esc(lec.titulo || t("Parte sin título"))}${lec.texto ? `<span class="pf-lectura">${esc(lec.texto)}</span>` : ""}${sub ? `<small>${sub}</small>` : ""}</span>
     <span class="pf-q">${nombresFila(f)}</span>${ico("der")}</button>`);
     b.onclick = () => abrirParte(f.id);
     return conInfo(f, b);

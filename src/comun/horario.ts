@@ -12,8 +12,14 @@ const minutos = (h: unknown) => {
 };
 const hhmm = (n: number) => `${String(Math.floor(n / 60) % 24).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 export const horaValida = (h: unknown) => minutos(h) !== null;
+/** Las dos reuniones guardan por separado su hora de inicio y si salen las horas. */
+export type Reunion = "entre" | "finde";
+export const CAMPOS_HORA = { entre: { si: "horas_partes", hora: "hora_reunion", inicial: HORA_INICIAL }, finde: { si: "horas_finde", hora: "hora_finde", inicial: "11:00" } } as const;
 /** La hora de inicio si las horas están puestas; si no, "". */
-export const horaPuesta = (cfg: Dic): string => (cfg.horas_partes && horaValida(cfg.hora_reunion) ? cfg.hora_reunion : "");
+export const horaPuesta = (cfg: Dic, cual: Reunion = "entre"): string => {
+  const c = CAMPOS_HORA[cual];
+  return cfg[c.si] && horaValida(cfg[c.hora]) ? cfg[c.hora] : "";
+};
 
 /** Las horas de la semana, por parte: «cancion1», «intro», «tesoros:0», «maestros:0», «cancion2», «vida:0», «estudio»
  *  (o el discurso del superintendente), «conclusion» y «cancion3». Sin hora de inicio, vacío. */
@@ -35,6 +41,14 @@ export function horario(s: Dic, inicio: string): Record<string, Rango> {
   pon("estudio", s.visita ? 30 : s.estudio?.min || 30);
   pon("conclusion", 3);
   pon("cancion3", 5);
+  return res;
+}
+/** Las horas de unas partes que van una detrás de otra (el fin de semana). */
+export function horarioSeguido(partes: { id: string; min: number }[], inicio: string): Record<string, Rango> {
+  const res: Record<string, Rango> = {};
+  let n = minutos(inicio);
+  if (n === null) return res;
+  for (const p of partes) { res[p.id] = { ini: hhmm(n), fin: hhmm(n + p.min) }; n += p.min; }
   return res;
 }
 export const textoRango = (r?: Rango) => (r ? `${r.ini}–${r.fin}` : "");

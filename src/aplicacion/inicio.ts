@@ -180,7 +180,7 @@ function tarjetasReuniones(mier: any, hoy: any) {
   const res: HTMLElement[] = [], h = huecosSemana(mier), id = idiomaActual();
   type Fila = { tit: string; txt: string; falta: boolean; fn?: (() => void) | undefined };
   let destacado = false;
-  const tarjeta = (cual: "entre" | "finde", fecha: string, filas: Fila[], ver?: () => void) => {
+  const tarjeta = (cual: "entre" | "finde", fecha: string, filas: Fila[], ver?: () => void, modo = false) => {
     const d = L.partes(fecha), paso = fecha < hoy, sin = Sem.sinReunion(mier, cual);
     const dia = (id === "va" ? DIAS_VA : DIAS_ES)[L.diaSemana(fecha)];
     const c = el(`<section class="carta sem-caja sem-reunion" data-reunion="${cual}"><div class="sem-dia"><span class="sem-num" style="--c:${cual === "entre" ? "#2c5aa0" : "#3f6212"}">${d.d}<small>${esc(dia.slice(0, 3))}</small></span>
@@ -194,7 +194,7 @@ function tarjetasReuniones(mier: any, hoy: any) {
       c.appendChild(r);
     }
     const primera = paso ? undefined : filas.find((f) => f.falta && f.fn);
-    if (!primera && !ver) return;
+    if (!primera && !ver && !modo) return;
     const pie = el(`<div class="sem-pie"></div>`);
     if (primera) {
       const b = el(`<button class="btn peq ${destacado ? "" : "acento"}" data-a="completar">${esc(t("Completar"))}</button>`);
@@ -203,6 +203,12 @@ function tarjetasReuniones(mier: any, hoy: any) {
       pie.appendChild(b);
     }
     if (ver) { const b = el(`<button class="btn peq" data-a="ver-reunion">${esc(t("Ver la reunión"))}</button>`); b.onclick = ver; pie.appendChild(b); }
+    // 1.0.163: el Modo reunión, a la vista; el día de la reunión es el botón principal
+    if (modo && !paso) {
+      const b = el(`<button class="btn peq ${fecha === hoy && !primera ? "acento" : ""}" data-a="abrir-modo">${ico("reloj")}<span>${esc(t("Modo reunión"))}</span></button>`);
+      b.onclick = () => import("../reunion/modo-reunion.js").then((M) => M.abrirModoReunion(mier, cual));
+      pie.appendChild(b);
+    }
     c.appendChild(pie);
   };
   const quien = (n: string | null | undefined) => (n || "").trim() || t("Sin poner");
@@ -217,7 +223,7 @@ function tarjetasReuniones(mier: any, hoy: any) {
         { tit: t("Partes"), txt: h.partes ? t("{n} sin nadie", { n: h.partes }) : t("Todas puestas"), falta: !!h.partes, fn: abrir }]
       : [{ tit: t("Programa"), txt: t("Sin añadir"), falta: true, fn: () => ir(veo("reunion") ? "reunion" : "servicios") }];
     if (veo("servicios")) filas.push(filaServicios(h.entre));
-    tarjeta("entre", fechaEntre(mier), filas, abrir);
+    tarjeta("entre", fechaEntre(mier), filas, abrir, !!s);
   }
   if (["finde", "servicios", "discursos"].some(veo)) {
     const r = resumenFinde(mier);
@@ -227,7 +233,7 @@ function tarjetasReuniones(mier: any, hoy: any) {
       { tit: t("Discurso"), txt: quien(r.discurso), falta: !r.discurso, fn: abrir("discurso") }];
     if (r.lector !== null) filas.push({ tit: t("Lector de La Atalaya"), txt: quien(r.lector), falta: !r.lector, fn: abrir("lector") });
     if (veo("servicios") && L.cadaReunion(cfg())) filas.push(filaServicios(h.finde - (r.lector === "" ? 1 : 0)));
-    tarjeta("finde", L.diaFinde(mier, diaF()), filas, veo("finde") ? abrir() : undefined);
+    tarjeta("finde", L.diaFinde(mier, diaF()), filas, veo("finde") ? abrir() : undefined, true);
   }
   return res;
 }

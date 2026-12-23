@@ -14,7 +14,7 @@ import { candidatos } from "../servicios/servicios.js";
 import { diaF, nombres, poner as ponerServicio } from "../servicios/servicios-base.js";
 import { datos as datosDiscursos, programar } from "../discursos/discursos.js";
 import { tituloDe } from "../discursos/discursos-datos.js";
-import { cambioReunion, compartirTexto, elegirDeLista } from "./reunion.js";
+import { botonModo, cambioReunion, compartirTexto, elegirDeLista } from "./reunion.js";
 const COLOR = "#3f6212";
 const PARTES = ["presidente", "discurso", "cancion", "conductor", "lector"];
 const estado = { a: 0, m: 0, i: 0, sel: null };
@@ -88,6 +88,24 @@ const faltan = (mier) => PARTES.filter((k) => falta(mier, k));
 export function resumenFinde(mier) {
     const { orador, tema } = discursoDe(mier);
     return { presidente: quienEs(mier, "presidente"), discurso: orador, tema, lector: esVisita(mier) ? null : quienEs(mier, "lector") };
+}
+/** 1.0.163 El fin de semana, parte a parte, para el Modo reunión: 1 h 45 min. En la visita, La Atalaya dura 30 y el superintendente da otro discurso. */
+export function agendaFinde(mier) {
+    const { d, tema, orador, cong } = discursoDe(mier), at = temaDe(mier), visita = esVisita(mier);
+    const preside = quienEs(mier, "presidente"), lector = visita ? "" : quienEs(mier, "lector");
+    const bosquejo = d ? t("Bosquejo {n}", { n: d.n }) : "";
+    const res = [
+        { id: "cancion1", sec: "", nota: true, tit: t("Canción {n} y oración", { n: F.datosFinde(cfg(), mier).cancion || "" }).replace("  ", " "), min: 5, quien: preside },
+        { id: "discurso", sec: "dis", tit: tema || bosquejo || t("Discurso público"), sub: [tema ? bosquejo : "", cong].filter(Boolean).join(" · "), min: 30, quien: orador },
+        { id: "cancion2", sec: "", nota: true, cancion: true, tit: t("Canción {n}", { n: "" }).trim(), min: 5, quien: "" },
+        { id: "atalaya", sec: "ata", tit: at.t || t("Estudio de La Atalaya"), min: visita ? 30 : 60, quien: quienEs(mier, "conductor"), aux: lector ? t("Lector: {n}", { n: lector }) : "", auxTxt: true },
+    ];
+    if (visita)
+        res.push({ id: "super", sec: "sup", tit: t("Discurso del superintendente"), min: 30, quien: superintendente() });
+    // si nadie ha apuntado quién hace la oración final, no se reclama: no en todas las congregaciones se apunta
+    const final = nombres(mier, "finde", "oracion")[1] || "";
+    res.push({ id: "cancion3", sec: "", nota: true, cancion: !final, tit: t("Canción {n} y oración", { n: "" }).replace("  ", " "), min: 5, quien: final });
+    return res;
 }
 /** 1.0.147 Abre ese fin de semana y, si se pide, con una de sus partes ya elegida. */
 export function abrirFinde(mier, parte = null) {
@@ -247,6 +265,7 @@ export function paginaFinde(cont) {
     <div class="suave">${esc(t("Este fin de semana no hay reunión: no hace falta poner a nadie."))}</div></div></div>`));
     else {
         const av = avisos(mier);
+        columna.appendChild(botonModo(mier, "finde"));
         if (av)
             columna.appendChild(av);
         columna.appendChild(programa(mier));

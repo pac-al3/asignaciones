@@ -50,6 +50,13 @@ export function cambioReunion(cont, actual) {
     });
     cont.appendChild(seg);
 }
+/** 1.0.163 El Modo reunión, a la vista encima del programa de las dos reuniones. */
+export function botonModo(mier, cual) {
+    const b = el(`<button type="button" class="abre-modo" data-a="abrir-modo">${ico("reloj")}<span><b>${esc(t("Modo reunión"))}</b>
+    <small>${esc(t("Cada parte en grande, con su tiempo."))}</small></span>${ico("der")}</button>`);
+    b.onclick = () => import("./modo-reunion.js").then((M) => M.abrirModoReunion(mier, cual));
+    return b;
+}
 function barraVacia() {
     const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Reunión entre semana"))}</h1></div><div class="esp"></div>
     ${S.puedeDeshacer() ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}</div>`);
@@ -134,7 +141,7 @@ export function paginaReunion(cont) {
     }
     const pintarPrograma = () => programaSemana(contexto, L.may(L.textoDia(s.fecha, s.visita, { idioma: idiomaActual(), diaNormal: dia() })), va);
     let programa = pintarPrograma();
-    izq.append(revisa(p, s), programa);
+    izq.append(botonModo(s.fecha, "entre"), revisa(p, s), programa);
     alEscribir(() => { const n = pintarPrograma(); programa.replaceWith(n); programa = n; });
     ponerHojaAlDia();
 }
@@ -217,7 +224,7 @@ function opcionesSemana(p, s) {
         mover: { a: "mover", icono: "calendario", color: turquesa, titulo: t("Pasar a otra semana"), texto: t("Los nombres de esta semana pasan a otra (o se cambian entre las dos)."), fn: () => import("./coordinar.js").then((X) => X.moverSemana(p, s)) },
         plantillas: { a: "plantillas", icono: "lista", color: turquesa, titulo: t("Plantillas de semana"), texto: t("Guarda una semana especial y ponla en otra con un toque."), fn: () => import("./coordinar.js").then((X) => X.plantillasSemana(p, s)) },
         importar: { a: "importar", icono: "subir", color: azul, titulo: t("Añadir programa"), texto: t("La Guía de jw.org o un programa ya hecho."), fn: menuImportar },
-        horas: { a: "horas-partes", icono: "reloj", color: azul, titulo: t("Horas de cada parte"), texto: horaDeInicio() ? t("Puestas: empieza a las {h}.", { h: horaDeInicio() }) : t("A qué hora empieza y termina cada una. Ahora no salen."), fn: () => dialogoHoras(undefined, s).then(() => refrescar()) },
+        horas: { a: "horas-partes", icono: "reloj", color: azul, titulo: t("Horas de cada parte"), texto: horaDeInicio() ? t("Puestas: empieza a las {h}.", { h: horaDeInicio() }) : t("A qué hora empieza y termina cada una. Ahora no salen."), fn: () => dialogoHoras({ terminaA: (h) => horario(s, h).cancion3.fin }).then(() => refrescar()) },
         diseno: { a: "diseno-pdf", icono: "ajustes", color: turquesa, titulo: t("Diseño del PDF"), texto: t("La de ejemplo o la vuestra."), fn: () => import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("reunion", { datos: () => datosPrograma(p) })) },
         limpiar: { a: "limpiar", icono: "escoba", color: rojo, titulo: t("Quitar los nombres del mes"), texto: t("Quita los nombres del mes y deja el programa."), fn: siPuedo(limpiarMes) },
         borrar: { a: "borrar-meses", icono: "papelera", color: rojo, titulo: t("Borrar meses…"), texto: t("Borra meses enteros que ya no necesites."), fn: borrarMeses },

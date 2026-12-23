@@ -1,11 +1,13 @@
 // 1.0.77 Modo reunión: para el presidente. Cada parte en grande, quién la hace, su tiempo (avisa al pasarse) y los anuncios.
+// 1.0.163 También el fin de semana, con los colores de la app y cada sección anunciada con su nombre.
 import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
 import { iconoReunion } from "../comun/iconos-reunion.js";
-import { horario, textoRango } from "../comun/horario.js";
-import { infoDeParte } from "../comun/guia-info.js";
-import { dialogoHoras, horaDeInicio, ponerHoras } from "./horas-partes.js";
+import { horario, horarioSeguido, textoRango } from "../comun/horario.js";
+import { infoDeParte, partirLectura } from "../comun/guia-info.js";
+import { horaDeInicio, ponerHoras } from "./horas-partes.js";
 import { htmlInfo } from "./trata.js";
+import { agendaFinde } from "./finde.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, toast } from "../comun/ui.js";
@@ -19,7 +21,7 @@ export function agenda(s) {
     it.push({ id: "intro", sec: "", tit: t("Palabras de introducción"), min: 1, quien: s.presidente || "" });
     for (const [i, p] of (s.tesoros || []).entries()) {
         const lec = L.clave(p.titulo).includes("lectura");
-        it.push({ id: `tesoros:${i}`, parte: p, sec: "tes", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: p.p || "", aux: lec ? p.a || "" : "", est: lec ? [p.p, p.a] : [] });
+        it.push({ id: `tesoros:${i}`, parte: p, sec: "tes", tit: partirLectura(limpio(p.titulo)).titulo, sub: partirLectura(limpio(p.titulo)).texto, min: Number(p.min) || 0, quien: p.p || "", aux: lec ? p.a || "" : "", est: lec ? [p.p, p.a] : [] });
     }
     for (const [i, p] of (s.maestros || []).entries()) {
         it.push({ id: `maestros:${i}`, parte: p, sec: "mae", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: [p.p, p.p2].filter(Boolean).join(" · "), aux: [p.a, p.a2].filter(Boolean).join(" · "), est: [p.p, p.a] });
@@ -43,30 +45,56 @@ export function loSiguiente(items, i) {
         return [];
     return x.cancion && items[i + 2] ? [x, items[i + 2]] : [x];
 }
-/** El icono de la sección o, en las canciones, las notas. */
-const iconoSec = (x) => ({ tes: iconoReunion("tesoros"), mae: iconoReunion("maestros"), vida: iconoReunion("vida") }[x.sec] || (x.nota ? iconoReunion("cancion") : ""));
-const mmss = (seg) => { const a = Math.abs(Math.round(seg)); return `${seg < 0 ? "−" : ""}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`; };
-export function abrirModoReunion(mier) {
+/** El nombre y el icono de cada sección. */
+const seccion = (x) => ({
+    tes: { nombre: t("Tesoros de la Biblia"), icono: iconoReunion("tesoros") },
+    mae: { nombre: t("Seamos mejores maestros"), icono: iconoReunion("maestros") },
+    vida: { nombre: t("Nuestra vida cristiana"), icono: iconoReunion("vida") },
+    dis: { nombre: t("Discurso público"), icono: ico("discurso") },
+    ata: { nombre: t("Estudio de La Atalaya"), icono: ico("atalaya") },
+    sup: { nombre: t("Superintendente de circuito"), icono: ico("discurso") },
+    "": { nombre: "", icono: x.nota ? iconoReunion("cancion") : "" },
+})[x.sec];
+/** Lo que cambia de una reunión a otra. */
+function datosReunion(mier, cual) {
+    if (cual === "finde") {
+        const items = agendaFinde(mier), f = L.diaFinde(mier, Number(S.datos.cfg.dia_finde ?? 5)), id = idiomaActual();
+        return { items, fecha: f, texto: `${L.may((id === "va" ? L.DIAS_VA : L.DIAS)[L.diaSemana(f)])}, ${L.fechaCorta(f, id)}`,
+            horas: (h) => horarioSeguido(items, h), anuncios: null };
+    }
     const s = Sem.semanaDe(mier);
-    if (!s) {
+    if (!s)
+        return null;
+    return { items: agenda(s), fecha: L.diaReunion(s.fecha, s.visita, Number(S.datos.cfg.dia_reunion ?? 2)),
+        texto: L.textoDia(s.fecha, s.visita, { idioma: idiomaActual(), mayuscula: true, diaNormal: Number(S.datos.cfg.dia_reunion ?? 2) }),
+        horas: (h) => horario(s, h), anuncios: String(s.anuncios || "").split("\n").map((x) => x.trim()).filter(Boolean) };
+}
+const mmss = (seg) => { const a = Math.abs(Math.round(seg)); return `${seg < 0 ? "−" : ""}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`; };
+export function abrirModoReunion(mier, cual = "entre") {
+    const reu = datosReunion(mier, cual);
+    if (!reu) {
         toast(t("Aún no hay programa para esta semana."), { error: true });
         return;
     }
-    const items = agenda(s);
-    let horas = horario(s, horaDeInicio());
-    let i = 0, inicio = null, pasado = 0, timer = null;
-    const anuncios = String(s.anuncios || "").split("\n").map((x) => x.trim()).filter(Boolean);
+    const { items } = reu, anuncios = reu.anuncios || [];
+    let horas = reu.horas(horaDeInicio(cual));
+    let i = 0, inicio = null, pasado = 0, timer = null, trataAbierto = false;
     const dichos = new Set();
     const capa = el(`<div class="modo-r" role="dialog" aria-modal="true" aria-label="${esc(t("Modo reunión"))}">
-    <div class="mr-arr"><div><b>${esc(t("Modo reunión"))}</b><span class="mr-fecha">${esc(L.textoDia(s.fecha, s.visita, { idioma: idiomaActual(), mayuscula: true, diaNormal: Number(S.datos.cfg.dia_reunion ?? 2) }))}</span></div>
-      <div class="mr-arr-bts"><button class="btn mr-horas" aria-label="${esc(t("Horas de cada parte"))}">${ico("reloj")}<span>${esc(t("Horas"))}</span></button><button class="btn mr-an">${ico("campana")}<span>${esc(t("Anuncios"))}${anuncios.length ? ` (${anuncios.length})` : ""}</span></button>
+    <div class="mr-arr"><div class="mr-tit"><b>${esc(cual === "finde" ? t("Reunión fin de semana") : t("Reunión entre semana"))}</b><span class="mr-fecha">${esc(reu.texto)}</span></div>
+      <div class="mr-arr-bts"><button class="btn mr-horas" aria-label="${esc(t("Horas de cada parte"))}">${ico("reloj")}<span>${esc(t("Horas"))}</span></button>${reu.anuncios ? `<button class="btn mr-an" aria-label="${esc(t("Anuncios"))}">${ico("campana")}<span>${esc(t("Anuncios"))}</span>${anuncios.length ? `<i class="mr-n">${anuncios.length}</i>` : ""}</button>` : ""}
       <button class="btn mr-salir" aria-label="${esc(t("Cerrar"))}">✕</button></div></div>
+    <button type="button" class="mr-ver-lista" aria-expanded="false"><span class="mr-cuantas"></span><span>${esc(t("Ver todas las partes"))}</span>${ico("abajo")}</button>
     <div class="mr-cuerpo"><aside class="mr-lista"></aside><main class="mr-parte"></main></div>
     <div class="mr-despues" aria-live="polite"></div>
-    <div class="mr-pie"><button class="btn mr-ant">${ico("izq")}<span>${esc(t("Anterior"))}</span></button>
+    <div class="mr-pie"><button class="btn mr-ant" aria-label="${esc(t("Anterior"))}">${ico("izq")}<span>${esc(t("Anterior"))}</span></button>
       <button class="btn acento mr-go"></button>
-      <button class="btn mr-sig"><span>${esc(t("Siguiente"))}</span>${ico("der")}</button></div>
+      <button class="btn mr-sig" aria-label="${esc(t("Siguiente"))}"><span>${esc(t("Siguiente"))}</span>${ico("der")}</button></div>
     <div class="mr-panel oculto"></div></div>`);
+    const verLista = $(".mr-ver-lista", capa);
+    const abrirLista = (si) => { capa.classList.toggle("con-lista", si); verLista.setAttribute("aria-expanded", String(si)); if (si)
+        capa.querySelector(".mr-item.activa")?.scrollIntoView({ block: "center" }); };
+    verLista.onclick = () => abrirLista(!capa.classList.contains("con-lista"));
     const lista = $(".mr-lista", capa), parte = $(".mr-parte", capa), go = $(".mr-go", capa), panel = $(".mr-panel", capa), despues = $(".mr-despues", capa);
     const segundos = () => pasado + (inicio ? (Date.now() - inicio) / 1000 : 0);
     const tic = () => {
@@ -83,35 +111,45 @@ export function abrirModoReunion(mier) {
         const x = items[i];
         lista.innerHTML = "";
         items.forEach((y, j) => {
-            const b = el(`<button class="mr-item ${y.sec} ${j === i ? "activa" : ""} ${j < i ? "hecha" : ""}"><span class="mr-min">${y.min}′</span><span>${esc(y.tit)}${horas[y.id] ? `<small>${esc(textoRango(horas[y.id]))}</small>` : ""}</span></button>`);
-            b.onclick = () => ir(j);
+            if (y.sec && y.sec !== items[j - 1]?.sec)
+                lista.appendChild(el(`<h3 class="mr-lsec ${y.sec}">${seccion(y).icono}<span>${esc(seccion(y).nombre)}</span></h3>`));
+            const b = el(`<button class="mr-item ${y.sec} ${j === i ? "activa" : ""} ${j < i ? "hecha" : ""}" ${j === i ? `aria-current="step"` : ""}><span class="mr-min">${y.min}′</span><span>${esc(y.tit)}${y.sub && y.sec === "tes" ? `<small>${esc(y.sub)}</small>` : ""}${horas[y.id] ? `<small>${esc(textoRango(horas[y.id]))}</small>` : ""}</span></button>`);
+            b.onclick = () => { abrirLista(false); ir(j); };
             lista.appendChild(b);
         });
         const est = (x.est || []).filter(Boolean).map((n) => L.buscarHermano(S.datos.hermanos, n)).filter(Boolean);
         const info = x.parte && infoDeParte(x.parte);
-        parte.classList.toggle("con-info", !!info);
         parte.scrollTop = 0;
-        parte.innerHTML = `<div class="mr-sec ${x.sec}">${iconoSec(x)}${esc({ tes: t("Tesoros de la Biblia"), mae: t("Seamos mejores maestros"), vida: t("Nuestra vida cristiana") }[x.sec] || "")}</div>
-      <h2>${esc(x.tit)}</h2>
-      ${horas[x.id] ? `<div class="mr-hora">${esc(t("De {a} a {b}", { a: horas[x.id].ini, b: horas[x.id].fin }))}</div>` : ""}
-      ${x.quien ? `<div class="mr-quien">${esc(x.quien)}</div>` : ""}
+        $(".mr-cuantas", capa).textContent = t("{n} de {t}", { n: i + 1, t: items.length });
+        const sec = seccion(x);
+        parte.innerHTML = `<section class="mr-carta ${x.sec}">${sec.nombre ? `<div class="mr-sec">${sec.icono}<span>${esc(sec.nombre)}</span></div>` : ""}
+      <div class="mr-dentro">
+      <h2>${!sec.nombre && sec.icono ? sec.icono : ""}<span>${esc(x.tit)}</span></h2>
+      ${x.sub ? `<div class="mr-sub">${esc(x.sub)}</div>` : ""}
+      ${x.quien ? `<div class="mr-quien">${esc(x.quien)}</div>` : x.cancion ? "" : `<div class="mr-quien sin">${esc(t("Sin asignar"))}</div>`}
       ${x.aux ? `<div class="mr-aux">${x.auxTxt ? "" : `<span>${esc(t("Sala auxiliar"))}:</span> `}${esc(x.aux)}</div>` : ""}
-      <div class="mr-reloj"></div><div class="mr-barra"><i></i></div>
-      <div class="mr-tiempo suave">${esc(t("{n} minutos", { n: x.min }))}</div>
-      ${info ? `<section class="mr-info" aria-label="${esc(t("De qué trata"))}"><h3>${esc(t("De qué trata"))}</h3>${htmlInfo(info)}</section>` : ""}
-      ${est.length ? `<div class="mr-lecc"></div>` : ""}`;
+      <div class="mr-crono"><div class="mr-reloj"></div><div class="mr-barra"><i></i></div>
+      <div class="mr-tiempo">${esc(x.min === 1 ? t("1 minuto") : t("{n} minutos", { n: x.min }))}${horas[x.id] ? ` · <span class="mr-hora">${esc(t("De {a} a {b}", { a: horas[x.id].ini, b: horas[x.id].fin }))}</span>` : ""}</div></div>
+      ${info ? `<details class="mr-info" ${trataAbierto ? "open" : ""}><summary><span>${esc(t("De qué trata"))}</span>${ico("abajo")}</summary><div>${htmlInfo(info)}</div></details>` : ""}
+      ${est.length ? `<div class="mr-lecc"></div>` : ""}</div></section>`;
+        // quien lo abre en una parte lo quiere abierto también en las siguientes
+        const trata = parte.querySelector("details");
+        if (trata)
+            trata.ontoggle = () => { if (trata.isConnected)
+                trataAbierto = trata.open; };
         for (const h of est) {
             if (!h)
                 continue;
             const b = el(`<button class="btn peq">${ico("hecho")}<span>${esc(t("Lección de {n}", { n: h.nombre.split(" ")[0] }))}</span></button>`);
-            b.onclick = () => import("../hermanos/hermanos.js").then((H) => H.apuntarLeccion(h, () => { }, L.diaReunion(s.fecha, s.visita, Number(S.datos.cfg.dia_reunion ?? 2))));
+            b.onclick = () => import("../hermanos/hermanos.js").then((H) => H.apuntarLeccion(h, () => { }, reu.fecha));
             $(".mr-lecc", parte).appendChild(b);
         }
         /** @type {HTMLButtonElement | ControlFormulario} */ $(".mr-ant", capa).disabled = i === 0;
         /** @type {HTMLButtonElement | ControlFormulario} */ $(".mr-sig", capa).disabled = i === items.length - 1;
         const sig = loSiguiente(items, i);
         despues.classList.toggle("oculto", !sig.length);
-        despues.innerHTML = sig.map((y, j) => `<div class="mr-desp ${y.sec}"><span class="mr-desp-et">${esc(j ? t("Luego") : t("Siguiente"))}:</span> <span>${esc(y.tit)}</span>${y.cancion ? "" : ` <b>${esc(y.quien || t("Sin asignar"))}</b>`}${y.aux ? ` <span class="mr-desp-aux">${y.auxTxt ? "" : `${esc(t("Sala auxiliar"))}: `}${esc(y.aux)}</span>` : ""}</div>`).join("");
+        // al empezar una sección se anuncia con su nombre: «Tesoros de la Biblia» y, debajo, la parte y quién la hace
+        despues.innerHTML = sig.map((y, j) => `<div class="mr-desp ${y.sec}"><span class="mr-desp-et">${esc(j ? t("Luego") : t("Siguiente"))}</span><div>${y.sec && y.sec !== x.sec ? `<div class="mr-desp-sec">${seccion(y).icono}<span>${esc(seccion(y).nombre)}</span></div>` : ""}<span class="mr-desp-t">${esc(y.tit)}${y.sub ? ` <small>${esc(y.sub)}</small>` : ""}</span>${y.cancion ? "" : `<b>${esc(y.quien || t("Sin asignar"))}</b>`}${y.aux ? `<span class="mr-desp-aux">${y.auxTxt ? "" : `${esc(t("Sala auxiliar"))}: `}${esc(y.aux)}</span>` : ""}</div></div>`).join("");
         tic();
         lista.querySelector(".activa")?.scrollIntoView({ block: "nearest" });
     };
@@ -135,14 +173,12 @@ export function abrirModoReunion(mier) {
         });
         $(".mr-cerrar-an", panel).onclick = () => panel.classList.add("oculto");
     };
-    $(".mr-an", capa).onclick = () => { pintarAnuncios(); panel.classList.toggle("oculto"); };
+    if (reu.anuncios)
+        $(".mr-an", capa).onclick = () => { pintarAnuncios(); panel.classList.toggle("oculto"); };
     // un toque las pone o las quita; la primera vez pregunta la hora de inicio
     const bHoras = $(".mr-horas", capa);
-    const alDiaHoras = () => { horas = horario(s, horaDeInicio()); bHoras.setAttribute("aria-pressed", String(!!horaDeInicio())); };
-    bHoras.onclick = async () => { if (horaDeInicio() || S.datos.cfg.hora_reunion)
-        await ponerHoras(!horaDeInicio());
-    else
-        await dialogoHoras(true, s); alDiaHoras(); pintar(); };
+    const alDiaHoras = () => { const h = horaDeInicio(cual); horas = reu.horas(h); bHoras.setAttribute("aria-pressed", String(!!h)); };
+    bHoras.onclick = async () => { await ponerHoras(!horaDeInicio(cual), cual, (h) => reu.horas(h).cancion3.fin); alDiaHoras(); pintar(); };
     alDiaHoras();
     const teclas = (e) => {
         if (document.querySelector(".velo"))
@@ -150,6 +186,8 @@ export function abrirModoReunion(mier) {
         if (e.key === "Escape") {
             if (!panel.classList.contains("oculto"))
                 panel.classList.add("oculto");
+            else if (capa.classList.contains("con-lista"))
+                abrirLista(false);
             else
                 cerrar();
         }

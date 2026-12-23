@@ -540,3 +540,16 @@ test("Horas de cada parte (1.0.162): seguidas, con el consejo tras cada estudian
   assert.equal(horaPuesta({ hora_reunion: "19:30", horas_partes: false }), "");
   assert.equal(horaPuesta({ hora_reunion: "19:30", horas_partes: true }), "19:30");
 });
+test("la lectura de la Biblia: el texto entero y aparte del título; y las horas del fin de semana (1.0.163)", async () => {
+  const { partirLectura } = await import("../js/comun/guia-info.js");
+  const { horarioSeguido, horaPuesta } = await import("../js/comun/horario.js");
+  assert.deepEqual(partirLectura("Lectura de la Biblia: 1 Sam 2:1–3:5"), { titulo: "Lectura de la Biblia", texto: "1 Sam 2:1–3:5" });
+  assert.deepEqual(partirLectura("Lectura de la Bíblia: Jr 50:24-40"), { titulo: "Lectura de la Bíblia", texto: "Jr 50:24-40" });
+  assert.deepEqual(partirLectura("Discurso: una idea"), { titulo: "Discurso: una idea", texto: "" });
+  for (const cita of ["Jer 1:1-10, 15-19", "1 Sam 2:1–3:5", "Eze 8:7-18"]) {
+    const [s] = L.leerGuia(`3-9 DE MARZO\nSALMOS 1, 2\nTESOROS DE LA BIBLIA\n1. Una parte (10 mins.)\n2. Busquemos perlas escondidas (10 mins.)\n3. Lectura de la Biblia (4 mins.) ${cita} (th lección 2).`, 2031, 3);
+    assert.equal(s.tesoros[2].titulo, `Lectura de la Biblia: ${cita}`);
+  }
+  assert.deepEqual(horarioSeguido([{ id: "a", min: 5 }, { id: "b", min: 30 }], "11:00"), { a: { ini: "11:00", fin: "11:05" }, b: { ini: "11:05", fin: "11:35" } });
+  assert.equal(horaPuesta({ horas_partes: true, hora_reunion: "19:30" }, "finde"), "");
+});

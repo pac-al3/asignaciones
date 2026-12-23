@@ -58,7 +58,7 @@ const RE_FECHA_ES_SEPARADA = new RegExp(`^\\s*(\\d(?:\\s*\\d)?)\\s*(?:(?:${lletr
     `${lletraSeparada("DE")}\\s*(${MES_ES_SEPARADO})`, "i");
 const RE_PARTE = /^\s*(\d{1,2})\s*[.)]\s*(.+?)\s*\((\d+)\s*min[s]?\.?\)\s*[:.]?\s*(.*)$/i;
 const RE_CANCION = /\b(?:canci[oó]n|c[aà]ntic|song)\s+(\d{1,3})/gi;
-const RE_CITA = /([1-3]?\s?[A-ZÁÉÍÓÚ][a-záéíóúñ]{1,5}\.?\s*\d{1,3}:\d{1,3}(?:[-–]\d{1,3})?(?:,\s*\d{1,3})*)/;
+const RE_CITA = /([1-3]?\s?[A-ZÁÉÍÓÚ][a-záéíóúñ]{1,5}\.?\s*\d{1,3}:\d{1,3}(?:[-–]\d{1,3}(?::\d{1,3})?)?(?:[,;]\s*\d{1,3}(?::\d{1,3})?(?:[-–]\d{1,3}(?::\d{1,3})?)?)*)/;
 function fechaDeLinea(linea, anio, mesRef) {
     let diaIni, mesIni;
     const m = linea.match(RE_FECHA_VA_SEPARADA) || linea.match(RE_FECHA_VA) || linea.match(RE_FECHA_ES_SEPARADA) || linea.match(RE_FECHA);
