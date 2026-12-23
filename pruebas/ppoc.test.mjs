@@ -512,6 +512,60 @@ test("ppoc 1.0.158: el lugar por decidir, y no se pierde al ponerlo", () => {
   sal.lugaresGrupo = { parejas: "" }; assert.ok(!X.igualPlan(s, plan()[0])); X.ponerPlan(mes, sal, plan()); assert.equal(s.sitios[1].lugar, "");
 });
 
+test("ppoc 1.0.161: una regla por semana, sin mover nada de sitio", () => {
+  const cfg = { grupos_campo: { n: 4, resp: {} } }, cfgE = { ...cfg, ppoc_extras: { especiales: true }, eventos: [{ id: "a", tipo: "circuito", fecha: "2027-02-06" }] };
+  const R = (id, quien, cuando, mas = {}) => ({ id, quien, grupos: [], veces: 1, cuando, ...mas });
+  const con = (reglas, mas = {}) => X.normalizar({ salidasCongregacion: [{ id: "s", dia: 5, hora: "10:00", lugar: "Salón", reglas, ...mas }] });
+  const juntos = (s) => s.sitios.map((x) => X.gruposSitio(x).join("+")).join(" ");
+  const ver = (P, k) => P.meses[k].salidas.map((s) => s.sitios ? juntos(s) : s.grupos ? s.grupos.join("+") || "todos" : "-");
+  const cinco = [R("a", "todos", 1), R("b", "parejas", 2), R("c", "cada", 3), R("d", "parejas", 4), R("e", "parejas", 5)];
+  const P = X.repartirMes(con(cinco), [], cfg, 2027, 1);
+  assert.deepEqual(ver(P, "2027-01"), ["todos", "1+2 3+4", "1 2 3 4", "1+2 3+4", "1+2 3+4"]);
+  // todas las semanas llevan la misma pareja y cambian a la vez, también si un mes no tiene cinco sábados
+  assert.deepEqual([2, 3, 4, 5].map((m) => { X.repartirMes(P, [], cfg, 2027, m); return [...new Set(ver(P, `2027-0${m}`).filter((x) => x.includes("+")))].join("/"); }), ["1+3 2+4", "1+4 2+3", "1+2 3+4", "1+3 2+4"]);
+  assert.equal(X.planGrupos(P, cfg, P.salidasCongregacion[0], 2027, 2).sinSitio, 0);
+  // las de este mes y las del que viene
+  const Q = con(cinco), sq = Q.salidasCongregacion[0], antes = JSON.stringify(Q);
+  assert.deepEqual(X.parejasDosMeses(Q, cfg, sq, 2027, 12, X.planGrupos(Q, cfg, sq, 2027, 12).plan), [[[1, 2], [3, 4]], [[1, 3], [2, 4]]]);
+  assert.equal(JSON.stringify(Q), antes, "mirar no cambia nada");
+  // si el primer sábado hay asamblea, los demás no se corren
+  assert.deepEqual(ver(X.repartirMes(con(cinco), [], cfgE, 2027, 2), "2027-02"), ["1+2 3+4", "1 2 3 4", "1+2 3+4"]);
+  // una semana sin elegir se queda así
+  assert.deepEqual(ver(X.repartirMes(con([cinco[0], cinco[2]]), [], cfg, 2027, 2), "2027-02"), ["todos", "-", "1 2 3 4", "-"]);
+  // «por turno» en varias semanas: sigue la cuenta, y también el mes siguiente
+  const T = X.repartirMes(con([R("a", "turno", 1), R("b", "todos", 2), R("c", "turno", 3), R("d", "turno", 4)]), [], cfg, 2027, 2);
+  X.repartirMes(T, [], cfg, 2027, 3);
+  assert.deepEqual([ver(T, "2027-02"), ver(T, "2027-03")], [["1", "todos", "2", "3"], ["4", "todos", "1", "2"]]);
+
+  // lo configurado antes de la 1.0.161: se ve por semanas y, al fijarlo, el mes sale igual y la rueda sigue
+  const V = X.repartirMes(con([R("a", "todos", 0), R("b", "cada", 0), R("c", "parejas", "resto")]), [], cfg, 2027, 1), sv = V.salidasCongregacion[0];
+  const sem = X.semanasDe(V, cfg, sv, 2027, 2).map((x) => x.regla), previo = X.planGrupos(V, cfg, sv, 2027, 2).plan;
+  assert.equal(sem.length, 5); assert.equal(sem[4].id, "c");
+  X.fijarSemanas(sv, sem);
+  assert.deepEqual(sv.reglas.map((r) => r.cuando), [1, 2, 3, 4, 5]); assert.equal(new Set(sv.reglas.map((r) => r.id)).size, 5);
+  const luego = X.planGrupos(V, cfg, sv, 2027, 2).plan;
+  assert.deepEqual(luego.map((p) => [p.grupos, p.sitios]), previo.map((p) => [p.grupos, p.sitios]));
+  assert.ok(luego.some((p) => p.sitios && juntos(p) === "1+3 2+4"), "enero fue 1 y 2");
+  // enero, ya puesto, no se toca
+  const enero = JSON.stringify(V.meses["2027-01"]); X.repartirMes(V, [], cfg, 2027, 1); assert.equal(JSON.stringify(V.meses["2027-01"]), enero);
+  // por turno, lo mismo
+  const W = X.repartirMes(con([R("t", "turno", "resto")]), [], cfg, 2027, 1), sw = W.salidasCongregacion[0];
+  X.fijarSemanas(sw, X.semanasDe(W, cfg, sw, 2027, 2).map((x) => x.regla)); X.repartirMes(W, [], cfg, 2027, 2);
+  assert.deepEqual(ver(W, "2027-02"), ["2", "3", "4", "1"]);
+});
+test("ppoc 1.0.161: cada semana puede tener su lugar, sin pisar el que se puso a mano", () => {
+  const cfg = { grupos_campo: { n: 4, resp: {} } }, reglas = [1, 2, 3].map((n) => ({ id: `r${n}`, quien: "todos", grupos: [], veces: 1, cuando: n, ...(n === 2 ? { lugar: "Parque" } : {}) }));
+  const P = X.repartirMes({ salidasCongregacion: [{ id: "s", dia: 5, hora: "10:00", lugar: "Salón", reglas }] }, [], cfg, 2027, 2), mes = P.meses["2027-02"], sal = P.salidasCongregacion[0];
+  const plan = () => X.planGrupos(P, cfg, sal, 2027, 2, { rehacerDesde: "2027-02-01" }).plan, zonas = () => mes.salidas.map((s) => s.zona);
+  assert.deepEqual(zonas(), ["Salón", "Parque", "Salón", "Salón"]);
+  mes.salidas[0].zona = "Plaza";
+  sal.reglas[0].lugar = "Parque"; sal.reglas[2].lugar = "Parque"; delete sal.reglas[1].lugar;
+  assert.deepEqual(mes.salidas.map((s, i) => X.igualPlan(s, plan()[i], sal)), [true, false, false, true]);
+  X.repartirMes(P, [], cfg, 2027, 2); assert.deepEqual(zonas(), ["Plaza", "Parque", "Salón", "Salón"], "rellenar no cambia lo ya puesto");
+  X.ponerPlan(mes, sal, plan()); assert.deepEqual(zonas(), ["Plaza", "Salón", "Parque", "Salón"]);
+  assert.ok(mes.salidas.every((s, i) => X.igualPlan(s, plan()[i], sal)));
+});
+
 // ---------------------------------------------------------------- 1.0.151 preferencias
 const prefiere = (hs, a, b) => { de(hs, a).ppoc_con = b; };
 test("preferencias: quien prefiere a alguien sale con esa persona, y todos salen por igual", () => {

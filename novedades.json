@@ -1,5 +1,13 @@
 {
   "versiones": {
+  "1.0.161": {
+   "es": ["Predicación pública › Salidas es más fácil: ves el primer sábado, el segundo, el tercero… y quién sale cada uno. Tocas uno y lo cambias. Se repite todos los meses.",
+    "Cada semana puede reunirse en un lugar distinto, y debajo ves las parejas de grupos de este mes y las del que viene.",
+    "El día, la hora, los lugares y los extras quedan recogidos y se abren al tocarlos. Lo que ya tenías puesto se conserva."],
+   "va": ["Predicació pública › Eixides és més fàcil: veus el primer dissabte, el segon, el tercer… i qui ix cada un. En toques un i el canvies. Es repetix tots els mesos.",
+    "Cada setmana pot reunir-se en un lloc diferent, i davall veus les parelles de grups d'este mes i les del que ve.",
+    "El dia, l'hora, els llocs i els extres queden arreplegats i s'obrin en tocar-los. El que ja tenies posat es conserva."]
+  },
   "1.0.159": {
    "es": ["Mis horas: «Registrar tiempo» está arriba del todo. Toca cuánto has predicado hoy o escríbelo tú.",
     "Mis horas: un cronómetro cuenta el tiempo de predicación, también con Atril cerrado.",

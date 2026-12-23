@@ -2395,18 +2395,26 @@ html[data-tema="oscuro"] .ppoc-quienes { color: #f6a77a; background: rgba(194, 6
 .ppoc-fila-linea .pt-reglas { grid-column: 1 / -2; color: var(--suave); font-size: 13.5px; }
 .ppoc-fila-edit .ppoc-reglas { grid-column: 1 / -1; display: grid; gap: 10px; border-top: 1px solid var(--linea); padding-top: 12px; }
 .ppoc-reglas h3, .ppoc-reglas p { margin: 0; } .ppoc-reglas h3 { font-size: 15.5px; }
-.ppoc-reglas .rl { display: grid; gap: 8px; } .ppoc-reglas .rl:empty { display: none; }
-.ppoc-reglas > .btn { justify-self: start; }
-.ppoc-regla { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; border: 1px solid var(--linea-2); border-radius: 11px; padding: 10px 12px; }
-.ppoc-regla .quien { margin-right: auto; white-space: normal; text-align: left; }
-.ppoc-regla .veces { display: inline-flex; align-items: center; border: 1px solid var(--linea-2); border-radius: 10px; }
-.ppoc-regla .veces b { font-size: 14px; white-space: nowrap; }
-.ppoc-regla .veces button { border: 0; background: none; color: inherit; font: inherit; font-size: 18px; width: 40px; height: 40px; cursor: pointer; }
-.ppoc-regla .veces button:disabled { opacity: .3; cursor: default; }
-.ppoc-regla select.cuando { width: auto; max-width: 100%; font-size: 14px; }
-.ppoc-previa { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.ppoc-previa div { background: var(--hover); border-radius: 9px; padding: 8px; font-size: 13.5px; text-align: center; }
-.ppoc-previa b { display: block; font-size: 12.5px; color: var(--suave); }
+.ppoc-fila-edit .ver-datos { grid-column: 1 / -1; justify-self: start; }
+.ppoc-datos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; } .ppoc-datos[hidden] { display: none; }
+.ppoc-semanas { display: grid; border: 1px solid var(--linea-2); border-radius: 12px; overflow: hidden; background: var(--carta); }
+.ppoc-sem + .ppoc-sem { border-top: 1px solid var(--linea); }
+.ppoc-sem-linea { display: grid; grid-template-columns: 116px minmax(0, 1fr) 18px; gap: 12px; align-items: center; width: 100%; min-height: 58px; padding: 10px 14px; border: 0; background: none; color: inherit; font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+.ppoc-sem-linea:hover { background: var(--hover); } .ppoc-sem-linea:focus-visible { outline: 2px solid var(--acento); outline-offset: -3px; }
+.ppoc-sem-linea svg { width: 18px; height: 18px; color: var(--suave); } .ppoc-sem.abierta .ppoc-sem-linea svg { transform: rotate(180deg); }
+.ppoc-sem-linea small { display: block; color: var(--suave); font-size: 13px; overflow-wrap: anywhere; } .ppoc-sem-linea .cual b { font-weight: 500; }
+.ppoc-sem-linea .quien.nada { color: var(--suave); font-weight: 500; } .ppoc-sem-linea .nota { font-style: italic; }
+.ppoc-sem.abierta { background: var(--hover); }
+.ppoc-sem-edit { display: grid; gap: 16px; padding: 4px 14px 16px; } .ppoc-sem-edit .pildoras { display: flex; flex-wrap: wrap; gap: 6px; }
+.ppoc-sem-edit .pildora { white-space: normal; flex: 0 1 auto; min-height: 40px; }
+.ppoc-fila-edit .ppoc-sem-parte, .ppoc-fila-edit label.ppoc-sem-parte:not(.check) { display: grid; gap: 8px; color: var(--tinta); font-size: 14px; }
+.ppoc-sem-edit select { max-width: 430px; } .ppoc-sem-edit .ppoc-parejas label:not(.check) { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; align-items: center; color: var(--tinta); font-size: 14px; }
+.ppoc-rueda { display: grid; gap: 4px; font-size: 14px; } .ppoc-rueda small { color: var(--suave); font-size: 13px; display: inline-block; min-width: 116px; }
+.ppoc-distinto { border-top: 1px solid var(--linea); padding-top: 12px; }
+.ppoc-plegable { margin-bottom: 12px; } .ppoc-plegable > summary { display: flex; align-items: center; gap: 12px; padding: 14px 18px; cursor: pointer; list-style: none; } .ppoc-plegable > summary::-webkit-details-marker { display: none; }
+.ppoc-plegable > summary span { flex: 1; min-width: 0; } .ppoc-plegable > summary small { display: block; color: var(--suave); font-size: 13px; overflow-wrap: anywhere; }
+.ppoc-plegable > summary svg { width: 18px; height: 18px; color: var(--suave); } .ppoc-plegable[open] > summary svg { transform: rotate(180deg); }
+.ppoc-plegable h2 { display: none; }
 .ppoc-no-caben { color: var(--rojo); font-weight: 600; font-size: 13.5px; }
 .ppoc-elige-grupos { display: flex; flex-wrap: wrap; gap: 6px; }
 .ppoc-quien-sale { display: grid; gap: 6px; }
@@ -2429,11 +2437,7 @@ html[data-tema="oscuro"] .ppoc-quienes { color: #f6a77a; background: rgba(194, 6
 .ppoc-recuento-l .cero { border-color: var(--rojo); color: var(--rojo); }
 @media (max-width: 600px) {
   .ppoc-sitio-ed { grid-template-columns: 1fr 1fr; } .ppoc-sitio-ed b { grid-column: 1 / -1; }
-  .ppoc-regla .quien { flex: 1 1 60%; order: -2; } .ppoc-regla .quitar-regla { order: -1; }
-  .ppoc-regla select.cuando { flex: 1 1 100%; }
-  .ppoc-regla .veces button { width: 36px; }
-  .ppoc-previa { grid-template-columns: 1fr; gap: 4px; }
-  .ppoc-previa div { display: flex; gap: 12px; text-align: left; padding: 7px 11px; } .ppoc-previa b { flex: 0 0 44px; }
+  .ppoc-sem-linea { grid-template-columns: 88px minmax(0, 1fr) 18px; gap: 10px; padding: 10px 12px; }
 }
 .ppoc-salida-congregacion { border-left: 3px solid #1f5fa8; }
 .ppoc .zl, .h-ppoc .pildoras { display: flex; flex-wrap: wrap; gap: 6px; }

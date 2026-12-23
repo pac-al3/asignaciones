@@ -147,8 +147,13 @@ export function vecesPorGrupo(mes, n) {
 const mismos = (a = [], b = []) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 /** Una regla de grupos sin ningún grupo elegido (o que ya no existe) no pone nada. */
 export const reglaCompleta = (r, n) => r.quien === "todos" || (r.quien === "turno" ? n > 0 : r.quien === "cada" || r.quien === "parejas" ? n > 1 : r.grupos.some((g) => g >= 1 && g <= n));
+/** 1.0.161: ¿cada regla tiene su semana del mes (el primer sábado, el segundo…)? */
+const porSemanas = (reglas) => reglas.length > 0 && new Set(reglas.map((r) => r.cuando)).size === reglas.length &&
+    reglas.every((r) => typeof r.cuando === "number" && r.cuando >= 1 && r.cuando <= 5);
 /**
  * Quién sale cada semana del mes en una salida semanal, según sus reglas.
+ * Con una regla por semana (1.0.161), cada una va en la suya; si ese día no hay salida, no se pasa a otro.
+ * De antes de la 1.0.161:
  * Primero van las que tienen semana fija; luego las que dicen cuántas veces, repartidas por el mes; y «las que queden» se turnan lo demás.
  * Lo que ya tiene grupos se respeta y cuenta como hecho; con «desde», de ese día en adelante se vuelve a repartir.
  */
@@ -162,7 +167,7 @@ export function planGrupos(P, cfg, salida, a, m, { rehacerDesde = "" } = {}) {
     const plan = fechas.map((f) => {
         const s = suyas(mes).find((x) => x.f === f);
         return s?.grupos && !(rehacerDesde && f >= rehacerDesde) ? { f, grupos: s.grupos, regla: s.regla, sitios: s.sitios }
-            : especiales && semanaVisita(cfg, f) ? { f, grupos: [] } : { f };
+            : especiales && semanaVisita(cfg, f) ? { f, grupos: [], lugar: "" } : { f, lugar: "" };
     });
     const listaDe = (r) => r.quien === "todos" ? [] : r.quien === "cada" || r.quien === "parejas" ? Array.from({ length: nG }, (_, i) => i + 1) : r.grupos.filter((g) => g >= 1 && g <= nG).sort((x, y) => x - y);
     const es = (r, p) => !!p.grupos && (p.regla ? p.regla === r.id : r.quien !== "turno" && r.quien !== "cada" && r.quien !== "parejas" && mismos(p.grupos, listaDe(r)));
@@ -170,14 +175,22 @@ export function planGrupos(P, cfg, salida, a, m, { rehacerDesde = "" } = {}) {
     const libres = () => plan.filter((p) => !p.regla && !p.grupos);
     const poner = (p, r) => {
         p.regla = r.id;
+        p.lugar = r.lugar || "";
         if (r.quien !== "turno")
             p.grupos = listaDe(r);
         if (r.quien === "cada")
             p.sitios = sitiosDe(p.grupos.map((g) => [g]), salida.lugaresGrupo, salida.lugar);
     };
     let sinSitio = 0;
+    const fijas = porSemanas(salida.reglas || []);
+    if (fijas)
+        for (const r of reglas) {
+            const p = plan.find((x) => x.f === deDia[Number(r.cuando) - 1]);
+            if (p && !p.grupos)
+                poner(p, r);
+        }
     // 1) las que tienen su semana fija (si ese día no hay salida o está cogido, la siguiente libre)
-    for (const r of reglas.filter((x) => typeof x.cuando === "number" && x.cuando !== 0)) {
+    for (const r of reglas.filter((x) => !fijas && typeof x.cuando === "number" && x.cuando !== 0)) {
         if (hechas.some((p) => es(r, p)))
             continue;
         const l = libres(), f = r.cuando === -1 ? deDia.at(-1) : deDia[Number(r.cuando) - 1];
@@ -219,26 +232,65 @@ export function planGrupos(P, cfg, salida, a, m, { rehacerDesde = "" } = {}) {
         if (c.r)
             poner(p, c.r);
     }
-    // 4) «un grupo cada vez»: sigue al último que salió por esa regla
-    for (const r of reglas.filter((x) => x.quien === "turno")) {
-        let ult = antes.filter((s) => s.regla === r.id && s.grupos?.length).at(-1)?.grupos?.[0] || 0;
-        for (const p of plan)
-            if (p.regla === r.id) {
-                if (!p.grupos)
-                    p.grupos = [ult % nG + 1];
-                ult = p.grupos[0] || ult;
-            }
+    // 4) «un grupo cada vez»: sigue al último que salió así, aunque sea en otra semana o con una regla que ya no está
+    const ids = new Set(reglas.map((r) => r.id)), idsDe = (f) => new Set(reglas.filter(f).map((r) => r.id));
+    const turnos = idsDe((r) => r.quien === "turno");
+    if (turnos.size) {
+        const porTurno = (s) => !!s.regla && !!s.grupos?.length && !s.sitios && (turnos.has(s.regla) || (!ids.has(s.regla) && s.grupos.length === 1));
+        let ult = antes.filter(porTurno).at(-1)?.grupos?.[0] || 0;
+        for (const p of plan) {
+            if (p.regla && turnos.has(p.regla) && !p.grupos)
+                p.grupos = [ult % nG + 1];
+            if (porTurno(p))
+                ult = p.grupos[0];
+        }
     }
     // 5) «de dos en dos»: las parejas fijas o las de este mes, que son las mismas todas las semanas y cambian al mes siguiente
+    const conFijas = idsDe((r) => r.quien === "parejas" && !!r.parejas);
+    const rondaDe = (l) => l.filter((s) => s.regla && !conFijas.has(s.regla) && s.sitios?.length).map((s) => s.sitios.map(gruposSitio)).find((p) => numRonda(p, nG) >= 0);
+    const meses = [...new Set(antes.map((s) => s.f.slice(0, 7)))].map((k) => rondaDe(antes.filter((s) => s.f.startsWith(k)))).filter((p) => !!p);
     for (const r of reglas.filter((x) => x.quien === "parejas")) {
-        const rondaDe = (l) => l.filter((s) => s.regla === r.id && s.sitios?.length).map((s) => s.sitios.map(gruposSitio)).find((p) => numRonda(p, nG) >= 0);
-        const meses = [...new Set(antes.map((s) => s.f.slice(0, 7)))].map((k) => rondaDe(antes.filter((s) => s.f.startsWith(k)))).filter((p) => !!p);
         const tocan = r.parejas ? completarParejas(r.parejas, nG) : rondaDe(plan) || parejasSiguientes(nG, meses);
         for (const p of plan)
             if (p.regla === r.id && !p.sitios)
                 p.sitios = sitiosDe(tocan, salida.lugaresGrupo, salida.lugar);
     }
     return { plan, sinSitio };
+}
+/**
+ * 1.0.161: el mes a la vista: quién sale el primer sábado, el segundo… (cinco), con lo que daría ese mes si no hubiera nada puesto.
+ * Con las reglas de antes («dos veces al mes»), las semanas que Atril elige ese mes.
+ */
+export function semanasDe(P, cfg, salida, a, m) {
+    const reglas = salida.reglas || [], { [claveMes(a, m)]: _, ...meses } = P.meses;
+    const { plan } = planGrupos({ ...P, meses }, { ...cfg, eventos: [] }, salida, a, m), fijas = porSemanas(reglas);
+    return Array.from({ length: 5 }, (_x, i) => {
+        const p = plan[i], regla = fijas ? reglas.find((r) => r.cuando === i + 1) : p ? reglas.find((r) => r.id === p.regla) : reglas.find((r) => r.cuando === "resto");
+        return { regla: regla || null, plan: p };
+    });
+}
+/** Deja escrita una regla para cada semana del mes. La que se repite conserva su nombre solo la primera vez. */
+export function fijarSemanas(salida, semanas) {
+    const usados = new Set();
+    salida.reglas = semanas.flatMap((r, i) => {
+        if (!r)
+            return [];
+        const x = { ...structuredClone(r), id: usados.has(r.id) ? id() : r.id, veces: 1, cuando: i + 1 };
+        usados.add(x.id);
+        return [x];
+    });
+}
+/** Las parejas que se van cambiando: las de ese mes y las del siguiente. Null si no hay. */
+export function parejasDosMeses(P, cfg, salida, a, m, plan) {
+    const auto = new Set((salida.reglas || []).filter((r) => r.quien === "parejas" && !r.parejas).map((r) => r.id));
+    const de = (l) => l.find((p) => p.regla && auto.has(p.regla) && p.sitios)?.sitios?.map(gruposSitio);
+    const este = de(plan);
+    if (!este)
+        return null;
+    const km = claveMes(a, m), puestas = plan.filter((p) => p.grupos).map((p) => ({ ...p, id: p.f, turno: salida.id, tipo: "salida_congregacion", ini: salida.hora }));
+    const [a2, m2] = m === 12 ? [a + 1, 1] : [a, m + 1], { [claveMes(a2, m2)]: _, ...meses } = P.meses;
+    const luego = de(planGrupos({ ...P, meses: { ...meses, [km]: { festivos: [], salidas: puestas } } }, { ...cfg, eventos: [] }, salida, a2, m2).plan);
+    return luego ? [este, luego] : [este];
 }
 /** 1.0.152: las de una salida semanal que ya están puestas en los meses, desde ese día. */
 export const puestasDesde = (P, salida, desde) => Object.values(P.meses)
@@ -265,14 +317,24 @@ const conLugar = (x, s) => {
     return y ? { ...x, lugar: y.lugar, decidido: true } : x;
 };
 const lugaresDe = (l = []) => l.map((x) => [gruposSitio(x), x.lugar]);
+/** Dónde se reúnen ese día según el plan. Si el lugar se cambió a mano, se queda. */
+const zonaDe = (s, p, deSiempre) => p?.lugar === undefined || L.clave(s.zona) !== L.clave(s.zonaRegla || deSiempre) ? s.zona : p.lugar || deSiempre;
 /** ¿El plan dice lo mismo que ya hay puesto ese día? */
-export const igualPlan = (s, p) => JSON.stringify([s.grupos, lugaresDe(s.sitios)]) === JSON.stringify([p?.grupos, lugaresDe(p?.sitios?.map((x) => conLugar(x, s)))]);
+export const igualPlan = (s, p, salida) => (!salida || zonaDe(s, p, salida.lugar) === s.zona) && JSON.stringify([s.grupos, lugaresDe(s.sitios)]) === JSON.stringify([p?.grupos, lugaresDe(p?.sitios?.map((x) => conLugar(x, s)))]);
 /** Apunta en las salidas del mes los grupos del plan. Con «cambiaEnc», donde cambian los grupos se vuelve a buscar encargado. */
 export function ponerPlan(mes, salida, plan, { cambiaEnc = false } = {}) {
     for (const s of mes.salidas) {
         if (s.tipo !== "salida_congregacion" || s.turno !== salida.id)
             continue;
         const p = plan.find((x) => x.f === s.f);
+        const zona = zonaDe(s, p, salida.lugar);
+        if (zona !== s.zona) {
+            s.zona = zona;
+            if (p.lugar)
+                s.zonaRegla = zona;
+            else
+                delete s.zonaRegla;
+        }
         if (igualPlan(s, p)) {
             if (p?.regla)
                 s.regla = p.regla;

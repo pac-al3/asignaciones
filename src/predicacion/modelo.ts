@@ -31,8 +31,10 @@ export interface ReglaSalida {
   /** Los grupos que salen juntos (solo si quien es «grupos»). */
   grupos: number[];
   veces: number;
-  /** 0: Atril elige las semanas · 1 a 4: ese del mes · -1: el último · "resto": los que queden. */
+  /** 1 a 5: ese del mes, que es como se guarda desde la 1.0.161. De antes: 0, Atril elige · -1, el último · "resto", los que queden. */
   cuando: number | "resto";
+  /** Dónde se reúnen ese día, si no es en el lugar de siempre (1.0.161). */
+  lugar?: string;
 }
 
 export interface SalidaCampo {
@@ -57,6 +59,8 @@ export interface SalidaCampo {
   grupos?: number[];
   /** La regla que los puso, para seguir el turno el mes siguiente. */
   regla?: string;
+  /** El lugar que puso esa regla, si no es el de siempre (1.0.161). */
+  zonaRegla?: string;
   /** Cada grupo en su sitio, con su encargado (1.0.149). */
   sitios?: SitioGrupo[];
 }
