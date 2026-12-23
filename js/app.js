@@ -11,6 +11,9 @@ import { paginaEquilibrio } from "./equilibrio.js";
 import { paginaCoordinacion } from "./coordinacion.js";
 import { paginaEstadisticas } from "./estadisticas.js";
 import { paginaGrupos } from "./hermanos/grupos.js";
+import { paginaMisHoras } from "./horas/mis-horas.js";
+import { paginaHoras } from "./horas/horas-congregacion.js";
+import { montarHoras } from "./datos/nube-horas.js";
 import { paginaDiscursos } from "./discursos.js";
 import { paginaPpoc } from "./predicacion/ppoc.js";
 import { paginaAdmin } from "./admin.js";
@@ -55,6 +58,7 @@ window.addEventListener("sin-espacio", () => toast(t("No queda espacio para guar
 // ---------------------------------------------------------------- páginas
 const PAGINAS = {
     inicio: { titulo: "Esta semana", corto: "Semana", icono: "inicio", fn: paginaInicio },
+    mishoras: { titulo: "Mis horas", icono: "horas", fn: paginaMisHoras, movil: false }, // 1.0.156 lo de cada uno: lo ven todos
     // 1.0.143: las dos reuniones, cada una en su apartado
     reunion: { titulo: "Reunión entre semana", corto: "Reunión", icono: "reunion", fn: paginaReunion },
     finde: { titulo: "Reunión fin de semana", corto: "Finde", icono: "atalaya", fn: paginaFinde, movil: false },
@@ -67,6 +71,7 @@ const PAGINAS = {
     grupos: { titulo: "Grupos", icono: "grupos", fn: paginaGrupos, movil: false }, // 1.0.150
     eventos: { titulo: "Eventos", icono: "estrella", fn: paginaEventos },
     equilibrio: { titulo: "Equilibrio", icono: "balanza", fn: paginaEquilibrio, movil: false },
+    horas: { titulo: "Horas", icono: "reloj", fn: paginaHoras, movil: false }, // 1.0.156
     // Coordinación y Estadísticas van SIEMPRE las últimas, justo encima de «Más» (lo pidió el dueño):
     // un apartado nuevo se pone encima de ellas, aquí y en «Todos los apartados» de mas.ts.
     coordinacion: { titulo: "Coordinación", icono: "grafica", fn: paginaCoordinacion, movil: false },
@@ -78,8 +83,8 @@ const PAGINAS = {
 // ---------------------------------------------------------------- perfil: qué hace cada uno con la app
 // (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
 export const PERFILES = {
-    todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios, territorios, discursos y predicación pública.", icono: "estrella", color: "#2f5bd3",
-        pags: ["inicio", "reunion", "finde", "hojitas", "servicios", "territorios", "hermanos", "grupos", "eventos", "equilibrio", "discursos", "ppoc", "coordinacion", "estadisticas", "mas"] },
+    todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios, territorios, discursos, predicación pública y horas.", icono: "estrella", color: "#2f5bd3",
+        pags: ["inicio", "reunion", "finde", "hojitas", "servicios", "territorios", "hermanos", "grupos", "eventos", "equilibrio", "discursos", "ppoc", "horas", "coordinacion", "estadisticas", "mas"] },
     reunion: { titulo: "Preparo el programa de la reunión", texto: "Pongo quién hace cada parte y saco el PDF del programa.", icono: "reunion", color: "#2c5aa0",
         pags: ["inicio", "reunion", "finde", "eventos", "hermanos", "grupos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
     hojitas: { titulo: "Hago las hojitas y los recordatorios", texto: "Añado el PDF del programa ya hecho, mando las hojitas y recuerdo las asignaciones.", icono: "hojitas", color: "#2c7a4b",
@@ -93,6 +98,8 @@ export const PERFILES = {
         pags: ["inicio", "discursos", "hermanos", "grupos", "eventos", "mas"] },
     ppoc: { titulo: "Organizo la predicación pública", texto: "Turnos y zonas de los carritos, quién sale cada día y el PDF del mes.", icono: "carrito", color: "#c2410c",
         pags: ["inicio", "ppoc", "hermanos", "grupos", "mas"] },
+    horas: { titulo: "Llevo las horas de la congregación", texto: "Quién ha informado cada mes, las horas de los precursores y los totales.", icono: "reloj", color: "#0e7490", // 1.0.156
+        pags: ["inicio", "horas", "hermanos", "grupos", "mas"] },
 };
 const TAREAS = N.TAREAS;
 // 1.0.49: quien lo hacía todo, ahora también lleva los territorios (lo puede quitar en «Más › Qué hago en la app»)
@@ -140,7 +147,7 @@ export function misTareas() {
 }
 /** Una sola palabra para lo elegido: la tarea si es una, «todo» si son todas, «varios» si son dos. */
 export const perfil = () => { const l = misTareas(); return l.length === 1 ? l[0] : l.length === TAREAS.length ? "todo" : "varios"; };
-export const veo = (pag) => misTareas().some((k) => PERFILES[k].pags.includes(pag));
+export const veo = (pag) => pag === "mishoras" || misTareas().some((k) => PERFILES[k].pags.includes(pag));
 /** El texto de lo que hace alguien: «Preparo el programa… · Hago los servicios». */
 export const textoTareas = (v = perfil()) => {
     const l = v === "todo" ? ["todo"] : String(v).split("+").filter((k) => PERFILES[k]);
@@ -344,6 +351,9 @@ function aplicarPermisos() {
         S.guardar("cfg");
     }
 }
+// 1.0.156: han llegado horas de otro dispositivo (si hay una ventana abierta, se verá al cerrarla)
+window.addEventListener("horas-cambio", () => { if (/^#(mishoras|horas)/.test(location.hash) && !document.querySelector("#capas .velo") && !(document.activeElement instanceof HTMLInputElement))
+    refrescar(); });
 window.addEventListener("nube-codigo", () => pintar());
 window.addEventListener("nube-permisos", (e) => {
     const antes = (e.detail || {}).antes || {};
@@ -365,7 +375,7 @@ export function refrescar() {
 /** 1.0.85 Qué apartados salen en el menú según el modo (los demás siguen en «Más › Todos los apartados»). */
 export function enMenu(k) {
     const m = modoElegido();
-    if (m === "avanzado" || k === "inicio" || k === "mas")
+    if (m === "avanzado" || k === "inicio" || k === "mas" || k === "mishoras")
         return true;
     if (m === "normal")
         return !["equilibrio", "coordinacion", "enlinea"].includes(k);
@@ -436,9 +446,11 @@ function marcarPestanaMas(nombre) {
 }
 /** Grupo de cada apartado en el menú lateral y en «Todos los apartados». */
 export function grupoMenu(k) {
+    if (k === "mishoras")
+        return "Personal";
     if (["reunion", "finde", "hojitas", "servicios", "territorios", "discursos", "ppoc"].includes(k))
         return "Preparar";
-    if (["hermanos", "grupos", "eventos", "equilibrio", "coordinacion", "estadisticas"].includes(k))
+    if (["hermanos", "grupos", "eventos", "equilibrio", "horas", "coordinacion", "estadisticas"].includes(k))
         return "Congregación";
     return "";
 }
@@ -893,6 +905,7 @@ registrarSW();
     import("./atajos.js").then((A) => A.montarAtajos()).catch((e) => S.registrarError(e, "atajos")); // 1.0.84
     import("./avisos.js").then((A) => A.montarAvisos()).catch((e) => S.registrarError(e, "avisos")); // 1.0.81
     N.arrancar();
+    montarHoras();
     // la primera vez, el tutorial; después de una actualización, solo lo nuevo
     // 1.0.85: quien empieza elige primero el modo (quien ya usaba Atril sigue en «avanzado», como estaba)
     if (!S.datos.cfg.perfil && !hayModo() && !S.enEjemplo())

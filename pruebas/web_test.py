@@ -184,7 +184,7 @@ async def tareas(b):
     nav = await pg.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
     comprobar("reunion" in nav and "servicios" in nav and "hojitas" not in nav, f"reunión + servicios → {nav}")
     grupos = await pg.evaluate("[...document.querySelectorAll('#nav .nav-grupo')].map(g=>g.textContent)")
-    comprobar(grupos == ["Preparar", "Congregación"], f"menú de la izquierda por grupos → {grupos}")
+    comprobar(grupos == ["Personal", "Preparar", "Congregación"], f"menú de la izquierda por grupos → {grupos}")
     comprobar((await pg.evaluate("document.querySelector('.cabecera').getBoundingClientRect().width")) < 300, "en el ordenador el menú está a la izquierda")
     comprobar(not err, "sin errores")
     await ctx.close()
@@ -359,7 +359,7 @@ async def permisos(b):
     await A.check(".velo .permisos [data-t=hojitas]"); await A.click(".velo .pie .acento"); await A.wait_for_timeout(1500)
     comprobar("hojitas" in (await A.inner_text(".miembros")).lower(), "quitar permisos: la lista lo dice")
     await A.click(".miembros [data-a=perm]"); await A.wait_for_timeout(300)
-    for k in ("reunion", "hojitas", "servicios", "territorios", "discursos", "ppoc"):
+    for k in ("reunion", "hojitas", "servicios", "territorios", "discursos", "ppoc", "horas"):
         await A.check(f".velo .permisos [data-t={k}]")
     await A.click(".velo .pie .acento"); await A.wait_for_timeout(1500)
     comprobar("Todo" in await A.inner_text(".miembros"), "volver a ponerlos: la lista se pone al día")
@@ -3208,7 +3208,191 @@ async def iconos_deshacer(b):
 
 # Todas las pruebas del navegador, en orden. Al añadir una, ponla también en un grupo de pruebas/grupos.json
 # (GitHub pasa los grupos a la vez); pruebas/grupos-navegador.test.mjs avisa si falta en alguno o está en dos.
+async def horas(b):
+    print("\n== 1.0.156 Mis horas (con los turnos de PPOC) y Horas de la congregación")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    mias = "(async()=>{const M=await import('./js/horas/mis-datos.js');return M.mias()})()"
+    casa = "(async()=>{const S=await import('./js/store.js');return S.datos.horas})()"
+    for ancho in (1300, 390):
+        tag = "pc" if ancho == 1300 else "movil"
+        ctx, pg, err = await pagina(b, ancho)
+        async def foto(n, entera=False):
+            if cap:
+                await pg.evaluate("document.querySelectorAll('.toast').forEach(x=>x.style.display='none')")
+                if entera:
+                    await pg.set_viewport_size({"width": ancho, "height": min(2600, await pg.evaluate("document.documentElement.scrollHeight"))}); await pg.evaluate("window.scrollTo(0,0)")
+                await pg.wait_for_timeout(200); await pg.screenshot(path=f"{cap}/{n}-{tag}.png")
+                await pg.set_viewport_size({"width": ancho, "height": 900})
+        # mitad de un mes cualquiera, para que siempre haya días pasados y por venir
+        await pg.clock.set_fixed_time("2026-10-14T12:00:00")
+        await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const v=S.datos.hermanos.lista.filter(h=>!h.situacion);
+          v.forEach((h,i)=>{h.grupo_campo=(i%4)+1;});S.datos.cfg.grupos_campo={n:4,resp:{},aux:{}};S.datos.cfg.soy=v[20].nombre;
+          const s=(id,dia,ini,fin,zona,enc)=>({id,f:`2026-10-${dia}`,ini,fin,zona,enc,hs:[v[30].nombre],plazas:2});
+          S.datos.cfg.ppoc={...(S.datos.cfg.ppoc||{}),meses:{'2026-10':{festivos:[],salidas:[s('p1','10','10:00','12:30','Plaza',v[20].nombre),s('p2','20','17:00','19:00','Mercado',v[20].nombre),s('p3','22','10:00','12:00','Plaza',v[3].nombre)]}}};
+          S.guardar('hermanos','cfg');S.guardarYa();})()""")
+        await pg.goto(WEB + "index.html#mishoras"); await pg.wait_for_timeout(700)
+        if ancho == 1300:
+            nav = await pg.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
+            comprobar(nav[:2] == ["inicio", "mishoras"] and nav[-4:] == ["horas", "coordinacion", "estadisticas", "mas"], f"los dos están en el menú, en su sitio ({nav})")
+        # la primera vez: tres preguntas
+        await foto("1-precursorado")
+        await pg.click(".hr-casillas [data-v=aux30]"); await pg.click(".hr-q .dos [data-v=no]"); await pg.click("[data-a=seguir]"); await pg.wait_for_timeout(200)
+        await pg.click("[data-dia='1']"); await pg.click("[data-dia='5']"); await pg.wait_for_timeout(100)
+        await pg.locator(".hr-dia").nth(0).locator(".tres [data-v='1']").click()
+        comprobar("4 h a la semana" in await pg.inner_text(".hr-suma"), "suma lo de los días fijos")
+        await foto("2-dias-fijos")
+        await pg.click("[data-a=seguir]"); await pg.wait_for_timeout(200)
+        for etiqueta, veces in (("Días de PPAM", 2), ("Días de PPOC", 3)):
+            for _ in range(veces):
+                await pg.locator(".hr-cont", has_text=etiqueta).locator("[data-d='1']").click()
+        comprobar("2 turnos" in await pg.inner_text(".hr-info"), "ya avisa de sus turnos de PPOC")
+        await foto("3-ppam-ppoc")
+        await pg.click("[data-a=seguir]"); await pg.wait_for_timeout(300)
+        # el mes: los fijos y los turnos de PPOC, solos
+        comprobar(await pg.locator(".hr-d i.ppoc").count() == 2, f"{ancho}px: sus dos turnos de PPOC están en el calendario (y no los de otro)")
+        comprobar("17:00" in await pg.inner_text(".hr-d[data-f='2026-10-20']") and await pg.locator(".hr-d[data-f='2026-10-20'] i").count() == 1, "el turno ocupa el sitio del día fijo a esa hora")
+        comprobar(await pg.locator(".hr-d[data-f='2026-10-17'] i.fija").count() == 1, "los sábados, el día fijo")
+        comprobar("2 de 3 días" in await pg.inner_text(".hr-ppf[data-k=ppoc]"), "cuenta los días de PPOC")
+        comprobar("30 h" in await pg.inner_text(".hr-msg"), "dice cuánto falta para la meta")
+        comprobar(await pg.locator("[data-b=sin]").count() == 0, "lo de antes de empezar no se pide")
+        # si cambian el programa de PPOC, cambia el calendario
+        await pg.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.cfg.ppoc.meses['2026-10'].salidas[2].enc=S.datos.cfg.soy;S.guardar('cfg');(await import('./js/app.js')).refrescar()})()"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".hr-d[data-f='2026-10-22'] i.ppoc").count() == 1, "si le ponen en otro turno, entra solo")
+        # un día suelto, apuntar tiempo y deshacer
+        await pg.click(".hr-d[data-f='2026-10-15']"); await pg.wait_for_timeout(200)
+        await pg.click(".hr-dlg .chips [data-v=ppam]"); await foto("5-anadir"); await pg.click(".hr-dlg .pie .acento"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".hr-d[data-f='2026-10-15'] i.t-ppam").count() == 1, "añade una salida de PPAM")
+        await pg.click("[data-a=tiempo]"); await pg.wait_for_timeout(200)
+        await pg.click(".hr-dlg .cuatro [data-v='30']"); await pg.locator(".hr-dlg .hr-cont", has_text="Cursos").locator("[data-d='1']").click()
+        await foto("6-registrar"); await pg.click(".hr-dlg .pie .acento"); await pg.wait_for_timeout(300)
+        comprobar((await pg.inner_text(".hr-gran b")).strip() == "1,5 h", "apunta 1 h 30 min")
+        await pg.locator(".toast-deshacer").last.click(); await pg.wait_for_timeout(300)
+        comprobar((await pg.inner_text(".hr-gran b")).strip() == "0 h", "Deshacer lo quita")
+        # días que ya pasaron sin apuntar
+        await pg.evaluate("(async()=>{const M=await import('./js/horas/mis-datos.js');M.mias().empece='2026-10-01';M.guardarMias();(await import('./js/app.js')).refrescar()})()"); await pg.wait_for_timeout(300)
+        comprobar("sin apuntar" in await pg.inner_text("[data-b=sin]"), "pregunta por los días sin apuntar")
+        await pg.click("[data-b=sin] .btn"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator("[data-b=sin]").count() == 0 and await pg.locator(".hr-d u").count() == 4, "«Sí, apuntar todos» los apunta")
+        await foto("4-mis-horas", True)
+        # quitar un turno de PPOC de mis horas y solo un día fijo
+        await pg.click(".hr-d[data-f='2026-10-20']"); await pg.click(".hr-dlg .hr-fila"); await pg.wait_for_timeout(300)
+        await pg.click(".opcion[data-v=no]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".hr-d[data-f='2026-10-20'] i.ppoc").count() == 0 and await pg.locator(".hr-d[data-f='2026-10-20'] i.fija").count() == 1, "un turno de PPOC se puede no contar")
+        await pg.click(".hr-d[data-f='2026-10-17']"); await pg.click(".hr-dlg .hr-fila"); await pg.wait_for_timeout(300)
+        await pg.click(".opcion[data-v=este]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".hr-d[data-f='2026-10-17'] i").count() == 0 and await pg.locator(".hr-d[data-f='2026-10-24'] i").count() == 1, "quita solo ese día")
+        # el informe llega a Horas
+        await pg.click(".hr-inf [data-a=enviar]"); await pg.wait_for_timeout(300)
+        d = await pg.evaluate(mias); c = await pg.evaluate(casa)
+        e = list(c["meses"]["2026-10"].values())[0]
+        comprobar(d["enviados"]["2026-10"]["p"] and e["p"] and e["t"] == "aux30" and e["h"] == 8, f"el informe queda en Horas ({e})")
+        await pg.reload(); await pg.wait_for_timeout(700)
+        comprobar(len((await pg.evaluate(mias))["registros"]) == 4, "se guarda en el dispositivo")
+        # la congregación
+        await pg.goto(WEB + "index.html#horas"); await pg.wait_for_timeout(500)
+        comprobar("Septiembre" in await pg.inner_text(".hr-nav"), "hasta el día 20, se recoge el mes anterior")
+        await pg.click(".hr-nav [data-m='1']"); await pg.wait_for_timeout(300)
+        comprobar((await pg.inner_text(".hr-gran b")).strip() == "1", "cuenta el informe que ha enviado")
+        for i in range(6):
+            await pg.locator(".hr-pers:not(.si) .hr-check").first.click(); await pg.wait_for_timeout(120)
+        comprobar((await pg.inner_text(".hr-gran b")).strip() == "7", "con un toque se apunta que participó")
+        await pg.locator(".hr-pers:not(.si) .hr-nom").first.click(); await pg.wait_for_timeout(200)
+        await pg.click(".hr-dlg .tres [data-v=si]"); await pg.click(".hr-dlg [data-v=reg]"); await pg.locator(".hr-dlg .hr-cont", has_text="Horas").locator("input").fill("52")
+        await foto("8-ficha"); await pg.click(".hr-dlg .pie .acento"); await pg.wait_for_timeout(300)
+        comprobar("52 horas" in await pg.inner_text(".hr-tot [data-t=reg]") and "8 horas" in await pg.inner_text(".hr-tot [data-t=aux]"), "los totales van por separado")
+        await pg.locator(".hr-hs input").first.fill("40"); await pg.keyboard.press("Tab"); await pg.wait_for_timeout(300)
+        comprobar("40" in await pg.inner_text(".hr-tot"), "las horas se escriben en la misma lista")
+        await foto("7-congregacion", True)
+        await pg.click(".hr-filtros [data-v=prec]"); await pg.wait_for_timeout(200)
+        comprobar(await pg.locator(".hr-pers").count() == 2, "«Precursores» deja solo a los precursores")
+        ancho_real = await pg.evaluate("document.documentElement.scrollWidth")
+        comprobar(ancho_real <= ancho, f"{ancho}px: nada se sale de la pantalla ({ancho_real})")
+        if cap:
+            await pg.evaluate("document.documentElement.dataset.tema='oscuro'"); await foto("9-congregacion-oscuro")
+            await pg.goto(WEB + "index.html#mishoras"); await pg.wait_for_timeout(400); await pg.evaluate("document.documentElement.dataset.tema='oscuro'"); await foto("9-mis-horas-oscuro")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
+async def horas_linea(b):
+    if not mock_listo():
+        print("Horas en línea: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
+        return
+    print("\n== 1.0.156 Horas en línea: cada uno lo suyo, y los informes solo a quien las lleva")
+    nube = "(async()=>{const N=await import('./js/nube.js');%s})()"
+    sinc = "(async()=>{const N=await import('./js/nube.js');await N.ahora();await (await import('./js/datos/nube-horas.js')).sincronizarHoras()})()"
+    sin_tuto = "(async()=>{const S=await import('./js/store.js');S.datos.cfg.tutorial_visto='9.9.9';S.guardar('cfg');S.guardarYa()})()"
+    casa = "(async()=>{const S=await import('./js/store.js');return S.datos.horas.meses})()"
+    psql = ["psql", "-h", "/tmp/atril-pg", "-p", "5499", "-U", "postgres", "-tAc"]
+    sql = lambda q: subprocess.run(psql + [q], capture_output=True, text=True).stdout.strip()
+    errores = []
+    ctxa, A, e = await pagina(b, espacio=False, mock=True); errores.append(e)
+    nombres = await A.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.slice(20,23).map(h=>h.nombre)})()")
+    codigo = await A.evaluate(nube % f"return await N.crearCuentaYCongregacion({{correo:'{correo_nuevo('a')}',contrasena:'clave-de-a-1',congregacion:'Horas',yo:'Persona A',acceso:'prueba-acceso'}})")
+    await A.evaluate(sin_tuto); await A.reload(); await A.wait_for_timeout(2000)
+    # B solo lleva los servicios; C, las horas
+    P = []
+    for i, perfil in ((0, "servicios"), (1, "horas")):
+        ctx, X, e = await pagina(b, datos=False, espacio=False, mock=True); errores.append(e)
+        await X.evaluate(sin_tuto)
+        correo = await crear_cuenta(X, codigo, nombres[i], clave="clave-de-x-1"); await X.wait_for_timeout(3000)
+        await A.evaluate(nube % f"await N.ahora();const m=N.info().miembros.find(x=>N.nombreDe(x.usuario)==='{nombres[i]}');await N.ponerPermisos(m.usuario,'{perfil}',false)")
+        await X.evaluate(sinc); await X.wait_for_timeout(1500); await X.evaluate(sin_tuto); await X.reload(); await X.wait_for_timeout(2500)
+        P.append((ctx, X, correo))
+    (cb, B, correo_b), (cc, C, _) = P
+    nav = "[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)"
+    nb, nc = await B.evaluate(nav), await C.evaluate(nav)
+    comprobar("mishoras" in nb and "horas" not in nb, f"quien no las lleva solo ve «Mis horas» ({nb})")
+    comprobar("mishoras" in nc and "horas" in nc and "servicios" not in nc, f"el permiso de horas abre «Horas» ({nc})")
+    # B apunta y envía; llega a C y a A, no a otro
+    await B.evaluate("""(async()=>{const M=await import('./js/horas/mis-datos.js');M.cambiarMias({hecho:true,empece:'2026-11-01',desde:{'2026-11':{t:'aux15',h:15}},registros:[{id:'x',f:'2026-11-03',min:960,nota:'SECRETO'}],enviados:{'2026-11':{p:true,c:2,h:16,t:'aux15',ts:'2026-12-01T10:00:00.000Z'}}});
+      await (await import('./js/datos/nube-horas.js')).sincronizarHoras()})()"""); await B.wait_for_timeout(500)
+    for quien, X in (("quien lleva las horas", C), ("el responsable", A)):
+        await X.evaluate(sinc); m = await X.evaluate(casa)
+        comprobar([x["h"] for x in m.get("2026-11", {}).values()] == [16], f"el informe llega a {quien} ({m})")
+    comprobar(await B.evaluate(casa) == {}, "y en el dispositivo de los demás no hay nada de la congregación")
+    comprobar(sql("select count(*) from public.personales where datos like '%SECRETO%'") == "0" and sql("select count(*) from public.personales") != "0", "lo personal va cifrado")
+    # el servidor no deja leer lo de otros ni escribir en «horas»
+    ve = await B.evaluate(nube % "const x=await N.conexionHoras();const r=await x.c.from('reservados').select('clave').eq('cong',x.cong);const g=await x.c.rpc('guardar_reservado',{p_cong:x.cong,p_clave:'horas',p_datos:'x',p_version:0});const p=await x.c.from('personales').select('usuario');return [r.data.map(f=>f.clave.slice(0,4)),!!g.error,p.data.length]")
+    comprobar(ve == [["inf:"], True, 1], f"el servidor solo le enseña lo suyo ({ve})")
+    # C apunta a otro: llega a A sin pisar nada; los dos a la vez se juntan
+    apuntar = "(async()=>{const S=await import('./js/store.js');const H=await import('./js/horas/horas-logica.js');H.apuntar(S.datos.horas,'%s','2026-11',{p:true});S.guardar('horas')})()"
+    await C.evaluate(apuntar % "Otra Persona"); await A.evaluate(apuntar % "Alguien Más")
+    await C.evaluate(sinc); await A.evaluate(sinc); await C.evaluate(sinc)
+    ma, mc = await A.evaluate(casa), await C.evaluate(casa)
+    comprobar(len(ma["2026-11"]) == 3 and ma == mc, f"lo de los dos se junta ({len(ma['2026-11'])})")
+    # «Mis horas» sigue a la cuenta en otro dispositivo
+    cd, D, e = await pagina(b, datos=False, espacio=False, mock=True); errores.append(e)
+    await D.evaluate(sin_tuto)
+    await D.evaluate(nube % f"await N.iniciarSesion({{correo:'{correo_b}',contrasena:'clave-de-x-1'}})"); await D.reload(); await D.wait_for_timeout(2500)
+    await D.evaluate(sinc)
+    d = await D.evaluate("(async()=>(await import('./js/horas/mis-datos.js')).mias())()")
+    comprobar([r["min"] for r in d["registros"]] == [960], "en otro dispositivo, con su cuenta, están sus horas")
+    # al cambiar el código de la congregación se vuelve a subir
+    cong = await A.evaluate(nube % "return (await N.conexionHoras()).cong")
+    await A.evaluate(nube % "await N.cambiarCodigo()"); await A.wait_for_timeout(500); await A.evaluate(sinc)
+    comprobar(sql(f"select count(*) from public.reservados where clave='horas' and cong='{cong}'") == "1" and len((await A.evaluate(casa))["2026-11"]) == 3, "al cambiar el código no se pierde nada")
+    # si a C le quitan el permiso, se borra de su dispositivo
+    await A.evaluate(nube % f"const m=N.info().miembros.find(x=>N.nombreDe(x.usuario)==='{nombres[1]}');await N.ponerPermisos(m.usuario,'servicios',false)")
+    # (con cuenta, el código nuevo le llega solo)
+    await C.evaluate(sinc); await C.wait_for_timeout(1500); await C.reload(); await C.wait_for_timeout(2500); await C.evaluate(sinc)
+    comprobar(await C.evaluate(casa) == {}, "sin el permiso, se borra de su dispositivo")
+    # un servidor sin las tablas nuevas: se queda en el dispositivo y lo dice
+    sql("alter table public.reservados rename to reservados_x; alter table public.personales rename to personales_x")
+    try:
+        await A.evaluate(sinc); await A.goto(A.url.split("#")[0] + "#horas"); await A.wait_for_timeout(500)
+        comprobar(await A.locator("[data-b=servidor]").count() == 1 and len((await A.evaluate(casa))["2026-11"]) == 3, "si falta poner al día el servidor, lo dice y no pierde nada")
+    finally:
+        sql("alter table public.reservados_x rename to reservados; alter table public.personales_x rename to personales")
+    errs = [x for l in errores for x in l]
+    comprobar(not errs, "sin errores" + (f": {errs[:2]}" if errs else ""))
+    for x in (ctxa, cb, cc, cd):
+        await x.close()
+
+
 PRUEBAS = {
+    "horas": horas,
+    "horas_linea": horas_linea,
     "iconos_deshacer": iconos_deshacer,
     "tutorial": tutorial,
     "equilibrio": equilibrio,

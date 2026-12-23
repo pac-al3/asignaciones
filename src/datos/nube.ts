@@ -40,7 +40,7 @@ export const codigoCambiado = () => codigoViejo;
 export const esperando = () => !!conf && conf.admin === false && conf.perfil === "pendiente";
 /** 1.0.111 Las tareas que se pueden dar como permiso (en este orden). Discursos y Predicación pública van aparte:
  * hay hermanos que solo llevan los discursos y otros que llevan los discursos y la reunión. «todo» las incluye todas. */
-export const TAREAS = ["reunion", "hojitas", "servicios", "territorios", "discursos", "ppoc"];
+export const TAREAS = ["reunion", "hojitas", "servicios", "territorios", "discursos", "ppoc", "horas"];
 /** Las tareas que me deja hacer el responsable (null si no lo decide otro). */
 export function misPermisos() {
   if (!mandaOtro() || !conf.perfil || conf.perfil === "pendiente") return null;
@@ -52,6 +52,18 @@ export function llevoTerritorios(c: any = conf) {
   if (!c) return false;
   if (c.admin !== false) return true;
   return c.perfil === "todo" || /territorios/.test(c.perfil || "");
+}
+/** 1.0.156 ¿Llevo las horas de la congregación? (responsable, «todo» o con ese permiso; igual que el servidor) */
+export function llevoHoras(c: any = conf) {
+  if (!c || c.admin !== false) return true;
+  return c.perfil === "todo" || /horas/.test(c.perfil || "");
+}
+/** 1.0.156 Lo que necesita nube-horas.ts para guardar las horas en sus propias tablas (null si no se puede ahora). */
+export async function conexionHoras() {
+  if (!conf || !cifra || codigoViejo || S.enEjemplo() || esperando()) return null;
+  const c = await sesion(), key = cifra;
+  return { c, cong: conf.cong as string, ver: Number(conf.clave_ver || 1), uid: sesionId as string, yo: (conf.yo || "") as string, priv: (conf.cuenta && conf.priv || "") as string,
+    cifrar: (v: unknown) => cifrar(v, key), descifrar: (x: string) => descifrar(x, key) };
 }
 export function puedoGuardar(clave: any, c: any = conf) {
   if (!c || c.admin !== false || !c.perfil) return true;          // responsable, o aún no se sabe (lo comprueba el servidor)
@@ -157,6 +169,7 @@ const textoError = (e: any) => {
   if (/fetch|network|Failed|conexi/i.test(m)) return "Sin conexión a internet.";
   if (/solo el responsable/.test(m)) return "Eso solo lo puede hacer el responsable.";
   if (/tiene que quedar un responsable/.test(m)) return "Tiene que quedar al menos un responsable.";
+  if (/permisos no válidos/.test(m)) return "Falta poner al día el servidor de Atril para dar ese permiso.";
   if (/sin permiso/.test(m)) return "El responsable no te ha dado permiso para cambiar eso.";
   if (/solo el administrador de Atril/.test(m)) return "Eso solo lo puede hacer el administrador de Atril.";
   if (/solo el creador de Atril/.test(m)) return "Eso solo lo puede hacer el creador de Atril.";
@@ -573,14 +586,16 @@ async function vaciarDispositivo({ desactivarAvisos = false }: { desactivarAviso
   for (const k of ["asig.antes_de_unirse", "asig.papelera"]) localStorage.removeItem(k);
   await import("./avisos.js").then((A) => A.borrarDatosAuxiliares({ desactivarAvisos }));
   S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
-  S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = []; S.datos.archivos = {};
+  S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = []; S.datos.archivos = {}; S.datos.horas = { tipos: {}, meses: {} };
   S.datos.territorios = { lista: [], registros: [], mapas: {}, etiquetas: [] };
   for (const k of Object.keys(S.datos.cfg)) if (!CFG_PROPIA.has(k) && !k.startsWith("mig_")) delete S.datos.cfg[k];
   for (const k of ["perfil", "perfiles", "soy", "nube"]) delete S.datos.cfg[k];   // 1.0.96: ni permisos ni «quién soy» de la anterior
   S.datos.cfg = Object.assign({ idioma: "es", dia_reunion: 2, sala_auxiliar: true, por_hoja: 2, ultima_copia: "" }, S.datos.cfg, { congregacion: "" });
-  for (const k of ["cfg", "hermanos", "programas", "servicios", "historial", "archivos", "territorios"] as const) S.guardar(k);
+  for (const k of ["cfg", "hermanos", "programas", "servicios", "historial", "archivos", "territorios", "horas"] as const) S.guardar(k);
   S.guardarYa();
   localStorage.removeItem(K_BASE); base = {};
+  // 1.0.156: «Mis horas» solo se borra del dispositivo al cerrar sesión borrando los datos o al eliminar la cuenta
+  if (desactivarAvisos) await import("../horas/mis-datos.js").then((M) => M.borrarMias());
 }
 async function crearPedida(llevar: boolean = false) {
   const d = llaveCuenta!.d;
@@ -722,6 +737,7 @@ export async function eliminarCuenta() {
   await vaciarDispositivo({ desactivarAvisos: true });
 }
 export async function cerrarSesion({ borrarDatos = false }: { borrarDatos?: boolean; } = {}) {
+  if (borrarDatos) await import("./nube-horas.js").then((M) => M.sincronizarHoras()).catch(() => {});   // que lo último de «Mis horas» esté en su cuenta
   try { const c = await cliente(); await c.auth.signOut({ scope: "local" }); } catch {}
   llaveCuenta = null;
   salirLocal();
@@ -820,6 +836,7 @@ export async function unirse({ codigo, yo, modo = "suyos" }: { codigo: any; yo: 
     // lo de este dispositivo se cambia por lo de la congregación
     S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
     S.datos.programas = {}; S.datos.servicios = {}; S.datos.historial = []; S.datos.territorios = { lista: [], registros: [], mapas: {}, etiquetas: [] };
+    S.datos.horas = { tipos: {}, meses: {} };
   }
   conf = { cong, codigo: limpiarCodigo!(codigo).match(/.{4}/g)!.join("-"), yo, nombre, perfil: "pendiente", admin: false, clave_ver: (cg && cg.clave_ver) || 1 };
   codigoViejo = false;
@@ -828,7 +845,7 @@ export async function unirse({ codigo, yo, modo = "suyos" }: { codigo: any; yo: 
   base = {}; desde = null; guardarBase();
   preferir = modo === "suyos" ? "remoto" : null;
   try { await traer(true); } finally { preferir = null; }
-  for (const k of ["hermanos", "programas", "servicios", "historial", "cfg"] as const) S.guardarRemoto(k);
+  for (const k of ["hermanos", "programas", "servicios", "historial", "cfg", "horas"] as const) S.guardarRemoto(k);
   await escuchar();
   await subir();
   if (nombre && !S.datos.cfg.congregacion) { S.datos.cfg.congregacion = nombre; S.guardar("cfg"); }
@@ -886,7 +903,7 @@ export async function ponerCodigoNuevo(codigo: any) {
 function salirLocal() {
   if (canal && sb) sb.removeChannel(canal);
   canal = null; conf = null; cifra = null; base = {}; desde = null; miembros = []; codigoViejo = false; invitados = []; adminApp = null;
-  guardarConf(); localStorage.removeItem(K_BASE); localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend"); localStorage.removeItem("asig.nube.mapas.lig");
+  guardarConf(); localStorage.removeItem(K_BASE); localStorage.removeItem("asig.nube.horas"); localStorage.removeItem("asig.nube.mishoras"); localStorage.removeItem("asig.nube.mapas"); localStorage.removeItem("asig.nube.mapas.pend"); localStorage.removeItem("asig.nube.mapas.lig");
   clearInterval(tSondeo);
   ponerEstado("apagado");
 }

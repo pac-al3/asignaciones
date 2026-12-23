@@ -21,6 +21,8 @@ interface WindowEventMap {
   "nube-cambio": CustomEvent<{ cambios: Array<{ clave: string; por?: string }>; deOtros: Array<{ clave: string; por?: string }> }>;
   "mapa-guardado": CustomEvent<{ nombre: string }>;
   "datos-guardados": CustomEvent<string[]>;
+  "mis-horas": CustomEvent;
+  "horas-cambio": CustomEvent;
 }
 
 interface Window {

@@ -230,6 +230,7 @@ begin
     where m.cong = p_cong and m.usuario = (e->>'usuario')::uuid;
   if p_quitar then delete from public.miembros where cong = p_cong and usuario <> auth.uid(); end if;
   delete from public.mapas where cong = p_cong;
+  delete from public.reservados where cong = p_cong;      -- 1.0.156: cada dispositivo vuelve a subir lo suyo con el código nuevo
   update public.congregaciones set codigo_hash = p_hash, nombre = coalesce(p_nombre, nombre), clave_ver = clave_ver + 1
     where id = p_cong returning clave_ver into v;
   return v;
@@ -240,7 +241,7 @@ create or replace function public.poner_permisos(p_cong uuid, p_usuario uuid, p_
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
-  if p_perfil !~ '^(todo|pendiente|(reunion|hojitas|servicios|territorios|discursos|ppoc)(\+(reunion|hojitas|servicios|territorios|discursos|ppoc))*)$' then
+  if p_perfil !~ '^(todo|pendiente|(reunion|hojitas|servicios|territorios|discursos|ppoc|horas)(\+(reunion|hojitas|servicios|territorios|discursos|ppoc|horas))*)$' then
     raise exception 'permisos no válidos';
   end if;
   if not p_admin and not exists (select 1 from public.miembros where cong = p_cong and admin and usuario <> p_usuario) then
@@ -349,7 +350,7 @@ returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
   if p_correo !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'correo no válido'; end if;
-  if p_perfil !~ '^(todo|(reunion|hojitas|servicios|territorios|discursos|ppoc)(\+(reunion|hojitas|servicios|territorios|discursos|ppoc))*)$' then
+  if p_perfil !~ '^(todo|(reunion|hojitas|servicios|territorios|discursos|ppoc|horas)(\+(reunion|hojitas|servicios|territorios|discursos|ppoc|horas))*)$' then
     raise exception 'permisos no válidos';
   end if;
   if (select count(*) from public.invitaciones where cong = p_cong) >= 100 then raise exception 'demasiadas invitaciones'; end if;
@@ -431,6 +432,8 @@ begin
     and not exists (select 1 from public.miembros o where o.cong = c.id and o.usuario <> u);
   delete from public.miembros where usuario = u;
   delete from public.llaveros where usuario = u;
+  delete from public.personales where usuario = u;
+  delete from public.reservados where clave = 'inf:' || u::text;
   delete from public.buzones where usuario = u;
   if cor <> '' then delete from public.invitaciones where correo = cor; end if;
   delete from auth.users where id = u;
@@ -505,7 +508,7 @@ create or replace function public.admin_permisos(p_cong uuid, p_usuario uuid, p_
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not public.soy_admin_app() then raise exception 'solo el administrador de Atril'; end if;
-  if p_perfil !~ '^(todo|pendiente|(reunion|hojitas|servicios|territorios|discursos|ppoc)(\+(reunion|hojitas|servicios|territorios|discursos|ppoc))*)$' then
+  if p_perfil !~ '^(todo|pendiente|(reunion|hojitas|servicios|territorios|discursos|ppoc|horas)(\+(reunion|hojitas|servicios|territorios|discursos|ppoc|horas))*)$' then
     raise exception 'permisos no válidos';
   end if;
   update public.miembros set perfil = p_perfil, admin = p_admin where cong = p_cong and usuario = p_usuario;
@@ -522,6 +525,8 @@ begin
     and not exists (select 1 from public.miembros o where o.cong = c.id and o.usuario <> p_usuario);
   delete from public.miembros where usuario = p_usuario;
   delete from public.llaveros where usuario = p_usuario;
+  delete from public.personales where usuario = p_usuario;
+  delete from public.reservados where clave = 'inf:' || p_usuario::text;
   delete from public.buzones where usuario = p_usuario;
   if coalesce(cor, '') <> '' then delete from public.invitaciones where correo = cor; delete from public.admins_app where correo = cor and not creador; end if;
   delete from auth.users where id = p_usuario;
@@ -566,3 +571,74 @@ begin
 end $$;
 revoke all on function public.numero_libre(text), public.tiene_numero(uuid), public.poner_numero(uuid, text) from public, anon;
 grant execute on function public.numero_libre(text), public.tiene_numero(uuid), public.poner_numero(uuid, text) to authenticated;
+
+-- 1.0.156 Horas de predicación, en tablas aparte de «docs» (allí las vería cualquiera de la congregación y un Atril antiguo las borraría).
+-- ¿Llevo las horas de la congregación? (responsable, «todo» o con permiso de horas)
+create or replace function public.puedo_horas(c uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.miembros m where m.cong = c and m.usuario = auth.uid()
+    and (m.admin or m.perfil = 'todo' or m.perfil ~ 'horas'));
+$$;
+-- «horas» = las de la congregación; «inf:<usuario>» = el informe que manda cada uno. Cifrado con el código de la congregación.
+create table if not exists public.reservados (
+  cong        uuid not null references public.congregaciones(id) on delete cascade,
+  clave       text not null,
+  datos       text not null,                 -- cifrado
+  version     bigint not null default 1,
+  por         uuid not null default auth.uid(),
+  actualizado timestamptz not null default now(),
+  primary key (cong, clave),
+  constraint reservados_tamano check (length(datos) < 2000000),
+  constraint reservados_clave check (clave ~ '^(horas|inf:[0-9a-f-]{36})$')
+);
+-- «Mis horas» de cada cuenta, cifrado en su dispositivo con su llave privada: no lo puede leer nadie más.
+create table if not exists public.personales (
+  usuario     uuid primary key default auth.uid(),
+  datos       text not null,                 -- cifrado
+  version     bigint not null default 1,
+  actualizado timestamptz not null default now(),
+  constraint personales_tamano check (length(datos) < 1000000)
+);
+alter table public.reservados enable row level security;
+alter table public.personales enable row level security;
+drop policy if exists res_ver on public.reservados;
+create policy res_ver on public.reservados for select to authenticated
+  using (public.puedo_horas(cong) or (clave = 'inf:' || auth.uid()::text and public.soy_activo(cong)));
+drop policy if exists per_ver on public.personales;
+create policy per_ver on public.personales for select to authenticated using (usuario = auth.uid());
+revoke all on public.reservados, public.personales from anon, authenticated;
+grant select on public.reservados, public.personales to authenticated;   -- escribir, solo con las funciones de abajo
+
+-- como guardar_doc: devuelve la versión nueva, o -1 si otro guardó antes
+create or replace function public.guardar_reservado(p_cong uuid, p_clave text, p_datos text, p_version bigint)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare v bigint;
+begin
+  if not public.soy_activo(p_cong) then raise exception 'sin permiso'; end if;
+  if not (p_clave = 'inf:' || auth.uid()::text or (p_clave = 'horas' and public.puedo_horas(p_cong))) then raise exception 'sin permiso'; end if;
+  update public.reservados set datos = p_datos, version = version + 1, por = auth.uid(), actualizado = now()
+    where cong = p_cong and clave = p_clave and version = p_version returning version into v;
+  if found then return v; end if;
+  if p_version = 0 then
+    insert into public.reservados (cong, clave, datos) values (p_cong, p_clave, p_datos)
+      on conflict (cong, clave) do nothing returning version into v;
+    if found then return v; end if;
+  end if;
+  return -1;
+end $$;
+create or replace function public.guardar_personal(p_datos text, p_version bigint)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare v bigint;
+begin
+  if auth.uid() is null then raise exception 'sin sesión'; end if;
+  update public.personales set datos = p_datos, version = version + 1, actualizado = now()
+    where usuario = auth.uid() and version = p_version returning version into v;
+  if found then return v; end if;
+  if p_version = 0 then
+    insert into public.personales (usuario, datos) values (auth.uid(), p_datos) on conflict (usuario) do nothing returning version into v;
+    if found then return v; end if;
+  end if;
+  return -1;
+end $$;
+revoke all on function public.puedo_horas(uuid), public.guardar_reservado(uuid, text, text, bigint), public.guardar_personal(text, bigint) from public, anon;
+grant execute on function public.puedo_horas(uuid), public.guardar_reservado(uuid, text, text, bigint), public.guardar_personal(text, bigint) to authenticated;

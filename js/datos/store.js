@@ -1,9 +1,10 @@
 // Datos de la app: se guardan en este dispositivo (navegador). Copia de seguridad en un archivo.
 import * as L from "../comun/logica.js";
 import * as T from "../territorios/terr.js";
+import * as H from "../horas/horas-logica.js";
 const PREFIJO = "asig.";
 /** @type {(keyof typeof datos)[]} */
-const CLAVES = ["cfg", "hermanos", "programas", "historial", "servicios", "archivos", "territorios"];
+const CLAVES = ["cfg", "hermanos", "programas", "historial", "servicios", "archivos", "territorios", "horas"];
 export const datos = {
     cfg: { congregacion: "", idioma: "es", dia_reunion: 2, sala_auxiliar: true, por_hoja: 2, ultima_copia: "" },
     hermanos: { lista: [], correcciones: {}, dudosos: [] },
@@ -12,6 +13,7 @@ export const datos = {
     servicios: {}, // "AAAA-MM-DD" (miércoles): {oracion, acomodador, micros, audio, plataforma}
     archivos: {}, // plantilla_es, plantilla_va, logo: {nombre, b64}
     territorios: T.vacio(), // lista, registros (S-13) y qué territorios hay en cada mapa (js/terr.js)
+    horas: H.vaciasCongregacion(), // 1.0.156: los informes de los publicadores (src/horas)
 };
 // 1.0.99 «Equilibrio»: qué grupos hacen (o no) cada servicio
 L.usarReglasGrupos(() => datos.cfg.puede_grupos);
@@ -34,6 +36,7 @@ export function cargar() {
     datos.hermanos.correcciones ||= {};
     datos.hermanos.dudosos ||= [];
     datos.territorios = { ...T.vacio(), ...(datos.territorios || {}) };
+    datos.horas = H.normalizarCongregacion(datos.horas);
     for (const p of Object.values(datos.programas))
         p.semanas.forEach(L.completarSemana);
     ultimo = foto();
@@ -49,9 +52,9 @@ export const enEjemplo = () => respaldo !== null;
 export function entrarEjemplo(ejemplo) {
     guardarYa();
     respaldo = {};
-    for (const k of ["hermanos", "programas", "historial", "servicios", "territorios"]) {
+    for (const k of ["hermanos", "programas", "historial", "servicios", "territorios", "horas"]) {
         respaldo[k] = datos[k];
-        datos[k] = ejemplo[k] || (k === "territorios" ? T.vacio() : ejemplo[k]);
+        datos[k] = ejemplo[k] || (k === "territorios" ? T.vacio() : k === "horas" ? H.vaciasCongregacion() : ejemplo[k]);
     }
 }
 export function salirEjemplo() {
@@ -348,6 +351,8 @@ export function restaurar(obj) {
         datos.servicios = obj.servicios;
     if (obj.territorios)
         datos.territorios = { ...T.vacio(), ...obj.territorios };
+    if (obj.horas)
+        datos.horas = H.normalizarCongregacion(obj.horas);
     if (obj.archivos)
         datos.archivos = { ...datos.archivos, ...obj.archivos };
     if (obj.visitas) {

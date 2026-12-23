@@ -1,10 +1,11 @@
 // Datos de la app: se guardan en este dispositivo (navegador). Copia de seguridad en un archivo.
 import * as L from "../comun/logica.js";
 import * as T from "../territorios/terr.js";
+import * as H from "../horas/horas-logica.js";
 
 const PREFIJO = "asig.";
 /** @type {(keyof typeof datos)[]} */
-const CLAVES: (keyof typeof datos)[] = ["cfg", "hermanos", "programas", "historial", "servicios", "archivos", "territorios"];
+const CLAVES: (keyof typeof datos)[] = ["cfg", "hermanos", "programas", "historial", "servicios", "archivos", "territorios", "horas"];
 
 export interface Datos {
   cfg: { congregacion: string; idioma: string; dia_reunion: number; sala_auxiliar: boolean; por_hoja: number; ultima_copia: string; oracion_final_en_reunion?: boolean; dia_finde?: number; finde?: import("../comun/finde.js").Finde; [clave: string]: any };
@@ -14,6 +15,7 @@ export interface Datos {
   servicios: Record<string, import("../servicios/turnos-servicios.js").SemanaServicios>;
   archivos: Record<string, any>;
   territorios: ReturnType<typeof T.vacio>;
+  horas: H.HorasCongregacion;
 }
 export const datos: Datos = {
   cfg: { congregacion: "", idioma: "es", dia_reunion: 2, sala_auxiliar: true, por_hoja: 2, ultima_copia: "" },
@@ -23,6 +25,7 @@ export const datos: Datos = {
   servicios: {},          // "AAAA-MM-DD" (miércoles): {oracion, acomodador, micros, audio, plataforma}
   archivos: {},           // plantilla_es, plantilla_va, logo: {nombre, b64}
   territorios: T.vacio(), // lista, registros (S-13) y qué territorios hay en cada mapa (js/terr.js)
+  horas: H.vaciasCongregacion(), // 1.0.156: los informes de los publicadores (src/horas)
 };
 // 1.0.99 «Equilibrio»: qué grupos hacen (o no) cada servicio
 L.usarReglasGrupos(() => datos.cfg.puede_grupos);
@@ -44,6 +47,7 @@ export function cargar() {
   datos.hermanos.correcciones ||= {};
   datos.hermanos.dudosos ||= [];
   datos.territorios = { ...T.vacio(), ...(datos.territorios || {}) };
+  datos.horas = H.normalizarCongregacion(datos.horas);
   for (const p of Object.values(datos.programas)) p.semanas.forEach(L.completarSemana);
   ultimo = foto();
   // que el navegador no borre los datos si el móvil va justo de espacio
@@ -58,9 +62,9 @@ export const enEjemplo = () => respaldo !== null;
 export function entrarEjemplo(ejemplo: any) {
   guardarYa();
   respaldo = {};
-  for (const k of ["hermanos", "programas", "historial", "servicios", "territorios"]) {
+  for (const k of ["hermanos", "programas", "historial", "servicios", "territorios", "horas"]) {
     (respaldo as Record<string, any>)[k] = (datos as Record<string, any>)[k];
-    (datos as Record<string, any>)[k] = ejemplo[k] || (k === "territorios" ? T.vacio() : ejemplo[k]);
+    (datos as Record<string, any>)[k] = ejemplo[k] || (k === "territorios" ? T.vacio() : k === "horas" ? H.vaciasCongregacion() : ejemplo[k]);
   }
 }
 export function salirEjemplo() {
@@ -279,6 +283,7 @@ export function restaurar(obj: any) {
   if (obj.historial) datos.historial = obj.historial;
   if (obj.servicios) datos.servicios = obj.servicios;
   if (obj.territorios) datos.territorios = { ...T.vacio(), ...obj.territorios };
+  if (obj.horas) datos.horas = H.normalizarCongregacion(obj.horas);
   if (obj.archivos) datos.archivos = { ...datos.archivos, ...obj.archivos };
   if (obj.visitas) {
     for (const p of Object.values(datos.programas)) for (const s of p.semanas) if (obj.visitas.includes(s.fecha)) s.visita = true;

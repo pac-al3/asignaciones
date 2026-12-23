@@ -42,6 +42,7 @@ test("Discursos y Predicación pública son permisos aparte, también en el serv
     assert.ok(r.test("discursos"), r.source);
     assert.ok(r.test("reunion+discursos"), r.source);
     assert.ok(r.test("ppoc"), r.source);
+    assert.ok(r.test("horas") && r.test("ppoc+horas"), r.source);
     assert.ok(!r.test("reunion+otra"), r.source);
   }
 });

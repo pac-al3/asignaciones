@@ -4,6 +4,7 @@ import type { Hermano, Hermanos } from "../../tipos/dominio.js";
 import * as L from "../comun/logica.js";
 import { renombrarFinde } from "../comun/finde.js";
 import { colocar, renombrarEnGrupos } from "../comun/grupos-logica.js";
+import { renombrarEnHoras } from "../horas/horas-logica.js";
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, mensaje, cargando, menuOpciones, descargar, compartir, elegirArchivo, esMovil } from "../comun/ui.js";
@@ -587,7 +588,8 @@ function renombrar(h: any, nuevo: any) {
   for (const x of S.datos.historial) for (const k of ["estudiante", "ayudante"]) if (x[k] === viejo) x[k] = nuevo;
   renombrarFinde(S.datos.cfg, viejo, nuevo);
   renombrarEnGrupos(S.datos.cfg, viejo, nuevo);
-  S.guardar("programas", "historial", "hermanos", "cfg");
+  renombrarEnHoras(S.datos.horas, viejo, nuevo);
+  S.guardar("programas", "historial", "hermanos", "cfg", "horas");
 }
 
 // ---------------------------------------------------------------- añadir varios (pegando una lista)

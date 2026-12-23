@@ -16,6 +16,7 @@ import { textoEstado } from "../datos/enlinea.js";
 /** Todos los apartados con su icono, color y para qué sirve (en «Más» y en la hoja de abajo del móvil). */
 function apartados() {
     return [
+        ["mishoras", "horas", "#5a4fd6", t("Mis horas"), t("Organiza tu predicación: precursorado, días fijos, PPAM y PPOC.")],
         ["reunion", "reunion", "#2c5aa0", t("Reunión entre semana"), t("El programa de cada semana y el PDF.")],
         ["finde", "atalaya", "#3f6212", t("Reunión fin de semana"), t("Presidente, discurso público y estudio de La Atalaya.")],
         ["hojitas", "hojitas", "#2c7a4b", t("Hojitas"), t("Mandar las hojitas y los recordatorios.")],
@@ -27,6 +28,7 @@ function apartados() {
         ["grupos", "grupos", "#4a54a8", t("Grupos"), t("Quién va en cada grupo, su responsable y su auxiliar.")],
         ["eventos", "estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…")],
         ["equilibrio", "balanza", "#8b3a2b", t("Equilibrio"), t("Cuánto sale cada hermano y ajustarlo.")],
+        ["horas", "reloj", "#0e7490", t("Horas"), t("Los informes de cada mes y las horas de los precursores.")],
         // Coordinación y Estadísticas, siempre las últimas (un apartado nuevo va encima de ellas)
         ["coordinacion", "grafica", "#0f766e", t("Coordinación"), t("Revisión del mes, resumen, asistencia y cambios.")],
         ["estadisticas", "barras", "#4f6b2a", t("Estadísticas"), t("Quién ha tenido partes, cuántas y quién repite.")],

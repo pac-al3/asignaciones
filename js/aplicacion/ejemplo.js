@@ -1,6 +1,7 @@
 // Datos inventados para el tutorial (no se guardan nunca): hermanos y un mes de programa ya rellenado.
 import * as L from "../comun/logica.js";
 import * as T from "../territorios/terr.js";
+import * as H from "../horas/horas-logica.js";
 const HERMANOS = [
     ["Antonio Gómez", "H", "anciano"], ["Daniel Ruiz", "H", "anciano"], ["Pablo Herrera", "H", "anciano"],
     ["Javier Molina", "H", "siervo"], ["Rubén Castillo", "H", "siervo"], ["Marcos Vidal", "H", "siervo"],
@@ -52,5 +53,10 @@ export function datosEjemplo(idioma = "es") {
     T.entregar(terr, 3, "Ana Gómez", L.masDias(L.hoyIso(), -20));
     T.entregar(terr, 7, "Hugo Navarro", L.masDias(L.hoyIso(), -150));
     lista.find((h) => h.nombre === "Rosa Navarro").sin_app = true;
-    return { territorios: terr, hermanos: hs, programas: { [`${p.anio}-${String(p.mes).padStart(2, "0")}`]: p }, historial: [], servicios };
+    // horas: unos ya han informado y otros no; tres precursores
+    const horas = H.vaciasCongregacion(), mesH = H.mesInforme(L.hoyIso());
+    for (const [n, s] of [["Marta Herrera", "reg"], ["Lucía Ruiz", "reg"], ["Hugo Navarro", "aux30"]])
+        H.ponerServicio(horas, n, H.anioServicio(mesH).meses[0], s, false);
+    lista.slice(0, 14).forEach((h, i) => H.apuntar(horas, h.nombre, mesH, { p: true, c: i % 4 === 0 ? 1 : 0, ...(H.servicioDe(horas, h.nombre, mesH) === "pub" ? {} : { h: 52 - i }) }));
+    return { territorios: terr, horas, hermanos: hs, programas: { [`${p.anio}-${String(p.mes).padStart(2, "0")}`]: p }, historial: [], servicios };
 }

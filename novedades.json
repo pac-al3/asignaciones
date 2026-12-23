@@ -1,5 +1,13 @@
 {
   "versiones": {
+  "1.0.156": {
+   "es": ["Nuevo apartado «Mis horas», solo para ti: eliges tu precursorado (15, 30 o 50 horas), tus días fijos y cuántos días tienes de PPAM y PPOC, y ves en un calendario cuánto llevas y cuánto te falta.",
+    "Si te ponen en un turno de Predicación pública, ese día entra solo en el calendario de «Mis horas».",
+    "Nuevo apartado «Horas» en Congregación: quién ha informado cada mes, las horas de los precursores y los totales. Tiene su propio permiso, «Llevo las horas de la congregación»."],
+   "va": ["Nou apartat «Les meues hores», només per a tu: tries el teu precursorat (15, 30 o 50 hores), els teus dies fixos i quants dies tens de PPAM i PPOC, i veus en un calendari quant portes i quant et falta.",
+    "Si et posen en un torn de Predicació pública, eixe dia entra sol en el calendari de «Les meues hores».",
+    "Nou apartat «Hores» en Congregació: qui ha informat cada mes, les hores dels precursors i els totals. Té el seu propi permís, «Porte les hores de la congregació»."]
+  },
   "1.0.155": {
    "es": ["Predicación pública: con «Semanas especiales» marcado (en «Salidas»), los días de asamblea tampoco se ponen carritos al rellenar el mes. Son el sábado y el domingo y, en la regional, también el viernes."],
    "va": ["Predicació pública: amb «Setmanes especials» marcat (en «Eixides»), els dies d'assemblea tampoc es posen carrets en omplir el mes. Són el dissabte i el diumenge i, en la regional, també el divendres."]
