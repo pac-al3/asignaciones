@@ -1,5 +1,13 @@
 {
   "versiones": {
+  "1.0.153": {
+   "es": ["Modo reunión: abajo pone «Siguiente:» con la parte que viene después y quién la hace. Si lo que viene es la canción del medio, también sale la parte de detrás."],
+   "va": ["Mode reunió: baix posa «Següent:» amb la part que ve després i qui la fa. Si el que ve és la cançó del mig, també ix la part de darrere."]
+  },
+  "1.0.152": {
+   "es": ["Predicación pública › Salidas: cada salida semanal tiene una papelera para quitarla. Si ya está puesta en el mes, Atril te pregunta si la quita también de ahí, de hoy en adelante.", "En el mes, toca la fecha de un día para quitar solo una salida o un turno de ese día. Si te equivocas, toca «Deshacer»."],
+   "va": ["Predicació pública › Eixides: cada eixida setmanal té una paperera per a llevar-la. Si ja està posada en el mes, Atril et pregunta si la lleva també d'ahí, de hui en avant.", "En el mes, toca la data d'un dia per a llevar només una eixida o un torn d'eixe dia. Si t'equivoques, toca «Desfer»."]
+  },
   "1.0.151": {
    "es": ["Predicación pública tiene un apartado nuevo, «Preferencias»: pones con qué hermano o hermana le gustaría salir a cada uno y, al rellenar el mes, Atril los pone juntos en el turno siempre que puede."],
    "va": ["Predicació pública té un apartat nou, «Preferències»: poses amb quin germà o germana li agradaria eixir a cadascú i, en omplir el mes, Atril els posa junts en el torn sempre que pot."]

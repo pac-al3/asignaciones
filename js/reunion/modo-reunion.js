@@ -19,7 +19,7 @@ export function agenda(s) {
     for (const p of s.maestros || []) {
         it.push({ sec: "mae", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: [p.p, p.p2].filter(Boolean).join(" · "), aux: [p.a, p.a2].filter(Boolean).join(" · "), est: [p.p, p.a] });
     }
-    it.push({ sec: "", tit: t("Canción {n}", { n: can[1] || "" }).trim(), min: 3, quien: "" });
+    it.push({ sec: "", tit: t("Canción {n}", { n: can[1] || "" }).trim(), min: 3, quien: "", cancion: true });
     for (const p of s.vida || [])
         it.push({ sec: "vida", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: p.p || "" });
     if (!s.visita && s.estudio)
@@ -28,6 +28,13 @@ export function agenda(s) {
     it.push({ sec: "", tit: t("Palabras de conclusión"), min: 3, quien: s.presidente || "" });
     it.push({ sec: "", tit: t("Canción {n} y oración", { n: can[2] || "" }).replace("  ", " "), min: 5, quien: s.oracion_final || "" });
     return it.filter((x) => x.tit);
+}
+/** 1.0.153: lo que viene después de la parte i. Si es la canción del medio, también la parte que va detrás, que es la que tiene a alguien. */
+export function loSiguiente(items, i) {
+    const x = items[i + 1];
+    if (!x)
+        return [];
+    return x.cancion && items[i + 2] ? [x, items[i + 2]] : [x];
 }
 const mmss = (seg) => { const a = Math.abs(Math.round(seg)); return `${seg < 0 ? "−" : ""}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`; };
 export function abrirModoReunion(mier) {
@@ -45,11 +52,12 @@ export function abrirModoReunion(mier) {
       <div class="mr-arr-bts"><button class="btn mr-an">${ico("campana")}<span>${esc(t("Anuncios"))}${anuncios.length ? ` (${anuncios.length})` : ""}</span></button>
       <button class="btn mr-salir" aria-label="${esc(t("Cerrar"))}">✕</button></div></div>
     <div class="mr-cuerpo"><aside class="mr-lista"></aside><main class="mr-parte"></main></div>
+    <div class="mr-despues" aria-live="polite"></div>
     <div class="mr-pie"><button class="btn mr-ant">${ico("izq")}<span>${esc(t("Anterior"))}</span></button>
       <button class="btn acento mr-go"></button>
       <button class="btn mr-sig"><span>${esc(t("Siguiente"))}</span>${ico("der")}</button></div>
     <div class="mr-panel oculto"></div></div>`);
-    const lista = $(".mr-lista", capa), parte = $(".mr-parte", capa), go = $(".mr-go", capa), panel = $(".mr-panel", capa);
+    const lista = $(".mr-lista", capa), parte = $(".mr-parte", capa), go = $(".mr-go", capa), panel = $(".mr-panel", capa), despues = $(".mr-despues", capa);
     const segundos = () => pasado + (inicio ? (Date.now() - inicio) / 1000 : 0);
     const tic = () => {
         const x = items[i], q = x.min * 60 - segundos();
@@ -86,6 +94,9 @@ export function abrirModoReunion(mier) {
         }
         /** @type {HTMLButtonElement | ControlFormulario} */ $(".mr-ant", capa).disabled = i === 0;
         /** @type {HTMLButtonElement | ControlFormulario} */ $(".mr-sig", capa).disabled = i === items.length - 1;
+        const sig = loSiguiente(items, i);
+        despues.classList.toggle("oculto", !sig.length);
+        despues.innerHTML = sig.map((y, j) => `<div class="mr-desp ${y.sec}"><span class="mr-desp-et">${esc(j ? t("Luego") : t("Siguiente"))}:</span> <span>${esc(y.tit)}</span>${y.cancion ? "" : ` <b>${esc(y.quien || t("Sin asignar"))}</b>`}${y.aux ? ` <span class="mr-desp-aux">${y.auxTxt ? "" : `${esc(t("Sala auxiliar"))}: `}${esc(y.aux)}</span>` : ""}</div>`).join("");
         tic();
         lista.querySelector(".activa")?.scrollIntoView({ block: "nearest" });
     };

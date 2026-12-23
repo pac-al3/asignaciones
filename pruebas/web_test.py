@@ -1395,6 +1395,29 @@ async def reunion_modo(b):
         comprobar(await pg.locator(".modo-r").count() == 1, f"{ancho}px: se abre el Modo reunión")
         n = await pg.locator(".mr-item").count()
         comprobar(n >= 12 or ancho < 500, f"con todas las partes en orden ({n})")
+        fecha = await pg.evaluate("([a, m, i]) => import('./js/store.js').then(S => S.programa(a, m).semanas[i].fecha)", [anio, mes, indice])
+        mal = await pg.evaluate("""async () => {
+          const M = await import('./js/modo-reunion.js'), Sem = await import('./js/reunion/semanas.js');
+          const items = M.agenda(Sem.semanaDe('%s')), mal = [], abajo = document.querySelector('.mr-despues');
+          const botones = [...document.querySelectorAll('.mr-item')];
+          for (let i = 0; i < items.length; i++) {
+            document.querySelectorAll('.mr-item')[i].click();
+            const txt = abajo.textContent, x = items[i + 1];
+            if (!x) { if (getComputedStyle(abajo).display !== 'none') mal.push('última: ' + txt); continue; }
+            if (!txt.startsWith('Siguiente:') || !txt.includes(x.tit) || !txt.includes(x.cancion ? 'Luego:' : x.quien || 'Sin asignar')) mal.push(i + ': ' + txt);
+            if (x.cancion && !(txt.includes(items[i + 2].tit) && txt.includes(items[i + 2].quien || 'Sin asignar'))) mal.push(i + ': ' + txt);
+          }
+          document.querySelectorAll('.mr-item')[0].click();
+          return [botones.length === items.length, mal];
+        }""" % fecha)
+        comprobar(mal == [True, []], f"abajo sale lo siguiente y quién lo hace (1.0.153): {mal}")
+        cap = os.environ.get("ATRIL_CAPTURAS")
+        if cap:
+            await pg.screenshot(path=os.path.join(cap, f"siguiente-{ancho}.png"))
+            c = await pg.evaluate("import('./js/modo-reunion.js').then(M => import('./js/reunion/semanas.js').then(S => M.agenda(S.semanaDe('%s')).findIndex(x => x.cancion)))" % fecha)
+            for _ in range(c - 1): await pg.click(".mr-sig")
+            await pg.screenshot(path=os.path.join(cap, f"siguiente-cancion-{ancho}.png"))
+            for _ in range(c - 1): await pg.click(".mr-ant")
         await pg.click(".mr-sig"); await pg.click(".mr-sig"); await pg.click(".mr-go"); await pg.wait_for_timeout(1200)
         comprobar(await pg.inner_text(".mr-reloj") != "10:00", "el reloj corre")
         await pg.click(".mr-an"); await pg.wait_for_timeout(200)
@@ -2550,6 +2573,43 @@ async def salidas_linea(b):
         comprobar(len(x[0]) == 2 and "salidaCongregacion" not in x[1][0], f"{ancho}px: se quita la salida y su vínculo")
         await pg.locator("#avisos .toast-deshacer").last.click(); await pg.wait_for_timeout(200)
         comprobar(await guardado() == antes, f"{ancho}px: Deshacer la devuelve, con su turno")
+        # 1.0.152: la papelera de la línea; si ya está puesta en el mes, pregunta si se quita también de ahí
+        await pg.evaluate("""async()=>{const S=await import('./js/store.js');const p=S.datos.cfg.ppoc;const f=new Date();f.setDate(f.getDate()+400);while(f.getDay()!==2)f.setDate(f.getDate()+1);
+          const d=f.toISOString().slice(0,10);p.meses={'2020-01':{festivos:[],salidas:[{id:'vieja',turno:'s0',tipo:'salida_congregacion',f:'2020-01-07',ini:'10:00',fin:'',zona:'Plaza Mayor',plazas:0,grupo:false,enc:'',hs:[]}]},
+            [d.slice(0,7)]:{festivos:[],salidas:[{id:'nueva',turno:'s0',tipo:'salida_congregacion',f:d,ini:'10:00',fin:'',zona:'Plaza Mayor',plazas:0,grupo:false,enc:'',hs:[]},
+              {id:'carro',turno:'t0',f:d,ini:'10:00',fin:'12:30',zona:'Estación',plazas:2,grupo:false,salidaCongregacion:'s0',otroLugar:true,enc:'',hs:[]}]}};S.guardar('cfg');S.guardarYa();}""")
+        await pg.goto(WEB + "index.html#ppoc/salidas"); await pg.reload(); await pg.wait_for_timeout(800)
+        puestas = lambda: pg.evaluate("(async()=>{const S=await import('./js/store.js');return Object.keys(S.datos.cfg.ppoc.meses).sort().flatMap(k=>S.datos.cfg.ppoc.meses[k].salidas.map(s=>s.id)).sort()})()")
+        papelera = pg.locator(".ppoc-salida-semanal .quitar-linea")
+        comprobar(await papelera.count() == 3, f"{ancho}px: cada salida tiene su papelera")
+        if cap: await pg.screenshot(path=f"{cap}/4-papeleras-{nom}.png", full_page=True)
+        antes = await guardado()
+        await papelera.first.click(); await pg.locator(".opcion[data-v=todo]").wait_for()
+        if cap: await pg.wait_for_timeout(400); await pg.screenshot(path=f"{cap}/5-quitar-{nom}.png")
+        await pg.locator(".velo .cerrar").last.click(); await pg.wait_for_timeout(200)
+        comprobar(await guardado() == antes and len(await puestas()) == 3, f"{ancho}px: cerrar la pregunta no quita nada")
+        await papelera.first.click(); await pg.locator(".opcion[data-v=todo]").click(); await pg.wait_for_timeout(300)
+        comprobar(len((await guardado())[0]) == 2 and await puestas() == ["carro", "vieja"], f"{ancho}px: se quita también del mes; la pasada y el carrito se quedan ({await puestas()})")
+        await pg.locator("#avisos .toast-deshacer").last.click(); await pg.wait_for_timeout(200)
+        comprobar(await guardado() == antes and len(await puestas()) == 3, f"{ancho}px: Deshacer las devuelve")
+        await papelera.first.click(); await pg.locator(".opcion[data-v=semanal]").click(); await pg.wait_for_timeout(300)
+        comprobar(len((await guardado())[0]) == 2 and len(await puestas()) == 3, f"{ancho}px: o solo la semanal")
+        await pg.locator("#avisos .toast-deshacer").last.click(); await pg.wait_for_timeout(200)
+        # en el mes: la salida va dentro de la tarjeta del carrito y se quita desde el día
+        dia = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return Object.values(S.datos.cfg.ppoc.meses).flatMap(m=>m.salidas).find(s=>s.id==='nueva').f})()")
+        await pg.click(".ppoc-seg [data-p=mes]"); await pg.wait_for_timeout(200)
+        for _ in range(15):
+            if await pg.locator(f'.ppoc-dia[data-f="{dia}"]').count(): break
+            await pg.click(".ppoc-mes [data-a=sig]"); await pg.wait_for_timeout(100)
+        await pg.locator(f'.ppoc-dia[data-f="{dia}"] .ppoc-fecha').click(); await pg.locator(".opcion[data-v=nueva]").wait_for()
+        if cap: await pg.wait_for_timeout(400); await pg.screenshot(path=f"{cap}/6-dia-{nom}.png")
+        await pg.locator(".opcion[data-v=nueva]").click(); await pg.wait_for_timeout(300)
+        comprobar(await puestas() == ["carro", "vieja"], f"{ancho}px: desde el día se quita la salida y se queda el carrito")
+        await pg.locator("#avisos .toast-deshacer").last.click(); await pg.wait_for_timeout(200)
+        comprobar(len(await puestas()) == 3, f"{ancho}px: y se deshace")
+        await pg.locator(f'.ppoc-dia[data-f="{dia}"] .ppoc-sal').click(); await pg.locator(".quitar-vinculada").click(); await pg.wait_for_timeout(300)
+        comprobar(await puestas() == ["carro", "vieja"], f"{ancho}px: también desde la ficha del carrito")
+        await pg.click(".ppoc-seg [data-p=salidas]"); await pg.wait_for_timeout(200)
         await pg.click("[data-a=nueva-salida]"); await pg.wait_for_timeout(200)
         comprobar(await abiertas.count() == 1 and await pg.locator(".ppoc-salida-semanal .lugar").input_value() == "", f"{ancho}px: la salida nueva sale abierta")
         comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: la página no se desborda")

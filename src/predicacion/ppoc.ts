@@ -181,7 +181,7 @@ function vistaMes(cont: HTMLElement, P: Predicacion, a: number, m: number) {
       if (!f) { sem.appendChild(el(`<div class="ppoc-dia fuera-mes"></div>`)); continue; }
       const ss = mes.salidas.filter((s) => s.f === f).sort(X.ordenSalidas);
       const d = el(`<div class="ppoc-dia ${ss.length || fest.has(f) ? "" : "sin"} ${fest.has(f) ? "festivo" : ""}" data-f="${f}">
-        <button class="ppoc-fecha" title="${esc(t("Añadir salida o marcar festivo"))}"><span class="dn">${esc(diaLargo(L.diaSemana(f)))}</span> <b>${esc(dm(f))}</b><span class="mas-dia">${ico("mas1")}</span></button></div>`);
+        <button class="ppoc-fecha" title="${esc(t("Añadir o quitar salidas, o marcar festivo"))}"><span class="dn">${esc(diaLargo(L.diaSemana(f)))}</span> <b>${esc(dm(f))}</b><span class="mas-dia">${ico("mas1")}</span></button></div>`);
       $(".ppoc-fecha", d).onclick = () => menuDia(f);
       if (fest.has(f)) d.appendChild(el(`<div class="ppoc-festivo">${esc(t("Festivo"))}</div>`));
       for (const s of ss) {
@@ -214,7 +214,7 @@ function vistaMes(cont: HTMLElement, P: Predicacion, a: number, m: number) {
     for (const x of deDos.slice(0, 12)) $("ul", c).appendChild(el(`<li class="de-dos">${esc(textoDeDos(x))}</li>`));
     cont.appendChild(c);
   }
-  cont.appendChild(el(`<p class="suave peq ppoc-ayuda">${esc(t("Toca una salida para cambiar la hora, la zona, el encargado o los hermanos. Toca el día para añadir otra salida o marcarlo festivo."))}</p>`));
+  cont.appendChild(el(`<p class="suave peq ppoc-ayuda">${esc(t("Toca una salida para cambiar la hora, la zona, el encargado o los hermanos. Toca el día para añadir o quitar salidas o marcarlo festivo."))}</p>`));
 }
 /** «Grupos 1 y 2», o toda la congregación (1.0.146). */
 const gruposTxt = (g: number[]) => !g.length ? t("Toda la congregación") : g.length === 1 ? t("Grupo {n}", { n: g[0] })
@@ -272,6 +272,16 @@ function tarjeta(s: SalidaCampo, av: ReturnType<typeof X.avisos>, mes: ReturnTyp
   b.onclick = () => editarSalida(s.id);
   return b;
 }
+/** Un turno de carritos; lo demás (de la congregación o añadido a mano) es una salida. */
+const esTurno = (s: SalidaCampo) => s.tipo !== "salida_congregacion" && !!s.turno;
+/** Quita una salida (o un turno de carritos) solo de ese día. Al rellenar no vuelve a salir. */
+function quitarDelMes(P: Predicacion, mes: ReturnType<typeof X.mesDe>, s: SalidaCampo) {
+  deshacer = structuredClone(P);
+  mes.salidas = mes.salidas.filter((y) => y !== s);
+  if (s.turno) (mes.quitadas ||= []).push(`${s.f}|${s.turno}`);
+  guardar(P); refrescar();
+  toast(esTurno(s) ? t("Turno quitado.") : t("Salida quitada."), { accion: { texto: t("Deshacer"), fn: () => { guardar(deshacer); deshacer = null; refrescar(); } } });
+}
 async function menuDia(f: string) {
   const P = datos();
   const [a, m] = mesActual();
@@ -281,6 +291,10 @@ async function menuDia(f: string) {
     { valor: "salida", icono: "mas1", color: COLOR, titulo: t("Añadir una salida"), texto: t("Con su hora, zona, encargado y hermanos.") },
     { valor: "festivo", icono: "calendario", color: "#5c6b73", titulo: es ? t("Ya no es festivo") : t("Marcar festivo"),
       texto: es ? t("Al rellenar se vuelven a poner las salidas de ese día.") : t("Ese día no hay salidas y en el PDF sale «Festivo».") },
+    // 1.0.152: quitar desde el propio día, también la salida que va dentro de la tarjeta de un carrito
+    ...mes.salidas.filter((s) => s.f === f).sort(X.ordenSalidas).map((s) => ({ valor: s.id, icono: "papelera", color: "#8b2824",
+      titulo: esTurno(s) ? t("Quitar el turno de las {h}", { h: s.ini }) : t("Quitar la salida de las {h}", { h: s.ini }),
+      texto: s.sitios?.length ? t("Cada grupo en su sitio") : s.zona || (s.tipo === "salida_congregacion" ? t("Sin lugar") : t("Sin zona")) })),
   ]);
   if (v === "salida") nuevaSalida(f);
   else if (v === "festivo") {
@@ -288,6 +302,9 @@ async function menuDia(f: string) {
     if (es) mes.festivos = mes.festivos.filter((x) => x !== f);
     else { mes.festivos.push(f); mes.salidas = mes.salidas.filter((s) => s.f !== f); }
     guardar(P); refrescar();
+  } else if (v) {
+    const Q = datos(), suyo = X.mesDe(Q, a, m), s = suyo.salidas.find((x) => x.id === v);
+    if (s) quitarDelMes(Q, suyo, s);
   }
 }
 function nuevaSalida(f: string) {
@@ -345,8 +362,9 @@ function editarSalida(sid: string) {
       cuerpo.appendChild(reunion);
     } else {
       const vinculada = X.salidaVinculada(mes, copia)!;
-      const acceso = el(`<div><p class="suave peq">${esc(t("La salida de la congregación está vinculada a este carrito."))}</p><button class="btn" type="button">${esc(t("Editar la salida de la congregación"))}</button></div>`);
+      const acceso = el(`<div><p class="suave peq">${esc(t("La salida de la congregación está vinculada a este carrito."))}</p><div class="ppoc-acceso"><button class="btn" type="button">${esc(t("Editar la salida de la congregación"))}</button><button class="btn quitar-vinculada" type="button">${ico("papelera")}<span>${esc(t("Quitar la salida de la congregación"))}</span></button></div></div>`);
       $("button", acceso).onclick = () => { d.cerrar(); editarSalida(vinculada.id); };
+      $(".quitar-vinculada", acceso).onclick = () => { d.cerrar(); quitarDelMes(P, mes, vinculada); };
       cuerpo.appendChild(acceso);
     }
     const tipo = el(`<label class="check"><input type="checkbox" ${copia.grupo ? "checked" : ""}> ${esc(t("Solo el responsable de un grupo (como los sábados)"))}</label>`);
@@ -391,13 +409,7 @@ function editarSalida(sid: string) {
   pintar();
   const d = dialogo({ titulo: L.fechaLarga(s.f, idiomaActual()), cuerpo, lateral: `.ppoc-sal[data-id="${s.id}"]`,
     pie: [
-      { texto: t("Quitar salida"), icono: "papelera", clase: "peligro", accion: (d) => {
-        deshacer = JSON.parse(JSON.stringify(P));
-        mes.salidas = mes.salidas.filter((y) => y !== s);
-        if (s.turno) (mes.quitadas ||= []).push(`${s.f}|${s.turno}`);
-        guardar(P); d.cerrar(); refrescar();
-        toast(t("Salida quitada."), { accion: { texto: t("Deshacer"), fn: () => { guardar(deshacer); deshacer = null; refrescar(); } } });
-      } },
+      { texto: esTurno(s) ? t("Quitar turno") : t("Quitar salida"), icono: "papelera", clase: "peligro", accion: (d) => { d.cerrar(); quitarDelMes(P, mes, s); } },
       { texto: t("Guardar"), clase: "acento", accion: (d) => {
         Object.assign(s, copia, { hs: (copia.hs || []).filter(Boolean) });
         mes.salidas.sort(X.ordenSalidas);
@@ -453,12 +465,7 @@ function editarSalidaCongregacion(P: Predicacion, mes: ReturnType<typeof X.mesDe
     pintar();
   }
   dialogo({ titulo: t("Salida de la congregación"), cuerpo, pie: [
-    { texto: t("Quitar salida"), icono: "papelera", clase: "peligro", accion: (d) => {
-      deshacer = structuredClone(P); mes.salidas = mes.salidas.filter((y) => y !== s);
-      if (s.turno) (mes.quitadas ||= []).push(`${s.f}|${s.turno}`);
-      guardar(P); d.cerrar(); refrescar();
-      toast(t("Salida quitada."), { accion: { texto: t("Deshacer"), fn: () => { guardar(deshacer); deshacer = null; refrescar(); } } });
-    } },
+    { texto: t("Quitar salida"), icono: "papelera", clase: "peligro", accion: (d) => { d.cerrar(); quitarDelMes(P, mes, s); } },
     { texto: t("Guardar"), clase: "acento", accion: (d) => {
       copia.ini = ($(".hora", cuerpo) as HTMLInputElement).value;
       copia.zona = ($(".lugar", cuerpo) as HTMLInputElement).value.trim();
@@ -634,6 +641,33 @@ function quienSale(P: Predicacion, salida: TurnoSalidaCongregacion) {
   return c;
 }
 /** 1.0.138: las salidas semanales de la congregación, en su propio apartado. */
+/** 1.0.152: quita una salida semanal y, si ya está puesta en el mes, pregunta si se quita también de ahí. Con Deshacer. */
+async function quitarSemanal(sid: string) {
+  const hoy = L.hoyIso(), n = X.puestasDesde(datos(), sid, hoy).length;
+  const v = !n ? "semanal" : await menuOpciones(t("Quitar salida semanal"), [
+    { valor: "todo", icono: "papelera", color: "#8b2824", titulo: t("Quitarla también del mes"),
+      texto: n === 1 ? t("Hay 1 ya puesta de hoy en adelante. Las pasadas se quedan.") : t("Hay {n} ya puestas de hoy en adelante. Las pasadas se quedan.", { n }) },
+    { valor: "semanal", icono: "calendario", color: "#5c6b73", titulo: t("Quitar solo la semanal"), texto: t("Las que ya están en el mes se conservan.") },
+  ]);
+  if (!v) return;
+  const P = datos(), i = P.salidasCongregacion.findIndex((x) => x.id === sid), salida = P.salidasCongregacion[i];
+  if (!salida) return;
+  const unidos = P.turnos.filter((tu) => tu.salidaCongregacion === sid).map((tu) => tu.id);
+  fijarLugares();
+  P.salidasCongregacion = P.salidasCongregacion.filter((x) => x !== salida);
+  for (const tu of P.turnos) if (tu.salidaCongregacion === sid) delete tu.salidaCongregacion;
+  const puestas = v === "todo" ? X.quitarPuestas(P, sid, hoy) : [];
+  guardar(P); if (filaAbierta === sid) filaAbierta = ""; refrescar();
+  toast(n && v === "semanal" ? t("Salida quitada. Las que ya están en el mes se conservan.") : t("Salida quitada."), { accion: { texto: t("Deshacer"), fn: () => {
+    const Q = datos();
+    if (Q.salidasCongregacion.some((x) => x.id === sid)) return;
+    Q.salidasCongregacion.splice(i, 0, salida);
+    // y su vínculo, si el turno sigue igual y no se ha unido a otra
+    for (const tu of Q.turnos) if (unidos.includes(tu.id) && !tu.salidaCongregacion && Number(tu.dia) === Number(salida.dia)) tu.salidaCongregacion = sid;
+    X.devolverPuestas(Q, puestas);
+    guardar(Q); refrescar();
+  } } });
+}
 function vistaSalidas(cont: HTMLElement, P: Predicacion) {
   cartaLista(cont, { titulo: t("Lugares de salida"), texto: t("Donde se reúne la congregación para salir. Van aparte de las zonas de los carritos."), nombre: t("Nombre del lugar"),
     vacio: t("Aún no hay lugares."), quitar: t("Quitar lugar"), pregunta: (z) => t("¿Seguro que quieres quitar el lugar «{lugar}»? Las salidas que ya lo usan lo conservarán.", { lugar: z }), quitado: t("Lugar quitado."), ver: lugares, poner: guardarLugares });
@@ -684,23 +718,13 @@ function vistaSalidas(cont: HTMLElement, P: Predicacion) {
       };
       $(".lugar", e).onchange = (ev) => { fijarLugares(); salida.lugar = (ev.target as HTMLInputElement).value.trim(); guardar(P); alDia(); };
       if (suyos.length) $(".ver-turno", e).onclick = () => { verPest("turnos"); filaAbierta = suyos[0].id; refrescar(); };
-      $(".quitar", e).onclick = () => {
-        const i = P.salidasCongregacion.indexOf(salida), unidos = P.turnos.filter((tu) => tu.salidaCongregacion === salida.id).map((tu) => tu.id);
-        fijarLugares();
-        P.salidasCongregacion = P.salidasCongregacion.filter((x) => x !== salida);
-        for (const tu of P.turnos) if (tu.salidaCongregacion === salida.id) delete tu.salidaCongregacion;
-        guardar(P); filaAbierta = ""; refrescar();
-        toast(t("Salida quitada. Las que ya están en el mes se conservan."), { accion: { texto: t("Deshacer"), fn: () => {
-          const Q = datos();
-          if (Q.salidasCongregacion.some((x) => x.id === salida.id)) return;
-          Q.salidasCongregacion.splice(i, 0, salida);
-          // y su vínculo, si el turno sigue igual y no se ha unido a otra
-          for (const tu of Q.turnos) if (unidos.includes(tu.id) && !tu.salidaCongregacion && Number(tu.dia) === Number(salida.dia)) tu.salidaCongregacion = salida.id;
-          guardar(Q); refrescar();
-        } } });
-      };
+      $(".quitar", e).onclick = () => quitarSemanal(salida.id);
       e.insertBefore(quienSale(P, salida), $(".pt-pie", e));
       fila.appendChild(e);
+    } else {
+      const q = el(`<button type="button" class="btn icono-solo quitar-linea" aria-label="${esc(t("Quitar salida semanal"))}" title="${esc(t("Quitar salida semanal"))}">${ico("papelera")}</button>`);
+      q.onclick = () => quitarSemanal(salida.id);
+      fila.appendChild(q);
     }
     $(".salidas-lista", sc).appendChild(fila);
   }

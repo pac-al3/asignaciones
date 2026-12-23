@@ -181,6 +181,21 @@ test("ppoc: los sábados, solo el responsable del grupo al que le toca, por turn
   const E = X.repartirMes(P, hermanos(), cfg, 2027, 1);
   assert.equal(E.meses["2027-01"].salidas.find((s) => s.grupo).n_grupo, 2);
 });
+test("ppoc: una salida semanal se quita también del mes desde un día, sin tocar los carritos, y se puede devolver", () => {
+  const salida = { id: "salida", dia: 1, hora: "10:00", lugar: "Salón" };
+  const carro = { id: "carro", dia: 1, ini: "10:00", fin: "12:00", zona: "Plaza", plazas: 2, salidaCongregacion: "salida" };
+  const P = X.repartirMes({ salidasCongregacion: [salida], turnos: [carro] }, hermanos(), {}, 2026, 12);
+  const antes = structuredClone(P);
+  const mes = () => P.meses["2026-12"].salidas;
+  assert.equal(X.puestasDesde(P, "salida", "2026-12-08").length, 4);
+  const fuera = X.quitarPuestas(P, "salida", "2026-12-08");
+  assert.equal(fuera.length, 4);
+  assert.deepEqual(mes().filter((s) => s.tipo === "salida_congregacion").map((s) => s.f), ["2026-12-01"], "la pasada se queda");
+  assert.equal(mes().filter((s) => s.turno === "carro").length, 5, "los carritos se quedan");
+  X.devolverPuestas(P, fuera); X.devolverPuestas(P, fuera);
+  const porId = (p) => p.meses["2026-12"].salidas.slice().sort((a, b) => a.id.localeCompare(b.id));
+  assert.deepEqual(porId(P), porId(antes), "al deshacer vuelven, sin repetirse");
+});
 test("ppoc: los festivos no tienen salida y rellenar no borra lo puesto a mano", () => {
   const P0 = { turnos, meses: { "2026-12": { festivos: ["2026-12-08"], salidas: [] } } };
   const P = X.repartirMes(P0, hermanos(), cfg, 2026, 12);

@@ -181,6 +181,22 @@ export function planGrupos(P: Predicacion, cfg: Record<string, unknown>, salida:
   }
   return { plan, sinSitio };
 }
+/** 1.0.152: las de una salida semanal que ya están puestas en los meses, desde ese día. */
+export const puestasDesde = (P: Predicacion, salida: string, desde: string): SalidaCampo[] => Object.values(P.meses)
+  .flatMap((mes) => (mes.salidas || []).filter((s) => s.tipo === "salida_congregacion" && s.turno === salida && s.f >= desde));
+/** Las quita de los meses y las devuelve, para poder deshacerlo. Los carritos de esos días se quedan. */
+export function quitarPuestas(P: Predicacion, salida: string, desde: string): SalidaCampo[] {
+  const fuera = puestasDesde(P, salida, desde);
+  for (const mes of Object.values(P.meses)) if (mes.salidas) mes.salidas = mes.salidas.filter((s) => !fuera.includes(s));
+  return fuera;
+}
+export function devolverPuestas(P: Predicacion, puestas: SalidaCampo[]) {
+  for (const s of puestas) {
+    const [a, m] = s.f.split("-").map(Number), mes = mesDe(P, a, m);
+    if (!mes.salidas.some((x) => x.id === s.id)) mes.salidas.push(s);
+    mes.salidas.sort(ordenSalidas);
+  }
+}
 const lugaresDe = (s: { sitios?: SitioGrupo[] } | undefined) => (s?.sitios || []).map((x) => [x.g, x.lugar]);
 /** ¿El plan dice lo mismo que ya hay puesto ese día? */
 export const igualPlan = (s: SalidaCampo, p: PlanSalida | undefined) =>
