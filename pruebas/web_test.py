@@ -2440,6 +2440,94 @@ async def salidas_veces(b):
         await ctx.close()
 
 
+async def salidas_reparto(b):
+    """1.0.158: «Repartir el mes», los grupos de dos en dos (cambiando o fijas) y cambiar las parejas de un día."""
+    print("Salidas: repartir el mes, de dos en dos")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 390):
+        nom = "pc" if ancho > 600 else "movil"
+        ctx, pg, err = await pagina(b, ancho, aislada=True)
+        pg.set_default_timeout(6000)
+        await pg.evaluate("""async()=>{const S=await import('./js/store.js');const R={};S.datos.hermanos.lista.filter(h=>h.sexo==='H'&&['anciano','siervo'].includes(h.privilegio)).slice(0,4).forEach((h,i)=>{R[i+1]=h.nombre;h.grupo_campo=i+1});
+          S.datos.cfg.grupos_campo={n:4,resp:R};S.datos.cfg.ppoc_lugares=['Salón del Reino','Parque Norte'];
+          S.datos.cfg.ppoc={zonas:[],meses:{},turnos:[],salidasCongregacion:[{id:'s1',dia:5,hora:'10:00',lugar:'Salón del Reino'}]};
+          S.guardar('hermanos');S.guardar('cfg');S.guardarYa();}""")
+        await pg.goto(WEB + "index.html#ppoc/salidas"); await pg.reload(); await pg.wait_for_timeout(800)
+        await pg.locator(".ppoc-mes button").last.click(); await pg.wait_for_timeout(300)
+        await pg.locator(".ppoc-salida-semanal .ppoc-fila-linea").first.click(); await pg.wait_for_timeout(200)
+        if cap: await pg.screenshot(path=f"{cap}/r0-boton-{nom}.png", full_page=ancho > 600)
+        await pg.click(".usar-reparto"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".ppoc-regla").count() == 3 and await pg.locator(".usar-reparto").count() == 0, f"{ancho}px: un toque pone las tres")
+        previa = [" ".join(x.split()) for x in await pg.locator(".ppoc-previa span").all_inner_texts()]
+        dos = [x for x in previa if " · " in x]
+        comprobar(previa.count("Toda la congregación") == 1 and previa.count("Cada grupo en su sitio") == 1 and dos == ["Grupos 1 y 2 · Grupos 3 y 4"] * (len(previa) - 2), f"{ancho}px: en la vista previa, las mismas parejas todo el mes ({previa})")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: Salidas no se desborda")
+        await pg.locator(".ppoc-reglas").scroll_into_view_if_needed()
+        if cap: await pg.screenshot(path=f"{cap}/r1-reparto-{nom}.png", full_page=True)
+        # parejas fijas, elegidas a mano: al cambiar uno, cambia el otro
+        await pg.locator(".ppoc-regla .quien").nth(2).click(); await pg.wait_for_timeout(200)
+        await pg.locator(".velo .pildora", has_text="Siempre los mismos").click(); await pg.wait_for_timeout(200)
+        await pg.locator(".velo .ppoc-parejas select").nth(0).select_option("3"); await pg.wait_for_timeout(200)
+        comprobar(await pg.locator(".velo .ppoc-parejas select").nth(2).input_value() == "1", f"{ancho}px: si el 1 va con el 3, el 3 va con el 1")
+        libre = await pg.locator(".velo .ppoc-parejas select").nth(1).input_value()
+        if libre == "0": await pg.locator(".velo .ppoc-parejas select").nth(1).select_option("4"); await pg.wait_for_timeout(200)
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: elegir parejas no se desborda")
+        if cap: await pg.screenshot(path=f"{cap}/r2-parejas-{nom}.png")
+        await pg.locator(".velo .pie .btn.acento").click(); await pg.wait_for_timeout(300)
+        previa = [" ".join(x.split()) for x in await pg.locator(".ppoc-previa span").all_inner_texts()]
+        comprobar(previa.count("Grupos 1 y 3 · Grupos 2 y 4") == len(previa) - 2, f"{ancho}px: salen esas parejas ({previa})")
+        # rellenar el mes y cambiar un solo día
+        await pg.click(".ppoc-seg [data-p=mes]"); await pg.wait_for_timeout(400)
+        if not await pg.locator("[data-a=rellenar]:visible").count(): await pg.locator("button:visible", has_text="¿Qué quieres hacer?").click(); await pg.wait_for_timeout(300)
+        await pg.locator("[data-a=rellenar]:visible").first.click(); await pg.wait_for_timeout(400)
+        uno = pg.locator(".ppoc-sal", has_text="Grupos de dos en dos").first
+        txt = " ".join((await uno.inner_text()).split())
+        comprobar("Grupos 1 y 3 · Salón del Reino" in txt and "Sin encargado" not in txt, f"{ancho}px: cada pareja, con su lugar y su encargado ({txt})")
+        comprobar(await pg.locator(".ppoc-sal, .ppoc-sal span").evaluate_all("(xs)=>xs.filter(x=>x.scrollWidth>x.clientWidth+1&&getComputedStyle(x).display!=='inline').length") == 0, f"{ancho}px: nada cortado en el mes")
+        await pg.evaluate("document.querySelectorAll('.toast').forEach(e=>e.remove())")
+        if cap: await pg.screenshot(path=f"{cap}/r3-mes-{nom}.png", full_page=True)
+        wa = await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const P=await import('./js/ppoc.js');const k=Object.keys(S.datos.cfg.ppoc.meses).find(k=>S.datos.cfg.ppoc.meses[k].salidas.length);const [a,m]=k.split('-').map(Number);return P.textoGrupo(S.datos.cfg.ppoc.meses[k],3,a,m)})()""")
+        comprobar(" ".join(wa.split()).count("Grupos 1 y 3") == len(previa) - 2 and "2 y 4" not in " ".join(wa.split()), f"{ancho}px: el WhatsApp del grupo 3 dice con quién va ({wa!r})")
+        await uno.click(); await pg.wait_for_timeout(300)
+        await pg.locator(".velo .ppoc-parejas select").nth(0).select_option("2"); await pg.wait_for_timeout(200)
+        await pg.locator(".velo .ppoc-parejas select").nth(2).select_option("4"); await pg.wait_for_timeout(200)
+        comprobar(await pg.locator(".velo .ppoc-sitio-ed").count() == 2, f"{ancho}px: al editar un día, un lugar y un encargado por pareja")
+        if cap: await pg.screenshot(path=f"{cap}/r4-un-dia-{nom}.png")
+        await pg.locator(".velo .pie .btn.acento").click(); await pg.wait_for_timeout(300)
+        comprobar("Grupos 1 y 2" in " ".join((await uno.inner_text()).split()), f"{ancho}px: se cambia solo ese día")
+        # el lugar, por decidir; se pone ese día y al volver a repartir no se pierde
+        await pg.click(".ppoc-seg [data-p=salidas]"); await pg.wait_for_timeout(300)
+        if not await pg.locator(".ppoc-sitios-grupo").count(): await pg.locator(".ppoc-salida-semanal .ppoc-fila-linea").first.click(); await pg.wait_for_timeout(200)
+        await pg.locator(".ppoc-sitios-grupo select[data-g=parejas]").select_option("?"); await pg.wait_for_timeout(300)
+        await pg.locator(".ppoc-sitios-grupo select[data-g='2']").select_option("?"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".ppoc-sitios-grupo select[data-g=parejas]").input_value() == "?", f"{ancho}px: se queda «Por decidir»")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: los lugares no se desbordan")
+        await pg.locator(".ppoc-sitios-grupo").scroll_into_view_if_needed()
+        if cap: await pg.screenshot(path=f"{cap}/r5-lugares-{nom}.png")
+        await pg.click(".poner-plan"); await pg.wait_for_timeout(400)
+        await pg.click(".ppoc-seg [data-p=mes]"); await pg.wait_for_timeout(300)
+        uno = pg.locator(".ppoc-sal", has_text="Grupos de dos en dos").first
+        comprobar((await uno.inner_text()).count("Lugar por decidir") == 2, f"{ancho}px: en el mes, las parejas con el lugar por decidir")
+        cada = pg.locator(".ppoc-sal", has_text="Cada grupo en su sitio").first
+        comprobar((await cada.inner_text()).count("Lugar por decidir") == 1, f"{ancho}px: y el grupo 2 cuando va solo")
+        wa = await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const P=await import('./js/ppoc.js');const k=Object.keys(S.datos.cfg.ppoc.meses).find(k=>S.datos.cfg.ppoc.meses[k].salidas.length);const [a,m]=k.split('-').map(Number);return P.textoGrupo(S.datos.cfg.ppoc.meses[k],2,a,m)})()""")
+        comprobar("Lugar por decidir" in wa, f"{ancho}px: el WhatsApp lo dice ({wa!r})")
+        await pg.evaluate("document.querySelectorAll('.toast').forEach(e=>e.remove())")
+        if cap:
+            await pg.screenshot(path=f"{cap}/r6-por-decidir-{nom}.png", full_page=True)
+            pdf = await pg.evaluate("""(async()=>{const S=await import('./js/store.js');const P=await import('./js/ppoc.js');const k=Object.keys(S.datos.cfg.ppoc.meses).find(k=>S.datos.cfg.ppoc.meses[k].salidas.length);const [a,m]=k.split('-').map(Number);return [...await P.pdfPpoc(S.datos.cfg.ppoc,a,m)]})()""")
+            open(f"{cap}/mes.pdf", "wb").write(bytes(pdf))
+        await uno.click(); await pg.wait_for_timeout(300)
+        await pg.locator(".velo .s-lugar").first.fill("Parque Norte")
+        await pg.locator(".velo .pie .btn.acento").click(); await pg.wait_for_timeout(300)
+        txt = await uno.inner_text()
+        comprobar("Parque Norte" in txt and txt.count("Lugar por decidir") == 1, f"{ancho}px: se pone el lugar de una pareja y la otra sigue por decidir")
+        await pg.click(".ppoc-seg [data-p=salidas]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".poner-plan").count() == 0, f"{ancho}px: poner el lugar no cuenta como un cambio del reparto")
+        comprobar(not err, f"{ancho}px: sin errores ({err[:1]})")
+        await ctx.close()
+
+
 async def salidas_extras(b):
     """1.0.149: extras de las salidas (apagados), cada grupo en su sitio, recuento y WhatsApp de un grupo."""
     print("Salidas: extras")
@@ -3431,6 +3519,7 @@ PRUEBAS = {
     "diseno": diseno_servicios,
     "quitar_columnas": quitar_columnas,
     "cada": cada_reunion,
+    "salidas_reparto": salidas_reparto,
     "importar": importar,
     "ppoc": ppoc,
     "turnos_linea": turnos_linea,

@@ -18,13 +18,16 @@ export interface TurnoSalidaCongregacion {
   /** Quién sale y cuántas veces al mes (1.0.146). Sin reglas, la salida no dice qué grupos van. */
   reglas?: ReglaSalida[];
   /** Dónde se reúne cada grupo cuando sale «cada grupo en su sitio» (1.0.149). */
+  /** También «parejas» (de dos en dos). Vacío («») = por decidir; sin el dato, el de siempre (1.0.158). */
   lugaresGrupo?: Record<string, string>;
 }
 
 /** «Los grupos 1 y 2, dos veces al mes»; «toda la congregación, el primer sábado»… */
 export interface ReglaSalida {
   id: string;
-  quien: "todos" | "grupos" | "turno" | "cada";
+  quien: "todos" | "grupos" | "turno" | "cada" | "parejas";
+  /** Con «parejas» (1.0.158): los que van siempre juntos. Sin el dato, Atril las cambia cada mes. */
+  parejas?: number[][];
   /** Los grupos que salen juntos (solo si quien es «grupos»). */
   grupos: number[];
   veces: number;
@@ -60,7 +63,11 @@ export interface SalidaCampo {
 
 export interface SitioGrupo {
   g: number;
+  /** Los grupos que salen con él ese día (1.0.158). */
+  con?: number[];
   lugar: string;
+  /** El lugar se puso a mano ese día: al repartir otra vez no se pierde si estaba por decidir. */
+  decidido?: boolean;
   enc: string;
 }
 
