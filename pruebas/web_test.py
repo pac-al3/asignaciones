@@ -3434,8 +3434,8 @@ async def horas(b):
         comprobar(ancho_real <= ancho, f"{ancho}px: nada se sale de la pantalla ({ancho_real})")
         if cap:
             await pg.evaluate("document.documentElement.dataset.tema='oscuro'"); await foto("9-congregacion-oscuro")
-            comprobar(await pg.eval_on_selector(".hr-mano input", "e=>{const c=getComputedStyle(e);return c.color!==c.backgroundColor && c.backgroundColor==='rgb(255, 255, 255)'}"), "en oscuro se lee lo que se escribe")
             await pg.goto(WEB + "index.html#mishoras"); await pg.wait_for_timeout(400); await pg.evaluate("document.documentElement.dataset.tema='oscuro'"); await foto("9-mis-horas-oscuro")
+            comprobar(await pg.eval_on_selector(".hr-mano input", "e=>{const c=getComputedStyle(e);return c.color!==c.backgroundColor && c.backgroundColor==='rgb(255, 255, 255)'}"), "en oscuro se lee lo que se escribe")
         comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
         await ctx.close()
 
