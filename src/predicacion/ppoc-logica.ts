@@ -376,10 +376,17 @@ export function repartirMes(P0: Predicacion, hermanos: Hermano[], cfg: Record<st
   const eseDia = (h: Hermano, f: string) => mes.salidas.filter((s) => s.f === f && [...dirigen(s), ...(s.hs || [])].some((n) => L.clave(n || "") === L.clave(h.nombre)));
   const soloDirige = (f: string) => (h: Hermano) => eseDia(h, f).every((s) => s.tipo === "salida_congregacion");
   const soloCarrito = (f: string) => (h: Hermano) => eseDia(h, f).every((s) => s.tipo !== "salida_congregacion");
+  /** ¿Ha salido ya esa semana? 1.0.154: a quien dirige la salida ese mismo día, solo le cuentan los carritos; si no, dirigir lo separaba de su pareja. */
+  const yaSalio = (h: Hermano, f: string) => {
+    if (!u(h.nombre).semanas.has(lunes(f))) return false;
+    const k = L.clave(h.nombre);
+    if (!mes.salidas.some((s) => s.f === f && s.tipo === "salida_congregacion" && dirigen(s).some((n) => L.clave(n) === k))) return true;
+    return Object.values(P.meses).some((ms) => (ms.salidas || []).some((s) => s.tipo !== "salida_congregacion" && lunes(s.f) === lunes(f) && [...dirigen(s), ...(s.hs || [])].some((n) => L.clave(n || "") === k)));
+  };
   /** Quién va con quién ese día: primero quienes se prefieren los dos, luego quien prefiere a alguien sin otra pareja, los matrimonios y el resto. */
   const parejas = (cands: Hermano[], s: SalidaCampo): Map<Hermano, Hermano> => {
     const r = new Map<Hermano, Hermano>();
-    const sem = (h: Hermano) => u(h.nombre).semanas.has(lunes(s.f));
+    const sem = (h: Hermano) => yaSalio(h, s.f);
     // juntos, salvo que uno haya salido ya esa semana o lleve dos salidas más que el otro
     const vale = (x: Hermano, y: Hermano | null): y is Hermano => !!y && cands.includes(y) && sem(x) === sem(y) &&
       Math.abs(u(x.nombre).n - u(y.nombre).n) < 2 && (!esDeDos(s) || puedenIrLosDos(hermanos, x, y));
@@ -399,7 +406,7 @@ export function repartirMes(P0: Predicacion, hermanos: Hermano[], cfg: Record<st
     for (const h of cands) {
       if (vistos.has(h)) continue;
       const x = u(h.nombre), c = van.get(h);
-      const sem = x.semanas.has(lunes(f)) ? 1 : 0;
+      const sem = (c ? yaSalio(h, f) : x.semanas.has(lunes(f))) ? 1 : 0;
       if (c) {
         const y = u(c.nombre);
         vistos.add(c); r.push({ hs: [h, c], n: (x.n + y.n) / 2, sem, ult: x.ult > y.ult ? x.ult : y.ult });
@@ -480,7 +487,7 @@ export function repartirMes(P0: Predicacion, hermanos: Hermano[], cfg: Record<st
       const suyos = [gustaCon(hermanos, p), L.vanJuntos(hermanos, p)];
       for (const c of [...suyos, ...pueden().filter((x) => gustaCon(hermanos, x) === p)]) {
         if (!c || libres() < 1 || !pueden().includes(c) || !cabe(c)) continue;
-        if ((aMano.includes(p) && suyos.includes(c)) || (u(c.nombre).n - u(p.nombre).n < 2 && !u(c.nombre).semanas.has(lunes(s.f)))) poner(c);
+        if ((aMano.includes(p) && suyos.includes(c)) || (u(c.nombre).n - u(p.nombre).n < 2 && !yaSalio(c, s.f))) poner(c);
       }
     }
     while (libres() > 0) {

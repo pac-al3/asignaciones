@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.154": {
+   "es": ["Predicación pública: si un hermano dirige la salida de la congregación y ese día también puede ir al carrito, al rellenar el mes sale con su cónyuge (o con quien prefiere), aunque la salida y el turno no estén vinculados."],
+   "va": ["Predicació pública: si un germà dirigix l'eixida de la congregació i eixe dia també pot anar al carret, en omplir el mes ix amb el seu cònjuge (o amb qui preferix), encara que l'eixida i el torn no estiguen vinculats."]
+  },
   "1.0.153": {
    "es": ["Modo reunión: abajo pone «Siguiente:» con la parte que viene después y quién la hace. Si lo que viene es la canción del medio, también sale la parte de detrás."],
    "va": ["Mode reunió: baix posa «Següent:» amb la part que ve després i qui la fa. Si el que ve és la cançó del mig, també ix la part de darrere."]

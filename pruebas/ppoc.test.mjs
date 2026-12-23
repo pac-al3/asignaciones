@@ -500,3 +500,36 @@ test("preferencias: siguen al cambiar el nombre, y no cuentan si la persona ya n
   prefiere(hs, "Juan", "Juan"); assert.equal(X.gustaCon(hs, hs[0]), null);
   assert.ok(reparte(hs, 2).every((s) => quienes(s).length === 2));
 });
+// ---------------------------------------------------------------- 1.0.154 dirigir la salida no separa a la pareja
+const conSalida = (hs, { dirige = 1, salidas = [] } = {}) => X.repartirMes({ zonas: ["Plaza"], turnos: [turno(2)],
+  salidasCongregacion: [{ id: "s", dia: dirige, hora: "10:00", lugar: "Salón" }], meses: { "2027-03": { salidas, festivos: [] } } }, hs, {}, 2027, 3).meses["2027-03"].salidas;
+const carritos = (ss) => ss.filter((s) => s.tipo !== "salida_congregacion");
+const matrimonioYDos = () => {
+  const hs = gente(["Juan"], ["Eva", "Sara", "Rut"]);
+  L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
+  de(hs, "Juan").ppoc_dias_enc = ["1m", "2m"];
+  return hs;
+};
+test("ppoc: dirigir la salida ese día no separa al matrimonio en el carrito, aunque no estén vinculados", () => {
+  const hs = matrimonioYDos(), ss = conSalida(hs), cs = carritos(ss);
+  assert.ok(ss.filter((s) => s.tipo === "salida_congregacion").every((s) => s.enc === "Juan"));
+  assert.ok(van(cs, "Juan", "Eva") >= 2, JSON.stringify(cs.map(quienes)));
+  assert.equal(con(cs, "Eva"), van(cs, "Juan", "Eva")); assert.equal(con(cs, "Juan"), van(cs, "Juan", "Eva"));
+  assert.ok(van(cs, "Sara", "Rut") >= 2, "los demás también salen");
+  assert.equal(X.avisos({ meses: { "2027-03": { salidas: ss, festivos: [] } } }, 2027, 3, hs).length, 0);
+});
+test("ppoc: dirigir la salida otro día de la semana sigue contando, para no salir dos días", () => {
+  const cs = carritos(conSalida(matrimonioYDos(), { dirige: 2 }));
+  assert.equal(con(cs, "Juan"), 0, JSON.stringify(cs.map(quienes)));
+});
+test("ppoc: quien ya ha ido a un carrito esa semana no vuelve a salir por dirigir ese día", () => {
+  const antes = { id: "x", f: "2027-03-01", ini: "10:00", fin: "12:00", zona: "Plaza", plazas: 2, enc: "", hs: ["Juan", "Otro"] };
+  const cs = carritos(conSalida(matrimonioYDos(), { salidas: [antes] })).filter((s) => s.f === "2027-03-02");
+  assert.equal(con(cs, "Juan"), 0, JSON.stringify(cs.map(quienes)));
+});
+test("preferencias: dirigir la salida ese día tampoco separa a quienes prefieren ir juntos", () => {
+  const hs = gente(["Juan", "Luis", "Pedro", "Tomás"], []); prefiere(hs, "Juan", "Luis");
+  de(hs, "Juan").ppoc_dias_enc = ["1m"]; for (const n of ["Luis", "Pedro", "Tomás"]) de(hs, n).ppoc_dias_enc = [];
+  const cs = carritos(conSalida(hs));
+  assert.ok(van(cs, "Juan", "Luis") >= 2, JSON.stringify(cs.map(quienes)));
+});
