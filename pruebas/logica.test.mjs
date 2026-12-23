@@ -524,3 +524,19 @@ test("Guía valenciana (1.0.142): conserva el guion de los pronombres y separa �
   assert.equal(parrafosDeRenglones(["Vols compartir-", "la amb una perso-", "na?"], true), "Vols compartir-la amb una persona?");
   assert.equal(L.limpiarTextoGuia("Jesúsés el camí, i desprésés només interés"), "Jesús és el camí, i després és només interés");
 });
+
+test("Horas de cada parte (1.0.162): seguidas, con el consejo tras cada estudiante, y 1 h 45 min en total", async () => {
+  const { horario, horaPuesta } = await import("../js/comun/horario.js");
+  const s = { tesoros: [{ min: 10 }, { min: 10 }, { titulo: "Lectura de la Biblia", min: 4 }], maestros: [{ min: 3 }, { min: 4 }, { min: 5 }], vida: [{ min: 15 }], estudio: { min: 30 } };
+  const h = horario(s, "19:30");
+  assert.deepEqual(h["tesoros:0"], { ini: "19:36", fin: "19:46" });
+  assert.deepEqual(h["tesoros:2"], { ini: "19:56", fin: "20:00" });
+  assert.deepEqual(h["maestros:0"], { ini: "20:01", fin: "20:04" });
+  assert.deepEqual(h.estudio, { ini: "20:34", fin: "21:04" });
+  assert.equal(h.cancion3.fin, "21:12");
+  assert.equal(horario({ ...s, visita: true, estudio: {} }, "19:30").cancion3.fin, "21:12");
+  assert.equal(horario(s, "23:30").cancion3.fin, "01:12");
+  assert.deepEqual(horario(s, ""), {});
+  assert.equal(horaPuesta({ hora_reunion: "19:30", horas_partes: false }), "");
+  assert.equal(horaPuesta({ hora_reunion: "19:30", horas_partes: true }), "19:30");
+});

@@ -3539,6 +3539,65 @@ async def horas_linea(b):
         await x.close()
 
 
+async def iconos_reunion(b):
+    print("Iconos de la Guía en la reunión de entre semana (1.0.162)")
+    for ancho in (1300, 390):
+        ctx, P, errores = await pagina(b, ancho=ancho)
+        await P.goto(WEB + "#reunion"); await P.reload(); await P.wait_for_selector(".prog-sec .ico-reu")
+        comprobar(await P.locator(".prog-sec > .ico-reu").count() == 3, f"{ancho}px: las tres secciones llevan su icono")
+        comprobar(await P.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: nada se sale de la pantalla")
+        await ctx.close()
+    ctx, P, errores = await pagina(b, ancho=1400)
+    P.on("pageerror", lambda e: errores.append(str(e)))
+    # el PDF, en los dos idiomas y con la plantilla propia: los iconos son trazos, y sin ellos hay menos
+    r = await P.evaluate("""async()=>{const S=await import('./js/store.js'),PDF=await import('./js/pdfs.js'),Pl=await import('./js/plantillas.js'),R=await import('./js/reunion.js');
+      const [a,m]=S.meses()[0],p=S.programa(a,m),res={};
+      const trazos=async(bytes)=>{const l=await PDF.pdfjs();const d=await l.getDocument({data:bytes}).promise;const o=await (await d.getPage(1)).getOperatorList();return o.fnArray.filter(x=>x===l.OPS.constructPath).length};
+      for(const idioma of ['es','va'])res[idioma]=await trazos(await PDF.generarPrograma({...p,idioma},{porHoja:1}));
+      const n=Pl.nueva('reunion'),sin={...n,els:n.els.filter(e=>e.que!=='icono')};
+      res.iconos=n.els.filter(e=>e.que==='icono').length;
+      res.propia=await trazos(await Pl.generar('reunion',R.datosPrograma(p),n));res.sin=await trazos(await Pl.generar('reunion',R.datosPrograma(p),sin));return res}""")
+    comprobar(r["es"] > 6 and r["va"] > 6, f"el PDF sale con los iconos en castellano y en valenciano ({r['es']}, {r['va']})")
+    comprobar(r["iconos"] == 6 and r["propia"] > r["sin"], "la plantilla nueva también los lleva")
+    # en el editor se ponen tocando la hoja
+    await P.evaluate("()=>{import('./js/plantillas.js').then(Pl=>import('./js/editor-plantilla.js').then(E=>{const n=Pl.nueva('reunion');n.els=n.els.filter(e=>e.que!=='icono');E.editor('reunion',n)}))}")
+    await P.wait_for_selector(".pl-iconos"); await P.wait_for_timeout(300)
+    await P.click(".pl-iconos [data-k=vida]")
+    caja = await P.locator(".pl-hoja").bounding_box()
+    await P.mouse.click(caja["x"] + caja["width"] * 0.9, caja["y"] + caja["height"] * 0.02); await P.wait_for_timeout(300)
+    comprobar(await P.locator(".pl-el.icono:not(.copia) .ico-reu").count() == 1, "en vuestra plantilla se pone el icono tocando la hoja")
+    comprobar(not errores, f"sin errores {errores}")
+    await ctx.close()
+
+
+async def horas_partes(b):
+    print("Horas de cada parte e información en el Modo reunión (1.0.162)")
+    for ancho in (1300, 390):
+        ctx, P, errores = await pagina(b, ancho=ancho)
+        await P.goto(WEB + "#reunion"); await P.reload(); await P.wait_for_selector(".prog-sec")
+        comprobar(not await P.locator(".pf-hora").count(), f"{ancho}px: de entrada no salen")
+        await P.evaluate("""async()=>{const S=await import('./js/store.js'),M=await import('./js/modo-reunion.js');const [a,m]=S.meses()[0],p=S.programa(a,m);
+          p.semanas[0].maestros[0].info='DE CASA EN CASA. La persona no está en casa (lmd lección 9 punto 3).';S.guardarPrograma(p);M.abrirModoReunion(p.semanas[0].fecha)}""")
+        await P.click(".mr-horas"); await P.fill(".hp-hora", "19:00")
+        comprobar("20:4" in await P.inner_text(".hp-fin"), f"{ancho}px: dice a qué hora termina")
+        await P.click(".velo .pie .acento"); await P.wait_for_selector(".mr-hora")
+        comprobar(await P.inner_text(".mr-hora") == "De 19:00 a 19:05", f"{ancho}px: el Modo reunión pone las horas")
+        for _ in range(5): await P.click(".mr-sig")
+        txt = await P.inner_text(".mr-info")
+        comprobar("La persona no está en casa" in txt and "lmd lección 9 punto 3" in txt, f"{ancho}px: y de qué trata la parte")
+        await P.click(".mr-horas"); await P.wait_for_timeout(150)
+        comprobar(not await P.locator(".mr-hora").count(), f"{ancho}px: un toque las quita")
+        await P.click(".mr-horas"); await P.wait_for_selector(".mr-hora")
+        await P.click(".mr-salir"); await P.goto(WEB + "#inicio"); await P.goto(WEB + "#reunion"); await P.wait_for_selector(".pf-hora")
+        comprobar(await P.locator(".pf-hora").first.inner_text() == "19:06–19:16", f"{ancho}px: y salen en el programa")
+        r = await P.evaluate("""async()=>{const R=await import('./js/reunion.js'),S=await import('./js/store.js'),PDF=await import('./js/pdfs.js');const [a,m]=S.meses()[0],p=S.programa(a,m);
+          const t=async(q)=>(await PDF.textoDePdf(await R.pdfPrograma(q))).texto.includes('19:06');const res=[await t(p),await t({...p,idioma:'va'})];
+          S.datos.cfg.horas_partes=false;res.push(await t(p));return res}""")
+        comprobar(r == [True, True, False], f"{ancho}px: en el PDF salen solo si están puestas {r}")
+        comprobar(not errores, f"sin errores {errores}")
+        await ctx.close()
+
+
 PRUEBAS = {
     "horas": horas,
     "horas_linea": horas_linea,
@@ -3576,6 +3635,8 @@ PRUEBAS = {
     "cero": desde_cero,
     "admin": admin_y_permisos,
     "plantillas": plantillas,
+    "iconos_reunion": iconos_reunion,
+    "horas_partes": horas_partes,
     "plano": plano,
     "diseno": diseno_servicios,
     "quitar_columnas": quitar_columnas,

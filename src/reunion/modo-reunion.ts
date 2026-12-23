@@ -1,6 +1,11 @@
 // 1.0.77 Modo reunión: para el presidente. Cada parte en grande, quién la hace, su tiempo (avisa al pasarse) y los anuncios.
 import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
+import { iconoReunion } from "../comun/iconos-reunion.js";
+import { horario, textoRango } from "../comun/horario.js";
+import { infoDeParte } from "../comun/guia-info.js";
+import { dialogoHoras, horaDeInicio, ponerHoras } from "./horas-partes.js";
+import { htmlInfo } from "./trata.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, toast } from "../comun/ui.js";
@@ -12,21 +17,22 @@ export function agenda(s: any) {
   const va = idiomaActual() === "va";
   const it = [];
   const can = s.canciones || [];
-  it.push({ sec: "", tit: t("Canción {n} y oración", { n: can[0] || "" }).replace("  ", " "), min: 5, quien: s.oracion_inicial || "" });
-  it.push({ sec: "", tit: t("Palabras de introducción"), min: 1, quien: s.presidente || "" });
-  for (const p of s.tesoros || []) {
+  it.push({ id: "cancion1", sec: "", tit: t("Canción {n} y oración", { n: can[0] || "" }).replace("  ", " "), min: 5, nota: true, quien: s.oracion_inicial || "" });
+  it.push({ id: "intro", sec: "", tit: t("Palabras de introducción"), min: 1, quien: s.presidente || "" });
+  for (const [i, p] of (s.tesoros || []).entries()) {
     const lec = L.clave(p.titulo).includes("lectura");
-    it.push({ sec: "tes", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: p.p || "", aux: lec ? p.a || "" : "", est: lec ? [p.p, p.a] : [] });
+    it.push({ id: `tesoros:${i}`, parte: p, sec: "tes", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: p.p || "", aux: lec ? p.a || "" : "", est: lec ? [p.p, p.a] : [] });
   }
-  for (const p of s.maestros || []) {
-    it.push({ sec: "mae", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: [p.p, p.p2].filter(Boolean).join(" · "), aux: [p.a, p.a2].filter(Boolean).join(" · "), est: [p.p, p.a] });
+  for (const [i, p] of (s.maestros || []).entries()) {
+    it.push({ id: `maestros:${i}`, parte: p, sec: "mae", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: [p.p, p.p2].filter(Boolean).join(" · "), aux: [p.a, p.a2].filter(Boolean).join(" · "), est: [p.p, p.a] });
   }
-  it.push({ sec: "", tit: t("Canción {n}", { n: can[1] || "" }).trim(), min: 3, quien: "", cancion: true });
-  for (const p of s.vida || []) it.push({ sec: "vida", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: p.p || "" });
-  if (!s.visita && s.estudio) it.push({ sec: "vida", tit: limpio(s.estudio.titulo) || (va ? "Estudi bíblic de congregació" : "Estudio bíblico de la congregación"), min: Number(s.estudio.min) || 30,
+  it.push({ id: "cancion2", sec: "", tit: t("Canción {n}", { n: can[1] || "" }).trim(), min: 3, quien: "", cancion: true, nota: true });
+  for (const [i, p] of (s.vida || []).entries()) it.push({ id: `vida:${i}`, parte: p, sec: "vida", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: p.p || "" });
+  if (s.visita) it.push({ id: "estudio", sec: "vida", tit: t("Discurso del superintendente"), min: 30, quien: t("Superintendente de circuito") });
+  else if (s.estudio) it.push({ id: "estudio", parte: s.estudio, sec: "vida", tit: limpio(s.estudio.titulo) || (va ? "Estudi bíblic de congregació" : "Estudio bíblico de la congregación"), min: Number(s.estudio.min) || 30,
     quien: s.estudio.conductor || "", aux: s.estudio.lector ? t("Lector: {n}", { n: s.estudio.lector }) : "", auxTxt: true });
-  it.push({ sec: "", tit: t("Palabras de conclusión"), min: 3, quien: s.presidente || "" });
-  it.push({ sec: "", tit: t("Canción {n} y oración", { n: can[2] || "" }).replace("  ", " "), min: 5, quien: s.oracion_final || "" });
+  it.push({ id: "conclusion", sec: "", tit: t("Palabras de conclusión"), min: 3, quien: s.presidente || "" });
+  it.push({ id: "cancion3", sec: "", tit: t("Canción {n} y oración", { n: can[2] || "" }).replace("  ", " "), min: 5, nota: true, quien: s.oracion_final || "" });
   return it.filter((x) => x.tit);
 }
 
@@ -37,18 +43,22 @@ export function loSiguiente(items: any[], i: number): any[] {
   return x.cancion && items[i + 2] ? [x, items[i + 2]] : [x];
 }
 
+/** El icono de la sección o, en las canciones, las notas. */
+const iconoSec = (x: any) => (({ tes: iconoReunion("tesoros"), mae: iconoReunion("maestros"), vida: iconoReunion("vida") } as Record<string, string>)[x.sec] || (x.nota ? iconoReunion("cancion") : ""));
+
 const mmss = (seg: any) => { const a = Math.abs(Math.round(seg)); return `${seg < 0 ? "−" : ""}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`; };
 
 export function abrirModoReunion(mier: any) {
   const s = Sem.semanaDe(mier);
   if (!s) { toast(t("Aún no hay programa para esta semana."), { error: true }); return; }
   const items = agenda(s);
+  let horas = horario(s, horaDeInicio());
   let i = 0, inicio: any = null, pasado = 0, timer: any = null;
   const anuncios = String((s as any).anuncios || "").split("\n").map((x) => x.trim()).filter(Boolean);
   const dichos = new Set();
   const capa = el(`<div class="modo-r" role="dialog" aria-modal="true" aria-label="${esc(t("Modo reunión"))}">
     <div class="mr-arr"><div><b>${esc(t("Modo reunión"))}</b><span class="mr-fecha">${esc(L.textoDia(s.fecha, s.visita, { idioma: idiomaActual(), mayuscula: true, diaNormal: Number(S.datos.cfg.dia_reunion ?? 2) }))}</span></div>
-      <div class="mr-arr-bts"><button class="btn mr-an">${ico("campana")}<span>${esc(t("Anuncios"))}${anuncios.length ? ` (${anuncios.length})` : ""}</span></button>
+      <div class="mr-arr-bts"><button class="btn mr-horas" aria-label="${esc(t("Horas de cada parte"))}">${ico("reloj")}<span>${esc(t("Horas"))}</span></button><button class="btn mr-an">${ico("campana")}<span>${esc(t("Anuncios"))}${anuncios.length ? ` (${anuncios.length})` : ""}</span></button>
       <button class="btn mr-salir" aria-label="${esc(t("Cerrar"))}">✕</button></div></div>
     <div class="mr-cuerpo"><aside class="mr-lista"></aside><main class="mr-parte"></main></div>
     <div class="mr-despues" aria-live="polite"></div>
@@ -71,17 +81,22 @@ export function abrirModoReunion(mier: any) {
     const x = items[i];
     lista.innerHTML = "";
     items.forEach((y, j) => {
-      const b = el(`<button class="mr-item ${y.sec} ${j === i ? "activa" : ""} ${j < i ? "hecha" : ""}"><span class="mr-min">${y.min}′</span><span>${esc(y.tit)}</span></button>`);
+      const b = el(`<button class="mr-item ${y.sec} ${j === i ? "activa" : ""} ${j < i ? "hecha" : ""}"><span class="mr-min">${y.min}′</span><span>${esc(y.tit)}${horas[y.id] ? `<small>${esc(textoRango(horas[y.id]))}</small>` : ""}</span></button>`);
       b.onclick = () => ir(j);
       lista.appendChild(b);
     });
     const est = (x.est || []).filter(Boolean).map((n) => L.buscarHermano(S.datos.hermanos, n)).filter(Boolean);
-    parte.innerHTML = `<div class="mr-sec ${x.sec}">${esc({ tes: t("Tesoros de la Biblia"), mae: t("Seamos mejores maestros"), vida: t("Nuestra vida cristiana") }[x.sec] || "")}</div>
+    const info = x.parte && infoDeParte(x.parte);
+    parte.classList.toggle("con-info", !!info);
+    parte.scrollTop = 0;
+    parte.innerHTML = `<div class="mr-sec ${x.sec}">${iconoSec(x)}${esc({ tes: t("Tesoros de la Biblia"), mae: t("Seamos mejores maestros"), vida: t("Nuestra vida cristiana") }[x.sec] || "")}</div>
       <h2>${esc(x.tit)}</h2>
+      ${horas[x.id] ? `<div class="mr-hora">${esc(t("De {a} a {b}", { a: horas[x.id].ini, b: horas[x.id].fin }))}</div>` : ""}
       ${x.quien ? `<div class="mr-quien">${esc(x.quien)}</div>` : ""}
       ${x.aux ? `<div class="mr-aux">${x.auxTxt ? "" : `<span>${esc(t("Sala auxiliar"))}:</span> `}${esc(x.aux)}</div>` : ""}
       <div class="mr-reloj"></div><div class="mr-barra"><i></i></div>
       <div class="mr-tiempo suave">${esc(t("{n} minutos", { n: x.min }))}</div>
+      ${info ? `<section class="mr-info" aria-label="${esc(t("De qué trata"))}"><h3>${esc(t("De qué trata"))}</h3>${htmlInfo(info)}</section>` : ""}
       ${est.length ? `<div class="mr-lecc"></div>` : ""}`;
     for (const h of est) {
       if (!h) continue;
@@ -113,7 +128,13 @@ export function abrirModoReunion(mier: any) {
     $(".mr-cerrar-an", panel).onclick = () => panel.classList.add("oculto");
   };
   $(".mr-an", capa).onclick = () => { pintarAnuncios(); panel.classList.toggle("oculto"); };
+  // un toque las pone o las quita; la primera vez pregunta la hora de inicio
+  const bHoras = $(".mr-horas", capa);
+  const alDiaHoras = () => { horas = horario(s, horaDeInicio()); bHoras.setAttribute("aria-pressed", String(!!horaDeInicio())); };
+  bHoras.onclick = async () => { if (horaDeInicio() || S.datos.cfg.hora_reunion) await ponerHoras(!horaDeInicio()); else await dialogoHoras(true, s); alDiaHoras(); pintar(); };
+  alDiaHoras();
   const teclas = (e: any) => {
+    if (document.querySelector(".velo")) return;          // hay una ventana encima: las teclas son suyas
     if (e.key === "Escape") { if (!panel.classList.contains("oculto")) panel.classList.add("oculto"); else cerrar(); }
     else if (e.key === "ArrowRight") ir(i + 1);
     else if (e.key === "ArrowLeft") ir(i - 1);

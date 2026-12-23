@@ -1,6 +1,7 @@
 // Elegir la plantilla de cada PDF y el editor para colocar los datos encima de la hoja (1.0.69).
 import * as S from "../datos/store.js";
 import * as P from "./plantillas.js";
+import { ICONOS_REUNION, iconoReunion, type IconoReunion } from "./iconos-reunion.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, dialogo, menuOpciones, toast, elegirArchivo, leerBytes, cargando, mensaje, confirmar, b64 } from "./ui.js";
 
@@ -131,11 +132,14 @@ export function editor(tipo: any, p0: any, { datos = null }: { datos?: any; } = 
       <section><h3>${esc(t("Añadir"))}</h3><div class="fila-botones" style="justify-content:flex-start">
         <button class="btn peq" data-n="texto">${ico("texto")}<span>${esc(t("Texto"))}</span></button>
         <button class="btn peq" data-n="linea"><span>—</span><span>${esc(t("Línea"))}</span></button>
-        <button class="btn peq" data-n="caja"><span>▭</span><span>${esc(t("Recuadro"))}</span></button></div></section>
+        <button class="btn peq" data-n="caja"><span>▭</span><span>${esc(t("Recuadro"))}</span></button></div>
+        ${tipo === "reunion" ? `<div class="pl-iconos"><span class="suave peq">${esc(t("Iconos de la Guía"))}</span>${(Object.keys(ICONOS_REUNION) as IconoReunion[]).map((k) =>
+          `<button class="btn peq" data-n="icono" data-k="${k}" title="${esc(t(ICONOS_REUNION[k].nombre))}" aria-label="${esc(t(ICONOS_REUNION[k].nombre))}">${iconoReunion(k, ICONOS_REUNION[k].color)}</button>`).join("")}</div>` : ""}</section>
     </aside></div>`);
   const hoja = $(".pl-hoja", cuerpo), capa = $(".pl-capa", cuerpo), ayuda = $(".pl-ayuda", cuerpo);
-  const nombreDe = (e: any) => (e.que === "campo" ? t((P.campoDe(tipo, e.k) || {}).t || e.k) : e.que === "texto" ? t("Texto") : e.que === "linea" ? t("Línea") : t("Recuadro"));
+  const nombreDe = (e: any) => (e.que === "campo" ? t((P.campoDe(tipo, e.k) || {}).t || e.k) : e.que === "texto" ? t("Texto") : e.que === "linea" ? t("Línea") : e.que === "icono" ? `${t("Icono")}: ${t(ICONOS_REUNION[e.k as IconoReunion].nombre)}` : t("Recuadro"));
   const muestra = (e: any) => (e.que === "texto" ? e.txt || "" : e.que === "campo" ? (P.campoDe(tipo, e.k)?.ej ? t(P.campoDe(tipo, e.k).ej) : `[${nombreDe(e)}]`) : "");
+  const dentro = (e: any) => (e.que === "icono" ? iconoReunion(e.k, e.col) : esc(muestra(e)));
 
   // ---- escala: px por punto
   const escala = () => hoja.clientWidth / W;
@@ -157,6 +161,8 @@ export function editor(tipo: any, p0: any, { datos = null }: { datos?: any; } = 
       s.push(hz ? `width:${(e.w || 0) * 100}%;height:0;border-top:${Math.max(1, e.g || 1)}px solid ${e.col || "#555"}` : `height:${(e.h || 0) * 100}%;width:0;border-left:${Math.max(1, e.g || 1)}px solid ${e.col || "#555"}`);
     } else if (e.que === "caja") {
       s.push(`width:${e.w * 100}%;height:${e.h * 100}%;${e.g === 0 ? "" : `border:${Math.max(1, e.g || 1)}px solid ${e.col || "#333"};`}${e.relleno ? `background:${e.relleno}` : ""}`);
+    } else if (e.que === "icono") {
+      s.push(`width:${(e.w || 0.03) * 100}%;aspect-ratio:1`);
     } else {
       s.push(`width:${(e.w || 0.3) * 100}%;font-size:calc(var(--k, 1) * ${e.tam || 10}px);text-align:${e.al === "c" ? "center" : e.al === "d" ? "right" : "left"};color:${e.col || "#111"};font-weight:${e.b ? 700 : 400}`);
     }
@@ -168,10 +174,10 @@ export function editor(tipo: any, p0: any, { datos = null }: { datos?: any; } = 
     // las copias (en gris) de los demás bloques
     for (let j = 1; j < cuantos; j++) {
       const [ox, oy] = P.desplazamiento(p, j);
-      for (const e of p.els) if (e.rep) capa.appendChild(el(`<div class="pl-el copia ${e.que}" style="${estilo(e, ox, oy)}">${esc(muestra(e))}</div>`));
+      for (const e of p.els) if (e.rep) capa.appendChild(el(`<div class="pl-el copia ${e.que}" style="${estilo(e, ox, oy)}">${dentro(e)}</div>`));
     }
     for (const e of p.els) {
-      const d = el(`<div class="pl-el ${e.que} ${e.que === "campo" ? "dato" : ""} ${sel === e ? "elegido" : ""}" data-id="${e.id}" title="${esc(nombreDe(e))}" style="${estilo(e)}">${esc(muestra(e))}<span class="asa"></span></div>`);
+      const d = el(`<div class="pl-el ${e.que} ${e.que === "campo" ? "dato" : ""} ${sel === e ? "elegido" : ""}" data-id="${e.id}" title="${esc(nombreDe(e))}" style="${estilo(e)}">${dentro(e)}<span class="asa"></span></div>`);
       arrastrar(d, e);
       capa.appendChild(d);
     }
@@ -188,7 +194,7 @@ export function editor(tipo: any, p0: any, { datos = null }: { datos?: any; } = 
       caja.appendChild(el(`<div class="pl-grupo">${esc(tit)}</div>`));
       for (const c of lista) {
         const puesto = p.els.find((e: any) => e.que === "campo" && e.k === c.k);
-        const b = el(`<button class="pl-dato ${puesto ? "puesto" : ""} ${armado && armado.k === c.k ? "armado" : ""}">${puesto ? ico("check") : "<span class='pl-punto'></span>"}<span>${esc(t(c.t))}</span></button>`);
+        const b = el(`<button class="pl-dato ${puesto ? "puesto" : ""} ${armado && armado.que === "campo" && armado.k === c.k ? "armado" : ""}">${puesto ? ico("check") : "<span class='pl-punto'></span>"}<span>${esc(t(c.t))}</span></button>`);
         b.onclick = () => {
           if (puesto && !(armado && armado.k === c.k)) { sel = puesto; armado = null; pintar(); return; }
           armado = armado && armado.k === c.k ? null : { que: "campo", k: c.k, nombre: t(c.t), hoja: !!c.hoja };
@@ -231,7 +237,7 @@ export function editor(tipo: any, p0: any, { datos = null }: { datos?: any; } = 
     on("mas-g", () => { e.g = Math.min(6, (e.g || 1) + 0.5); pintar(); });
     on("menos-g", () => { e.g = Math.max(0.3, (e.g || 1) - 0.3); pintar(); });
     on("relleno", (ev: any) => { e.relleno = ev.target.checked ? "#e8edf6" : ""; pintar(); });
-    on("col", (ev: any) => { if (e.que === "caja" && e.relleno) e.relleno = ev.target.value; else e.col = ev.target.value; const d = $(`[data-id="${e.id}"]`, capa); if (d) d.setAttribute("style", estilo(e)); });
+    on("col", (ev: any) => { if (e.que === "caja" && e.relleno) e.relleno = ev.target.value; else e.col = ev.target.value; const d = $(`[data-id="${e.id}"]`, capa); if (d) { d.setAttribute("style", estilo(e)); if (e.que === "icono") $("svg", d).outerHTML = iconoReunion(e.k, e.col); } });
     on("rep", (ev: any) => { e.rep = ev.target.checked; pintar(); });
     on("quitar", () => { p.els = p.els.filter((x: any) => x !== e); sel = null; pintar(); });
   }
@@ -250,6 +256,9 @@ export function editor(tipo: any, p0: any, { datos = null }: { datos?: any; } = 
       // si ya estaba, se mueve aquí
       const ya = p.els.find((z: any) => z.que === "campo" && z.k === a.k);
       if (ya) { ya.x = e.x; ya.y = e.y; e = ya; } else p.els.push(e);
+    } else if (a.que === "icono") {
+      e = { id: `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, que: "icono", k: a.k, x: r4(x), y: r4(y), w: 0.03, col: ICONOS_REUNION[a.k as IconoReunion].color, rep: true };
+      p.els.push(e);
     } else {
       e = { id: `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, que: a.que, x: r4(x), y: r4(y), rep: false,
         ...(a.que === "texto" ? { txt: t("Texto"), w: 0.25, tam: 10, col: "#111111" } : a.que === "linea" ? { w: 0.3, h: 0, g: 1, col: "#444444" } : { w: 0.25, h: 0.06, g: 1, col: "#333333" }) };
@@ -295,7 +304,7 @@ export function editor(tipo: any, p0: any, { datos = null }: { datos?: any; } = 
 
   // ---- añadir texto, línea o recuadro
   $$("[data-n]", cuerpo).forEach((b) => {
-    b.onclick = () => { armado = { que: b.dataset.n!, nombre: b.textContent.trim().replace(/^[—▭]/, "") }; sel = null; pintar(); };
+    b.onclick = () => { armado = b.dataset.n === "icono" ? { que: "icono", k: b.dataset.k, nombre: b.title } : { que: b.dataset.n!, nombre: b.textContent.trim().replace(/^[—▭]/, "") }; sel = null; pintar(); };
   });
 
   // ---- repetir
@@ -328,7 +337,7 @@ export function editor(tipo: any, p0: any, { datos = null }: { datos?: any; } = 
         { texto: t("Ver cómo queda"), icono: "ojo", accion: () => verComoQueda(tipo, p, datos) },
         { texto: t("Cancelar"), valor: null },
         { texto: t("Guardar"), clase: "acento", icono: "hecho", accion: async () => {
-          const faltan = T.campos.filter((c: any) => !p.els.some((e: any) => e.que === "campo" && e.k === c.k));
+          const faltan = T.campos.filter((c: any) => !c.opcional && !p.els.some((e: any) => e.que === "campo" && e.k === c.k));
           if (!p.els.some((e: any) => e.que === "campo")) { mensaje(t("Guardar"), t("Aún no has puesto ningún dato en la hoja.")); return; }
           if (faltan.length && !(await confirmar(t("Guardar"), t("No has puesto {n} datos (por ejemplo: {x}). No saldrán en el PDF. ¿La guardo así?", { n: faltan.length, x: faltan.slice(0, 3).map((c: any) => t(c.t)).join(", ") }), { si: t("Guardar") }))) return;
           hecho = p;

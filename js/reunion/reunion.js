@@ -11,6 +11,8 @@ import { importarHecho } from "./hecho.js";
 import { PROXY_JW } from "../config.js";
 import * as Sem from "./semanas.js";
 import { chipsEventos } from "../aplicacion/eventos.js";
+import { horario, textoRango } from "../comun/horario.js";
+import { dialogoHoras, horaDeInicio, ponerHoras } from "./horas-partes.js";
 import { avisoPlantilla } from "../comun/editor-plantilla.js";
 import { mesAnteriorTxt } from "./coordinar.js";
 import { alEscribir, contarHuecos, lateral, ponerHojaAlDia, programaSemana, soltarParte } from "./reunion-lateral.js";
@@ -215,6 +217,7 @@ function opcionesSemana(p, s) {
         mover: { a: "mover", icono: "calendario", color: turquesa, titulo: t("Pasar a otra semana"), texto: t("Los nombres de esta semana pasan a otra (o se cambian entre las dos)."), fn: () => import("./coordinar.js").then((X) => X.moverSemana(p, s)) },
         plantillas: { a: "plantillas", icono: "lista", color: turquesa, titulo: t("Plantillas de semana"), texto: t("Guarda una semana especial y ponla en otra con un toque."), fn: () => import("./coordinar.js").then((X) => X.plantillasSemana(p, s)) },
         importar: { a: "importar", icono: "subir", color: azul, titulo: t("Añadir programa"), texto: t("La Guía de jw.org o un programa ya hecho."), fn: menuImportar },
+        horas: { a: "horas-partes", icono: "reloj", color: azul, titulo: t("Horas de cada parte"), texto: horaDeInicio() ? t("Puestas: empieza a las {h}.", { h: horaDeInicio() }) : t("A qué hora empieza y termina cada una. Ahora no salen."), fn: () => dialogoHoras(undefined, s).then(() => refrescar()) },
         diseno: { a: "diseno-pdf", icono: "ajustes", color: turquesa, titulo: t("Diseño del PDF"), texto: t("La de ejemplo o la vuestra."), fn: () => import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("reunion", { datos: () => datosPrograma(p) })) },
         limpiar: { a: "limpiar", icono: "escoba", color: rojo, titulo: t("Quitar los nombres del mes"), texto: t("Quita los nombres del mes y deja el programa."), fn: siPuedo(limpiarMes) },
         borrar: { a: "borrar-meses", icono: "papelera", color: rojo, titulo: t("Borrar meses…"), texto: t("Borra meses enteros que ya no necesites."), fn: borrarMeses },
@@ -910,9 +913,11 @@ export function datosPrograma(p) {
         if (s.asamblea)
             return d;
         let n = 0;
+        const horas = horario(s, horaDeInicio());
         const pon = (pre, lista, aux) => lista.forEach((x, i) => {
             n += 1;
             d[`${pre}${i + 1}_tit`] = `${n}. ${x.titulo || ""}`;
+            d[`${pre}${i + 1}_hora`] = textoRango(horas[`${{ t: "tesoros", m: "maestros", v: "vida" }[pre]}:${i}`]);
             d[`${pre}${i + 1}_nom`] = [x.p, x.p2].filter(Boolean).join(" / ");
             if (aux)
                 d[`${pre}${i + 1}_aux`] = [x.a, x.a2].filter(Boolean).join(" / ");
@@ -920,6 +925,7 @@ export function datosPrograma(p) {
         pon("t", s.tesoros || [], true);
         pon("m", s.maestros || [], true);
         pon("v", s.vida || [], false);
+        d.est_hora = textoRango(horas.estudio);
         if (s.visita)
             d.est_tit = `${n + 1}. ${t("Discurso del superintendente")}`;
         else if (s.estudio) {
@@ -955,7 +961,7 @@ async function hacerPdf(p, porHoja) {
     if (P.propia("reunion"))
         return await P.generar("reunion", datosPrograma(p), P.propia("reunion"), nombrePdf(p).replace(/\.pdf$/, ""));
     const logo = S.datos.archivos.logo ? { bytes: b64.a(S.datos.archivos.logo.b64), tipo: S.datos.archivos.logo.tipo } : null;
-    return await PDF.generarPrograma(p, { congregacion: S.datos.cfg.congregacion || "", porHoja, logo, diaNormal: dia() });
+    return await PDF.generarPrograma(p, { congregacion: S.datos.cfg.congregacion || "", porHoja, logo, diaNormal: dia(), hora: horaDeInicio() });
 }
 /** El PDF del programa de un mes, tal cual (para verlo desde otras pantallas, sin editar). */
 export const pdfPrograma = (p) => hacerPdf(p, Number(S.datos.cfg.por_hoja || 2));
@@ -969,7 +975,8 @@ function menuPdf(p) {
     const cuerpo = el(`<div>
     <div class="barra"><span class="suave">${esc(t("Semanas por hoja:"))}</span>
       <div class="segmento"><button data-h="1">${esc(t("1 semana"))}</button><button data-h="2">${esc(t("2 semanas"))}</button></div>
-      <label class="check peq pdf-corto"><input type="checkbox" ${S.datos.cfg.pdf_corto ? "checked" : ""}> ${esc(t("Nombres cortos (sin el segundo apellido)"))}</label></div>
+      <label class="check peq pdf-corto"><input type="checkbox" ${S.datos.cfg.pdf_corto ? "checked" : ""}> ${esc(t("Nombres cortos (sin el segundo apellido)"))}</label>
+      <label class="check peq pdf-horas"><input type="checkbox" ${horaDeInicio() ? "checked" : ""}> ${esc(t("Horas de cada parte"))}</label></div>
     <div class="vista-pdf"><p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p></div></div>`);
     const vista = $(".vista-pdf", cuerpo);
     // a la izquierda, lo comprobado; a la derecha, el PDF
@@ -994,6 +1001,8 @@ function menuPdf(p) {
     };
     $$("[data-h]", cuerpo).forEach((b) => b.onclick = () => { porHoja = Number(b.dataset.h); S.datos.cfg.por_hoja = porHoja; S.guardar("cfg"); pintar(); });
     $(".pdf-corto input", cuerpo).onchange = (e) => { S.datos.cfg.pdf_corto = /** @type {HTMLInputElement} */ e.target.checked; S.guardar("cfg"); pintar(); };
+    const conHoras = $(".pdf-horas input", cuerpo);
+    conHoras.onchange = async () => { await ponerHoras(conHoras.checked); conHoras.checked = !!horaDeInicio(); refrescar(); pintar(); };
     dialogo({ titulo: t("PDF del programa"), cuerpo, ancho: true, clase: "dialogo-ancho-pdf", pie: [
             { texto: t("Imprimir"), icono: "imprimir", clase: "solo-escritorio", accion: () => bytes && imprimirPdf(bytes) },
             { texto: t("Descargar"), icono: "descargar", accion: () => bytes && descargar(bytes, nombrePdf(p)) },

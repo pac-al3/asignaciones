@@ -8,13 +8,17 @@ import { el, esc, ico, $, toast } from "../comun/ui.js";
 import { refrescar } from "../app.js";
 import { dialogoLimpieza } from "../servicios/servicios.js";
 import { sincronizarOracionInicial } from "../comun/reparto-reunion.js";
+import { iconoReunion } from "../comun/iconos-reunion.js";
+import { horario, textoRango } from "../comun/horario.js";
+import { horaDeInicio } from "./horas-partes.js";
+import { htmlInfo } from "./trata.js";
 import { infoDeParte } from "../comun/guia-info.js";
 import { chipPerfil, elegirPersona, rankingPersonas } from "./reunion.js";
 
 type Dic = Record<string, any>;
 /** Un sitio donde va un nombre. «con» es la clave del estudiante al que ayuda. */
 type Hueco = { dic: Dic; k: string; rol: string; sala: string; etq: string; con?: string; hace_falta: boolean };
-type Fila = { id: string; titulo: string; num?: number; min?: number; parte?: Dic; lista?: Dic[]; huecos: Hueco[] };
+type Fila = { id: string; titulo: string; num?: number; min?: number; hora?: string; parte?: Dic; lista?: Dic[]; huecos: Hueco[] };
 type Contexto = {
   p: Dic; s: Dic; opciones: OpcionesLateral;
   /** Antes de cambiar algo: un mes con el visto bueno pide confirmarlo. */
@@ -62,6 +66,8 @@ function filas(s: Dic) {
     huecos: [uno(s.estudio, "conductor", "conductor", t("Conductor")), uno(s.estudio, "lector", "lector", t("Lector"))] });
   if (S.datos.cfg.oracion_final_en_reunion) vida.push({ id: "oracion-final", titulo: t("Oración final"),
     huecos: [uno(s, "oracion_final", "oracion", t("Oración de conclusión"))] });
+  const horas = horario(s, horaDeInicio());
+  for (const f of [...tesoros, ...maestros, ...vida]) f.hora = textoRango(horas[f.id]);
   return { inicio, tesoros, maestros, vida };
 }
 const buscarFila = (s: Dic, id: string) => (Object.values(filas(s)).flat() as Fila[]).find((f) => f.id === id);
@@ -98,7 +104,7 @@ function textoAuxiliar(f: Fila) {
   return aux[0].hace_falta ? `<span class="falta">${esc(t("Falta la sala auxiliar"))}</span>` : "";
 }
 function pintarFila(f: Fila) {
-  const sub = [f.min ? esc(t("{n} min", { n: f.min })) : "", textoAuxiliar(f)].filter(Boolean).join(" · ");
+  const sub = [f.hora ? `<b class="pf-hora">${esc(f.hora)}</b>` : "", f.min ? esc(t("{n} min", { n: f.min })) : "", textoAuxiliar(f)].filter(Boolean).join(" · ");
   const b = el(`<button type="button" class="prog-fila ${estado.sel === f.id ? "sel" : ""}" data-sel="${f.id}" aria-pressed="${estado.sel === f.id}">
     <span class="pf-t">${f.num ? `${f.num}. ` : ""}${esc(f.titulo || t("Parte sin título"))}${sub ? `<small>${sub}</small>` : ""}</span>
     <span class="pf-q">${nombresFila(f)}</span>${ico("der")}</button>`);
@@ -113,8 +119,7 @@ function conInfo(f: Fila, fila: HTMLElement) {
   const clave = `${ctx.s.fecha}|${f.id}`, idCaja = `trata-${f.id.replace(":", "-")}`;
   const caja = el(`<div class="pf-caja"><button type="button" class="pf-trata" data-trata="${f.id}" aria-controls="${idCaja}"><span>${esc(t("De qué trata"))}</span>${ico("abajo")}</button>
     <div class="pf-info" id="${idCaja}">
-      ${info.chips.length ? `<div class="pf-chips">${info.chips.map((c) => `<span>${c.tipo === "leccion" ? ico("libro") : ""}${esc(c.tipo === "video" ? t("Vídeo: {n}", { n: c.texto }) : c.texto)}</span>`).join("")}</div>` : ""}
-      ${info.parrafos.map((x) => `<p${x.punto ? ` class="punto-guia"` : ""}>${esc(x.texto)}</p>`).join("")}</div></div>`);
+      ${htmlInfo(info)}</div></div>`);
   caja.prepend(fila);
   const b = $(".pf-trata", caja), texto = $(".pf-info", caja);
   b.setAttribute("aria-label", `${t("De qué trata")}: ${f.titulo}`);
@@ -150,8 +155,8 @@ export function programaSemana(c: Contexto, fecha: string, va: string) {
   caja.append(datos, ...f.inicio.map(pintarFila));
   const tx = va === "va" ? ["Tresors de la Paraula de Déu", "Millora en la predicació", "Visquem com a cristians"]
     : ["Tesoros de la Biblia", "Seamos mejores maestros", "Nuestra vida cristiana"];
-  const seccion = (titulo: string, color: string, lista: Fila[], sec?: "maestros" | "vida") => {
-    caja.append(el(`<h3 class="prog-sec" style="--c:${color}">${esc(titulo)}</h3>`), ...lista.map((x) => {
+  const seccion = (icono: "tesoros" | "maestros" | "vida", titulo: string, color: string, lista: Fila[], sec?: "maestros" | "vida") => {
+    caja.append(el(`<h3 class="prog-sec" style="--c:${color}">${iconoReunion(icono)}<span>${esc(titulo)}</span></h3>`), ...lista.map((x) => {
       const fila = pintarFila(x);
       fila.style.setProperty("--c", color);
       return fila;
@@ -166,9 +171,9 @@ export function programaSemana(c: Contexto, fecha: string, va: string) {
     };
     caja.appendChild(mas);
   };
-  seccion(tx[0], "var(--tes)", f.tesoros);
-  seccion(tx[1], "var(--mae)", f.maestros, "maestros");
-  seccion(tx[2], "var(--vida)", f.vida, "vida");
+  seccion("tesoros", tx[0], "var(--tes)", f.tesoros);
+  seccion("maestros", tx[1], "var(--mae)", f.maestros, "maestros");
+  seccion("vida", tx[2], "var(--vida)", f.vida, "vida");
   if (s.visita) caja.appendChild(el(`<p class="suave" style="margin:12px 0 0">${esc(t("Esta semana, en lugar del estudio, el superintendente de circuito da su discurso."))}</p>`));
   return caja;
 }

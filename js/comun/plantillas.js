@@ -4,7 +4,7 @@
 //
 // Una plantilla propia (cfg.plantillas[tipo]):
 //   { modo: "propia" | "ejemplo", fondo: "<jpeg en base64>" | "", pag: [ancho, alto] (en puntos),
-//     els: [{ id, que: "campo"|"texto"|"linea"|"caja", k, txt, x, y, w, h, tam, b, al, col, rep }],
+//     els: [{ id, que: "campo"|"texto"|"linea"|"caja"|"icono", k, txt, x, y, w, h, tam, b, al, col, rep }],
 //     rep: { n, dx, dy, n2, dx2, dy2 } }
 // x, y, w, h van de 0 a 1 (fracción de la hoja, desde arriba a la izquierda). «rep»: el elemento se repite
 // en cada bloque (cada semana, cada hojita, cada reunión o cada fila del S-13).
@@ -13,10 +13,12 @@ import * as L from "./logica.js";
 import * as PDF from "./pdfs.js";
 import { t } from "../idiomas/i18n.js";
 import { b64 } from "./ui.js";
+import { dibujarIcono } from "./iconos-reunion.js";
 // ---------------------------------------------------------------- qué datos hay en cada una
 const parte = (pre, n, nombre, conAux = false) => [
     { k: `${pre}${n}_tit`, t: `${nombre} ${n}: título`, ej: "Título de la parte" },
     { k: `${pre}${n}_nom`, t: `${nombre} ${n}: quién`, ej: "Nombre Apellido" },
+    { k: `${pre}${n}_hora`, t: `${nombre} ${n}: hora`, ej: "19:36–19:46", opcional: true },
     ...(conAux ? [{ k: `${pre}${n}_aux`, t: `${nombre} ${n}: sala auxiliar`, ej: "Nombre Apellido" }] : []),
 ];
 export const TIPOS = {
@@ -38,6 +40,7 @@ export const TIPOS = {
             { k: "cancion2", t: "Canción de en medio", ej: "34" },
             ...parte("v", 1, "Nuestra vida"), ...parte("v", 2, "Nuestra vida"), ...parte("v", 3, "Nuestra vida"),
             { k: "est_tit", t: "Estudio bíblico: título", ej: "Estudio bíblico de la congregación" },
+            { k: "est_hora", t: "Estudio bíblico: hora", ej: "20:37–21:07", opcional: true },
             { k: "est_cond", t: "Estudio bíblico: conductor", ej: "Nombre Apellido" },
             { k: "est_lector", t: "Estudio bíblico: lector", ej: "Nombre Apellido" },
             { k: "cancion3", t: "Canción del final", ej: "56" },
@@ -153,6 +156,11 @@ export async function generar(tipo, datos, p = propia(tipo), titulo = "") {
             if (e.que === "caja") {
                 pg.drawRectangle({ x, y: H - yTop - e.h * H, width: e.w * W, height: e.h * H,
                     ...(e.relleno ? { color: lib.rgb(...hexA(e.relleno)) } : {}), ...(e.g === 0 ? {} : { borderColor: color, borderWidth: e.g || 1 }) });
+                return;
+            }
+            if (e.que === "icono") {
+                const lado = (e.w || 0.03) * W;
+                dibujarIcono(pg, e.k, x, H - yTop - lado, lado, color, lib.rgb(1, 1, 1));
                 return;
             }
             const txt = String(valor(e, d) ?? "");
@@ -279,6 +287,7 @@ const C = (k, x, y, w, tam = 10, extra = {}) => ({ id: id(), que: "campo", k, x,
 const T = (txt, x, y, w, tam = 10, extra = {}) => ({ id: id(), que: "texto", txt, x, y, w, tam, rep: true, ...extra });
 const Ln = (x, y, w, h = 0, extra = {}) => ({ id: id(), que: "linea", x, y, w, h, g: 0.8, col: "#555555", rep: true, ...extra });
 const Cj = (x, y, w, h, extra = {}) => ({ id: id(), que: "caja", x, y, w, h, g: 1, col: "#333333", rep: true, ...extra });
+const Ic = (k, x, y, w, col = "#222222") => ({ id: id(), que: "icono", k, x, y, w, col, rep: true });
 /** @typedef {ReturnType<typeof C> | ReturnType<typeof T> | ReturnType<typeof Ln> | ReturnType<typeof Cj>} ElementoPlantilla */
 export function nueva(tipo) {
     if (tipo === "hojitas") {
@@ -350,34 +359,36 @@ export function nueva(tipo) {
     y += 0.02;
     els.push(C("nota", 0.04, y, 0.5, 9, { b: true, col: "#a86b00" }), T(t("Consejero sala aux.:"), 0.6, y, 0.14, 8.5, { b: true }), C("consejero", 0.74, y, 0.22, 9.5));
     y += 0.02;
-    els.push(T(t("Canción"), 0.04, y, 0.06, 9), C("cancion1", 0.1, y, 0.05, 9.5), T(t("Oración:"), 0.16, y, 0.07, 9), C("oracion1", 0.23, y, 0.3, 9.5));
+    els.push(Ic("cancion", 0.036, y - 0.0015, 0.0205), T(t("Canción"), 0.0615, y, 0.06, 9), C("cancion1", 0.121, y, 0.04, 9.5), T(t("Oración:"), 0.16, y, 0.07, 9), C("oracion1", 0.23, y, 0.3, 9.5));
     y += 0.022;
-    const seccion = (titulo, color, pre, n, aux) => {
-        els.push(Cj(0.04, y, 0.92, 0.017, { relleno: color, g: 0 }), T(titulo, 0.05, y + 0.003, 0.6, 9, { b: true, col: "#ffffff" }));
-        y += 0.022;
+    const hora = (k) => C(`${k}_hora`, 0.445, y + 0.001, 0.09, 8.5, { al: "d", col: "#555555" });
+    const cabecera = (titulo, icono, color) => els.push(Ic(icono, 0.04, y, 0.0336, color), Cj(0.078, y, 0.882, 0.0238, { relleno: color, g: 0 }), T(titulo, 0.088, y + 0.0062, 0.6, 9, { b: true, col: "#ffffff" }));
+    const seccion = (titulo, icono, color, pre, n, aux) => {
+        cabecera(titulo, icono, color);
+        y += 0.029;
         for (let i = 1; i <= n; i++) {
-            els.push(C(`${pre}${i}_tit`, 0.05, y, 0.48, 9.5), C(`${pre}${i}_nom`, 0.55, y, 0.2, 9.5));
+            els.push(C(`${pre}${i}_tit`, 0.05, y, 0.39, 9.5), hora(`${pre}${i}`), C(`${pre}${i}_nom`, 0.55, y, 0.2, 9.5));
             if (aux && campoDe(tipo, `${pre}${i}_aux`))
                 els.push(C(`${pre}${i}_aux`, 0.77, y, 0.19, 9.5));
             y += 0.0175;
         }
         y += 0.004;
     };
-    seccion(t("TESOROS DE LA BIBLIA"), "#4b6b73", "t", 3, true);
-    seccion(t("SEAMOS MEJORES MAESTROS"), "#b7860b", "m", 4, true);
-    els.push(Cj(0.04, y, 0.92, 0.017, { relleno: "#8b2824", g: 0 }), T(t("NUESTRA VIDA CRISTIANA"), 0.05, y + 0.003, 0.6, 9, { b: true, col: "#ffffff" }));
-    y += 0.022;
-    els.push(T(t("Canción"), 0.05, y, 0.06, 9), C("cancion2", 0.11, y, 0.05, 9.5));
+    seccion(t("TESOROS DE LA BIBLIA"), "tesoros", "#4b6b73", "t", 3, true);
+    seccion(t("SEAMOS MEJORES MAESTROS"), "maestros", "#b7860b", "m", 4, true);
+    cabecera(t("NUESTRA VIDA CRISTIANA"), "vida", "#8b2824");
+    y += 0.029;
+    els.push(Ic("cancion", 0.045, y - 0.0015, 0.0205), T(t("Canción"), 0.0705, y, 0.06, 9), C("cancion2", 0.13, y, 0.05, 9.5));
     y += 0.0175;
     for (let i = 1; i <= 3; i++) {
-        els.push(C(`v${i}_tit`, 0.05, y, 0.48, 9.5), C(`v${i}_nom`, 0.55, y, 0.41, 9.5));
+        els.push(C(`v${i}_tit`, 0.05, y, 0.39, 9.5), hora(`v${i}`), C(`v${i}_nom`, 0.55, y, 0.41, 9.5));
         y += 0.0175;
     }
-    els.push(C("est_tit", 0.05, y, 0.48, 9.5), T(t("Conductor:"), 0.55, y, 0.09, 8.5, { b: true }), C("est_cond", 0.64, y, 0.32, 9.5));
+    els.push(C("est_tit", 0.05, y, 0.39, 9.5), hora("est"), T(t("Conductor:"), 0.55, y, 0.09, 8.5, { b: true }), C("est_cond", 0.64, y, 0.32, 9.5));
     y += 0.0175;
     els.push(T(t("Lector:"), 0.55, y, 0.09, 8.5, { b: true }), C("est_lector", 0.64, y, 0.32, 9.5));
     y += 0.0175;
-    els.push(T(t("Canción"), 0.05, y, 0.06, 9), C("cancion3", 0.11, y, 0.05, 9.5), T(t("Oración:"), 0.17, y, 0.07, 9), C("oracion2", 0.24, y, 0.3, 9.5), T(t("Limpieza:"), 0.64, y, 0.09, 8.5, { b: true }), C("limpieza", 0.73, y, 0.23, 9.5));
+    els.push(Ic("cancion", 0.045, y - 0.0015, 0.0205), T(t("Canción"), 0.0705, y, 0.06, 9), C("cancion3", 0.13, y, 0.04, 9.5), T(t("Oración:"), 0.17, y, 0.07, 9), C("oracion2", 0.24, y, 0.3, 9.5), T(t("Limpieza:"), 0.64, y, 0.09, 8.5, { b: true }), C("limpieza", 0.73, y, 0.23, 9.5));
     y += 0.025;
     els.push(Ln(0.04, y - 0.006, 0.92, 0, { g: 0.6, col: "#999999" }));
     return { modo: "propia", fondo: "", pag: [595, 842], els, rep: { n: 1, dx: 0, dy: 0, n2: 2, dx2: 0, dy2: Math.min(0.46, y - 0.085) } };

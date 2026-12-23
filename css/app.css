@@ -3071,3 +3071,32 @@ html[data-tema="oscuro"] :is(.hr, .hr-dlg) .btn.acento { color: #fff; }
 .hr-mano input:focus-visible { outline: 3px solid rgba(255, 255, 255, .7); outline-offset: 1px; } .hr-hoja .hr-cont + .hr-casillas { margin: 2px 0 8px; }
 @media (max-width: 860px) { .hr-reg { grid-template-columns: minmax(0, 1fr); } .hr-crono { justify-content: stretch; } .hr-crono button { flex: 1; } .hr-reloj { flex: 1 1 100%; margin: 0; text-align: center; } .hr-reloj b { font-size: 46px; } .hr-crono.va button { padding: 6px 8px; } .hr-mano { grid-column: 1 / -1; } .hr-mano input { width: 62px; } .hr-mano button { flex: 1; } }
 html[data-tema="oscuro"] .hr-mano input { background: #fff; color: #1f2328; }
+
+/* 1.0.162 Iconos de la Guía en la reunión de entre semana */
+.ico-reu { flex: none; width: 26px; height: 26px; background: var(--c); border-radius: 3px; }
+.ico-reu.nota { background: none; }
+.prog-sec:has(> .ico-reu) { display: flex; align-items: center; gap: 9px; }
+.mr-sec:has(> .ico-reu) { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.pf-hora { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mr-parte { justify-content: safe center; }
+.mr-item small { display: block; color: rgba(255, 255, 255, .5); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.mr-hora { font-size: clamp(17px, 1.9vw, 22px); color: rgba(255, 255, 255, .85); font-variant-numeric: tabular-nums; }
+.modo-r .mr-horas[aria-pressed=true] { background: rgba(255, 255, 255, .22); }
+.mr-parte.con-info .mr-reloj { font-size: clamp(52px, 8vw, 96px); margin-top: 8px; }
+.mr-info { width: min(720px, 100%); margin-top: 14px; padding: 12px 16px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; background: rgba(255, 255, 255, .05); text-align: left; font-size: 16px; line-height: 1.45; color: rgba(255, 255, 255, .88); }
+.mr-info h3 { margin: 0 0 8px; font-size: 13.5px; color: rgba(255, 255, 255, .6); }
+.mr-info p { margin: 0 0 7px; overflow-wrap: anywhere; } .mr-info p:last-child { margin-bottom: 0; }
+.mr-info .punto-guia { padding-left: 16px; text-indent: -12px; } .mr-info .punto-guia::before { content: "•"; display: inline-block; width: 12px; text-indent: 0; }
+.mr-info .pf-chips { margin-bottom: 9px; }
+.mr-info .pf-chips span { background: rgba(255, 255, 255, .12); color: #fff; border-color: transparent; }
+@media (max-width: 860px) { .mr-horas span { display: none; } }
+.mr-sec .ico-reu { width: 30px; height: 30px; }
+.mr-sec.tes { --c: #2e6b78; } .mr-sec.mae { --c: #b8881c; } .mr-sec.vida { --c: #8b2824; }
+.pl-iconos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.pl-iconos > span { width: 100%; }
+.pl-iconos .btn { padding: 5px 8px; }
+.pl-iconos .nota { background: #fff; }
+.pl-el.icono > svg { display: block; width: 100%; height: 100%; border-radius: 0; pointer-events: none; }
+html[data-tema="oscuro"] .prog-sec .ico-reu { background: color-mix(in srgb, var(--c) 58%, black); }
+/* las ventanas que se abren desde el Modo reunión (horas, lecciones) van por encima */
+.modo-r ~ .velo { z-index: 400; } body:has(.modo-r) .avisos { z-index: 410; }
