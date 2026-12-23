@@ -1,11 +1,13 @@
 {
   "versiones": {
   "1.0.157": {
-   "es": ["Mis horas: «Registrar tiempo» está arriba del todo. Toca cuánto has predicado hoy y ya está apuntado.",
+   "es": ["Mis horas: «Registrar tiempo» está arriba del todo. Toca cuánto has predicado hoy o escríbelo tú.",
+    "Mis horas: un cronómetro cuenta el tiempo de predicación, también con Atril cerrado.",
     "Mis horas: puedes poner un margen de horas, por si algún día no puedes salir.",
     "Mis horas: en la PPAM eliges el turno, de T1 a T4.",
     "Mis horas: puedes copiar un día planificado y pegarlo en otros, a la misma hora."],
-   "va": ["Les meues hores: «Registrar temps» està dalt de tot. Toca quant has predicat hui i ja està apuntat.",
+   "va": ["Les meues hores: «Registrar temps» està dalt de tot. Toca quant has predicat hui o escriu-ho tu.",
+    "Les meues hores: un cronòmetre compta el temps de predicació, també amb Atril tancat.",
     "Les meues hores: pots posar un marge d'hores, per si algun dia no pots eixir.",
     "Les meues hores: en la PPAM tries el torn, de T1 a T4.",
     "Les meues hores: pots copiar un dia planificat i apegar-lo en altres, a la mateixa hora."]

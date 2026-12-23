@@ -81,3 +81,13 @@ test("1.0.157 los turnos de la PPAM y el margen", () => {
   assert.equal(H.turnoPpam({ tipo: "predicar", ini: "09:00", fin: "12:00" }), "");
   assert.equal(H.metaDe({ t: "aux30", h: 30, margen: 5 }), 35);
 });
+
+test("1.0.157 el cronómetro: cuenta, se pausa y sigue", () => {
+  let c = { f: "2026-12-23", desde: 1000, suma: 0 };
+  assert.equal(H.contado(c, 61000), 60000);
+  c = H.pausar(c, 61000);
+  assert.equal(H.contado(c, 999000), 60000, "en pausa no cuenta");
+  c = H.seguir(c, 100000);
+  assert.equal(H.contado(c, 130000), 90000);
+  assert.equal(H.relojTxt(3725000), "1:02:05");
+});

@@ -9,7 +9,7 @@ import { ir, refrescar, veo } from "../app.js";
 import { quienSoy, elegirQuienSoy } from "../aplicacion/yo.js";
 import { servidorHoras } from "../datos/nube-horas.js";
 import * as H from "./horas-logica.js";
-import { mias, guardarMias, cambiarMias } from "./mis-datos.js";
+import { mias, guardarMias, cambiarMias, crono, ponerCrono } from "./mis-datos.js";
 import { rico, nombreMes, nombreDia, diaLargo, nombreServicio, h1, navMes, contador, casillas, cuantoDura, opcionesServicio, copiar } from "./piezas.js";
 
 let mes = "", asistente: { paso: number; t: H.Servicio; solo: boolean; margen: number; fijas: H.Fija[]; ppam: number; ppoc: number } | null = null;
@@ -120,18 +120,62 @@ function bandaSinApuntar(dias: Array<{ f: string; min: number }>) {
   return b;
 }
 
+function apuntarHoy(min: number) {
+  const f = hoy();
+  mes = H.mesDe(f);
+  cambio((x) => { x.registros.push({ id: H.nuevoId(), f, min }); }, t("Apuntado: {h}", { h: H.durTxt(min) }));
+}
+/** 1.0.157 El cronómetro: empezar, pausar y terminar (al terminar se repasa el tiempo antes de guardarlo). */
+function cajaCrono() {
+  const x = crono(), c = el(`<div class="hr-crono ${x ? "va" : ""}"></div>`);
+  const boton = (a: string, icono: string, texto: string, fn: () => void, clase = "") => {
+    const b = el(`<button type="button" data-a="${a}" class="${clase}">${icono ? ico(icono) : ""}<span>${esc(texto)}</span></button>`);
+    b.onclick = fn;
+    c.appendChild(b);
+  };
+  const poner = (n: H.Crono | null) => { ponerCrono(n); refrescar(); };
+  if (!x) { boton("crono", "reloj", t("Empezar el cronómetro"), () => poner({ f: hoy(), desde: Date.now(), suma: 0 }), "fuerte"); return c; }
+  const reloj = el(`<div class="hr-reloj" role="timer"><b></b><small>${esc(x.desde === null ? t("En pausa") : t("Contando. Puedes cerrar Atril: sigue contando."))}</small></div>`);
+  const pintar = () => { $("b", reloj).textContent = H.relojTxt(H.contado(x, Date.now())); };
+  pintar();
+  if (x.desde !== null) { const i = setInterval(() => { if (reloj.isConnected) pintar(); else clearInterval(i); }, 1000); }
+  c.appendChild(reloj);
+  if (x.desde === null) boton("crono-seguir", "reloj", t("Seguir"), () => poner(H.seguir(x, Date.now())));
+  else boton("crono-pausa", "", t("Pausar"), () => poner(H.pausar(x, Date.now())));
+  boton("crono-fin", "check", t("Terminar"), () => {
+    const y = H.pausar(x, Date.now());
+    poner(y);
+    hojaTiempo(y.f, undefined, Math.min(1440, Math.max(1, Math.round(y.suma / 60000))));
+  }, "fuerte");
+  boton("crono-borrar", "papelera", t("Descartar"), () => {
+    poner(null);
+    toast(t("Cronómetro descartado."), { accion: { texto: t("Deshacer"), fn: () => poner(x) } });
+  });
+  return c;
+}
 /** 1.0.157 Lo primero de la pantalla: apuntar lo de hoy con un toque. */
 function tarjetaRegistrar(d: H.MisHoras) {
   const f = hoy(), hecho = d.registros.filter((r) => r.f === f).reduce((s, r) => s + r.min, 0);
   const plan = hecho ? 0 : H.minutos(H.turnosDia(d, f, misTurnos(H.mesDe(f)))), tiempos = [60, 90, 120, 180].filter((m) => m !== plan);
-  const c = el(`<section class="carta hr-c hr-reg"><div><h2>${esc(t("Registrar tiempo"))}</h2><p>${esc(hecho ? t("Hoy llevas {h}. ¿Has hecho más?", { h: H.durTxt(hecho) }) : t("¿Cuánto has predicado hoy? Tócalo y ya está apuntado."))}</p></div><div class="hr-toques"></div></section>`);
+  const c = el(`<section class="carta hr-c hr-reg"><div><h2>${esc(t("Registrar tiempo"))}</h2><p>${esc(hecho ? t("Hoy llevas {h}. ¿Has hecho más?", { h: H.durTxt(hecho) }) : t("¿Cuánto has predicado hoy? Tócalo o escríbelo tú."))}</p></div><div class="hr-toques"></div></section>`);
+  c.insertBefore(cajaCrono(), $(".hr-toques", c));
   const z = $(".hr-toques", c);
   for (const m of [...(plan ? [plan] : []), ...tiempos]) {
     const b = el(`<button type="button" data-min="${m}" class="${m === plan ? "plan" : ""}">${m === plan ? ico("check") : ""}<span>${esc(H.durTxt(m))}</span>${m === plan ? `<small>${esc(t("lo planificado"))}</small>` : ""}</button>`);
-    b.onclick = () => { mes = H.mesDe(f); cambio((x) => { x.registros.push({ id: H.nuevoId(), f, min: m }); }, t("Apuntado: {h}", { h: H.durTxt(m) })); };
+    b.onclick = () => apuntarHoy(m);
     z.appendChild(b);
   }
-  const o = el(`<button type="button" data-a="tiempo" class="otro">${ico("calendario")}<span>${esc(t("Otro tiempo o día"))}</span></button>`);
+  const m = el(`<form class="hr-mano"><label><input type="number" data-c="h" min="0" max="24" inputmode="numeric" placeholder="0" aria-label="${esc(t("Horas"))}"><span>h</span></label>
+    <label><input type="number" data-c="m" min="0" max="59" inputmode="numeric" placeholder="00" aria-label="${esc(t("Minutos"))}"><span>min</span></label><button type="submit">${esc(t("Apuntar"))}</button></form>`);
+  m.onsubmit = (e: Event) => {
+    e.preventDefault();
+    const [h, n] = $$("input", m).map((i) => Math.max(0, Math.floor(Number(i.value) || 0))), min = h * 60 + n;
+    if (!min) { toast(t("Pon cuánto tiempo."), { error: true }); return; }
+    if (min > 1440) { toast(t("Un día no tiene más de 24 horas."), { error: true }); return; }
+    apuntarHoy(min);
+  };
+  z.appendChild(m);
+  const o = el(`<button type="button" data-a="tiempo" class="otro">${ico("calendario")}<span>${esc(t("Otro día"))}</span></button>`);
   o.onclick = () => hojaTiempo(mes === H.mesDe(f) ? f : `${mes}-01`);
   z.appendChild(o);
   return c;
@@ -342,14 +386,23 @@ function cambiarSuelta(x: H.Turno) {
   } }] });
 }
 /** Apuntar lo que se ha hecho (o cambiar un registro). */
-function hojaTiempo(f0: string, reg?: H.Registro) {
-  let h = reg ? Math.floor(reg.min / 60) : 1, m = reg ? reg.min % 60 : 0, cursos = mias().cursos[H.mesDe(f0)] || 0;
+/** «cronometrado»: los minutos que ha contado el cronómetro; al guardar, se pone a cero. */
+function hojaTiempo(f0: string, reg?: H.Registro, cronometrado = 0) {
+  const min0 = reg?.min ?? (cronometrado || 60);
+  let h = Math.floor(min0 / 60), m = min0 % 60, cursos = mias().cursos[H.mesDe(f0)] || 0;
   const c = el(`<div class="hr-hoja"><label class="hr-campo">${esc(t("Fecha"))}<input type="date" data-c="f" max="${hoy()}" value="${f0 > hoy() ? hoy() : f0}"></label></div>`);
-  const mins = [...new Set([0, 15, 30, 45, m])].sort((a, b) => a - b);
-  c.append(contador(t("Horas"), h, 24, (n) => { h = n; }), el(`<h3>${esc(t("Minutos"))}</h3>`), casillas(mins.map((n) => ({ v: n, t: String(n) })), m, (n) => { m = n; }, "cuatro"),
+  // los cuartos con un toque, o los minutos que sean
+  const minutos = () => {
+    const z = el(`<div></div>`), pintar = () => z.replaceChildren(
+      contador(t("Minutos"), m, 59, (n) => { m = n; for (const b of $$(".cuatro button", z)) b.setAttribute("aria-pressed", String(b.dataset.v === String(n))); }),
+      casillas([0, 15, 30, 45].map((n) => ({ v: n, t: String(n) })), m, (n) => { m = n; pintar(); }, "cuatro"));
+    pintar();
+    return z;
+  };
+  c.append(contador(t("Horas"), h, 24, (n) => { h = n; }), minutos(),
     contador(t("Cursos bíblicos este mes"), cursos, 50, (n) => { cursos = n; }),
     el(`<label class="hr-campo">${esc(t("Nota (opcional)"))}<input type="text" data-c="n" maxlength="120" value="${esc(reg?.nota || "")}" placeholder="${esc(t("Ej.: PPAM en la plaza, revisitas…"))}"></label>`));
-  dialogo({ titulo: reg ? t("Cambiar lo apuntado") : t("Registrar tiempo"), cuerpo: c, clase: "hr-dlg sin-foco", pie: [
+  dialogo({ titulo: reg ? t("Cambiar lo apuntado") : cronometrado ? t("Has predicado {h}", { h: H.durTxt(cronometrado) }) : t("Registrar tiempo"), cuerpo: c, clase: "hr-dlg sin-foco", pie: [
     ...(reg ? [{ texto: t("Borrar"), clase: "peligro", accion: (d: Dialogo) => { d.cerrar(); cambio((x) => { x.registros = x.registros.filter((r) => r.id !== reg.id); }, t("Registro borrado.")); } }] : [{ texto: t("Cancelar") }]),
     { texto: t("Guardar"), clase: "acento", accion: (d: Dialogo) => {
       const f = ($("[data-c=f]", c) as HTMLInputElement).value || hoy(), min = h * 60 + m, k = H.mesDe(f), nota = ($("[data-c=n]", c) as HTMLInputElement).value.trim();
@@ -357,6 +410,7 @@ function hojaTiempo(f0: string, reg?: H.Registro) {
       if (!min && cursos === (mias().cursos[k] || 0)) { toast(t("Pon cuánto tiempo."), { error: true }); return; }
       d.cerrar();
       mes = k;
+      if (cronometrado) ponerCrono(null);
       cambio((x) => {
         x.registros = x.registros.filter((r) => r.id !== reg?.id);
         if (min) x.registros.push({ id: reg?.id || H.nuevoId(), f, min, ...(nota ? { nota } : {}) });

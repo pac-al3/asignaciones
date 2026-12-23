@@ -53,6 +53,19 @@ export function cambiarMias(nuevo: unknown, op?: { aviso?: boolean }) {
   guardarMias(op);
 }
 export const cuentaMias = () => { mias(); return de; };
+/** 1.0.157 El cronómetro, solo en este dispositivo: se guarda para que siga contando aunque se cierre Atril. */
+let cronoEjemplo: H.Crono | null = null;
+export function crono(): H.Crono | null {
+  if (S.enEjemplo()) return cronoEjemplo;
+  cronoEjemplo = null;
+  try { const c = JSON.parse(localStorage.getItem(PREF + "crono." + cuentaMias()) || "null"); return c && typeof c.suma === "number" ? c : null; } catch { return null; }
+}
+export function ponerCrono(c: H.Crono | null) {
+  if (S.enEjemplo()) { cronoEjemplo = c; return; }
+  const k = PREF + "crono." + cuentaMias();
+  try { if (c) localStorage.setItem(k, JSON.stringify(c)); else localStorage.removeItem(k); }
+  catch (e) { S.registrarError(e, "guardar el cronómetro"); window.dispatchEvent(new CustomEvent("sin-espacio")); }
+}
 /** Al cerrar sesión borrando los datos, o al eliminar la cuenta. */
 export function borrarMias() {
   for (const k of Object.keys(localStorage)) if (k.startsWith(PREF)) localStorage.removeItem(k);

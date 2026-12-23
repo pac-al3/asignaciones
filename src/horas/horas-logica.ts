@@ -49,6 +49,18 @@ export function normalizar(x: unknown): MisHoras {
 export const normalizarCongregacion = (x: unknown): HorasCongregacion => ({ ...vaciasCongregacion(), ...(x && typeof x === "object" ? x : {}) });
 export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+// ---------------------------------------------------------------- 1.0.157 el cronómetro
+/** «desde»: cuándo se puso en marcha (null = en pausa). «suma»: lo contado antes de la última pausa. Sigue contando con Atril cerrado. */
+export interface Crono { f: string; desde: number | null; suma: number }
+export const contado = (c: Crono, ahora: number) => c.suma + (c.desde === null ? 0 : Math.max(0, ahora - c.desde));
+export const pausar = (c: Crono, ahora: number): Crono => ({ ...c, suma: contado(c, ahora), desde: null });
+export const seguir = (c: Crono, ahora: number): Crono => (c.desde === null ? { ...c, desde: ahora } : c);
+/** 3 725 000 → «1:02:05». */
+export function relojTxt(ms: number) {
+  const s = Math.floor(ms / 1000), d = (n: number) => String(n).padStart(2, "0");
+  return `${Math.floor(s / 3600)}:${d(Math.floor(s / 60) % 60)}:${d(s % 60)}`;
+}
+
 // ---------------------------------------------------------------- horas y meses
 export const aMin = (h: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(h || ""); return m ? (Number(m[1]) % 24) * 60 + Number(m[2]) : 0; };
 export const aHora = (m: number) => { const x = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
