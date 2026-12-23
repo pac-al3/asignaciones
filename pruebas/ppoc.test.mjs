@@ -229,6 +229,7 @@ const turno = (plazas, extra = {}) => ({ id: "t", dia: 1, ini: "10:00", fin: "12
 const reparte = (hs, plazas, salidas = [], extra = {}) => X.repartirMes({ zonas: ["Plaza"], turnos: [turno(plazas, extra)], meses: { "2027-03": { salidas, festivos: [] } } }, hs, {}, 2027, 3).meses["2027-03"].salidas;
 const quienes = (s) => [s.enc, ...s.hs].filter(Boolean).sort();
 const van = (ss, a, b) => ss.filter((s) => quienes(s).includes(a) && quienes(s).includes(b)).length;
+const juntosSiempre = (ss, a, b) => { assert.equal(con(ss, a), van(ss, a, b), JSON.stringify(ss.map(quienes))); assert.equal(con(ss, b), van(ss, a, b), JSON.stringify(ss.map(quienes))); };
 const con = (ss, a) => ss.filter((s) => quienes(s).includes(a)).length;
 
 test("casado con: vale para los dos, se cambia y se quita en los dos, y conserva las etiquetas", () => {
@@ -292,14 +293,14 @@ test("ppoc: con una plaza va otra persona, y uno de los dos si no hay nadie más
   const solos = gente(["Juan"], ["Eva"]); L.casar(solos, solos[0], solos[1]);
   assert.ok(reparte(solos, 1).every((s) => quienes(s).length === 1));
 });
-test("ppoc: si solo puede uno sale como siempre, y quien lleva dos menos puede salir solo", () => {
+test("ppoc: si solo puede uno sale como siempre; si pueden los dos, van juntos aunque uno lleve más", () => {
   const hs = gente(["Juan", "Luis"], ["Eva"]); de(hs, "Eva").ppoc = ["3t"];
   L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
   assert.ok(reparte(hs, 2).every((s) => quienes(s).join() === "Juan,Luis"));
-  const b = gente(["Juan"], ["Eva", "Sara"]); L.casar(b, b[0], b[1]);
+  const b = gente(["Juan"], ["Eva"]); L.casar(b, b[0], b[1]);
   const puestas = [1, 3].map((d, i) => ({ id: "m" + i, turno: "otro", f: `2027-03-0${d}`, ini: "18:00", fin: "19:00", zona: "", plazas: 1, enc: "", hs: ["Juan"] }));
   const ss = reparte(b, 2, puestas).filter((s) => s.turno === "t");
-  assert.deepEqual(quienes(ss[0]), ["Eva", "Sara"], "la primera vez, Eva va sin Juan, que ya lleva dos más");
+  assert.ok(ss.every((s) => quienes(s).join() === "Eva,Juan"), JSON.stringify(ss.map(quienes)));
 });
 test("ppoc: lo puesto a mano no se toca; si es uno de los dos, se añade el otro", () => {
   const hs = gente(["Juan", "Luis"], ["Eva", "Sara"]); L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
@@ -314,8 +315,7 @@ test("ppoc: quien dirige también cumple la regla, con su esposa o con otro herm
   assert.ok(reparte(hs, 2, [], { reunionEnZona: true }).every((s) => s.enc === "Juan" && s.hs.join() === "Luis"));
   L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
   const ss = reparte(hs, 2, [], { reunionEnZona: true });
-  assert.ok(van(ss, "Juan", "Eva") >= 3, "casi siempre con Eva");
-  assert.ok(ss.every((s) => ["Eva", "Luis"].includes(s.hs[0])));
+  assert.equal(van(ss, "Juan", "Eva"), 5, "siempre con Eva");
 });
 test("ppoc: si la ficha no dice si es hermano o hermana, no se adivina y se avisa", () => {
   const hs = gente(["Juan"], ["Eva"]); delete hs[1].sexo;
@@ -324,11 +324,52 @@ test("ppoc: si la ficha no dice si es hermano o hermana, no se adivina y se avis
   assert.deepEqual(X.avisos(P, 2027, 3, hs).filter((a) => a.tipo === "sin_sexo").map((a) => a.nombre), ["Eva"]);
 });
 
-test("ppoc: un matrimonio solo se separa para que nadie se quede sin salir", () => {
+test("ppoc 1.0.160: un matrimonio no se separa para acompañar a otra persona", () => {
   const hs = gente(["Juan", "Luis", "Pedro"], ["Eva", "Sara"]); L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
   const ss = reparte(hs, 2);
-  assert.ok(con(ss, "Sara") >= 1, "Sara no se queda sin salir");
+  juntosSiempre(ss, "Juan", "Eva");
   assert.ok(ss.every((s) => quienes(s).length === 2)); assert.ok(van(ss, "Juan", "Eva") >= 1);
+});
+test("ppoc 1.0.160: en un turno de tres, si va uno del matrimonio va también el otro, sin dejar huecos si hay gente", () => {
+  const hs = gente(["Juan", "Luis"], ["Eva", "Sara"]); L.casar(hs, de(hs, "Juan"), de(hs, "Eva"));
+  let ss = reparte(hs, 3);
+  juntosSiempre(ss, "Juan", "Eva"); assert.ok(ss.every((s) => quienes(s).length === 3), JSON.stringify(ss.map(quienes)));
+  assert.ok(con(ss, "Luis") >= 2 && con(ss, "Sara") >= 2);
+  // dos matrimonios y nadie más: antes un hueco que medio matrimonio
+  const dos = gente(["Juan", "Luis"], ["Eva", "Sara"]); L.casar(dos, dos[0], dos[2]); L.casar(dos, dos[1], dos[3]);
+  ss = reparte(dos, 3); juntosSiempre(ss, "Juan", "Eva"); juntosSiempre(ss, "Luis", "Sara");
+  assert.ok(ss.every((s) => quienes(s).length === 2));
+  assert.ok(reparte(dos, 4).every((s) => quienes(s).length === 4));
+});
+test("ppoc 1.0.160: si uno del matrimonio no puede ese día, el otro puede ir con otra persona", () => {
+  const hs = gente(["Juan", "Luis"], ["Eva"]); L.casar(hs, hs[0], hs[2]); de(hs, "Eva").ppoc = ["3t"];
+  assert.ok(reparte(hs, 3).every((s) => quienes(s).join() === "Juan,Luis"));
+});
+test("ppoc 1.0.160: quien prefiere a otra persona en un turno de tres lleva también a su cónyuge", () => {
+  const hs = gente(["Juan", "Luis", "Pedro"], ["Eva", "Sara"]); L.casar(hs, de(hs, "Juan"), de(hs, "Eva")); prefiere(hs, "Juan", "Luis");
+  const ss = reparte(hs, 3); assert.ok(ss.filter((s) => quienes(s).includes("Juan")).length >= 1);
+  assert.ok(ss.filter((s) => quienes(s).includes("Juan")).every((s) => quienes(s).includes("Eva")), JSON.stringify(ss.map(quienes)));
+});
+test("ppoc 1.0.160: quien ha ido la semana anterior deja paso a los demás, también al empezar el mes", () => {
+  const hs = gente(["Juan", "Luis", "Pedro", "Tomás"], []);
+  const ya = (f, ns) => ({ id: f, turno: "otro", f, ini: "18:00", fin: "19:00", zona: "", plazas: 2, enc: "", hs: ns });
+  // Pedro y Tomás llevan más este mes, pero la semana pasada fueron Juan y Luis
+  const otros = (f) => ({ ...ya(f, ["Otro", "Otra"]), turno: "t" });
+  const ss = reparte(hs, 2, [otros("2027-03-02"), otros("2027-03-09"), ya("2027-03-01", ["Pedro", "Tomás"]), ya("2027-03-03", ["Pedro", "Tomás"]), ya("2027-03-10", ["Juan", "Luis"])]);
+  assert.deepEqual(quienes(ss.find((s) => s.f === "2027-03-16")), ["Pedro", "Tomás"]);
+  // el 23 de febrero fueron Juan y Luis: el 2 de marzo, los otros dos
+  const P = X.repartirMes({ turnos: [turno(2)], meses: { "2027-02": { salidas: [ya("2027-02-23", ["Juan", "Luis"])], festivos: [] } } }, hs, {}, 2027, 3);
+  assert.deepEqual(quienes(P.meses["2027-03"].salidas[0]), ["Pedro", "Tomás"]);
+  // si no hay nadie más, se repite antes que dejar el hueco
+  assert.ok(reparte(gente(["Juan", "Luis"], []), 2).every((s) => quienes(s).length === 2));
+});
+test("ppoc 1.0.160: el mes siguiente van antes quienes no fueron, y luego quienes fueron menos", () => {
+  const hs = gente(["Ana", "Beto", "Caio", "Dani"], []);
+  const ya = (f, ns) => ({ id: f, turno: "otro", f, ini: "18:00", fin: "19:00", zona: "", plazas: 2, enc: "", hs: ns });
+  // Ana y Beto fueron tres veces en febrero; Caio, una y después; Dani, ninguna
+  const antes = [ya("2027-02-01", ["Ana", "Beto"]), ya("2027-02-04", ["Ana", "Beto"]), ya("2027-02-09", ["Ana", "Beto"]), ya("2027-02-16", ["Caio"])];
+  const P = X.repartirMes({ turnos: [turno(2)], meses: { "2027-02": { salidas: antes, festivos: [] } } }, hs, {}, 2027, 3);
+  assert.deepEqual(quienes(P.meses["2027-03"].salidas[0]), ["Caio", "Dani"]);
 });
 
 // ---------------------------------------------------------------- 1.0.139 lugares de salida aparte y vínculo con otro lugar
@@ -582,9 +623,20 @@ test("ppoc: dirigir la salida ese día no separa al matrimonio en el carrito, au
   assert.ok(van(cs, "Sara", "Rut") >= 2, "los demás también salen");
   assert.equal(X.avisos({ meses: { "2027-03": { salidas: ss, festivos: [] } } }, 2027, 3, hs).length, 0);
 });
-test("ppoc: dirigir la salida otro día de la semana sigue contando, para no salir dos días", () => {
-  const cs = carritos(conSalida(matrimonioYDos(), { dirige: 2 }));
-  assert.equal(con(cs, "Juan"), 0, JSON.stringify(cs.map(quienes)));
+test("ppoc 1.0.160: el matrimonio va junto aunque el hermano dirija la salida otro día de la semana, sin aviso", () => {
+  const hs = matrimonioYDos(), ss = conSalida(hs, { dirige: 2 }), cs = carritos(ss);
+  juntosSiempre(cs, "Juan", "Eva"); assert.ok(van(cs, "Juan", "Eva") >= 2, JSON.stringify(cs.map(quienes)));
+  assert.equal(X.avisos({ meses: { "2027-03": { salidas: ss, festivos: [] } } }, 2027, 3, hs).length, 0);
+});
+test("ppoc: a quien no va con su cónyuge, dirigir la salida otro día le sigue contando esa semana", () => {
+  const hs = gente(["Juan", "Luis", "Pedro"], []); de(hs, "Juan").ppoc_dias_enc = ["2m"]; for (const n of ["Luis", "Pedro"]) de(hs, n).ppoc_dias_enc = [];
+  assert.equal(con(carritos(conSalida(hs, { dirige: 2 })), "Juan"), 0);
+});
+test("ppoc 1.0.160: quien dirige con el turno unido va al carrito con su esposa, no solo", () => {
+  const hs = matrimonioYDos();
+  const cs = carritos(X.repartirMes({ turnos: [turno(3, { salidaCongregacion: "s" })], salidasCongregacion: [{ id: "s", dia: 1, hora: "10:00", lugar: "Salón" }], meses: {} }, hs, {}, 2027, 3).meses["2027-03"].salidas);
+  assert.equal(van(cs, "Juan", "Eva"), 5); assert.ok(cs.every((s) => quienes(s).length === 3));
+  assert.ok(con(cs, "Sara") >= 2 && con(cs, "Rut") >= 2);
 });
 test("ppoc: quien ya ha ido a un carrito esa semana no vuelve a salir por dirigir ese día", () => {
   const antes = { id: "x", f: "2027-03-01", ini: "10:00", fin: "12:00", zona: "Plaza", plazas: 2, enc: "", hs: ["Juan", "Otro"] };
