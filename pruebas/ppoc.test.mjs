@@ -456,6 +456,62 @@ test("ppoc 1.0.149: extras de las salidas, apagados si no se activan", () => {
   const otra = JSON.stringify(C.meses); X.repartirMes(C, hs, base, 2027, 1); assert.equal(JSON.stringify(C.meses), otra);
 });
 
+test("ppoc 1.0.158: el mes repartido, con los grupos de dos en dos", () => {
+  const ns = ["Abel", "Bruno", "Carlos", "David"], hs = ns.map((n, i) => h(n, { privilegio: "anciano", grupo_campo: i + 1, ppoc: [], ppoc_dias_enc: [] }));
+  const cfg = { grupos_campo: { n: 4, resp: Object.fromEntries(ns.map((n, i) => [i + 1, n])) } };
+  const reglas = (parejas) => [{ id: "a", quien: "todos", grupos: [], veces: 1, cuando: 0 }, { id: "b", quien: "cada", grupos: [], veces: 1, cuando: 0 }, { id: "c", quien: "parejas", grupos: [], veces: 1, cuando: "resto", ...(parejas ? { parejas } : {}) }];
+  const P0 = (r, mas = {}) => X.normalizar({ salidasCongregacion: [{ id: "s", dia: 5, hora: "10:00", lugar: "Salón", reglas: r, ...mas }] });
+  const juntos = (s) => s.sitios.map((x) => X.gruposSitio(x).join("+")).join(" ");
+  const ver = (P, k) => P.meses[k].salidas.map((s) => s.sitios ? juntos(s) : s.grupos.length ? "?" : "todos");
+  // febrero de 2027 tiene cuatro sábados: uno todos, uno separados y dos de dos en dos, con las mismas parejas todo el mes
+  const P = X.repartirMes(P0(reglas(), { lugaresGrupo: { 2: "Parque" } }), hs, cfg, 2027, 2), f = ver(P, "2027-02");
+  assert.equal(f.filter((x) => x === "todos").length, 1); assert.equal(f.filter((x) => x === "1 2 3 4").length, 1);
+  const dos = f.filter((x) => x.includes("+")); assert.deepEqual(dos, ["1+2 3+4", "1+2 3+4"]);
+  // la pareja se reúne donde tenga sitio uno de los dos y dirige uno de sus responsables; nadie dirige siempre
+  for (const s of P.meses["2027-02"].salidas.filter((s) => s.sitios?.some((x) => x.con))) for (const x of s.sitios) {
+    assert.equal(x.lugar, X.gruposSitio(x).includes(2) ? "Parque" : "Salón"); assert.ok(X.gruposSitio(x).map((g) => ns[g - 1]).includes(x.enc));
+  }
+  assert.deepEqual(X.vecesPorGrupo(P.meses["2027-02"], 4), [4, 4, 4, 4]);
+  const antes = JSON.stringify(P.meses); X.repartirMes(P, hs, cfg, 2027, 2); assert.equal(JSON.stringify(P.meses), antes, "rellenar otra vez no cambia nada");
+  // cada mes, otra pareja; al acabar la rueda, vuelve a empezar
+  const mesDe = (m) => { X.repartirMes(P, hs, cfg, 2027, m); return [...new Set(ver(P, `2027-0${m}`).filter((x) => x.includes("+")))]; };
+  assert.deepEqual([3, 4, 5].map(mesDe), [["1+3 2+4"], ["1+4 2+3"], ["1+2 3+4"]]);
+  // rehacer el mes desde la mitad conserva sus parejas
+  const sab = P.meses["2027-03"].salidas.filter((s) => s.sitios?.some((x) => x.con)).map((s) => s.f);
+  const re = X.planGrupos(P, cfg, P.salidasCongregacion[0], 2027, 3, { rehacerDesde: sab[0].slice(0, 8) + String(Number(sab[0].slice(8)) + 1).padStart(2, "0") }).plan;
+  assert.ok(re.filter((p) => p.sitios?.some((x) => x.con)).every((p) => juntos(p) === "1+3 2+4"));
+  // una cambiada a mano no rompe la rueda, y un grupo impar sale solo
+  assert.deepEqual(X.parejasSiguientes(4, [X.parejasSiguientes(4), [[1], [2], [3, 4]]]), X.parejasSiguientes(4, [X.parejasSiguientes(4)]));
+  const cinco = [1, 2, 3, 4, 5].reduce((l) => [...l, X.parejasSiguientes(5, l)], []);
+  assert.equal(new Set(cinco.flat().filter((p) => p.length === 2).map(String)).size, 10, "cada grupo con todos los demás");
+  assert.ok(cinco.every((r) => r.filter((p) => p.length === 1).length === 1));
+  // parejas fijas; un grupo que ya no existe se quita
+  const F = X.repartirMes(P0(reglas([[1, 4], [2, 9]])), hs, cfg, 2027, 2);
+  assert.deepEqual(ver(F, "2027-02").filter((x) => x.includes("+")), ["1+4 2 3", "1+4 2 3"]);
+});
+
+test("ppoc 1.0.158: el lugar por decidir, y no se pierde al ponerlo", () => {
+  const cfg = { grupos_campo: { n: 4, resp: {} } }, dos = [[1, 2], [3, 4]], uno = [[1], [2], [3], [4]];
+  const lug = (p, l) => X.sitiosDe(p, l, "Salón").map((x) => x.lugar);
+  assert.deepEqual(lug(uno, { 2: "", 3: "Parque" }), ["Salón", "", "Parque", "Salón"]);
+  assert.deepEqual(lug(dos, { 2: "", 3: "Parque", 4: "" }), ["", "Parque"]);
+  assert.deepEqual(lug(dos, { 3: "Parque", parejas: "" }), ["", ""], "de dos en dos, por decidir");
+  assert.deepEqual(lug(uno, { 3: "Parque", parejas: "" }), ["Salón", "Salón", "Parque", "Salón"]);
+  assert.deepEqual(lug(dos, undefined), ["Salón", "Salón"]);
+  const P = X.normalizar({ salidasCongregacion: [{ id: "s", dia: 5, hora: "10:00", lugar: "Salón", lugaresGrupo: { parejas: "" }, reglas: [{ id: "c", quien: "parejas", grupos: [], veces: 1, cuando: "resto" }] }] });
+  const Q = X.repartirMes(P, [], cfg, 2027, 2), mes = Q.meses["2027-02"], s = mes.salidas[0], sal = Q.salidasCongregacion[0];
+  const plan = () => X.planGrupos(Q, cfg, sal, 2027, 2, { rehacerDesde: "2027-02-01" }).plan;
+  assert.deepEqual(s.sitios.map((x) => x.lugar), ["", ""]);
+  // se pone el lugar ese día: volver a repartir no lo quita, y no dice que haya cambios
+  Object.assign(s.sitios[0], { lugar: "Plaza", decidido: true });
+  assert.ok(X.igualPlan(s, plan()[0]));
+  s.sitios[1].enc = "Abel"; sal.lugaresGrupo = { parejas: "", 1: "Parque" };
+  X.ponerPlan(mes, sal, plan()); assert.equal(s.sitios[0].lugar, "Plaza");
+  // si estaba puesto por Atril y ahora está por decidir, sí cambia
+  sal.lugaresGrupo = {}; X.ponerPlan(mes, sal, plan()); assert.equal(s.sitios[1].lugar, "Salón");
+  sal.lugaresGrupo = { parejas: "" }; assert.ok(!X.igualPlan(s, plan()[0])); X.ponerPlan(mes, sal, plan()); assert.equal(s.sitios[1].lugar, "");
+});
+
 // ---------------------------------------------------------------- 1.0.151 preferencias
 const prefiere = (hs, a, b) => { de(hs, a).ppoc_con = b; };
 test("preferencias: quien prefiere a alguien sale con esa persona, y todos salen por igual", () => {

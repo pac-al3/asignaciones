@@ -125,7 +125,7 @@ function apuntarHoy(min: number) {
   mes = H.mesDe(f);
   cambio((x) => { x.registros.push({ id: H.nuevoId(), f, min }); }, t("Apuntado: {h}", { h: H.durTxt(min) }));
 }
-/** 1.0.157 El cronómetro: empezar, pausar y terminar (al terminar se repasa el tiempo antes de guardarlo). */
+/** 1.0.159 El cronómetro: empezar, pausar y terminar (al terminar se repasa el tiempo antes de guardarlo). */
 function cajaCrono() {
   const x = crono(), c = el(`<div class="hr-crono ${x ? "va" : ""}"></div>`);
   const boton = (a: string, icono: string, texto: string, fn: () => void, clase = "") => {
@@ -153,7 +153,7 @@ function cajaCrono() {
   });
   return c;
 }
-/** 1.0.157 Lo primero de la pantalla: apuntar lo de hoy con un toque. */
+/** 1.0.159 Lo primero de la pantalla: apuntar lo de hoy con un toque. */
 function tarjetaRegistrar(d: H.MisHoras) {
   const f = hoy(), hecho = d.registros.filter((r) => r.f === f).reduce((s, r) => s + r.min, 0);
   const plan = hecho ? 0 : H.minutos(H.turnosDia(d, f, misTurnos(H.mesDe(f)))), tiempos = [60, 90, 120, 180].filter((m) => m !== plan);
@@ -276,7 +276,7 @@ function barraPegar() {
 }
 
 // ---------------------------------------------------------------- un día
-/** 1.0.157 Un día copiado, y los días donde se va a pegar (se puede cambiar de mes mientras). */
+/** 1.0.159 Un día copiado, y los días donde se va a pegar (se puede cambiar de mes mientras). */
 let copiado: { de: string; salidas: Salida[]; dias: Set<string> } | null = null;
 type Salida = { ini: string; fin: string; tipo: H.TipoSalida };
 /** Elegir hora: mañana, tarde u otra; en la PPAM, sus cuatro turnos (T1 a T4). */

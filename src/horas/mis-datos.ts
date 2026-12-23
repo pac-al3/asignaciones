@@ -53,7 +53,7 @@ export function cambiarMias(nuevo: unknown, op?: { aviso?: boolean }) {
   guardarMias(op);
 }
 export const cuentaMias = () => { mias(); return de; };
-/** 1.0.157 El cronómetro, solo en este dispositivo: se guarda para que siga contando aunque se cierre Atril. */
+/** 1.0.159 El cronómetro, solo en este dispositivo: se guarda para que siga contando aunque se cierre Atril. */
 let cronoEjemplo: H.Crono | null = null;
 export function crono(): H.Crono | null {
   if (S.enEjemplo()) return cronoEjemplo;

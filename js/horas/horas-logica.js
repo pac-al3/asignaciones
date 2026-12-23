@@ -2,7 +2,7 @@ import * as L from "../comun/logica.js";
 export const HORAS = { pub: 0, aux15: 15, aux30: 30, reg: 50 };
 export const SERVICIOS = ["pub", "aux15", "aux30", "reg"];
 export const TIPOS_SALIDA = ["predicar", "ppam", "ppoc", "revisitas", "curso"];
-/** 1.0.157 Los cuatro turnos de la PPAM. */
+/** 1.0.159 Los cuatro turnos de la PPAM. */
 export const TURNOS_PPAM = [["09:00", "12:00"], ["12:00", "15:00"], ["15:00", "18:00"], ["18:00", "21:00"]];
 /** «T1»…«T4» si es un turno entero de la PPAM. */
 export function turnoPpam(x) {
@@ -19,6 +19,14 @@ export function normalizar(x) {
 }
 export const normalizarCongregacion = (x) => ({ ...vaciasCongregacion(), ...(x && typeof x === "object" ? x : {}) });
 export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+export const contado = (c, ahora) => c.suma + (c.desde === null ? 0 : Math.max(0, ahora - c.desde));
+export const pausar = (c, ahora) => ({ ...c, suma: contado(c, ahora), desde: null });
+export const seguir = (c, ahora) => (c.desde === null ? { ...c, desde: ahora } : c);
+/** 3 725 000 → «1:02:05». */
+export function relojTxt(ms) {
+    const s = Math.floor(ms / 1000), d = (n) => String(n).padStart(2, "0");
+    return `${Math.floor(s / 3600)}:${d(Math.floor(s / 60) % 60)}:${d(s % 60)}`;
+}
 // ---------------------------------------------------------------- horas y meses
 export const aMin = (h) => { const m = /^(\d{1,2}):(\d{2})/.exec(h || ""); return m ? (Number(m[1]) % 24) * 60 + Number(m[2]) : 0; };
 export const aHora = (m) => { const x = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };

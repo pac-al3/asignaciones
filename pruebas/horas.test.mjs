@@ -75,14 +75,14 @@ test("meses, año de servicio y mes que se recoge", () => {
   assert.equal(H.dura("23:00", "01:00"), 120); assert.equal(H.durTxt(90), "1 h 30 min"); assert.equal(H.enHoras(90), "1,5");
 });
 
-test("1.0.157 los turnos de la PPAM y el margen", () => {
+test("1.0.159 los turnos de la PPAM y el margen", () => {
   assert.deepEqual(H.TURNOS_PPAM.map(([ini, fin]) => H.turnoPpam({ tipo: "ppam", ini, fin })), ["T1", "T2", "T3", "T4"]);
   assert.ok(H.TURNOS_PPAM.every(([a, b]) => H.dura(a, b) === 180));
   assert.equal(H.turnoPpam({ tipo: "predicar", ini: "09:00", fin: "12:00" }), "");
   assert.equal(H.metaDe({ t: "aux30", h: 30, margen: 5 }), 35);
 });
 
-test("1.0.157 el cronómetro: cuenta, se pausa y sigue", () => {
+test("1.0.159 el cronómetro: cuenta, se pausa y sigue", () => {
   let c = { f: "2026-12-23", desde: 1000, suma: 0 };
   assert.equal(H.contado(c, 61000), 60000);
   c = H.pausar(c, 61000);

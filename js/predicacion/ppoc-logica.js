@@ -96,6 +96,37 @@ export function parejasGrupos(n, k) {
     }
     return pares.sort((x, y) => x[0] - y[0]);
 }
+/** 1.0.158: los grupos de un sitio: el suyo y los que salen con él. */
+export const gruposSitio = (x) => [x.g, ...(x.con || [])];
+/** Todos los grupos, juntados como dicen esas parejas; el que no tiene con quién, solo. */
+export function completarParejas(parejas, n) {
+    const vistos = new Set(), r = [];
+    for (const p of parejas) {
+        const l = [...new Set(p)].filter((g) => g >= 1 && g <= n && !vistos.has(g)).sort((x, y) => x - y);
+        l.forEach((g) => vistos.add(g));
+        if (l.length)
+            r.push(l);
+    }
+    for (let g = 1; g <= n; g++)
+        if (!vistos.has(g))
+            r.push([g]);
+    return r.sort((x, y) => x[0] - y[0]);
+}
+/** Las rondas de parejas, en orden: 1 y 2, 1 y 3, 1 y 4… (con grupos impares, al final el 1 sale solo). */
+const rondasGrupos = (n) => Array.from({ length: Math.max(1, n % 2 ? n : n - 1) }, (_, k) => completarParejas(parejasGrupos(n, k), n))
+    .sort((x, y) => (x[0][1] || n + 1) - (y[0][1] || n + 1));
+const numRonda = (parejas, n) => rondasGrupos(n).findIndex((r) => JSON.stringify(r) === JSON.stringify(completarParejas(parejas, n)));
+/** Las parejas del mes siguiente a esos meses (en orden): duran todo el mes, y cada grupo pasa por todos los demás antes de repetir. Las cambiadas a mano no cuentan. */
+export function parejasSiguientes(n, meses = []) {
+    const rondas = rondasGrupos(n), i = meses.map((p) => numRonda(p, n)).filter((x) => x >= 0).at(-1) ?? -1;
+    return rondas[(i + 1) % rondas.length];
+}
+/** Un sitio para cada pareja: el de las parejas; si no, el del primero de los dos que lo tenga puesto; si no, por decidir («») si alguno lo está, o el de siempre. */
+export const sitiosDe = (parejas, lugares, deSiempre) => parejas.map(([g, ...con]) => {
+    const suyos = [g, ...con].map((x) => lugares?.[x]);
+    const lugar = (con.length ? lugares?.parejas : undefined) ?? (suyos.find(Boolean) || (suyos.includes("") ? "" : deSiempre));
+    return { g, ...(con.length ? { con } : {}), lugar, enc: "" };
+});
 /** 1.0.149: lo que se puede activar en las salidas (cfg.ppoc_extras, aparte de cfg.ppoc para que un Atril anterior no lo borre). Apagado si no se toca. */
 export function extras(cfg) {
     const x = (cfg.ppoc_extras && typeof cfg.ppoc_extras === "object" ? cfg.ppoc_extras : {});
@@ -115,7 +146,7 @@ export function vecesPorGrupo(mes, n) {
 }
 const mismos = (a = [], b = []) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 /** Una regla de grupos sin ningún grupo elegido (o que ya no existe) no pone nada. */
-export const reglaCompleta = (r, n) => r.quien === "todos" || (r.quien === "turno" ? n > 0 : r.quien === "cada" ? n > 1 : r.grupos.some((g) => g >= 1 && g <= n));
+export const reglaCompleta = (r, n) => r.quien === "todos" || (r.quien === "turno" ? n > 0 : r.quien === "cada" || r.quien === "parejas" ? n > 1 : r.grupos.some((g) => g >= 1 && g <= n));
 /**
  * Quién sale cada semana del mes en una salida semanal, según sus reglas.
  * Primero van las que tienen semana fija; luego las que dicen cuántas veces, repartidas por el mes; y «las que queden» se turnan lo demás.
@@ -133,8 +164,8 @@ export function planGrupos(P, cfg, salida, a, m, { rehacerDesde = "" } = {}) {
         return s?.grupos && !(rehacerDesde && f >= rehacerDesde) ? { f, grupos: s.grupos, regla: s.regla, sitios: s.sitios }
             : especiales && semanaVisita(cfg, f) ? { f, grupos: [] } : { f };
     });
-    const listaDe = (r) => r.quien === "todos" ? [] : r.quien === "cada" ? Array.from({ length: nG }, (_, i) => i + 1) : r.grupos.filter((g) => g >= 1 && g <= nG).sort((x, y) => x - y);
-    const es = (r, p) => !!p.grupos && (p.regla ? p.regla === r.id : r.quien !== "turno" && r.quien !== "cada" && mismos(p.grupos, listaDe(r)));
+    const listaDe = (r) => r.quien === "todos" ? [] : r.quien === "cada" || r.quien === "parejas" ? Array.from({ length: nG }, (_, i) => i + 1) : r.grupos.filter((g) => g >= 1 && g <= nG).sort((x, y) => x - y);
+    const es = (r, p) => !!p.grupos && (p.regla ? p.regla === r.id : r.quien !== "turno" && r.quien !== "cada" && r.quien !== "parejas" && mismos(p.grupos, listaDe(r)));
     const hechas = plan.filter((p) => p.grupos);
     const libres = () => plan.filter((p) => !p.regla && !p.grupos);
     const poner = (p, r) => {
@@ -142,7 +173,7 @@ export function planGrupos(P, cfg, salida, a, m, { rehacerDesde = "" } = {}) {
         if (r.quien !== "turno")
             p.grupos = listaDe(r);
         if (r.quien === "cada")
-            p.sitios = p.grupos.map((g) => ({ g, lugar: salida.lugaresGrupo?.[g] || salida.lugar, enc: "" }));
+            p.sitios = sitiosDe(p.grupos.map((g) => [g]), salida.lugaresGrupo, salida.lugar);
     };
     let sinSitio = 0;
     // 1) las que tienen su semana fija (si ese día no hay salida o está cogido, la siguiente libre)
@@ -198,6 +229,15 @@ export function planGrupos(P, cfg, salida, a, m, { rehacerDesde = "" } = {}) {
                 ult = p.grupos[0] || ult;
             }
     }
+    // 5) «de dos en dos»: las parejas fijas o las de este mes, que son las mismas todas las semanas y cambian al mes siguiente
+    for (const r of reglas.filter((x) => x.quien === "parejas")) {
+        const rondaDe = (l) => l.filter((s) => s.regla === r.id && s.sitios?.length).map((s) => s.sitios.map(gruposSitio)).find((p) => numRonda(p, nG) >= 0);
+        const meses = [...new Set(antes.map((s) => s.f.slice(0, 7)))].map((k) => rondaDe(antes.filter((s) => s.f.startsWith(k)))).filter((p) => !!p);
+        const tocan = r.parejas ? completarParejas(r.parejas, nG) : rondaDe(plan) || parejasSiguientes(nG, meses);
+        for (const p of plan)
+            if (p.regla === r.id && !p.sitios)
+                p.sitios = sitiosDe(tocan, salida.lugaresGrupo, salida.lugar);
+    }
     return { plan, sinSitio };
 }
 /** 1.0.152: las de una salida semanal que ya están puestas en los meses, desde ese día. */
@@ -219,9 +259,14 @@ export function devolverPuestas(P, puestas) {
         mes.salidas.sort(ordenSalidas);
     }
 }
-const lugaresDe = (s) => (s?.sitios || []).map((x) => [x.g, x.lugar]);
+/** El lugar de un sitio del plan; si está por decidir y ese día ya se puso a mano, el que se puso. */
+const conLugar = (x, s) => {
+    const y = x.lugar ? undefined : s.sitios?.find((z) => z.decidido && z.lugar && mismos(gruposSitio(z), gruposSitio(x)));
+    return y ? { ...x, lugar: y.lugar, decidido: true } : x;
+};
+const lugaresDe = (l = []) => l.map((x) => [gruposSitio(x), x.lugar]);
 /** ¿El plan dice lo mismo que ya hay puesto ese día? */
-export const igualPlan = (s, p) => JSON.stringify([s.grupos, lugaresDe(s)]) === JSON.stringify([p?.grupos, lugaresDe(p)]);
+export const igualPlan = (s, p) => JSON.stringify([s.grupos, lugaresDe(s.sitios)]) === JSON.stringify([p?.grupos, lugaresDe(p?.sitios?.map((x) => conLugar(x, s)))]);
 /** Apunta en las salidas del mes los grupos del plan. Con «cambiaEnc», donde cambian los grupos se vuelve a buscar encargado. */
 export function ponerPlan(mes, salida, plan, { cambiaEnc = false } = {}) {
     for (const s of mes.salidas) {
@@ -236,7 +281,7 @@ export function ponerPlan(mes, salida, plan, { cambiaEnc = false } = {}) {
         if (p?.sitios || s.sitios || cambiaEnc)
             s.enc = "";
         if (p?.sitios)
-            s.sitios = p.sitios.map((x) => ({ ...x, enc: s.sitios?.find((y) => y.g === x.g)?.enc || x.enc }));
+            s.sitios = p.sitios.map((x) => ({ ...conLugar(x, s), enc: s.sitios?.find((y) => mismos(gruposSitio(y), gruposSitio(x)))?.enc || x.enc }));
         else
             delete s.sitios;
         if (p?.grupos) {
@@ -555,7 +600,7 @@ export function repartirMes(P0, hermanos, cfg, a, m, { soloHuecos = true, desde 
         if (s.sitios?.length) {
             for (const x of s.sitios)
                 if (!x.enc) {
-                    const r = responsables([x.g])[0];
+                    const r = responsables(gruposSitio(x))[0];
                     if (r) {
                         x.enc = r.nombre;
                         const y = u(r.nombre);

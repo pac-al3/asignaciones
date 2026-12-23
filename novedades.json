@@ -1,6 +1,6 @@
 {
   "versiones": {
-  "1.0.157": {
+  "1.0.159": {
    "es": ["Mis horas: «Registrar tiempo» está arriba del todo. Toca cuánto has predicado hoy o escríbelo tú.",
     "Mis horas: un cronómetro cuenta el tiempo de predicación, también con Atril cerrado.",
     "Mis horas: puedes poner un margen de horas, por si algún día no puedes salir.",
@@ -11,6 +11,10 @@
     "Les meues hores: pots posar un marge d'hores, per si algun dia no pots eixir.",
     "Les meues hores: en la PPAM tries el torn, de T1 a T4.",
     "Les meues hores: pots copiar un dia planificat i apegar-lo en altres, a la mateixa hora."]
+  },
+  "1.0.158": {
+   "es": ["Predicación pública › Salidas: con «Repartir el mes», Atril organiza las salidas de los grupos: una vez toda la congregación, otra cada grupo en su sitio y las demás con los grupos de dos en dos. Puedes cambiar cuántas veces y qué semana.", "Al elegir quién sale hay una opción nueva, «Grupos de dos en dos»: las parejas duran todo el mes y al siguiente cambian (1 y 2, luego 1 y 3…), o las eliges tú. En el mes, cada pareja sale con su lugar y su encargado, y puedes cambiar las de un solo día.", "Si aún no se sabe dónde se reúne un grupo, o dos que van juntos, elige «Por decidir». En el mes, el WhatsApp y el PDF sale «Lugar por decidir» hasta que lo pongas."],
+   "va": ["Predicació pública › Eixides: amb «Repartir el mes», Atril organitza les eixides dels grups: una vegada tota la congregació, una altra cada grup en el seu lloc i les altres amb els grups de dos en dos. Pots canviar quantes vegades i quina setmana.", "En triar qui ix hi ha una opció nova, «Grups de dos en dos»: les parelles duren tot el mes i al següent canvien (1 i 2, després 1 i 3…), o les tries tu. En el mes, cada parella ix amb el seu lloc i el seu encarregat, i pots canviar les d'un sol dia.", "Si encara no se sap on es reunix un grup, o dos que van junts, tria «Per decidir». En el mes, el WhatsApp i el PDF ix «Lloc per decidir» fins que el poses."]
   },
   "1.0.156": {
    "es": ["Nuevo apartado «Mis horas», solo para ti: eliges tu precursorado (15, 30 o 50 horas), tus días fijos y cuántos días tienes de PPAM y PPOC, y ves en un calendario cuánto llevas y cuánto te falta.",

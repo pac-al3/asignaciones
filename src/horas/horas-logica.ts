@@ -9,7 +9,7 @@ export type TipoSalida = "predicar" | "ppam" | "ppoc" | "revisitas" | "curso";
 export const HORAS: Record<Servicio, number> = { pub: 0, aux15: 15, aux30: 30, reg: 50 };
 export const SERVICIOS: Servicio[] = ["pub", "aux15", "aux30", "reg"];
 export const TIPOS_SALIDA: TipoSalida[] = ["predicar", "ppam", "ppoc", "revisitas", "curso"];
-/** 1.0.157 Los cuatro turnos de la PPAM. */
+/** 1.0.159 Los cuatro turnos de la PPAM. */
 export const TURNOS_PPAM: Array<[string, string]> = [["09:00", "12:00"], ["12:00", "15:00"], ["15:00", "18:00"], ["18:00", "21:00"]];
 /** «T1»…«T4» si es un turno entero de la PPAM. */
 export function turnoPpam(x: { tipo: TipoSalida; ini: string; fin: string }) {
@@ -49,7 +49,7 @@ export function normalizar(x: unknown): MisHoras {
 export const normalizarCongregacion = (x: unknown): HorasCongregacion => ({ ...vaciasCongregacion(), ...(x && typeof x === "object" ? x : {}) });
 export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-// ---------------------------------------------------------------- 1.0.157 el cronómetro
+// ---------------------------------------------------------------- 1.0.159 el cronómetro
 /** «desde»: cuándo se puso en marcha (null = en pausa). «suma»: lo contado antes de la última pausa. Sigue contando con Atril cerrado. */
 export interface Crono { f: string; desde: number | null; suma: number }
 export const contado = (c: Crono, ahora: number) => c.suma + (c.desde === null ? 0 : Math.max(0, ahora - c.desde));

@@ -2353,7 +2353,7 @@ html[data-tema="oscuro"] .nav button[data-pag=ppoc] svg, html[data-tema="oscuro"
 .ppoc-hora { font-weight: 700; font-size: 12px; }
 .ppoc-zona { color: #c62828; }
 .ppoc-enc { font-weight: 700; color: #1f5fa8; overflow-wrap: anywhere; }
-.ppoc-enc.falta { color: #a86b00; }
+.ppoc-enc.falta, .ppoc-por-decidir { color: #a86b00; }
 .ppoc-resp { font-size: 11.5px; color: var(--suave); text-transform: uppercase; letter-spacing: .03em; }
 .ppoc-h { overflow-wrap: anywhere; }
 .ppoc-falta { margin-top: 2px; font-size: 11px; font-weight: 600; color: #a86b00; background: #fdf1dc; border-radius: 6px; padding: 1px 6px; }
@@ -2414,6 +2414,9 @@ html[data-tema="oscuro"] .ppoc-quienes { color: #f6a77a; background: rgba(194, 6
 .ppoc-sitio { display: flex; flex-direction: column; margin-top: 2px; font-size: 12px; } .ppoc-sitio + .ppoc-sitio { margin-top: 4px; }
 .ppoc-sitio-ed { display: grid; grid-template-columns: 74px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
 .ppoc-sitios-grupo { display: grid; gap: 8px; }
+.ppoc-parejas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 14px; }
+.ppoc-parejas label { display: grid; grid-template-columns: 74px minmax(0, 1fr); flex-direction: initial; gap: 8px; align-items: center; color: var(--tinta); font-size: 14px; }
+.ppoc-reparto-mes { display: grid; gap: 6px; justify-items: start; }
 .ppoc-fila-edit label.ppoc-sitio-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); flex-direction: initial; gap: 10px; align-items: center; color: var(--tinta); font-size: 14px; }
 @media (max-width: 560px) { .ppoc-fila-edit label.ppoc-sitio-g { grid-template-columns: 1fr; gap: 4px; } }
 .ppoc-sitio-g small { color: var(--suave); } .ppoc-sitio-g > span { overflow-wrap: anywhere; }
@@ -3042,7 +3045,7 @@ html[data-tema="oscuro"] :is(.hr, .hr-dlg) .btn.acento { color: #fff; }
 :is(.hr, .hr-dlg) :is(input[type=date], input[type=time]) { min-height: 42px; padding: 6px 11px; border: 1px solid var(--linea-2); border-radius: 12px; background: var(--carta); }
 @media (max-width: 860px) { .hr-acc { flex-wrap: wrap; } .hr-acc .btn { min-width: 0; white-space: normal; line-height: 1.2; font-size: 15px; } }
 
-/* 1.0.157 Mis horas: registrar con un toque, margen y turnos de la PPAM */
+/* 1.0.159 Mis horas: registrar con un toque, margen y turnos de la PPAM */
 .hr-reg { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 16px; background: var(--hr-grad); border-color: transparent; color: #fff; box-shadow: 0 6px 18px var(--hr-luz); } .hr-reg > div:first-child { flex: 1 1 240px; } .hr-reg p { margin: 2px 0 0; color: rgba(255, 255, 255, .92); }
 .hr-toques { display: flex; flex-wrap: wrap; gap: 8px; } .hr-toques button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 6px 16px; border: 1.5px solid rgba(255, 255, 255, .55); border-radius: 99px; background: rgba(255, 255, 255, .14); color: #fff; font-weight: 600; cursor: pointer; } .hr-toques button:hover { background: rgba(255, 255, 255, .26); }
 .hr-toques .plan { background: #fff; border-color: #fff; color: #3a3fb0; } .hr-toques .plan:hover { background: #eef0ff; } .hr-toques small { font-weight: 500; } .hr-toques svg { width: 18px; height: 18px; flex: none; } .hr-reg button:focus-visible { outline-color: #fff; }
@@ -3063,3 +3066,4 @@ html[data-tema="oscuro"] :is(.hr, .hr-dlg) .btn.acento { color: #fff; }
 .hr-mano { display: flex; align-items: center; gap: 8px; margin: 0; } .hr-mano label { display: flex; align-items: center; gap: 5px; font-weight: 600; } .hr-mano input { width: 58px; min-height: 48px; padding: 4px; border: 0; border-radius: 14px; background: #fff; color: #1f2328; text-align: center; font-size: 18px; font-weight: 700; } .hr-mano input::placeholder { color: #75757f; font-weight: 500; }
 .hr-mano input:focus-visible { outline: 3px solid rgba(255, 255, 255, .7); outline-offset: 1px; } .hr-hoja .hr-cont + .hr-casillas { margin: 2px 0 8px; }
 @media (max-width: 860px) { .hr-reg { grid-template-columns: minmax(0, 1fr); } .hr-crono { justify-content: stretch; } .hr-crono button { flex: 1; } .hr-reloj { flex: 1 1 100%; margin: 0; text-align: center; } .hr-reloj b { font-size: 46px; } .hr-crono.va button { padding: 6px 8px; } .hr-mano { grid-column: 1 / -1; } .hr-mano input { width: 62px; } .hr-mano button { flex: 1; } }
+html[data-tema="oscuro"] .hr-mano input { background: #fff; color: #1f2328; }
