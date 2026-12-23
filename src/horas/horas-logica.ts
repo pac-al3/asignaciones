@@ -9,6 +9,13 @@ export type TipoSalida = "predicar" | "ppam" | "ppoc" | "revisitas" | "curso";
 export const HORAS: Record<Servicio, number> = { pub: 0, aux15: 15, aux30: 30, reg: 50 };
 export const SERVICIOS: Servicio[] = ["pub", "aux15", "aux30", "reg"];
 export const TIPOS_SALIDA: TipoSalida[] = ["predicar", "ppam", "ppoc", "revisitas", "curso"];
+/** 1.0.157 Los cuatro turnos de la PPAM. */
+export const TURNOS_PPAM: Array<[string, string]> = [["09:00", "12:00"], ["12:00", "15:00"], ["15:00", "18:00"], ["18:00", "21:00"]];
+/** «T1»…«T4» si es un turno entero de la PPAM. */
+export function turnoPpam(x: { tipo: TipoSalida; ini: string; fin: string }) {
+  const i = x.tipo === "ppam" ? TURNOS_PPAM.findIndex(([a, b]) => a === x.ini && b === x.fin) : -1;
+  return i < 0 ? "" : `T${i + 1}`;
+}
 /** Un precursor regular hace 600 horas en el año de servicio (de septiembre a agosto). */
 export const HORAS_ANIO = 600;
 

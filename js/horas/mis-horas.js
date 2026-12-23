@@ -14,8 +14,21 @@ import { rico, nombreMes, nombreDia, diaLargo, nombreServicio, h1, navMes, conta
 let mes = "", asistente = null;
 const TRAMOS = [["10:00", "12:00"], ["17:00", "19:00"]];
 const nombreTipo = (x) => ({ predicar: t("Predicar"), ppam: "PPAM", ppoc: "PPOC", revisitas: t("Revisitas"), curso: t("Curso bíblico") })[x];
+/** «PPAM T2», «Predicar»… */
+const comoSeLlama = (x) => [nombreTipo(x.tipo), H.turnoPpam(x)].filter(Boolean).join(" ");
 const hoy = () => L.hoyIso();
 const misTurnos = (m) => H.turnosPpoc(S.datos.cfg.ppoc, quienSoy(), m, mias().sinPpoc);
+/** El margen: horas de más que se planifican por si algún día no se puede salir. */
+function elegirMargen(actual, fn) {
+    const c = el(`<div class="hr-margen"><h3>${esc(t("Margen por si algún día no puedes salir"))}</h3></div>`), z = el(`<div></div>`);
+    const pintar = (n) => {
+        z.replaceChildren(casillas([0, 2, 5, 10].map((x) => ({ v: x, t: x ? `+${x} h` : t("Sin margen") })), n, (x) => { fn(x); pintar(x); }, "cuatro"), contador(t("Otra cantidad de horas"), n, 50, (x) => { fn(x); for (const b of $$(".cuatro button", z))
+            b.setAttribute("aria-pressed", String(b.dataset.v === String(x))); }));
+    };
+    pintar(actual);
+    c.appendChild(z);
+    return c;
+}
 /** Cambia algo de lo mío, lo guarda, vuelve a pintar y deja deshacerlo. */
 function cambio(fn, texto = "") {
     const antes = JSON.stringify(mias());
@@ -28,6 +41,8 @@ function cambio(fn, texto = "") {
 export function paginaMisHoras(cont) {
     const d = mias();
     mes ||= H.mesDe(hoy());
+    if (!d.hecho)
+        copiado = null;
     cont.appendChild(el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Mis horas"))}</h1>
     <span class="suave peq">${esc(t("Organiza tu predicación. Solo lo ves tú."))}</span></div></div>`));
     if (!d.hecho) {
@@ -40,6 +55,7 @@ export function paginaMisHoras(cont) {
         c.appendChild(bandaQuien());
     if (r.sinApuntar.length)
         c.appendChild(bandaSinApuntar(r.sinApuntar));
+    c.appendChild(tarjetaRegistrar(d));
     const rej = el(`<div class="hr-rejilla"><div class="hr-col"></div><div class="hr-col"></div></div>`);
     const [a, b] = $$(".hr-col", rej);
     a.append(tarjetaMes(d, r), tarjetaRegistros(d));
@@ -51,7 +67,7 @@ export function paginaMisHoras(cont) {
 }
 // ---------------------------------------------------------------- la primera vez
 function pantallaAsistente() {
-    const x = (asistente ||= { paso: 0, t: "pub", solo: false, fijas: [], ppam: 0, ppoc: 0 });
+    const x = (asistente ||= { paso: 0, t: "pub", solo: false, margen: 0, fijas: [], ppam: 0, ppoc: 0 });
     const m = H.mesDe(hoy()), c = el(`<div class="hr hr-asis"><div class="hr-pasos" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${x.paso + 1}"><i style="width:${(x.paso + 1) / 3 * 100}%"></i></div>
     <span class="hr-paso">${esc(t("Paso {n} de 3", { n: x.paso + 1 }))}</span><div class="hr-q"></div><div class="hr-pie"></div></div>`);
     const q = $(".hr-q", c), pie = $(".hr-pie", c);
@@ -64,6 +80,10 @@ function pantallaAsistente() {
                 dura.append(el(`<h3>${esc(t("¿Cuánto tiempo?"))}</h3>`), cuantoDura(m, x.solo, (v) => { x.solo = v; }));
             else
                 x.solo = false;
+            if (x.t === "pub")
+                x.margen = 0;
+            else
+                dura.append(elegirMargen(x.margen, (n) => { x.margen = n; }));
         };
         q.append(casillas(opcionesServicio(), x.t, (v) => { x.t = v; pintarDura(); }, "lista"), dura);
         pintarDura();
@@ -101,7 +121,7 @@ function pantallaAsistente() {
         cambio((d) => {
             d.hecho = true;
             d.empece = hoy();
-            H.ponerPlan(d, m, { t: x.t, h: H.HORAS[x.t] }, x.solo);
+            H.ponerPlan(d, m, { t: x.t, h: H.HORAS[x.t], ...(x.margen ? { margen: x.margen } : {}) }, x.solo);
             d.fijas = x.fijas;
             d.dias = { ppam: x.ppam, ppoc: x.ppoc };
         });
@@ -123,6 +143,22 @@ function bandaSinApuntar(dias) {
         d.registros.push({ id: H.nuevoId(), f: x.f, min: x.min }); }, t("Apuntado."));
     return b;
 }
+/** 1.0.157 Lo primero de la pantalla: apuntar lo de hoy con un toque. */
+function tarjetaRegistrar(d) {
+    const f = hoy(), hecho = d.registros.filter((r) => r.f === f).reduce((s, r) => s + r.min, 0);
+    const plan = hecho ? 0 : H.minutos(H.turnosDia(d, f, misTurnos(H.mesDe(f)))), tiempos = [60, 90, 120, 180].filter((m) => m !== plan);
+    const c = el(`<section class="carta hr-c hr-reg"><div><h2>${esc(t("Registrar tiempo"))}</h2><p>${esc(hecho ? t("Hoy llevas {h}. ¿Has hecho más?", { h: H.durTxt(hecho) }) : t("¿Cuánto has predicado hoy? Tócalo y ya está apuntado."))}</p></div><div class="hr-toques"></div></section>`);
+    const z = $(".hr-toques", c);
+    for (const m of [...(plan ? [plan] : []), ...tiempos]) {
+        const b = el(`<button type="button" data-min="${m}" class="${m === plan ? "plan" : ""}">${m === plan ? ico("check") : ""}<span>${esc(H.durTxt(m))}</span>${m === plan ? `<small>${esc(t("lo planificado"))}</small>` : ""}</button>`);
+        b.onclick = () => { mes = H.mesDe(f); cambio((x) => { x.registros.push({ id: H.nuevoId(), f, min: m }); }, t("Apuntado: {h}", { h: H.durTxt(m) })); };
+        z.appendChild(b);
+    }
+    const o = el(`<button type="button" data-a="tiempo" class="otro">${ico("calendario")}<span>${esc(t("Otro tiempo o día"))}</span></button>`);
+    o.onclick = () => hojaTiempo(mes === H.mesDe(f) ? f : `${mes}-01`);
+    z.appendChild(o);
+    return c;
+}
 // ---------------------------------------------------------------- el mes
 function tarjetaMes(d, r) {
     const plan = H.planDe(d, mes), meta = H.metaDe(plan), ahora = H.mesDe(hoy()), pasado = mes < ahora;
@@ -135,7 +171,7 @@ function tarjetaMes(d, r) {
     else if (pasado)
         msg = r.hecho >= plan.h * 60 ? t("¡Llegaste a tus **{h} h**!", { h: plan.h }) : t("Hiciste **{h}**. Faltaron {f} para llegar a {m} h.", { h: h1(r.hecho), f: h1(plan.h * 60 - r.hecho), m: plan.h });
     else {
-        msg = t("Te faltan **{f}** para llegar a **{m} h**.", { f: h1(meta * 60 - r.hecho), m: meta }) + " ";
+        msg = t("Te faltan **{f}** para llegar a **{m} h**.", { f: h1(meta * 60 - r.hecho), m: meta }).replace(/\.$/, "") + (plan.margen ? ` (${t("{a} h y {b} de margen", { a: plan.h, b: plan.margen })})` : "") + ". ";
         const quedan = r.dias.filter((x) => x.f >= hoy()).length, n = Math.ceil((meta * 60 - r.total) / Math.max(1, quedan / 7) / 120);
         msg += r.total >= meta * 60 ? t("Con lo que tienes planificado llegas.")
             : n === 1 ? t("Con lo planificado harás {h}: añade una salida de 2 h a la semana.", { h: h1(r.total) }) : t("Con lo planificado harás {h}: añade {n} salidas de 2 h a la semana.", { h: h1(r.total), n });
@@ -144,9 +180,9 @@ function tarjetaMes(d, r) {
       <div class="hr-gran"><b>${esc(h1(r.hecho))}</b><span>${esc([plan.h ? t("de {n} h", { n: plan.h }) : t("hechas"), !pasado && r.plan ? t("{h} planificadas", { h: h1(r.plan) }) : ""].filter(Boolean).join(" · "))}</span></div>
       ${plan.h ? `<div class="hr-barra"><i style="width:${pc(r.hecho)}%"></i>${pasado ? "" : `<i class="pl" style="width:${Math.min(100 - pc(r.hecho), pc(r.plan))}%"></i>`}<s style="left:${pc(plan.h * 60)}%"><em>${plan.h} h</em></s>${meta !== plan.h ? `<s class="mg" style="left:${pc(meta * 60)}%"></s>` : ""}</div>` : ""}
       <p class="hr-msg">${rico(msg)}</p>
-      <button type="button" class="hr-plan" data-a="plan">${esc(nombreServicio(plan.t))}${plan.margen ? ` · +${plan.margen} h` : ""}<span>${esc(t("Cambiar"))}</span></button></div>
-    <div class="hr-acc"><button type="button" class="btn acento" data-a="salida">${ico("mas1")}<span>${esc(t("Añadir salida"))}</span></button>
-      <button type="button" class="btn" data-a="tiempo">${ico("check")}<span>${esc(t("Registrar tiempo"))}</span></button></div></div>
+      <button type="button" class="hr-plan" data-a="plan">${esc(nombreServicio(plan.t))}<span>${esc(t("Cambiar"))}</span></button>
+      ${plan.h ? `<button type="button" class="hr-plan" data-a="margen">${esc(plan.margen ? t("Margen: +{n} h", { n: plan.margen }) : t("Sin margen"))}<span>${esc(plan.margen ? t("Cambiar") : t("Poner margen"))}</span></button>` : ""}</div>
+    <div class="hr-acc"><button type="button" class="btn acento" data-a="salida">${ico("mas1")}<span>${esc(t("Añadir salida"))}</span></button></div></div>
     <p class="suave peq hr-pista">${esc(t("Toca un día para añadir una salida o cambiarla."))}</p><div class="hr-dias"></div></section>`);
     c.prepend(navMes(mes, (m) => { mes = m; refrescar(); }));
     const g = $(".hr-dias", c);
@@ -155,15 +191,51 @@ function tarjetaMes(d, r) {
     for (let i = L.diaSemana(`${mes}-01`); i > 0; i--)
         g.appendChild(el(`<span></span>`));
     for (const x of r.dias) {
-        const b = el(`<button type="button" class="hr-d ${x.f === hoy() ? "hoy" : ""} ${x.f < hoy() ? "pas" : ""}" data-f="${x.f}" aria-label="${esc([diaLargo(x.f), ...x.turnos.map((y) => `${nombreTipo(y.tipo)} ${y.ini}`), x.hecho ? t("hecho {h}", { h: h1(x.hecho) }) : ""].filter(Boolean).join(", "))}"><b>${Number(x.f.slice(8))}</b>
-      ${x.turnos.map((y) => `<i class="${y.origen} t-${y.tipo}">${esc(y.ini)}<span> ${esc(nombreTipo(y.tipo))} · ${esc(H.enHoras(H.dura(y.ini, y.fin)))}h</span></i>`).join("")}${x.hecho ? `<u>✓ ${esc(H.enHoras(x.hecho))}h</u>` : ""}</button>`);
-        b.onclick = () => hojaDia(x.f);
+        const b = el(`<button type="button" class="hr-d ${x.f === hoy() ? "hoy" : ""} ${x.f < hoy() ? "pas" : ""}" data-f="${x.f}" aria-label="${esc([diaLargo(x.f), ...x.turnos.map((y) => `${comoSeLlama(y)} ${y.ini}`), x.hecho ? t("hecho {h}", { h: h1(x.hecho) }) : ""].filter(Boolean).join(", "))}"><b>${Number(x.f.slice(8))}</b>
+      ${x.turnos.map((y) => `<i class="${y.origen} t-${y.tipo}">${esc(y.ini)}<span> ${esc(comoSeLlama(y))} · ${esc(H.enHoras(H.dura(y.ini, y.fin)))}h</span></i>`).join("")}${x.hecho ? `<u>✓ ${esc(H.enHoras(x.hecho))}h</u>` : ""}</button>`);
+        if (copiado?.dias.has(x.f))
+            b.classList.add("elegido");
+        if (copiado)
+            b.setAttribute("aria-pressed", String(copiado.dias.has(x.f)));
+        b.onclick = () => {
+            if (!copiado) {
+                hojaDia(x.f);
+                return;
+            }
+            const si = !copiado.dias.has(x.f);
+            if (si)
+                copiado.dias.add(x.f);
+            else
+                copiado.dias.delete(x.f);
+            b.classList.toggle("elegido", si);
+            b.setAttribute("aria-pressed", String(si));
+            $(".hr-pegar", c).replaceWith(barraPegar());
+        };
         g.appendChild(b);
     }
+    if (copiado) {
+        $(".hr-pista", c).textContent = t("Toca los días donde quieras ponerlo. También puedes cambiar de mes.");
+        c.classList.add("pegando");
+        c.appendChild(barraPegar());
+    }
     $("[data-a=plan]", c).onclick = hojaPlan;
+    const bm = $("[data-a=margen]", c);
+    if (bm)
+        bm.onclick = hojaMargen;
     $("[data-a=salida]", c).onclick = () => hojaDia(mes === ahora ? hoy() : `${mes}-01`, true);
-    $("[data-a=tiempo]", c).onclick = () => hojaTiempo(mes === ahora ? hoy() : `${mes}-01`);
     return c;
+}
+function hojaMargen() {
+    let n = H.planDe(mias(), mes).margen || 0;
+    const c = el(`<div class="hr-hoja"><p class="suave" style="margin-top:0">${esc(t("Son horas de más que planificas. Así, si un día no puedes salir, llegas igual a tu meta."))}</p></div>`);
+    c.appendChild(elegirMargen(n, (x) => { n = x; }));
+    dialogo({ titulo: t("Margen de horas"), cuerpo: c, clase: "hr-dlg sin-foco", pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", accion: (d) => {
+                    d.cerrar();
+                    cambio((x) => { const p = H.planDe(x, mes); if (n)
+                        p.margen = n;
+                    else
+                        delete p.margen; }, t("Guardado."));
+                } }] });
 }
 function hojaPlan() {
     const p = H.planDe(mias(), mes);
@@ -172,7 +244,7 @@ function hojaPlan() {
     const pintarResto = () => {
         resto.innerHTML = "";
         if (s !== "pub")
-            resto.append(el(`<h3>${esc(t("Margen por si algún día no puedes salir"))}</h3>`), casillas([0, 2, 5, 10].map((n) => ({ v: n, t: n ? `+${n} h` : t("Sin margen") })), margen, (n) => { margen = n; }, "cuatro"));
+            resto.append(elegirMargen(margen, (n) => { margen = n; }));
     };
     c.append(casillas(opcionesServicio(), s, (v) => { s = v; pintarResto(); }, "lista"), el(`<h3>${esc(t("¿Cuánto tiempo?"))}</h3>`), cuantoDura(mes, solo, (v) => { solo = v; }), resto);
     pintarResto();
@@ -181,21 +253,43 @@ function hojaPlan() {
                     cambio((x) => H.ponerPlan(x, mes, { t: s, h: H.HORAS[s], ...(margen && s !== "pub" ? { margen } : {}) }, solo), t("Guardado."));
                 } }] });
 }
+/** Abajo, mientras se pega: qué se ha copiado y en cuántos días va. */
+function barraPegar() {
+    const x = copiado, n = x.dias.size;
+    const c = el(`<div class="hr-pegar"><p><b>${esc(t("Copiado: {d}", { d: `${diaLargo(x.de)} · ${nombreMes(H.mesDe(x.de))}` }))}</b><small>${esc(x.salidas.map((y) => `${y.ini} – ${y.fin} ${comoSeLlama(y)}`).join(", "))}</small></p>
+    <button type="button" class="btn" data-a="no-pegar">${esc(t("Cancelar"))}</button><button type="button" class="btn acento" data-a="pegar" ${n ? "" : "disabled"}>${esc(n === 1 ? t("Pegar en 1 día") : n ? t("Pegar en {n} días", { n }) : t("Pegar"))}</button></div>`);
+    $("[data-a=no-pegar]", c).onclick = () => { copiado = null; refrescar(); };
+    $("[data-a=pegar]", c).onclick = () => {
+        copiado = null;
+        cambio((d) => {
+            for (const f of x.dias) {
+                const hay = H.turnosDia(d, f, misTurnos(H.mesDe(f))); // lo que ya está igual no se repite
+                for (const y of x.salidas)
+                    if (!hay.some((z) => z.ini === y.ini && z.fin === y.fin && z.tipo === y.tipo))
+                        d.sueltas.push({ id: H.nuevoId(), f, ...y });
+            }
+        }, n === 1 ? t("Pegado en 1 día.") : t("Pegado en {n} días.", { n }));
+    };
+    return c;
+}
 // ---------------------------------------------------------------- un día
-/** Elegir hora: mañana, tarde u otra. */
+/** 1.0.157 Un día copiado, y los días donde se va a pegar (se puede cambiar de mes mientras). */
+let copiado = null;
+/** Elegir hora: mañana, tarde u otra; en la PPAM, sus cuatro turnos (T1 a T4). */
 function elegirHora(v, alCambiar) {
-    const c = el(`<div></div>`), k = TRAMOS.findIndex(([a, b]) => a === v.ini && b === v.fin);
+    const ppam = v.tipo === "ppam", tramos = ppam ? H.TURNOS_PPAM : TRAMOS;
+    const c = el(`<div class="hr-cuando"></div>`), k = tramos.findIndex(([a, b]) => a === v.ini && b === v.fin);
     const otra = el(`<div class="hr-otra ${k < 0 ? "" : "oculto"}"><label>${esc(t("Desde"))}<input type="time" data-h="ini" value="${v.ini}"></label><label>${esc(t("Hasta"))}<input type="time" data-h="fin" value="${v.fin}"></label></div>`);
-    const [i0, i1] = $$("input", otra);
-    c.append(casillas([...TRAMOS.map(([a, b], i) => ({ v: i, t: i ? t("Tarde") : t("Mañana"), s: `${a} – ${b}` })), { v: -1, t: t("Otra hora"), s: k < 0 ? `${v.ini} – ${v.fin}` : t("Tú eliges") }], k, (i) => {
+    const [i0, i1] = $$("input", otra), corta = (h) => String(Number(h.slice(0, 2)));
+    c.append(casillas([...tramos.map(([a, b], i) => ({ v: i, t: ppam ? `T${i + 1}` : i ? t("Tarde") : t("Mañana"), s: ppam ? `${corta(a)} – ${corta(b)} h` : `${a} – ${b}` })), { v: -1, t: t("Otra hora"), s: k < 0 ? `${v.ini} – ${v.fin}` : t("Tú eliges") }], k, (i) => {
         otra.classList.toggle("oculto", i >= 0);
         if (i >= 0) {
-            [v.ini, v.fin] = TRAMOS[i];
+            [v.ini, v.fin] = tramos[i];
             i0.value = v.ini;
             i1.value = v.fin;
         }
         alCambiar();
-    }, "tres"), otra);
+    }, ppam ? "ppam" : "tres"), otra);
     for (const i of [i0, i1])
         i.oninput = () => { if (i.value) {
             if (i === i0)
@@ -206,10 +300,25 @@ function elegirHora(v, alCambiar) {
         } };
     return c;
 }
-const elegirTipo = (tipo, fn) => casillas(H.TIPOS_SALIDA.map((x) => ({ v: x, t: nombreTipo(x) })), tipo, fn, "chips");
+/** Al pasar a PPAM se pone un turno suyo; al salir de PPAM, la mañana (si no había puesto una hora a mano). */
+function cambiarTipo(v, tipo) {
+    const deTurno = !!H.turnoPpam(v), deTramo = TRAMOS.some(([a, b]) => a === v.ini && b === v.fin);
+    v.tipo = tipo;
+    if (tipo === "ppam" && deTramo)
+        [v.ini, v.fin] = H.TURNOS_PPAM[v.ini === TRAMOS[0][0] ? 0 : 2];
+    if (tipo !== "ppam" && deTurno)
+        [v.ini, v.fin] = TRAMOS[0];
+}
+/** Qué salida es y a qué hora (la hora cambia según lo que sea). */
+function elegirSalida(v, alCambiar) {
+    const c = el(`<div></div>`), z = el(`<div></div>`), pintar = () => { z.replaceChildren(elegirHora(v, alCambiar)); };
+    c.append(casillas(H.TIPOS_SALIDA.map((x) => ({ v: x, t: nombreTipo(x) })), v.tipo, (x) => { cambiarTipo(v, x); pintar(); alCambiar(); }, "chips"), z);
+    pintar();
+    return c;
+}
 function hojaDia(f0, elegirFecha = false) {
-    const d = mias(), v = { ini: "10:00", fin: "12:00" };
-    let f = f0, tipo = "predicar";
+    const d = mias(), v = { ini: "10:00", fin: "12:00", tipo: "predicar" };
+    let f = f0;
     const c = el(`<div class="hr-hoja"></div>`), turnos = elegirFecha ? [] : H.turnosDia(d, f, misTurnos(H.mesDe(f)));
     const regs = elegirFecha ? [] : d.registros.filter((r) => r.f === f), hecho = regs.reduce((s, r) => s + r.min, 0);
     const quitados = elegirFecha ? [] : H.turnosPpoc(S.datos.cfg.ppoc, quienSoy(), H.mesDe(f)).filter((x) => x.f === f && d.sinPpoc.includes(x.id));
@@ -217,15 +326,18 @@ function hojaDia(f0, elegirFecha = false) {
     if (turnos.length) {
         c.appendChild(el(`<h3>${esc(t("Ya tienes"))}</h3>`));
         for (const x of turnos) {
-            const b = el(`<button type="button" class="hr-fila"><span class="hr-hora t-${x.tipo}">${esc(x.ini)}</span><span><b>${esc(nombreTipo(x.tipo))}</b><small>${esc([x.origen === "ppoc" ? (x.dirige ? t("Diriges la salida") : t("De Predicación pública")) : x.origen === "fija" ? t("Día fijo") : t("Solo este día"), t("hasta las {h}", { h: x.fin }), x.zona || ""].filter(Boolean).join(" · "))}</small></span>${ico("der")}</button>`);
+            const b = el(`<button type="button" class="hr-fila"><span class="hr-hora t-${x.tipo}">${esc(x.ini)}</span><span><b>${esc(comoSeLlama(x))}</b><small>${esc([x.origen === "ppoc" ? (x.dirige ? t("Diriges la salida") : t("De Predicación pública")) : x.origen === "fija" ? t("Día fijo") : t("Solo este día"), t("hasta las {h}", { h: x.fin }), x.zona || ""].filter(Boolean).join(" · "))}</small></span>${ico("der")}</button>`);
             b.onclick = () => cerrarY(() => menuTurno(x));
             c.appendChild(b);
         }
+        const bc = el(`<button type="button" class="btn hr-ancho" data-a="copiar-dia">${ico("copia")}<span>${esc(t("Copiar este día en otros"))}</span></button>`);
+        bc.onclick = () => { copiado = { de: f, salidas: turnos.map(({ ini, fin, tipo }) => ({ ini, fin, tipo })), dias: new Set() }; dlg.cerrar(); refrescar(); };
         if (f <= hoy() && !hecho) {
             const b = el(`<button type="button" class="btn acento hr-ancho" data-a="hecho">${ico("check")}<span>${esc(t("Ya lo he hecho: apuntar {h}", { h: h1(H.minutos(turnos)) }))}</span></button>`);
             b.onclick = () => { dlg.cerrar(); cambio((x) => { x.registros.push({ id: H.nuevoId(), f, min: H.minutos(turnos) }); }, t("Apuntado.")); };
             c.appendChild(b);
         }
+        c.appendChild(bc);
     }
     for (const x of quitados) {
         const b = el(`<button type="button" class="hr-fila"><span class="hr-hora">${esc(x.ini)}</span><span><b>${esc(nombreTipo(x.tipo))}</b><small>${esc(t("No cuenta en tus horas"))}</small></span><em>${esc(t("Contarlo"))}</em></button>`);
@@ -249,7 +361,7 @@ function hojaDia(f0, elegirFecha = false) {
         } };
         c.appendChild(i);
     }
-    c.append(elegirHora(v, pintar), elegirTipo(tipo, (x) => { tipo = x; }), rep, suma);
+    c.append(elegirSalida(v, pintar), rep, suma);
     pintar();
     const dlg = dialogo({ titulo: elegirFecha ? t("Añadir salida") : `${diaLargo(f)} · ${nombreMes(f.slice(0, 7))}`, cuerpo: c, clase: "hr-dlg sin-foco", pie: [
             ...(f <= hoy() ? [{ texto: t("Registrar tiempo"), accion: () => cerrarY(() => hojaTiempo(f)) }] : []),
@@ -262,9 +374,9 @@ function hojaDia(f0, elegirFecha = false) {
                     dlg.cerrar();
                     mes = H.mesDe(f);
                     cambio((x) => { if (siempre)
-                        x.fijas.push({ id: H.nuevoId(), dia: L.diaSemana(f), ...v, tipo });
+                        x.fijas.push({ id: H.nuevoId(), dia: L.diaSemana(f), ...v });
                     else
-                        x.sueltas.push({ id: H.nuevoId(), f, ...v, tipo }); }, t("Salida añadida."));
+                        x.sueltas.push({ id: H.nuevoId(), f, ...v }); }, t("Salida añadida."));
                 } }
         ] });
 }
@@ -275,7 +387,7 @@ async function menuTurno(x) {
         : [{ valor: "cambiar", titulo: t("Cambiar"), texto: x.origen === "fija" ? t("Cambia tus días fijos.") : t("La hora o el tipo de esta salida."), icono: "reloj" },
             ...(x.origen === "fija" ? [{ valor: "este", titulo: t("Quitar solo este día"), texto: t("Las demás semanas se queda igual."), icono: "calendario" }] : []),
             { valor: "borrar", titulo: x.origen === "fija" ? t("Quitarla de todas las semanas") : t("Quitar esta salida"), icono: "papelera", color: "var(--rojo)" }];
-    const q = await menuOpciones(`${nombreTipo(x.tipo)} · ${x.ini} – ${x.fin}`, ops);
+    const q = await menuOpciones(`${comoSeLlama(x)} · ${x.ini} – ${x.fin}`, ops);
     if (q === "ver")
         ir("ppoc");
     if (q === "no")
@@ -293,10 +405,9 @@ async function menuTurno(x) {
     }
 }
 function cambiarSuelta(x) {
-    const v = { ini: x.ini, fin: x.fin };
-    let tipo = x.tipo;
+    const v = { ini: x.ini, fin: x.fin, tipo: x.tipo };
     const c = el(`<div class="hr-hoja"></div>`);
-    c.append(elegirHora(v, () => { }), elegirTipo(tipo, (y) => { tipo = y; }));
+    c.append(elegirSalida(v, () => { }));
     dialogo({ titulo: diaLargo(x.f), cuerpo: c, clase: "hr-dlg sin-foco", pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", accion: (d) => {
                     if (!H.dura(v.ini, v.fin)) {
                         toast(t("Pon a qué hora acabas."), { error: true });
@@ -304,7 +415,7 @@ function cambiarSuelta(x) {
                     }
                     d.cerrar();
                     cambio((y) => { const s = y.sueltas.find((z) => z.id === x.id); if (s)
-                        Object.assign(s, v, { tipo }); }, t("Guardado."));
+                        Object.assign(s, v); }, t("Guardado."));
                 } }] });
 }
 /** Apuntar lo que se ha hecho (o cambiar un registro). */
@@ -374,7 +485,7 @@ function editorFijas(fijas) {
           <button type="button" aria-label="${esc(t("Quitar esta salida"))}">${ico("papelera")}</button></div></div>`);
                 e.prepend(elegirHora(x, sumar));
                 const [s1, s2] = $$("select", e);
-                s1.onchange = () => { x.tipo = s1.value; };
+                s1.onchange = () => { cambiarTipo(x, s1.value); $(".hr-cuando", e).replaceWith(elegirHora(x, sumar)); sumar(); };
                 s2.onchange = () => { if (s2.value)
                     x.semanas = s2.value.split(",").map(Number);
                 else
@@ -418,7 +529,7 @@ function tarjetaSemana(d) {
     $("[data-a=fijas]", c).onclick = () => hojaFijas();
     for (let i = 0; i < 7; i++) {
         const suyas = d.fijas.filter((x) => x.dia === i).sort((a, b) => a.ini.localeCompare(b.ini));
-        const f = el(`<div class="hr-sfila ${i === L.diaSemana(hoy()) ? "hoy" : ""}"><b>${esc(nombreDia(i))}</b><div>${suyas.map((x) => `<span class="t-${x.tipo}"><b>${esc(x.ini)} – ${esc(x.fin)}</b><small>${esc([nombreTipo(x.tipo), x.semanas?.length ? (SEMANAS.find(([k]) => k === x.semanas.join(","))?.[1]() || "") : ""].filter(Boolean).join(" · "))}</small></span>`).join("") || `<em>${esc(t("Libre"))}</em>`}</div>
+        const f = el(`<div class="hr-sfila ${i === L.diaSemana(hoy()) ? "hoy" : ""}"><b>${esc(nombreDia(i))}</b><div>${suyas.map((x) => `<span class="t-${x.tipo}"><b>${esc(x.ini)} – ${esc(x.fin)}</b><small>${esc([comoSeLlama(x), x.semanas?.length ? (SEMANAS.find(([k]) => k === x.semanas.join(","))?.[1]() || "") : ""].filter(Boolean).join(" · "))}</small></span>`).join("") || `<em>${esc(t("Libre"))}</em>`}</div>
       <button type="button" aria-label="${esc(t("Añadir el {d}", { d: nombreDia(i).toLowerCase() }))}">${ico(suyas.length ? "der" : "mas1")}</button></div>`);
         $("button", f).onclick = () => hojaFijas(i);
         c.appendChild(f);

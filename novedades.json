@@ -1,5 +1,15 @@
 {
   "versiones": {
+  "1.0.157": {
+   "es": ["Mis horas: «Registrar tiempo» está arriba del todo. Toca cuánto has predicado hoy y ya está apuntado.",
+    "Mis horas: puedes poner un margen de horas, por si algún día no puedes salir.",
+    "Mis horas: en la PPAM eliges el turno, de T1 a T4.",
+    "Mis horas: puedes copiar un día planificado y pegarlo en otros, a la misma hora."],
+   "va": ["Les meues hores: «Registrar temps» està dalt de tot. Toca quant has predicat hui i ja està apuntat.",
+    "Les meues hores: pots posar un marge d'hores, per si algun dia no pots eixir.",
+    "Les meues hores: en la PPAM tries el torn, de T1 a T4.",
+    "Les meues hores: pots copiar un dia planificat i apegar-lo en altres, a la mateixa hora."]
+  },
   "1.0.156": {
    "es": ["Nuevo apartado «Mis horas», solo para ti: eliges tu precursorado (15, 30 o 50 horas), tus días fijos y cuántos días tienes de PPAM y PPOC, y ves en un calendario cuánto llevas y cuánto te falta.",
     "Si te ponen en un turno de Predicación pública, ese día entra solo en el calendario de «Mis horas».",

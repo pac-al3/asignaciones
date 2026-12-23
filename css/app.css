@@ -3041,3 +3041,17 @@ html[data-tema="oscuro"] .hr-nom:hover b { color: var(--pcl); }
 html[data-tema="oscuro"] :is(.hr, .hr-dlg) .btn.acento { color: #fff; }
 :is(.hr, .hr-dlg) :is(input[type=date], input[type=time]) { min-height: 42px; padding: 6px 11px; border: 1px solid var(--linea-2); border-radius: 12px; background: var(--carta); }
 @media (max-width: 860px) { .hr-acc { flex-wrap: wrap; } .hr-acc .btn { min-width: 0; white-space: normal; line-height: 1.2; font-size: 15px; } }
+
+/* 1.0.157 Mis horas: registrar con un toque, margen y turnos de la PPAM */
+.hr-reg { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 16px; background: var(--hr-grad); border-color: transparent; color: #fff; box-shadow: 0 6px 18px var(--hr-luz); } .hr-reg > div:first-child { flex: 1 1 240px; } .hr-reg p { margin: 2px 0 0; color: rgba(255, 255, 255, .92); }
+.hr-toques { display: flex; flex-wrap: wrap; gap: 8px; } .hr-toques button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 6px 16px; border: 1.5px solid rgba(255, 255, 255, .55); border-radius: 99px; background: rgba(255, 255, 255, .14); color: #fff; font-weight: 600; cursor: pointer; } .hr-toques button:hover { background: rgba(255, 255, 255, .26); }
+.hr-toques .plan { background: #fff; border-color: #fff; color: #3a3fb0; } .hr-toques .plan:hover { background: #eef0ff; } .hr-toques small { font-weight: 500; } .hr-toques svg { width: 18px; height: 18px; flex: none; } .hr-reg button:focus-visible { outline-color: #fff; }
+.hr-plan + .hr-plan { margin-left: 6px; } .hr-casillas.ppam { grid-template-columns: repeat(5, minmax(0, 1fr)); } .hr-cuando { margin-top: 12px; } .hr-ent .hr-cuando { margin-top: 0; }
+@media (max-width: 860px) {
+  .hr-toques { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; } .hr-toques button { padding: 6px 4px; font-size: 14.5px; line-height: 1.15; } .hr-toques .otro, .hr-toques .plan { grid-column: 1 / -1; font-size: 16px; }
+  .hr-plan + .hr-plan { margin: 6px 0 0; } .hr-casillas.ppam { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hr-casillas.ppam button { padding: 6px 2px; } .hr-casillas.ppam button:last-child { grid-column: 1 / -1; } .hr-casillas.cuatro button { padding: 6px 3px; font-size: 14.5px; line-height: 1.15; }
+}
+/* copiar un día y pegarlo en otros */
+.hr-d.elegido { border-color: transparent; box-shadow: 0 0 0 2.5px var(--pc); background: color-mix(in srgb, var(--pc) 12%, var(--carta)); } html[data-tema="oscuro"] .hr-d.elegido { box-shadow: 0 0 0 2.5px var(--pcl); }
+.hr-pegar { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--linea-2); border-radius: 18px; background: var(--carta); box-shadow: 0 8px 28px rgba(20, 20, 60, .2); } .hr-pegar p { flex: 1 1 220px; margin: 0; } .hr-pegar small { display: block; color: var(--suave); }
+@media (max-width: 860px) { .hr-pegar { bottom: calc(80px + var(--abajo)); } .hr-pegar .btn { flex: 1; justify-content: center; min-height: 46px; } }
