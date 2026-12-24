@@ -1,5 +1,11 @@
 {
   "versiones": {
+  "1.0.187": {
+   "es": ["Puedes poner Atril más pequeño o más grande: toca tu círculo y luego «Tamaño de todo». Hay cinco tamaños y cambia al momento, solo en ese dispositivo.",
+     "En el móvil, el tamaño normal es más pequeño y cabe más en la pantalla."],
+   "va": ["Pots posar Atril més xicotet o més gran: toca el teu cercle i després «Grandària de tot». Hi ha cinc grandàries i canvia al moment, només en eixe dispositiu.",
+     "En el mòbil, la grandària normal és més xicoteta i cap més en la pantalla."]
+  },
   "1.0.186": {
    "es": ["El móvil, nuevo del todo. Al abrir Atril sale la agenda: la semana arriba y cada reunión en su día, con lo que falta en rojo y lo que te toca a ti.",
      "En el móvil, cada reunión lo tiene todo junto: Programa, Servicios y Hojitas, en tres pestañas. Los iconos de las secciones y «De qué trata» siguen en su sitio.",

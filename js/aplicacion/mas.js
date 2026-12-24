@@ -202,33 +202,46 @@ async function compartirWeb() {
         }
     }
 }
+/** 1.0.187 Cinco tamaños, de menos a más; la página cambia al momento. */
+function mandoTamano() {
+    const l = [["muy_pequena", t("Muy pequeño")], ["pequena", t("Pequeño")], ["normal", t("Normal")], ["grande", t("Grande")], ["muy_grande", t("Muy grande")]];
+    const c = el(`<div class="tamanos"><div class="tam-fila" role="group" aria-label="${esc(t("Tamaño de todo"))}">${l.map(([k, n], i) => `<button type="button" data-l="${k}" aria-label="${esc(n)}" style="font-size:${13 + i * 3}px">A</button>`).join("")}</div>
+    <p class="suave peq"><b></b> · ${esc(t("Solo en este dispositivo."))}</p></div>`);
+    const poner = () => {
+        $$("[data-l]", c).forEach((b) => { const si = b.dataset.l === letraElegida(); b.classList.toggle("activa", si); b.setAttribute("aria-pressed", String(si)); });
+        $("p b", c).textContent = l.find(([k]) => k === letraElegida())?.[1] || t("Normal");
+    };
+    $$("[data-l]", c).forEach((b) => b.onclick = () => { ponerLetra(b.dataset.l); poner(); });
+    poner();
+    return c;
+}
+export function elegirTamano() { dialogo({ titulo: t("Tamaño de todo"), cuerpo: mandoTamano(), clase: "hoja-tam" }); }
 export function elegirTema() {
     const cuerpo = el(`<div><div class="temas">
     <button data-t="claro"><span class="muestra claro"></span>${esc(t("Clara"))}</button>
     <button data-t="oscuro"><span class="muestra oscuro"></span>${esc(t("Oscura"))}</button>
     <button data-t="auto"><span class="muestra auto"></span>${esc(t("Como el dispositivo"))}</button>
     <button data-t="noche"><span class="muestra noche"></span>${esc(t("Oscura por la noche"))}</button></div>
-    <div style="font-weight:600;margin:16px 0 6px">${esc(t("Tamaño de la letra"))}</div>
-    <div class="segmento letra-seg"><button data-l="normal">${esc(t("Normal"))}</button><button data-l="grande" style="font-size:1.08em">${esc(t("Grande"))}</button><button data-l="muy_grande" style="font-size:1.18em">${esc(t("Muy grande"))}</button></div>
-    <p class="suave peq" style="margin:6px 0 0">${esc(t("Solo en este dispositivo."))}</p></div>`);
+    <div style="font-weight:600;margin:16px 0 6px">${esc(t("Tamaño de todo"))}</div>
+    <div class="hueco-tam"></div></div>`);
+    $(".hueco-tam", cuerpo).replaceWith(mandoTamano());
     $$("[data-t]", cuerpo).forEach((b) => {
         b.classList.toggle("activa", b.dataset.t === temaElegido());
         b.onclick = () => { ponerTema(b.dataset.t); d.cerrar(); ir("mas"); };
-    });
-    $$("[data-l]", cuerpo).forEach((b) => {
-        b.classList.toggle("activa", b.dataset.l === letraElegida());
-        b.onclick = () => { ponerLetra(b.dataset.l); $$("[data-l]", cuerpo).forEach((x) => x.classList.toggle("activa", x === b)); };
     });
     const d = dialogo({ titulo: t("Apariencia"), cuerpo });
 }
 async function comoSeVe() {
     const v = await menuOpciones(t("Cómo se ve Atril"), [
         { valor: "modo", icono: "ojo", color: "#2f5bd3", titulo: t("Modo: Sencillo, Normal o Avanzado"), texto: t("Modo {m}: {x}", { m: t(TEXTO_MODOS[modoElegido()].titulo), x: t(RESUMEN_MODO[modoElegido()]) }) },
+        { valor: "tamano", icono: "buscar", color: "#0f766e", titulo: t("Tamaño de todo"), texto: t("Más pequeño o más grande.") },
         { valor: "idioma", icono: "idioma", color: "#2e6b78", titulo: t("Idioma"), texto: idiomaActual() === "va" ? "Valencià" : "Castellano" },
         { valor: "tema", icono: "luna", color: "#14294f", titulo: t("Apariencia"), texto: t("Clara, oscura o como el dispositivo") },
     ]);
     if (v === "modo")
         elegirModo();
+    else if (v === "tamano")
+        elegirTamano();
     else if (v === "idioma")
         elegirIdioma();
     else if (v === "tema")

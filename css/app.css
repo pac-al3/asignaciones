@@ -2535,7 +2535,7 @@ html[data-tema="oscuro"] .carta .btn.peq.acento[data-a=hojita] { color: var(--pc
 @media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   /* las ventanas no se salen por arriba (en el móvil, 92vh era más alto que lo que se ve con la barra del navegador
      y la × de cerrar quedaba fuera de la pantalla) */
-  .dialogo, .dialogo.ancho { max-height: calc(100vh - 16px); max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px)); }
+  .dialogo, .dialogo.ancho { max-height: calc(100vh / var(--zoom, 1) - 16px); max-height: calc(100dvh / var(--zoom, 1) - 12px - env(safe-area-inset-top, 0px)); }
   .dialogo .cab { flex: none; }
   .dialogo .cab h2 { min-width: 0; overflow-wrap: anywhere; }
   .dialogo .cerrar { flex: none; width: 40px; height: 40px; font-size: 22px; }
@@ -3292,3 +3292,10 @@ html[data-tema="oscuro"] .mo-abrir.acento { background: var(--pcl); border-color
 /* 1.0.180 esperando el permiso aún no hay nada que buscar */
 body.en-espera .buscar-btn { display: none; }
 .esperando .botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* 1.0.187 el tamaño de todo: cinco aes, de menos a más */
+.tam-fila { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.tam-fila button { min-height: 52px; border: 1px solid var(--linea-2, var(--linea)); border-radius: 12px; background: var(--carta); color: var(--tinta); font-family: inherit; font-weight: 600; cursor: pointer; }
+.tam-fila button.activa { border-color: transparent; background: var(--acento); color: #fff; }
+html[data-tema="oscuro"] .tam-fila button.activa { color: #0f1620; }
+.tamanos p { margin: 8px 0 0; } .tamanos p b { color: var(--tinta); }

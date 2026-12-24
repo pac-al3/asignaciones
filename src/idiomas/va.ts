@@ -4304,4 +4304,9 @@ export const VA = {
   "Aquí está todo lo que se puede hacer: rellenar, alguien no puede, el PDF, WhatsApp, añadir una parte y deshacer. Al lado tienes el Modo reunión.": "Ací està tot el que es pot fer: omplir, algú no pot, el PDF, WhatsApp, afegir una part i desfer. Al costat tens el Mode reunió.",
   "Agenda, Hermanos y «Más», con todos los demás apartados. En «Más › Cambiar la barra de abajo» pones los que más uses.": "Agenda, Germans i «Més», amb tots els altres apartats. En «Més › Canviar la barra de baix» poses els que més utilitzes.",
   "Un solo botón: ves el PDF igual que la tabla y desde ahí lo imprimes, lo descargas, lo compartes o copias el texto para WhatsApp.": "Un sol botó: veus el PDF igual que la taula i des d'ací l'imprimixes, el descarregues, el compartixes o copies el text per a WhatsApp.",
+  "Tamaño de todo": "Grandària de tot",
+  "Muy pequeño": "Molt xicotet",
+  "Más pequeño o más grande.": "Més xicotet o més gran.",
+  "Todo más pequeño o más grande": "Tot més xicotet o més gran",
+  "Toca tu círculo, arriba a la derecha (en el ordenador, abajo a la izquierda), y luego «Tamaño de todo». Elige entre cinco tamaños: la pantalla cambia al momento y solo en este dispositivo.": "Toca el teu cercle, dalt a la dreta (en l'ordinador, baix a l'esquerra), i després «Grandària de tot». Tria entre cinc grandàries: la pantalla canvia al moment i només en este dispositiu.",
 };

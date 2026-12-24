@@ -2371,7 +2371,10 @@ async def comodidad(b):
         ctx, pg, err = await pagina(b, ancho)
         await pg.evaluate("(async()=>{const M=await import('./js/mas.js');M.elegirTema()})()"); await pg.wait_for_timeout(400)
         await pg.click(".velo [data-l=grande]"); await pg.wait_for_timeout(200)
-        comprobar(await pg.evaluate("document.documentElement.style.zoom") == "1.12", f"{ancho}px: letra grande")
+        zoom = "document.documentElement.style.zoom"
+        comprobar(await pg.evaluate(zoom) == ("1.04" if ancho == 390 else "1.12"), f"{ancho}px: letra grande")
+        await pg.click(".velo [data-l=muy_pequena]"); await pg.wait_for_timeout(200)
+        comprobar(await pg.evaluate(zoom) == ("0.76" if ancho == 390 else "0.8") and await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: y muy pequeña (1.0.187)")
         await pg.click(".velo [data-l=normal]"); await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
         r = await pg.evaluate(J("const A=await import('./js/app.js');return A.sinNombres('x '+S.datos.hermanos.lista[0].nombre)"))
         comprobar("[nombre]" in r, "errores sin nombres")

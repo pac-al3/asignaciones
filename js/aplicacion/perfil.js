@@ -90,6 +90,7 @@ function abrirMenu(b) {
     if (mio)
         op("calendario", t("Mi disponibilidad"), async () => { const H = await import("../hermanos/hermanos.js"); H.ficha(mio, "cuando"); });
     op("persona", t("Editar perfil"), editarPerfil);
+    op("ojo", t("Tamaño de todo"), async () => { const M = await import("./mas.js"); M.elegirTamano(); });
     if (N.conCuenta()) {
         op("hermanos", t("Cambiar de cuenta"), async () => { const E = await import("../datos/enlinea.js"); E.pedirCerrarSesion({ cambiar: true }); });
         op("salir", t("Cerrar sesión"), async () => { const E = await import("../datos/enlinea.js"); E.pedirCerrarSesion(); }, "peligro");

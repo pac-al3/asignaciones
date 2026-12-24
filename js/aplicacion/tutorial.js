@@ -45,6 +45,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // para: a quién se le enseña («todo», «responsable» o las tareas; sin él, a todos): ver leToca en lo-mio.ts
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+    { desde: "1.0.187", pagina: "inicio", sel: ["#perfil-btn"],
+        titulo: "Todo más pequeño o más grande", texto: "Toca tu círculo, arriba a la derecha (en el ordenador, abajo a la izquierda), y luego «Tamaño de todo». Elige entre cinco tamaños: la pantalla cambia al momento y solo en este dispositivo." },
     { desde: "1.0.186", pagina: "inicio", sel: [".ag-dias"], movil: true,
         titulo: "Tu agenda", texto: "El móvil es nuevo. Al abrir Atril ves la semana: el punto dice qué día hay reunión, y si es naranja, falta algo. Toca un día para ir a él, o el nombre del mes para ver otra semana." },
     { desde: "1.0.186", pagina: "inicio", sel: ["[data-reunion]"], movil: true,

@@ -40,7 +40,7 @@
 
   /* ---- mandos que se repiten */
   .pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) button { min-height: 46px; padding: 9px 13px; white-space: nowrap; }
-  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px; }   /* con menos, el iPhone amplía la pantalla al escribir */
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: max(16px, calc(16px / var(--zoom, 1))); }   /* con menos, el iPhone amplía la pantalla al escribir */
 
   /* ---- las dos reuniones: la semana, en una sola línea; al tocarla salen todas */
   .prog-semana { padding: 14px 6px; }
