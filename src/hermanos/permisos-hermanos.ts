@@ -11,6 +11,8 @@ export interface AccesoHermanos {
   todo: boolean;
   /** Las secciones de la ficha que se abren. */
   secciones: SeccionFicha[];
+  /** 1.0.181 De esas secciones, las que puede cambiar; las demás, solo leerlas. */
+  cambia: SeccionFicha[];
   /** Ve los privilegios (ancianos, siervos…). */
   privilegios: boolean;
   /** Ve las partes que ha tenido cada uno y sus etiquetas. */
@@ -28,13 +30,15 @@ const SECCIONES_TAREA: Record<string, SeccionFicha[]> = {
   ppoc: ["ppoc"],                    // 1.0.181: qué días sale y cuándo estará fuera; nada de asignaciones
   horas: [],
 };
+/** 1.0.181 Estas tareas miran la ficha, pero no la cambian (lo pidió el dueño): los servicios se ajustan en Equilibrio. */
+const SOLO_VEN = ["servicios"];
 const TODAS: SeccionFicha[] = ["quien", "cuando", "contacto", "entre", "finde", "estudiante", "servicios", "ppoc"];
 
 /** Lo mismo, dicho para el responsable cuando da los permisos. */
 export const TEXTO_HERMANOS: Record<string, string> = {
   reunion: "De cada hermano: cuándo puede y qué hace en las reuniones.",
   hojitas: "De cada hermano: cuándo puede, su teléfono y lo de estudiante.",
-  servicios: "De cada hermano: cuándo puede y qué servicios hace.",
+  servicios: "Ve de cada hermano cuándo puede y qué servicios hace, sin cambiarlo.",
   territorios: "No ve la lista de hermanos: solo sus nombres y teléfonos para entregar y avisar.",
   discursos: "De cada hermano: cuándo puede y si da discursos.",
   ppoc: "De cada hermano: qué días sale a la predicación y cuándo estará fuera.",
@@ -43,11 +47,13 @@ export const TEXTO_HERMANOS: Record<string, string> = {
 
 /** Lo que puede ver de los hermanos quien tiene esas tareas (null: no se lo limita nadie). */
 export function accesoDe(tareas: string[] | null): AccesoHermanos {
-  if (!tareas || N.TAREAS.every((k) => tareas.includes(k))) return { todo: true, secciones: [...TODAS], privilegios: true, partes: true, asignaciones: true };
+  if (!tareas || N.TAREAS.every((k) => tareas.includes(k))) return { todo: true, secciones: [...TODAS], cambia: [...TODAS], privilegios: true, partes: true, asignaciones: true };
   const tiene = (...l: string[]) => l.some((k) => tareas.includes(k));
+  const de = (l: string[]) => TODAS.filter((s) => l.some((k) => (SECCIONES_TAREA[k] || []).includes(s)));
   return {
     todo: false,
-    secciones: TODAS.filter((s) => tareas.some((k) => (SECCIONES_TAREA[k] || []).includes(s))),
+    secciones: de(tareas),
+    cambia: de(tareas.filter((k) => !SOLO_VEN.includes(k))),
     privilegios: tiene("reunion", "hojitas", "servicios", "discursos"),
     partes: tiene("reunion", "hojitas"),
     asignaciones: tiene("reunion", "hojitas", "servicios", "discursos"),
@@ -65,7 +71,8 @@ export const accesoVista = () => (soloPpoc() ? accesoDe(["ppoc"]) : acceso());
 /** En su propia ficha, cada uno pone además cuándo puede y qué días sale en la predicación, lleve la tarea que lleve. */
 export function conLoMio(a: AccesoHermanos): AccesoHermanos {
   // las asignaciones son suyas también; a quien lleva la predicación pública no se le enseñan (lo pidió el dueño)
-  return { ...a, asignaciones: a.asignaciones || !a.secciones.includes("ppoc"), secciones: TODAS.filter((s) => a.secciones.includes(s) || s === "cuando" || s === "ppoc") };
+  const con = (l: SeccionFicha[]) => TODAS.filter((s) => l.includes(s) || s === "cuando" || s === "ppoc");
+  return { ...a, asignaciones: a.asignaciones || !a.secciones.includes("ppoc"), secciones: con(a.secciones), cambia: con(a.cambia) };
 }
 /** Lo que puedo ver de la ficha de esa persona. */
 export function accesoA(h: { nombre: string } | null | undefined): AccesoHermanos {

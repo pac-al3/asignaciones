@@ -33,6 +33,9 @@ test("dos tareas suman lo de las dos", () => {
   assert.deepEqual(P.accesoDe(["territorios", "ppoc"]).secciones, ["contacto", "ppoc"]);
 });
 test("en su propia ficha, cada uno pone su disponibilidad y sus días de predicación, y nada más", () => {
+  assert.deepEqual(P.accesoDe(["servicios"]).cambia, []);
+  assert.deepEqual(P.accesoDe(["servicios", "discursos"]).cambia, ["cuando", "finde"]);
+  assert.deepEqual(P.conLoMio(P.accesoDe(["servicios"])).cambia, ["cuando", "ppoc"]);
   assert.deepEqual(P.conLoMio(P.accesoDe(["horas"])).secciones, ["cuando", "ppoc"]);
   assert.deepEqual(P.conLoMio(P.accesoDe(["territorios"])).secciones, ["cuando", "contacto", "ppoc"]);
 });

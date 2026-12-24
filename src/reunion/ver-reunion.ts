@@ -38,8 +38,9 @@ export function listaReunion(mier: string, cual: Cual): HTMLElement {
   return c;
 }
 /** La reunión de esa semana en una ventana, para leerla. */
-export function verReunion(mier: string, cual: Cual) {
-  dialogo({ titulo: cual === "entre" ? t("Reunión entre semana") : t("Reunión fin de semana"), clase: "ver-dialogo",
+/** `irA`: solo a quien la lleva, para ir a su apartado, que es donde se cambia. */
+export function verReunion(mier: string, cual: Cual, irA?: () => void) {
+  dialogo({ pie: irA ? [{ texto: t("Ir a su apartado"), accion: (d: { cerrar: () => void }) => { d.cerrar(); irA(); } }] : [], titulo: cual === "entre" ? t("Reunión entre semana") : t("Reunión fin de semana"), clase: "ver-dialogo",
     cuerpo: el(`<div><p class="suave ver-dia">${esc(diaLargo(fechaDe(mier, cual)))}</p></div>`).appendChild(listaReunion(mier, cual)).parentElement as HTMLElement });
 }
 

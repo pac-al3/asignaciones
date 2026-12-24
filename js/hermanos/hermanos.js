@@ -331,7 +331,7 @@ export function ficha(h, seccion) {
     const cuerpo = el(`<div class="fi">
     ${nuevo ? `<label class="campo" style="margin-bottom:12px"><span>${esc(t("Nombre"))}</span><input type="text" class="nombre" placeholder="${esc(t("Nombre y apellido"))}"></label>` : `<div class="fi-cab"></div>`}
     <div class="fi-dos"><nav class="fi-indice" aria-label="${esc(t("Secciones de la ficha"))}"></nav>
-      <div class="fi-sec"><button class="fi-volver" type="button">${ico("izq")}<span>${esc(t("Todas las secciones"))}</span></button><h3 class="fi-tit"></h3><div class="zona"></div></div></div></div>`);
+      <div class="fi-sec"><button class="fi-volver" type="button">${ico("izq")}<span>${esc(t("Todas las secciones"))}</span></button><h3 class="fi-tit"></h3><p class="ver-aviso peq fi-solo oculto">${ico("ojo")}<b>${esc(t("Solo para verlo."))}</b></p><div class="zona"></div></div></div></div>`);
     const zona = $(".zona", cuerpo);
     const guardar = () => { if (!nuevo)
         S.guardar("hermanos"); pintarIndice(); };
@@ -616,6 +616,10 @@ export function ficha(h, seccion) {
         pintarIndice();
         $(".fi-tit", cuerpo).textContent = t(SECCIONES.find(([k]) => k === pest)[3]);
         zona.innerHTML = "";
+        // 1.0.181: lo que solo se puede leer no se toca ni con el teclado
+        const leer = !A.cambia.includes(pest);
+        zona.inert = leer;
+        $(".fi-solo", cuerpo).classList.toggle("oculto", !leer);
         const mujer = x.sexo === "M";
         const lista = interruptores(pest);
         if (lista.length) {
