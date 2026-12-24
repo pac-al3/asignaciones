@@ -1,4 +1,5 @@
 // Elegir la plantilla de cada PDF y el editor para colocar los datos encima de la hoja (1.0.69).
+import { enMas } from "../aplicacion/lo-mio.js";
 import * as S from "../datos/store.js";
 import * as P from "./plantillas.js";
 import { ICONOS_REUNION, iconoReunion } from "./iconos-reunion.js";
@@ -7,6 +8,8 @@ import { el, esc, ico, $, $$, dialogo, menuOpciones, toast, elegirArchivo, leerB
 const TIPOS_ORDEN = ["reunion", "hojitas", "servicios", "territorios"];
 const nombreTipo = (tipo) => t(P.TIPOS[tipo].titulo);
 /** Lo que se usa ahora, en palabras. */
+/** Quien solo lleva una tarea no tiene «Más › Plantillas»: la cambia en su apartado. */
+const textoEjemplo = () => (enMas().plantillas ? t("Usarás la de ejemplo. Puedes cambiarla cuando quieras en «Más › Plantillas».") : t("Usarás la de ejemplo. Puedes cambiarla cuando quieras en las opciones de este apartado."));
 export function estadoTexto(tipo) {
     if (P.propia(tipo))
         return t("La vuestra");
@@ -30,7 +33,7 @@ export async function elegirPlantilla(tipo, { datos = null } = {}) {
         return false;
     if (v === "ejemplo") {
         P.usarEjemplo(tipo);
-        toast(t("Usarás la de ejemplo. Puedes cambiarla cuando quieras en «Más › Plantillas»."));
+        toast(textoEjemplo());
         return true;
     }
     let p = null;
@@ -112,7 +115,7 @@ export function avisoPlantilla(tipo, alHacer = () => { }) {
       <div class="suave peq">${esc(t("Puedes usar la de ejemplo, subir la que ya usabais o hacer una nueva."))}</div></div></div>
     <div class="fila-botones"><button class="btn" data-a="ej">${ico("hecho")}<span>${esc(t("Usar la de ejemplo"))}</span></button>
       <button class="btn acento" data-a="otra">${ico("subir")}<span>${esc(t("Poner la nuestra"))}</span></button></div></div>`);
-    $("[data-a=ej]", c).onclick = () => { P.usarEjemplo(tipo); c.remove(); toast(t("Usarás la de ejemplo. Puedes cambiarla cuando quieras en «Más › Plantillas».")); alHacer(); };
+    $("[data-a=ej]", c).onclick = () => { P.usarEjemplo(tipo); c.remove(); toast(textoEjemplo()); alHacer(); };
     $("[data-a=otra]", c).onclick = async () => { if (await elegirPlantilla(tipo)) {
         c.remove();
         alHacer();

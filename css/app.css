@@ -3267,3 +3267,6 @@ html[data-tema="oscuro"] .mo-abrir.acento { background: var(--pcl); border-color
   .nav button[data-pag=mishoras]:not(.activa) { position: sticky; bottom: 0; z-index: 1; background: var(--marino); box-shadow: 0 14px 0 var(--marino); }
   .nav button[data-pag=mishoras]:not(.activa):hover { background: color-mix(in srgb, var(--pcl) 16%, var(--marino)); }
 }
+/* 1.0.180 esperando el permiso aún no hay nada que buscar */
+body.en-espera .buscar-btn { display: none; }
+.esperando .botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
