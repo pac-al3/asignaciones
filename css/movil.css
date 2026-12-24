@@ -284,3 +284,6 @@
   .pagina, .cabecera { padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px)); }
   .pestanas { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 }
+/* 1.0.180 la flecha para volver, al lado del nombre del apartado */
+.cab-titulo > .btn { flex: none; width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.cab-titulo > .btn svg { width: 22px; height: 22px; padding: 0; background: none; color: inherit; }

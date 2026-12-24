@@ -2,7 +2,7 @@
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, compartir, b64, mensaje, menuOpciones, conBarraAbajo } from "../comun/ui.js";
-import { ir, refrescar, cambiarIdioma, abrirFeedback, rehacerCabecera, veo, pestanasMovil, enMenu, elegirModo, TEXTO_MODOS, grupoMenu, elegirPestanas } from "../app.js";
+import { ir, refrescar, cambiarIdioma, abrirFeedback, rehacerCabecera, veo, cambio, pestanasMovil, enMenu, elegirModo, TEXTO_MODOS, grupoMenu, elegirPestanas, botonVolver } from "../app.js";
 import { anadirPlantilla } from "../reunion/hojitas.js";
 import { VERSION, OPINIONES_LISTO } from "../config.js";
 import * as L from "../comun/logica.js";
@@ -13,7 +13,7 @@ const RESUMEN_MODO = { sencillo: "letra grande y pocos botones.", normal: "lo de
 import * as N from "../datos/nube.js";
 import * as Mapas from "../territorios/mapas.js";
 import { textoEstado } from "../datos/enlinea.js";
-import { acceso } from "../hermanos/permisos-hermanos.js";
+import { enMas, leToca } from "./lo-mio.js";
 /** Todos los apartados con su icono, color y para qué sirve (en «Más» y en la hoja de abajo del móvil). */
 export function apartados() {
     return [
@@ -42,7 +42,7 @@ export function abrirApartados() {
     const abajo = pestanasMovil();
     const l = apartados().filter(([k]) => veo(k) && !abajo.includes(k));
     const cuerpo = el(`<div class="hoja-apartados"><div class="ha-rejilla"></div>
-    <div class="ha-pie"><button class="btn" data-a="mas">${ico("ajustes")}<span>${esc(t("Ajustes y más"))}</span></button>
+    <div class="ha-pie"><button class="btn" data-a="mas">${ico("ajustes")}<span>${esc(enMas().ajustes ? t("Ajustes y más") : t("Más"))}</span></button>
     <button class="btn enlace" data-a="barra">${esc(t("Cambiar la barra de abajo"))}</button></div></div>`);
     let d;
     const hueco = $(".ha-rejilla", cuerpo);
@@ -100,9 +100,11 @@ export function cambiarBarra() {
         ] });
 }
 export function paginaMas(cont, sub) {
-    if (sub === "ajustes")
+    const ve = enMas(); // 1.0.180: a cada uno, solo lo que le sirve
+    if (sub === "ajustes" && ve.ajustes)
         return ajustes(cont);
     cont.appendChild(el(`<div class="barra"><h1>${esc(t("Más"))}</h1></div>`));
+    $(".barra", cont).prepend(botonVolver());
     const opcion = (icono, color, titulo, texto, fn) => {
         const b = el(`<button class="opcion" data-op="${icono}"><span class="ico" style="background:${color}">${ico(icono)}</span>
       <span><div class="t">${esc(titulo)}</div><div class="s">${esc(texto)}</div></span></button>`);
@@ -111,17 +113,19 @@ export function paginaMas(cont, sub) {
     };
     const menu = el(`<div class="menu-mas"></div>`);
     const g1 = el(`<div class="carta"></div>`);
-    g1.appendChild(opcion("nube", "#2b4f9e", t("En línea"), N.activo() ? textoEstado() : t("Trabaja con los demás de tu congregación sobre los mismos datos."), () => ir("enlinea")));
+    if (ve.enlinea)
+        g1.appendChild(opcion("nube", "#2b4f9e", t("En línea"), N.activo() ? textoEstado() : t("Trabaja con los demás de tu congregación sobre los mismos datos."), () => ir("enlinea")));
     // 1.0.96 solo el creador de Atril y quien él autorice
-    N.soyAdminApp().then((si) => {
-        if (si)
-            g1.appendChild(opcion("candado", "#1f2f55", t("Administración de Atril"), t("Todas las congregaciones y cuentas de Atril."), () => ir("admin")));
-    }).catch(() => { });
+    if (ve.enlinea)
+        N.soyAdminApp().then((si) => {
+            if (si)
+                g1.appendChild(opcion("candado", "#1f2f55", t("Administración de Atril"), t("Todas las congregaciones y cuentas de Atril."), () => ir("admin")));
+        }).catch(() => { });
     // 1.0.68: lo que ya está en la barra de arriba (o abajo en el móvil) no se repite aquí
     // 1.0.85: según el modo, los apartados que no caben en el menú salen aquí («Todos los apartados»)
     const abajo = conBarraAbajo() ? pestanasMovil() : [];
     const yaEnMenu = (k) => (conBarraAbajo() ? abajo.includes(k) : enMenu(k));
-    const APARTADOS = apartados().filter(([k]) => veo(k) && !yaEnMenu(k) && !(conBarraAbajo() && k === "equilibrio"));
+    const APARTADOS = apartados().filter(([k]) => ve.enlinea && veo(k) && !yaEnMenu(k) && !(conBarraAbajo() && k === "equilibrio"));
     if (APARTADOS.length) {
         const g0 = el(`<div class="carta todos-apartados"><div class="ta-tit ta-todos">${esc(t("Todos los apartados"))}</div></div>`);
         let grupoAnterior = "";
@@ -136,23 +140,25 @@ export function paginaMas(cont, sub) {
     }
     // 1.0.87: «Idioma» va dentro de «Cómo se ve Atril» (modo, idioma y apariencia juntos)
     g1.appendChild(opcion("ojo", "#2f5bd3", t("Cómo se ve Atril"), t("Modo {m}", { m: t(TEXTO_MODOS[modoElegido()].titulo) }) + " · " + (idiomaActual() === "va" ? "Valencià" : "Castellano"), comoSeVe));
-    g1.appendChild(opcion("ajustes", "#5c6b73", t("Ajustes"), t("Congregación, día de la reunión y logotipo."), () => ir("mas", "ajustes")));
-    g1.appendChild(opcion("pdf", "#8a5a2b", t("Plantillas"), t("El programa, las hojitas, los servicios y el S-13: la de ejemplo o la vuestra."), () => import("../comun/editor-plantilla.js").then((E) => E.dialogoPlantillas((k) => veo(k)))));
+    if (ve.ajustes)
+        g1.appendChild(opcion("ajustes", "#5c6b73", t("Ajustes"), ve.ajustesCongregacion ? t("Congregación, día de la reunión y logotipo.") : t("Plantillas de las hojitas y logotipo."), () => ir("mas", "ajustes")));
+    if (ve.plantillas)
+        g1.appendChild(opcion("pdf", "#8a5a2b", t("Plantillas"), t("El programa, las hojitas, los servicios y el S-13: la de ejemplo o la vuestra."), () => import("../comun/editor-plantilla.js").then((E) => E.dialogoPlantillas((k) => veo(k)))));
     menu.appendChild(g1);
     const g2 = el(`<div class="carta"></div>`);
-    // 1.0.164: la copia lleva todas las fichas; quien tiene permisos limitados ya tiene lo suyo guardado en línea
-    const conCopia = acceso().todo;
-    if (conCopia)
+    if (ve.copia)
         g2.appendChild(opcion("copia", "#2c7a4b", t("Copia de seguridad"), t("Guarda todo en un archivo o pásalo a otro dispositivo."), copiaSeguridad));
     const enPapelera = S.papelera().length;
-    g2.appendChild(opcion("papelera", "#8b2824", t("Papelera"), enPapelera ? (enPapelera === 1 ? t("1 cosa borrada que puedes recuperar.") : t("{n} cosas borradas que puedes recuperar.", { n: enPapelera })) : t("Lo que borres se queda aquí 30 días."), () => import("../datos/papelera.js").then((P) => P.abrirPapelera())));
+    if (ve.papelera)
+        g2.appendChild(opcion("papelera", "#8b2824", t("Papelera"), enPapelera ? (enPapelera === 1 ? t("1 cosa borrada que puedes recuperar.") : t("{n} cosas borradas que puedes recuperar.", { n: enPapelera })) : t("Lo que borres se queda aquí 30 días."), () => import("../datos/papelera.js").then((P) => P.abrirPapelera())));
     g2.appendChild(opcion("candado", "#14294f", t("Bloqueo con PIN"), localStorage.getItem("asig.pin") ? t("Activado en este dispositivo.") : t("Que Atril pida un PIN al abrirla."), () => import("../datos/pin.js").then((P) => P.configurarPin().then(() => setTimeout(() => ir("mas"), 400)))));
     g2.appendChild(opcion("campana", "#c0392b", t("Avisos en este dispositivo"), localStorage.getItem("asig.notif") === "1" ? t("Activados: te aviso cuando falta algo.") : t("Que Atril te avise cuando falta algo."), () => import("../datos/avisos.js").then((A) => A.configurarAvisos())));
     // 1.0.87: «Descargar la app» y «Compartir Atril», en una sola opción
     g2.appendChild(opcion("movil", "#2c5aa0", t("Descargar o compartir Atril"), t("La app para Windows, iPhone, iPad, Mac y Android, o el enlace por WhatsApp."), compartirWeb));
     menu.appendChild(g2);
     const g3 = el(`<div class="carta"></div>`);
-    g3.appendChild(opcion("libro", "#2c5aa0", t("Tutorial"), t("Elige qué quieres saber y te lo enseño."), () => Tutorial.porTemas(Tutorial.GUIA.filter((p) => (veo(p.pagina.split("/")[0]) || p.pagina === "enlinea")))));
+    if (ve.tutorial)
+        g3.appendChild(opcion("libro", "#2c5aa0", t("Tutorial"), t("Elige qué quieres saber y te lo enseño."), () => Tutorial.porTemas(Tutorial.GUIA.filter((p) => leToca(p, cambio)))));
     if (OPINIONES_LISTO)
         g3.appendChild(opcion("error", "#a86b00", t("Avisar de un error o sugerencia"), t("Se manda desde aquí mismo. Cuando esté arreglado, la app se actualiza sola."), () => abrirFeedback(false)));
     g3.appendChild(opcion("info", "#6b6a66", t("Acerca de"), t("Versión {v}", { v: VERSION }), acerca));
@@ -160,7 +166,7 @@ export function paginaMas(cont, sub) {
     cont.appendChild(menu);
     const ultima = S.datos.cfg.ultima_copia;
     const dias = ultima ? L.diasEntre(ultima.slice(0, 10), L.hoyIso()) : null;
-    if (conCopia && S.datos.hermanos.lista.length && (dias === null || dias > 14)) {
+    if (ve.copia && S.datos.hermanos.lista.length && (dias === null || dias > 14)) {
         const av = el(`<div class="carta pad" style="margin-top:14px;border-left:4px solid #e0a526"><b>${esc(t("Te recomiendo hacer una copia de seguridad"))}</b>
       <div class="suave peq">${esc(dias === null ? (N.activo() ? t("Aún no has hecho ninguna.") : t("Aún no has hecho ninguna. Los datos solo están en este dispositivo.")) : t("La última fue hace {n} días.", { n: dias }))}</div></div>`);
         av.onclick = copiaSeguridad;
@@ -233,8 +239,8 @@ function elegirIdioma() {
 }
 function ajustes(cont) {
     const c = S.datos.cfg;
-    cont.appendChild(el(`<div class="barra"><button class="btn icono" aria-label="${esc(t("Volver"))}">${ico("izq")}</button><h1>${esc(t("Ajustes"))}</h1></div>`));
-    $("button", cont).onclick = () => ir("mas");
+    cont.appendChild(el(`<div class="barra"><button class="btn icono" data-a="atras" aria-label="${esc(t("Volver"))}">${ico("izq")}</button><h1>${esc(t("Ajustes"))}</h1></div>`));
+    $("[data-a=atras]", cont).onclick = () => ir("mas");
     const f = el(`<div class="carta pad ajustes">
     <div class="fila"><span>${esc(t("Nombre de la congregación"))}</span><input type="text" data-k="congregacion" value="${esc(c.congregacion || "")}"></div>
     <div class="fila"><span>${esc(t("Reunión entre semana el"))}</span><select data-k="dia_reunion"></select></div>
@@ -247,6 +253,11 @@ function ajustes(cont) {
     <div class="fila"><span>${esc(t("Plantilla de las hojitas (valenciano)"))}</span><div class="archivo-fila" data-f="plantilla_va"></div></div>
     <div class="fila"><span>${esc(t("Logotipo para el programa en valenciano"))}</span><div class="archivo-fila" data-f="logo"></div></div>
   </div>`);
+    // 1.0.180: lo de toda la congregación, solo al responsable; los demás, las plantillas y el logotipo
+    const ve = enMas();
+    if (!ve.ajustesCongregacion)
+        for (const x of $$("[data-k]", f))
+            x.closest(".fila").classList.add("oculto");
     const sf = /** @type {ControlFormulario} */ $("[data-k=dia_finde]", f);
     [5, 6].forEach((i) => sf.appendChild(el(`<option value="${i}" ${Number(c.dia_finde ?? 5) === i ? "selected" : ""}>${esc(L.may(idiomaActual() === "va" ? L.DIAS_VA[i] : L.DIAS[i]))}</option>`)));
     sf.onchange = () => { c.dia_finde = Number(sf.value); S.guardar("cfg"); toast(t("Guardado.")); };
@@ -313,11 +324,6 @@ function ajustes(cont) {
                 q.onclick = () => { delete S.datos.archivos[k]; S.guardar("archivos"); pintar(); };
         };
         pintar();
-    }
-    if (!N.puedoAjustes()) { // 1.0.173: son de toda la congregación
-        for (const x of $$("[data-k]", f))
-            x.disabled = true;
-        cont.appendChild(el(`<p class="suave peq">${esc(t("Los días y el nombre son de toda la congregación: los cambia el responsable o quien prepara las reuniones."))}</p>`));
     }
     cont.appendChild(f);
     cont.appendChild(el(`<p class="suave peq" style="margin-top:12px">${esc(t("Las hojitas S-89 en castellano y en valenciano ya vienen incluidas. Solo hace falta elegir otra si tu congregación usa una distinta."))}</p>`));

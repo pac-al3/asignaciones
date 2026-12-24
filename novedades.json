@@ -4,6 +4,22 @@
    "es": ["Quien lleva solo la predicación pública ya no ve «Asignaciones» en la ficha de los hermanos: ve qué días sale cada uno y cuándo estará fuera.", "Y los grupos los ve, pero no los cambia, aunque sea el responsable y haya elegido llevar solo eso. Para cambiarlos, el responsable vuelve a «Todo» en «Qué hago en la app».", "«Lo que te toca» incluye los turnos de predicación pública y las salidas que diriges, también al pasarlo a tu calendario.", "Cada uno cambia solo lo de su tarea. Quien hace las hojitas lleva también la reunión entre semana, y ya no ve la de fin de semana; quien lleva los discursos, la de fin de semana. Quien prepara la reunión ve además los servicios y los discursos, y quien hace los servicios, la reunión entre semana. Quien lleva los territorios ve solo eso.", "La reunión de la semana la ven todos en «Esta semana», sin poder tocar nada si no es su tarea."],
    "va": ["Qui porta només la predicació pública ja no veu «Assignacions» en la fitxa dels germans: veu quins dies ix cadascú i quan estarà fora.", "I els grups els veu, però no els canvia, encara que siga el responsable i haja triat portar només això. Per a canviar-los, el responsable torna a «Tot» en «Què faig en l'app».", "«El que et toca» inclou els torns de predicació pública i les eixides que dirigixes, també en passar-ho al teu calendari.", "Cadascú canvia només el de la seua tasca. Qui fa les fulletes porta també la reunió d'entre setmana, i ja no veu la de cap de setmana; qui porta els discursos, la de cap de setmana. Qui prepara la reunió veu a més els serveis i els discursos, i qui fa els serveis, la reunió d'entre setmana. Qui porta els territoris veu només això.", "La reunió de la setmana la veuen tots en «Esta setmana», sense poder tocar res si no és la seua tasca."]
   },
+  "1.0.180": {
+   "es": [
+    "En «Más» y en «En línea» hay una flecha para volver a donde estabas, sin tener que recargar.",
+    "Quien espera el permiso del responsable tiene «Inicio» en el menú, con lo que ha pedido. En «Más» solo ve lo de su dispositivo: cómo se ve Atril, copia de seguridad, PIN, avisos y descargar o compartir.",
+    "Quien lleva una sola tarea ve en «Más» solo lo suyo. Los ajustes son del responsable; quien lleva la reunión de entre semana y las hojitas tiene ahí las plantillas de las hojitas y el logotipo.",
+    "El tutorial enseña solo lo que cada uno puede hacer.",
+    "En Reunión fin de semana, quién conduce siempre La Atalaya se elige ahí mismo."
+   ],
+   "va": [
+    "En «Més» i en «En línia» hi ha una fletxa per a tornar on estaves, sense haver de recarregar.",
+    "Qui espera el permís del responsable té «Inici» en el menú, amb el que ha demanat. En «Més» només veu el del seu dispositiu: com es veu Atril, còpia de seguretat, PIN, avisos i descarregar o compartir.",
+    "Qui porta una sola tasca veu en «Més» només el seu. Els ajustos són del responsable; qui porta la reunió d'entre setmana i les fulletes té allí les plantilles de les fulletes i el logotip.",
+    "El tutorial ensenya només el que cada u pot fer.",
+    "En Reunió cap de setmana, qui conduïx sempre La Talaia es tria allí mateix."
+   ]
+  },
   "1.0.179": {
    "es": ["Junto al número de cada canción salen ahora su nombre y el texto bíblico en el que se basa, en las dos reuniones, el Modo reunión, el PDF y el WhatsApp del fin de semana.", "Están las 164 canciones de ahora, en castellano y valenciano. Si pones una más nueva, Atril busca su nombre en jw.org."],
    "va": ["Junt al número de cada càntic ixen ara el seu nom i el text bíblic en què es basa, en les dos reunions, el Mode reunió, el PDF i el WhatsApp del cap de setmana.", "Estan els 164 càntics d'ara, en castellà i valencià. Si en poses un de més nou, Atril busca el seu nom en jw.org."]

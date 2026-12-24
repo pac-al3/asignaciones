@@ -4268,4 +4268,13 @@ export const VA = {
   "«Mis horas», para todos": "«Les meues hores», per a tots",
   "Le sale a todo el mundo, haga lo que haga en la app, también a quien espera el permiso del responsable. En el móvil tiene su cuadro en «Esta semana».": "Li ix a tot el món, faça el que faça en l'aplicació, també a qui espera el permís del responsable. En el mòbil té el seu quadre en «Esta setmana».",
   "Durante la reunión: cada parte en grande, quién la hace y su tiempo.": "Durant la reunió: cada part en gran, qui la fa i el seu temps.",
+  "Plantillas de las hojitas y logotipo.": "Plantilles de les fulletes i logotip.",
+  "No es mi congregación: salir": "No és la meua congregació: eixir",
+  "Usarás la de ejemplo. Puedes cambiarla cuando quieras en las opciones de este apartado.": "Usaràs la d'exemple. La pots canviar quan vulgues en les opcions d'este apartat.",
+  "El anciano que la conduce todas las semanas.": "L'ancià que la conduïx totes les setmanes.",
+  "Desde ahora la conduce {n}. Lo puedes cambiar en las opciones.": "Des d'ara la conduïx {n}. Ho pots canviar en les opcions.",
+  "Volver a donde estabas": "Tornar on estaves",
+  "En «Más» y en «En línea», la flecha de arriba te lleva a la pantalla en la que estabas.": "En «Més» i en «En línia», la fletxa de dalt et porta a la pantalla en què estaves.",
+  "A cada uno, solo lo suyo": "A cada u, només el seu",
+  "Quien espera tu permiso ya no ve aquí ni En línea, ni Ajustes, ni el tutorial. Cuando se lo das, ve lo de su tarea y el tutorial le enseña solo eso.": "Qui espera el teu permís ja no veu ací ni En línia, ni Ajustos, ni el tutorial. Quan li'l dones, veu el de la seua tasca i el tutorial li ensenya només això.",
 };

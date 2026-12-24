@@ -30,8 +30,9 @@ import { paginaInicio, pendientesPorPagina } from "./inicio.js";
 import * as Tutorial from "./tutorial.js";
 import { bienvenida, botonesIdioma, ladoMarca, opcionesPortada } from "./aplicacion/bienvenida.js";
 import * as N from "./nube.js";
-import { paginaEnLinea, textoEstado, cajaCodigoNuevo, congregacionCreada } from "./enlinea.js";
+import { paginaEnLinea, textoEstado, cajaCodigoNuevo, congregacionCreada, pedirSalir } from "./enlinea.js";
 import { montarBloqueo } from "./pin.js";
+import { leToca } from "./aplicacion/lo-mio.js";
 // ---------------------------------------------------------------- errores: se guardan para el informe
 window.addEventListener("error", (e) => {
     S.registrarError(e.error || e.message, "pantalla " + location.hash);
@@ -291,14 +292,34 @@ export function ir(nombre, sub = "") {
             pintar();
     });
 }
+// 1.0.180: la flecha de «Más», «En línea» y «Administración» vuelve a donde se estaba
+const DE_PASO = ["mas", "enlinea", "admin"];
+let aqui = "", ultimoApartado = "inicio", origen = "mas";
+function apuntarCamino() {
+    const h = location.hash.slice(1) || "inicio";
+    if (h === aqui)
+        return;
+    const nombre = h.split("/")[0], antes = aqui.split("/")[0];
+    if (!DE_PASO.includes(nombre))
+        ultimoApartado = h;
+    else if (nombre !== "mas" && antes !== "enlinea" && antes !== "admin")
+        origen = aqui || "mas";
+    aqui = h;
+}
+export function botonVolver() {
+    const b = el(`<button type="button" class="btn icono" data-a="atras" title="${esc(t("Volver"))}" aria-label="${esc(t("Volver"))}">${ico("izq")}</button>`);
+    b.onclick = () => ir(aqui.split("/")[0] === "mas" ? ultimoApartado : origen);
+    return b;
+}
 function pintar() {
     window.__nPinta = (window.__nPinta || 0) + 1; // 1.0.79: para lo que se calcula una vez por pantalla
+    apuntarCamino();
     let [nombre, sub] = (location.hash.slice(1) || "inicio").split("/");
     if (!N.esperando() && nombre in PAGINAS && !["mas", "enlinea", "admin"].includes(nombre) && !veo(nombre)) {
         nombre = "inicio";
         sub = "";
     } // 1.0.181: tampoco escribiendo la dirección
-    if (N.esperando() && !["enlinea", "mas", "mishoras"].includes(nombre)) {
+    if (N.esperando() && !["mas", "mishoras"].includes(nombre)) {
         pantallaEsperando();
         return;
     }
@@ -374,7 +395,10 @@ function tituloMovil(nombre, cont) {
     const p = PAGINAS[nombre];
     const cab = cont.querySelector(".sem-cab");
     const titulo = (cab || cont).querySelector(cab ? "h1" : ".barra h1")?.textContent?.trim() || t(p.titulo);
+    const atras = cont.querySelector(".barra > [data-a=atras]"); // 1.0.180: la flecha, al lado del nombre
     c.innerHTML = `${ico(p.icono)}<b>${esc(titulo)}${cab ? `<small>${esc(cab.querySelector("p")?.textContent || "")}</small>` : ""}</b>`;
+    if (atras && conBarraAbajo())
+        c.prepend(atras);
 }
 /** 1.0.68: el icono del apartado, pequeño y con su color, al lado del título. */
 function iconoTitulo(cont, nombre, sub) {
@@ -391,15 +415,22 @@ function iconoTitulo(cont, nombre, sub) {
 function pantallaEsperando() {
     const cont = document.getElementById("pagina");
     cont.innerHTML = "";
+    for (const b of $$("[data-pag]"))
+        if (b !== document.body)
+            b.classList.toggle("activa", b.dataset.pag === "inicio");
+    document.body.dataset.pag = "inicio";
+    // 1.0.180: sin «En línea» mientras se espera, el código nuevo se escribe aquí
+    if (N.codigoCambiado())
+        cont.appendChild(cajaCodigoNuevo());
     const pide = N.miPeticion();
     const c = el(`<div class="carta pad esperando">${ico("nube")}<h2>${esc(t("Esperando permiso"))}</h2>
     <p class="suave">${esc(t("Ya has pedido entrar en el espacio de tu congregación. Cuando el responsable te dé permiso, aquí te aparecerá lo que te toca hacer."))}</p>
     ${pide ? `<div class="esp-pide"><b>${esc(t("Has pedido"))}</b><span>${esc(textoTareas(pide))}</span></div>` : ""}
     <p class="suave peq">${esc(t("No hace falta que cierres la app: se pone al día sola."))}</p>
-    <div class="botones">${N.puedoPedir() ? `<button class="btn ${pide ? "" : "acento"}" data-a="pedir">${esc(pide ? t("Cambiar lo que pido") : t("Decir qué voy a hacer"))}</button>` : ""}<button class="btn" data-a="ya">${esc(t("Comprobar ahora"))}</button>
-    <button class="btn" data-a="enlinea">${esc(t("En línea"))}</button></div></div>`);
+    <div class="botones">${N.puedoPedir() ? `<button class="btn ${pide ? "" : "acento"}" data-a="pedir">${esc(pide ? t("Cambiar lo que pido") : t("Decir qué voy a hacer"))}</button>` : ""}<button class="btn" data-a="ya">${esc(t("Comprobar ahora"))}</button></div>
+    <button class="btn enlace peq" data-a="salir">${esc(t("No es mi congregación: salir"))}</button></div>`);
     $("[data-a=ya]", c).onclick = () => N.ahora().catch(() => { });
-    $("[data-a=enlinea]", c).onclick = () => ir("enlinea");
+    $("[data-a=salir]", c).onclick = () => void pedirSalir();
     const bp = $("[data-a=pedir]", c);
     if (bp)
         bp.onclick = () => void elegirPerfil();
@@ -495,7 +526,7 @@ export function enMenu(k) {
 /** Las pestañas de abajo en el móvil (cinco, o hasta seis si las elige, con «Más» al final). */
 export function pestanasMovil() {
     if (N.esperando())
-        return ["mishoras", "mas"]; // 1.0.177: «Mis horas», también mientras se espera el permiso
+        return ["inicio", "mishoras", "mas"]; // 1.0.177: «Mis horas», también mientras se espera el permiso
     // 1.0.126: los que eligió para la barra de abajo («Cambiar la barra de abajo», en la hoja de «Más»)
     const elegidas = pestanasElegidas();
     if (elegidas)
@@ -565,12 +596,16 @@ export function grupoMenu(k) {
         return "Congregación";
     return "";
 }
+const tituloMenu = (k, p) => (k === "inicio" && N.esperando() ? { ...p, titulo: "Inicio", corto: "Inicio" } : p);
 function montarNavegacion() {
     const nav = document.getElementById("nav"), pest = document.getElementById("pestanas");
     nav.innerHTML = "";
     pest.innerHTML = "";
-    const vis = Object.entries(PAGINAS).filter(([k]) => (N.esperando() ? k === "mas" || k === "mishoras" : veo(k) && enMenu(k)));
+    const vis = Object.entries(PAGINAS).filter(([k]) => (N.esperando() ? ["inicio", "mas", "mishoras"].includes(k) : veo(k) && enMenu(k)))
+        // 1.0.180: esperando, el primero es «Inicio» (ahí pone qué ha pedido), no la semana
+        .map(([k, p]) => [k, tituloMenu(k, p)]);
     // 1.0.75: en el ordenador, el menú va a la izquierda, por grupos
+    document.body.classList.toggle("en-espera", N.esperando());
     let puesto = {};
     for (const [k, p] of vis) {
         const gk = grupoMenu(k);
@@ -584,7 +619,7 @@ function montarNavegacion() {
     }
     // en el móvil: Inicio, tus tareas y, si queda sitio, Hermanos y Eventos; lo demás, en «Más»
     for (const k of pestanasMovil()) {
-        const p = PAGINAS[k];
+        const p = tituloMenu(k, PAGINAS[k]);
         const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span class="pest-txt">${esc(t(p.corto || p.titulo))}</span><span class="nav-n punto oculto" role="img" aria-label="${esc(t("Falta algo"))}"></span></button>`);
         // 1.0.126: «Más» abre la hoja con todos los apartados (Discursos, Predicación pública…) a un toque
         b2.addEventListener("click", () => (k === "mas" && !N.esperando() ? abrirApartados() : ir(k)));
@@ -1097,7 +1132,7 @@ registrarSW();
         pintar();
     }
     if (tuto && !N.esperando()) {
-        const pasos = tuto.pasos.filter((p) => (veo(p.pagina.split("/")[0]) || p.pagina === "enlinea"));
+        const pasos = tuto.pasos.filter((p) => leToca(p, cambio));
         if (pasos.length)
             await Tutorial.mostrar(pasos);
     }
@@ -1108,7 +1143,7 @@ function montarChipNube() {
     if (!marca || document.getElementById("chip-nube"))
         return;
     const b = el(`<button class="chip-nube oculto" id="chip-nube" title=""><span class="punto"></span><span class="txt"></span></button>`);
-    b.onclick = () => ir("enlinea");
+    b.onclick = () => ir(N.esperando() ? "inicio" : "enlinea");
     marca.appendChild(b);
     const pinta = () => {
         const x = N.info();
