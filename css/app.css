@@ -3237,3 +3237,4 @@ html[data-tema="oscuro"] .mo-abrir.acento { background: var(--pcl); border-color
 }
 /* 1.0.180 esperando el permiso aún no hay nada que buscar */
 body.en-espera .buscar-btn { display: none; }
+.esperando .botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
