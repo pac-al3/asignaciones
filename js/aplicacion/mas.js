@@ -17,9 +17,9 @@ import { acceso } from "../hermanos/permisos-hermanos.js";
 /** Todos los apartados con su icono, color y para qué sirve (en «Más» y en la hoja de abajo del móvil). */
 export function apartados() {
     return [
+        ["modo", "modo", "#8e3a9d", t("Modo reunión"), t("Durante la reunión: cada parte en grande, con su tiempo.")],
         ["reunion", "reunion", "#2c5aa0", t("Reunión entre semana"), t("El programa de cada semana y el PDF.")],
         ["finde", "atalaya", "#3f6212", t("Reunión fin de semana"), t("Presidente, discurso público y estudio de La Atalaya.")],
-        ["modo", "modo", "#8e3a9d", t("Modo reunión"), t("Durante la reunión: cada parte en grande, con su tiempo.")],
         ["discursos", "discurso", "#6d2e5b", t("Discursos"), t("Bosquejos, quién los tiene preparados y cuándo se dio cada uno.")],
         ["servicios", "servicios", "#a8770f", t("Servicios"), t("Acomodadores, micros, vídeo, sonido y plataforma.")],
         ["hojitas", "hojitas", "#2c7a4b", t("Hojitas"), t("Mandar las hojitas y los recordatorios.")],
@@ -46,13 +46,15 @@ export function abrirApartados() {
     <button class="btn enlace" data-a="barra">${esc(t("Cambiar la barra de abajo"))}</button></div></div>`);
     let d;
     const hueco = $(".ha-rejilla", cuerpo);
-    let rejilla = hueco, grupoAnterior = "";
+    let rejilla = hueco, grupoAnterior = null;
     for (const [k, icono, color, tit] of l) {
         // 1.0.166: por grupos, como en el menú del ordenador, con lo personal al final
         const grupo = grupoMenu(k);
         if (grupo !== grupoAnterior) {
             rejilla = el(`<div class="ha-rejilla"></div>`);
-            hueco.before(el(`<h3 class="ha-tit">${esc(t(grupo))}</h3>`), rejilla);
+            if (grupo)
+                hueco.before(el(`<h3 class="ha-tit">${esc(t(grupo))}</h3>`));
+            hueco.before(rejilla);
             grupoAnterior = grupo;
         }
         const b = el(`<button class="ha-op" data-pag="${k}"><span class="ico" style="background:${color}">${ico(icono)}</span><span>${esc(tit)}</span></button>`);

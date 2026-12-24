@@ -233,7 +233,7 @@ function reunionMovil(cual, n, dia, paso, esHoy, sin, filas, ver, modo) {
 }
 /** 1.0.172 En el móvil, los apartados en cuadros grandes, cada uno de su color y con lo que le falta. */
 function cuadros() {
-    const l = apartados().filter(([k]) => veo(k)), orden = ["reunion", "modo", "hojitas", "servicios", "territorios", "discursos", "ppoc", "hermanos"];
+    const l = apartados().filter(([k]) => veo(k)), orden = ["modo", "reunion", "hojitas", "servicios", "territorios", "discursos", "ppoc", "hermanos"];
     // 1.0.177: «Mis horas», siempre: es de cada uno
     const mios = [...orden.map((k) => l.find((x) => x[0] === k)).filter((x) => !!x), ...l.filter(([k]) => !orden.includes(k) && k !== "finde" && k !== "mishoras")].slice(0, 8);
     mios.push(...l.filter(([k]) => k === "mishoras"));

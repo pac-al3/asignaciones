@@ -911,7 +911,7 @@ async def abrir_mas(pg):
 
 async def movil_y_tableta(b):
     print("Diseño propio del móvil y del iPad (1.0.166)")
-    PAGS = ["inicio", "reunion", "finde", "modo", "discursos", "servicios", "hojitas", "ppoc", "territorios", "hermanos", "grupos", "horas", "eventos", "equilibrio", "coordinacion", "estadisticas", "mas", "mishoras"]
+    PAGS = ["inicio", "modo", "reunion", "finde", "discursos", "servicios", "hojitas", "ppoc", "territorios", "hermanos", "grupos", "horas", "eventos", "equilibrio", "coordinacion", "estadisticas", "mas", "mishoras"]
     for nom, ancho, alto in (("móvil pequeño", 360, 640), ("móvil tumbado", 844, 390), ("iPad mini de pie", 744, 1133), ("iPad de pie", 820, 1180), ("iPad tumbado", 1180, 820)):
         ctx, pg, err = await pagina(b, ancho)
         await pg.set_viewport_size({"width": ancho, "height": alto})
@@ -4157,6 +4157,14 @@ async def modo_menu(b):
         comprobar("fin de semana" in await P.inner_text(".mr-tit"), f"{ancho}px: y la del fin de semana")
         await P.click(".mr-salir"); await P.goto(WEB + "#inicio"); await P.wait_for_timeout(500)
         if cap: await P.screenshot(path=f"{cap}/inicio-{ancho}.png")
+        if ancho > 860:
+            m = await P.evaluate("[...document.querySelector('#nav').children].slice(0,3).map(x=>x.dataset.pag||x.textContent)")
+            comprobar(m == ["inicio", "modo", "Preparar"], f"«Modo reunión», justo debajo de «Esta semana» y fuera de «Preparar» ({m})")
+        else:
+            await P.click("#pestanas [data-pag=mas]"); await P.wait_for_selector(".ha-op")
+            comprobar(await P.locator(".hoja-apartados > :first-child [data-pag=modo]").is_visible(), f"{ancho}px: en «Más», el primero")
+            if cap: await P.screenshot(path=f"{cap}/mas-{ancho}.png")
+            await P.keyboard.press("Escape"); await P.wait_for_timeout(300)
         if ancho == 390: comprobar(await P.locator(".cuadros [data-cuadro=mishoras], .cuadros [data-cuadro=modo]").count() == 2, "móvil: «Mis horas» y «Modo reunión», en los cuadros")
         comprobar(not errores, f"{ancho}px: sin errores {errores}")
         await ctx.close()

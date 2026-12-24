@@ -62,11 +62,12 @@ window.addEventListener("sin-espacio", () => toast(t("No queda espacio para guar
 // ---------------------------------------------------------------- páginas
 const PAGINAS = {
   inicio: { titulo: "Esta semana", corto: "Semana", icono: "inicio", fn: paginaInicio },
+  // 1.0.177: para las dos reuniones; justo debajo de «Esta semana» y sin grupo (lo pidió el dueño)
+  modo: { titulo: "Modo reunión", corto: "Modo", icono: "modo", fn: paginaModo, movil: false },
   // Preparar: primero las reuniones y lo que cuelga de ellas; después, la predicación (1.0.166)
   // 1.0.143: las dos reuniones, cada una en su apartado
   reunion: { titulo: "Reunión entre semana", corto: "Reunión", icono: "reunion", fn: paginaReunion },
   finde: { titulo: "Reunión fin de semana", corto: "Finde", icono: "atalaya", fn: paginaFinde, movil: false },
-  modo: { titulo: "Modo reunión", corto: "Modo", icono: "modo", fn: paginaModo, movil: false },   // 1.0.177 para las dos reuniones
   discursos: { titulo: "Discursos", icono: "discurso", fn: paginaDiscursos, movil: false },
   servicios: { titulo: "Servicios", icono: "servicios", fn: paginaServicios },
   hojitas: { titulo: "Hojitas", icono: "hojitas", fn: paginaHojitas },
@@ -448,7 +449,7 @@ function marcarPestanaMas(nombre: string) {
 /** Grupo de cada apartado en el menú lateral y en «Todos los apartados». */
 export function grupoMenu(k: string) {
   if (k === "mishoras") return "Personal";
-  if (["reunion", "finde", "modo", "hojitas", "servicios", "territorios", "discursos", "ppoc"].includes(k)) return "Preparar";
+  if (["reunion", "finde", "hojitas", "servicios", "territorios", "discursos", "ppoc"].includes(k)) return "Preparar";
   if (["hermanos", "grupos", "eventos", "equilibrio", "horas", "coordinacion", "estadisticas"].includes(k)) return "Congregación";
   return "";
 }
