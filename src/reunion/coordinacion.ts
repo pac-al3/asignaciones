@@ -187,7 +187,7 @@ export function tablon(p: any) {
     const partes = L.huecos(s, cfg().sala_auxiliar !== false).filter(([dic, k, rol]) => rol !== "oracion" && (dic[k] || "").trim() && !["ayudante", "consejero"].includes(rol) && !["a", "a2"].includes(k));
     const lin = partes.map(([dic, k, rol]) => {
       const tit = rol === "presidente" ? t("Presidente") : rol === "conductor" ? t("Estudio") : rol === "lector" ? t("Lector") : (dic.titulo || L.rolTxt(rol, id)).replace(/^\d+\.\s*/, "");
-      const ay = ({ p: dic.p2 } as Record<string, any>)[k];
+      const ay = rol === "demostracion" && k === "p" ? dic.p2 : "";
       return `<tr><td>${esc(tit)}</td><td>${esc(dic[k])}${ay ? " · " + esc(ay) : ""}</td></tr>`;
     }).join("");
     const serv = L.PUESTOS_SEMANA.map((pu) => (sv[pu] || []).filter(Boolean).length ? `<span><b>${esc(L.puestoTxt(pu, id))}:</b> ${esc((sv[pu] || []).filter(Boolean).join(", "))}</span>` : "").filter(Boolean).join(" ");   // la reunión de entre semana

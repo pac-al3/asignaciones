@@ -59,7 +59,18 @@ export function esNecesidades(titulo: string | null | undefined) {
   const t = sinAcentos(titulo).toLowerCase();
   return t.includes("necesidades") || t.includes("necessitats");
 }
-export function conAyudante(titulo: string | null | undefined) {
-  const tipo = detectarTipo(titulo);
-  return tipo ? TIPOS[tipo][2] : true;
+type ParteGuia = { titulo?: string | null; tema?: string; info?: string };
+/** 1.0.178 «Explique sus creencias»: unas semanas es una escenificación (dos hermanos o dos hermanas) y otras, un discurso
+ *  (un varón, sin ayudante). Lo dice la Guía al empezar la parte. */
+export function esDiscursoCreencias(p: ParteGuia) {
+  return detectarTipo(p.titulo) === "creencias" && (/^\W*discurs/i.test(p.info || p.tema || "") || /discurs/i.test(p.titulo || ""));
+}
+/** ¿Lleva ayudante? */
+export function conAyudante(p: ParteGuia) {
+  const tipo = detectarTipo(p.titulo);
+  return tipo ? TIPOS[tipo][2] && !esDiscursoCreencias(p) : true;
+}
+/** Quién hace la parte en una sala: el estudiante y, si lo lleva, su ayudante. */
+export function nombresParte(p: Parte, sala: "P" | "A" = "P") {
+  return (sala === "P" ? [p.p, conAyudante(p) ? p.p2 : ""] : [p.a, conAyudante(p) ? p.a2 : ""]).filter(Boolean);
 }

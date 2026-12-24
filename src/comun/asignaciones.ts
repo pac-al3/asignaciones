@@ -1,13 +1,13 @@
 import type { Parte,Programa,Sala } from "../../tipos/dominio.js";
-import { conAyudante,esNecesidades,esPerlas } from "./modelo.js";
-import { TIPOS,clave,detectarTipo,partes,sinAcentos,tipoTxt } from "./texto-fechas.js";
+import { conAyudante,esNecesidades,esPerlas,nombresParte } from "./modelo.js";
+import { clave,detectarTipo,partes,sinAcentos,tipoTxt } from "./texto-fechas.js";
 
 export interface Asignacion {
   fecha: string;
   semana: number;
   sala: Sala;
   parte: number;
-  tipo: keyof typeof TIPOS;
+  tipo: NonNullable<ReturnType<typeof detectarTipo>>;
   estudiante: string;
   ayudante: string;
   visita: boolean;
@@ -30,9 +30,9 @@ export function aAsignaciones(prog: Programa, idioma: string = prog.idioma || "e
       for (const [sala, est, ayu] of [["P", p.p, p.p2], ["A", p.a, p.a2]] as const) {
         if (!est) continue;
         const lect = sinAcentos(p.titulo).toLowerCase().includes("lectura") && s.tesoros.includes(p);
-        const rol = lect ? "lectura" : conAyudante(p.titulo) ? "demostracion" : (tipo === "diria" ? "diria" : "discurso");
+        const rol = lect ? "lectura" : conAyudante(p) ? "demostracion" : (tipo === "diria" ? "diria" : "discurso");
         const a = { fecha: s.fecha, semana: Math.floor((partes(s.fecha).d - 1) / 7) + 1, sala, parte: n, tipo,
-          estudiante: est, ayudante: TIPOS[tipo][2] ? (ayu || "") : "", visita: !!s.visita, incluir: true,
+          estudiante: est, ayudante: conAyudante(p) ? (ayu || "") : "", visita: !!s.visita, incluir: true,
           intervencion: "" } as Asignacion;
         // para poder cambiar a la persona desde Hojitas (no se copian al PDF)
         Object.defineProperty(a, "ref", { value: { s, p, k: sala === "P" ? "p" : "a", k2: sala === "P" ? "p2" : "a2", rol }, enumerable: false });
@@ -66,7 +66,7 @@ export function huecos(s: any, conAux: boolean = true) {
     if (sinAcentos(p.titulo).toLowerCase().includes("lectura")) for (const [sala, k] of salas) res.push([p, k, "lectura", sala, null]);
   }
   for (const p of s.maestros) {
-    const tipo = detectarTipo(p.titulo), ayud = conAyudante(p.titulo);
+    const tipo = detectarTipo(p.titulo), ayud = conAyudante(p);
     const rol = ayud ? "demostracion" : (tipo === "diria" ? "diria" : "discurso");
     for (const [sala, k, k2] of salas) {
       res.push([p, k, rol, sala, null]);
@@ -78,7 +78,7 @@ export function huecos(s: any, conAux: boolean = true) {
 export function nombresSemana(s: any) {
   const n = ["presidente", "consejero", "oracion_inicial", "oracion_final"].map((k) => s[k] || "");
   n.push(s.estudio.conductor || "", s.estudio.lector || "");
-  for (const sec of ["tesoros", "maestros", "vida"]) for (const p of s[sec]) n.push(p.p, p.a, p.p2, p.a2);
+  for (const sec of ["tesoros", "maestros", "vida"]) for (const p of s[sec]) n.push(...nombresParte(p), ...nombresParte(p, "A"));
   return n.filter(Boolean);
 }
 export const GRUPO_ROL = { presidente: "presidir", consejero: "presidir", tesoros: "discurso_reunion",
@@ -128,7 +128,7 @@ export function detallePorPersona(programas: any, historial: any[] = []): Record
         if (!n) continue;
         if (comp) anotar(n, s.fecha, "ayudante", dic[comp] || "");
         else {
-          const pareja = ({ p: "p2", a: "a2" } as Record<string, any>)[k];
+          const pareja = dic.titulo === undefined || conAyudante(dic) ? ({ p: "p2", a: "a2" } as Record<string, any>)[k] : "";
           anotar(n, s.fecha, claveAsig(dic, rol), pareja ? (dic[pareja] || "") : "");
         }
       }

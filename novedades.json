@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.178": {
+   "es": ["Reunión entre semana tiene su pestaña «Sustituciones», la misma de Hojitas, separada en sala principal y sala auxiliar.", "Los botones de las dos reuniones van siempre en el mismo orden: lo que más se usa, a la vista, y lo demás en «Más opciones», por grupos.", "Las horas de cada parte se ponen o se quitan en la ventana del PDF. En el programa salen siempre que hayas puesto la hora de la reunión.", "Reunión fin de semana ya tiene su PDF del mes, para verlo, imprimirlo o mandarlo.", "«Explique sus creencias»: cuando la Guía dice que es un discurso, lo da un varón y sin ayudante. Cuando es una escenificación, dos hermanos o dos hermanas, como siempre."],
+   "va": ["Reunió entre setmana té la seua pestanya «Substitucions», la mateixa de Fulletes, separada en sala principal i sala auxiliar.", "Els botons de les dos reunions van sempre en el mateix orde: el que més s'usa, a la vista, i la resta en «Més opcions», per grups.", "Les hores de cada part es posen o es lleven en la finestra del PDF. En el programa ixen sempre que hages posat l'hora de la reunió.", "Reunió cap de setmana ja té el seu PDF del mes, per a vore'l, imprimir-lo o enviar-lo.", "«Explica les teues creences»: quan la Guia diu que és un discurs, el fa un home i sense ajudant. Quan és una demostració, dos germans o dos germanes, com sempre."]
+  },
   "1.0.176": {
    "es": ["Programa de Windows 4.14.1: ya no lleva escritos nombres, carpetas ni la congregación de nadie."],
    "va": ["Programa de Windows 4.14.1: ja no porta escrits noms, carpetes ni la congregació de ningú."]

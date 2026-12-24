@@ -526,7 +526,7 @@ test("Guía valenciana (1.0.142): conserva el guion de los pronombres y separa �
 });
 
 test("Horas de cada parte (1.0.162): seguidas, con el consejo tras cada estudiante, y 1 h 45 min en total", async () => {
-  const { horario, horaPuesta } = await import("../js/comun/horario.js");
+  const { horario, horaEnPdf, horaPuesta } = await import("../js/comun/horario.js");
   const s = { tesoros: [{ min: 10 }, { min: 10 }, { titulo: "Lectura de la Biblia", min: 4 }], maestros: [{ min: 3 }, { min: 4 }, { min: 5 }], vida: [{ min: 15 }], estudio: { min: 30 } };
   const h = horario(s, "19:30");
   assert.deepEqual(h["tesoros:0"], { ini: "19:36", fin: "19:46" });
@@ -537,8 +537,11 @@ test("Horas de cada parte (1.0.162): seguidas, con el consejo tras cada estudian
   assert.equal(horario({ ...s, visita: true, estudio: {} }, "19:30").cancion3.fin, "21:12");
   assert.equal(horario(s, "23:30").cancion3.fin, "01:12");
   assert.deepEqual(horario(s, ""), {});
-  assert.equal(horaPuesta({ hora_reunion: "19:30", horas_partes: false }), "");
-  assert.equal(horaPuesta({ hora_reunion: "19:30", horas_partes: true }), "19:30");
+  // 1.0.178: la casilla es solo del PDF; en la planificación salen siempre que se sepa a qué hora empieza
+  assert.equal(horaPuesta({ hora_reunion: "19:30", horas_partes: false }), "19:30");
+  assert.equal(horaEnPdf({ hora_reunion: "19:30", horas_partes: false }), "");
+  assert.equal(horaEnPdf({ hora_reunion: "19:30", horas_partes: true }), "19:30");
+  assert.equal(horaEnPdf({ horas_partes: true }), "");
 });
 test("la lectura de la Biblia: el texto entero y aparte del título; y las horas del fin de semana (1.0.163)", async () => {
   const { partirLectura } = await import("../js/comun/guia-info.js");
@@ -552,4 +555,34 @@ test("la lectura de la Biblia: el texto entero y aparte del título; y las horas
   }
   assert.deepEqual(horarioSeguido([{ id: "a", min: 5 }, { id: "b", min: 30 }], "11:00"), { a: { ini: "11:00", fin: "11:05" }, b: { ini: "11:05", fin: "11:35" } });
   assert.equal(horaPuesta({ horas_partes: true, hora_reunion: "19:30" }, "finde"), "");
+});
+
+test("«Explique sus creencias»: discurso de un varón o escenificación de dos, según la Guía (1.0.178)", () => {
+  const disc = L.parte("Explique sus creencias", 4, { tema: "Discurso. ijwbq artículo 44. Título: ¿Qué dice la Biblia?" });
+  const esc = L.parte("Expliquemos nuestras creencias", 5, { tema: "Escenificación. ijwfq artículo 66. Tema: Una pregunta (lmd lección 1)" });
+  const va = L.parte("Explica les teues creences", 5, { info: "Discurs. ijwbq article 195." });
+  assert.deepEqual([disc, esc, va].map(L.esDiscursoCreencias), [true, false, true]);
+  assert.deepEqual([disc, esc, va].map(L.conAyudante), [false, true, false]);
+  assert.equal(L.esDiscursoCreencias(L.parte("Discurso", 5, { tema: "Discurso." })), false);
+  const d = datosPrueba(() => 0.5), s = Object.values(d.programas).at(-1).semanas[0];
+  s.maestros = [disc, esc];
+  const roles = L.huecos(s, false).filter(([dic]) => s.maestros.includes(dic)).map(([, k, rol]) => [k, rol]);
+  assert.deepEqual(roles, [["p", "discurso"], ["p", "demostracion"], ["p2", "ayudante"]]);
+  // al rellenar, un varón; y si no hay ninguno que pueda, no propone a una hermana
+  L.rellenar({ semanas: [s] }, [0], d.hermanos, {}, { conAux: false });
+  assert.equal(L.buscarHermano(d.hermanos, disc.p)?.sexo, "H");
+  assert.equal(disc.p2, "");
+  const hermana = d.hermanos.lista.find((h) => h.sexo === "M").nombre;
+  disc.p = hermana; disc.p2 = "Ayudante De Antes";
+  const deFicha = () => L.avisosSemana(s, {}, d.hermanos).filter(([tipo, n]) => tipo === "ficha" && n === hermana).length;
+  assert.equal(deFicha(), 1);
+  assert.deepEqual(L.nombresParte(disc), [hermana]);        // el ayudante que tuviera de antes no sale
+  assert.equal(L.aAsignaciones({ semanas: [s] }, "es").find((a) => a.estudiante === hermana).ayudante, "");
+  const sinVarones = { ...d.hermanos, lista: d.hermanos.lista.filter((h) => h.sexo === "M") };
+  assert.equal(L.hayVaronParaDiscurso(d.hermanos.lista, "P", s.fecha), true);
+  assert.equal(L.hayVaronParaDiscurso(sinVarones.lista, "P", s.fecha), false);
+  assert.equal(L.avisosSemana(s, {}, sinVarones).filter(([tipo, n]) => tipo === "ficha" && n === hermana).length, 0);
+  disc.p = "";
+  L.rellenar({ semanas: [s] }, [0], sinVarones, {}, { conAux: false });
+  assert.equal(disc.p, "");
 });

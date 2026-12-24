@@ -12,6 +12,12 @@ export function repartirOpciones(todas, ahora, tambien) {
     const cerca = tambien.map((k) => todas[k]).filter((o) => o && o.a !== ahora?.opcion.a);
     return { ahora, cerca, resto: Object.values(todas).filter((o) => o.a !== ahora?.opcion.a && !cerca.includes(o)) };
 }
+/** 1.0.178 Las opciones siempre en el mismo sitio: primero las de cada semana, por orden de uso, y el resto por grupos. */
+export function ordenarOpciones(ahora, principales, grupos) {
+    const queda = (o) => o.a !== ahora?.opcion.a;
+    return { ahora, cerca: principales.filter(queda).map((o) => ({ ...o, explicado: true })), resto: [],
+        grupos: grupos.map((g) => ({ ...g, opciones: g.opciones.filter(queda) })) };
+}
 export function cabeceraLateral(titulo, sub, volver) {
     const c = el(`<div class="lat-cab"><div><h2>${esc(titulo)}</h2>${sub ? `<p class="suave peq">${esc(sub)}</p>` : ""}</div>
     ${volver ? `<button type="button" class="lat-cerrar" aria-label="${esc(t("Volver a las opciones"))}" title="${esc(t("Volver a las opciones"))}">×</button>` : ""}</div>`);
@@ -27,11 +33,11 @@ const pulsarOpcion = (o) => () => {
 };
 function botonOpcion(o) {
     const b = el(`<button type="button" class="lat-op" data-a="${o.a}" style="--c:${o.color}" ${o.texto ? `title="${esc(o.texto)}"` : ""}>
-    <span class="lat-ico">${ico(o.icono)}</span><span><b>${esc(o.titulo)}</b></span></button>`);
+    <span class="lat-ico">${ico(o.icono)}</span><span><b>${esc(o.titulo)}</b>${o.explicado && o.texto ? `<small>${esc(o.texto)}</small>` : ""}</span></button>`);
     b.onclick = pulsarOpcion(o);
     return b;
 }
-export function panelOpciones({ ahora, cerca, resto }, textos) {
+export function panelOpciones({ ahora, cerca, resto, grupos }, textos) {
     const res = [cabeceraLateral(t("¿Qué quieres hacer?"), textos.ayuda)];
     if (ahora) {
         const a = el(`<div class="lat-ahora"><small>${esc(t("Ahora toca"))}</small><b>${esc(ahora.titulo)}</b><p>${esc(ahora.texto)}</p>
@@ -41,9 +47,10 @@ export function panelOpciones({ ahora, cerca, resto }, textos) {
     }
     if (cerca.length)
         res.push(el(`<h3 class="lat-grupo">${esc(t("También puedes"))}</h3>`), ...cerca.map(botonOpcion));
-    if (resto.length) {
+    const porGrupos = (grupos || []).filter((g) => g.opciones.length);
+    if (resto.length || porGrupos.length) {
         const mas = el(`<details class="lat-mas" ${masAbierto ? "open" : ""}><summary><span><b>${esc(t("Más opciones"))}</b><small>${esc(textos.ayudaMas)}</small></span>${ico("abajo")}</summary></details>`);
-        mas.append(...resto.map(botonOpcion));
+        mas.append(...resto.map(botonOpcion), ...porGrupos.flatMap((g) => [el(`<h3 class="lat-grupo">${esc(g.titulo)}</h3>`), ...g.opciones.map(botonOpcion)]));
         mas.ontoggle = () => { masAbierto = mas.open; };
         res.push(mas);
     }

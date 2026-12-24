@@ -5,7 +5,7 @@ import * as S from "../datos/store.js";
 import { iconoReunion } from "../comun/iconos-reunion.js";
 import { horario, horarioSeguido, textoRango } from "../comun/horario.js";
 import { infoDeParte, partirLectura } from "../comun/guia-info.js";
-import { horaDeInicio, ponerHoras } from "./horas-partes.js";
+import { dialogoHoras, horaReunion } from "./horas-partes.js";
 import { htmlInfo } from "./trata.js";
 import { agendaFinde } from "./finde.js";
 import * as Sem from "./semanas.js";
@@ -24,7 +24,7 @@ export function agenda(s) {
         it.push({ id: `tesoros:${i}`, parte: p, sec: "tes", tit: partirLectura(limpio(p.titulo)).titulo, sub: partirLectura(limpio(p.titulo)).texto, min: Number(p.min) || 0, quien: p.p || "", aux: lec ? p.a || "" : "", est: lec ? [p.p, p.a] : [] });
     }
     for (const [i, p] of (s.maestros || []).entries()) {
-        it.push({ id: `maestros:${i}`, parte: p, sec: "mae", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: [p.p, p.p2].filter(Boolean).join(" · "), aux: [p.a, p.a2].filter(Boolean).join(" · "), est: [p.p, p.a] });
+        it.push({ id: `maestros:${i}`, parte: p, sec: "mae", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: L.nombresParte(p).join(" · "), aux: L.nombresParte(p, "A").join(" · "), est: [p.p, p.a] });
     }
     it.push({ id: "cancion2", sec: "", tit: t("Canción {n}", { n: can[1] || "" }).trim(), min: 3, quien: "", cancion: true, nota: true });
     for (const [i, p] of (s.vida || []).entries())
@@ -77,7 +77,7 @@ export function abrirModoReunion(mier, cual = "entre") {
         return;
     }
     const { items } = reu, anuncios = reu.anuncios || [];
-    let horas = reu.horas(horaDeInicio(cual));
+    let horas = reu.horas(horaReunion(cual));
     let i = 0, inicio = null, pasado = 0, timer = null, trataAbierto = false;
     const dichos = new Set();
     const capa = el(`<div class="modo-r" role="dialog" aria-modal="true" aria-label="${esc(t("Modo reunión"))}">
@@ -177,8 +177,8 @@ export function abrirModoReunion(mier, cual = "entre") {
         $(".mr-an", capa).onclick = () => { pintarAnuncios(); panel.classList.toggle("oculto"); };
     // un toque las pone o las quita; la primera vez pregunta la hora de inicio
     const bHoras = $(".mr-horas", capa);
-    const alDiaHoras = () => { const h = horaDeInicio(cual); horas = reu.horas(h); bHoras.setAttribute("aria-pressed", String(!!h)); };
-    bHoras.onclick = async () => { await ponerHoras(!horaDeInicio(cual), cual, (h) => reu.horas(h).cancion3.fin); alDiaHoras(); pintar(); };
+    const alDiaHoras = () => { const h = horaReunion(cual); horas = reu.horas(h); bHoras.setAttribute("aria-pressed", String(!!h)); };
+    bHoras.onclick = async () => { await dialogoHoras({ cual, terminaA: (h) => reu.horas(h).cancion3.fin }); alDiaHoras(); pintar(); };
     alDiaHoras();
     const teclas = (e) => {
         if (document.querySelector(".velo"))

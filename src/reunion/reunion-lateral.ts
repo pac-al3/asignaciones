@@ -10,14 +10,17 @@ import { dialogoLimpieza } from "../servicios/servicios.js";
 import { sincronizarOracionInicial } from "../comun/reparto-reunion.js";
 import { iconoReunion } from "../comun/iconos-reunion.js";
 import { horario, textoRango } from "../comun/horario.js";
-import { horaDeInicio } from "./horas-partes.js";
+import { dialogoHoras, horaReunion } from "./horas-partes.js";
 import { htmlInfo } from "./trata.js";
 import { infoDeParte, partirLectura } from "../comun/guia-info.js";
-import { chipPerfil, elegirPersona, rankingPersonas } from "./reunion.js";
+import { chipPerfil, elegirPersona, opcionHermanas, rankingPersonas } from "./reunion.js";
 
 type Dic = Record<string, any>;
 /** Un sitio donde va un nombre. «con» es la clave del estudiante al que ayuda. */
 type Hueco = { dic: Dic; k: string; rol: string; sala: string; etq: string; con?: string; hace_falta: boolean };
+/** «Explique sus creencias» unas semanas es un discurso y otras una escenificación: se dice, si la Guía lo trae. */
+const formaCreencias = (f: Fila) => !f.parte || L.detectarTipo(f.parte.titulo) !== "creencias" ? ""
+  : L.esDiscursoCreencias(f.parte as Parameters<typeof L.esDiscursoCreencias>[0]) ? t("Discurso") : /^\W*(escenific|demostr)/i.test(f.parte.info || f.parte.tema || "") ? t("Escenificación") : "";
 type Fila = { id: string; titulo: string; num?: number; min?: number; hora?: string; parte?: Dic; lista?: Dic[]; huecos: Hueco[] };
 type Contexto = {
   p: Dic; s: Dic; opciones: OpcionesLateral;
@@ -58,7 +61,7 @@ function filas(s: Dic) {
     return parte("tesoros", x, i, ti.includes("lectura") ? porSalas(x, "lectura", false) : [uno(x, "p", L.esPerlas(ti) ? "perlas" : "tesoros", "")]);
   });
   const maestros = s.maestros.map((x: Dic, i: number) => {
-    const ayud = L.conAyudante(x.titulo);
+    const ayud = L.conAyudante(x);
     return parte("maestros", x, i, porSalas(x, ayud ? "demostracion" : L.detectarTipo(x.titulo) === "diria" ? "diria" : "discurso", ayud));
   });
   const vida: Fila[] = s.vida.map((x: Dic, i: number) => parte("vida", x, i, [uno(x, "p", L.esNecesidades(x.titulo) ? "necesidades" : "vida", "")]));
@@ -66,7 +69,7 @@ function filas(s: Dic) {
     huecos: [uno(s.estudio, "conductor", "conductor", t("Conductor")), uno(s.estudio, "lector", "lector", t("Lector"))] });
   if (S.datos.cfg.oracion_final_en_reunion) vida.push({ id: "oracion-final", titulo: t("Oración final"),
     huecos: [uno(s, "oracion_final", "oracion", t("Oración de conclusión"))] });
-  const horas = horario(s, horaDeInicio());
+  const horas = horario(s, horaReunion());
   for (const f of [...tesoros, ...maestros, ...vida]) f.hora = textoRango(horas[f.id]);
   return { inicio, tesoros, maestros, vida };
 }
@@ -104,7 +107,7 @@ function textoAuxiliar(f: Fila) {
   return aux[0].hace_falta ? `<span class="falta">${esc(t("Falta la sala auxiliar"))}</span>` : "";
 }
 function pintarFila(f: Fila) {
-  const sub = [f.hora ? `<b class="pf-hora">${esc(f.hora)}</b>` : "", f.min ? esc(t("{n} min", { n: f.min })) : "", textoAuxiliar(f)].filter(Boolean).join(" · ");
+  const sub = [f.hora ? `<b class="pf-hora">${esc(f.hora)}</b>` : "", f.min ? esc(t("{n} min", { n: f.min })) : "", esc(formaCreencias(f)), textoAuxiliar(f)].filter(Boolean).join(" · ");
   const lec = partirLectura(f.titulo);
   const b = el(`<button type="button" class="prog-fila ${estado.sel === f.id ? "sel" : ""}" data-sel="${f.id}" aria-pressed="${estado.sel === f.id}">
     <span class="pf-t">${f.num ? `${f.num}. ` : ""}${esc(lec.titulo || t("Parte sin título"))}${lec.texto ? `<span class="pf-lectura">${esc(lec.texto)}</span>` : ""}${sub ? `<small>${sub}</small>` : ""}</span>
@@ -147,6 +150,11 @@ export function programaSemana(c: Contexto, fecha: string, va: string) {
   }
   const f = filas(s);
   const caja = el(`<section class="carta prog-semana"><h2>${esc(fecha)}</h2></section>`);
+  if (!horaReunion()) {
+    const h = el(`<button type="button" class="btn peq enlace pf-poner-hora" data-a="poner-hora">${ico("reloj")}<span>${esc(t("Poner a qué hora empieza"))}</span></button>`);
+    h.onclick = () => dialogoHoras({ terminaA: (x) => horario(s, x).cancion3.fin }).then(() => refrescar());
+    caja.appendChild(h);
+  }
   const canciones = (s.canciones || []).filter(Boolean).join(", ");
   const sinDatos = `<span class="falta">${esc(t("Falta"))}</span>`;
   const datos = el(`<button type="button" class="prog-fila pf-datos ${estado.sel === DATOS ? "sel" : ""}" data-sel="${DATOS}" aria-pressed="${estado.sel === DATOS}">
@@ -226,7 +234,7 @@ function panelParte(c: Contexto, id: string): HTMLElement[] {
   if (id === DATOS) return panelDatos(c);
   const f: Fila | undefined = buscarFila(c.s, id);
   if (!f) return opcionesSemana(c);
-  const res: HTMLElement[] = [cabeceraLateral(f.titulo || t("Parte sin título"), f.min ? t("{n} min", { n: f.min }) : "", volver)];
+  const res: HTMLElement[] = [cabeceraLateral(f.titulo || t("Parte sin título"), [f.min ? t("{n} min", { n: f.min }) : "", formaCreencias(f)].filter(Boolean).join(" · "), volver)];
   estado.hueco = Math.min(estado.hueco, f.huecos.length - 1);
   if (f.huecos.length > 1) {
     const sitios = el(`<div class="lat-sitios"></div>`);
@@ -279,6 +287,8 @@ function quien(c: Contexto, f: Fila, h: Hueco) {
   const todos = el(`<button type="button" class="btn enlace peq" data-a="ver-todos">${ico("buscar")}<span>${esc(t("Ver todos o escribir un nombre"))}</span></button>`);
   todos.onclick = () => elegirPersona(p, s, h.dic, h.k, h.rol, h.sala, sexo).then((v) => { if (typeof v === "string") poner(v); });
   res.push(todos);
+  const hermanas = opcionHermanas(s, h.dic, h.k, h.rol, h.sala, poner);
+  if (hermanas) res.push(hermanas);
   return res;
 }
 function camposParte(c: Contexto, f: Fila, parte: Dic) {

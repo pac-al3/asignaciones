@@ -1,5 +1,6 @@
 import { BLOQUEAN, COLUMNAS_SERVICIO, GRUPO_ROL, huecos, limitesServicio, nombresSemana, permiteServicio, usaMicros } from "./asignaciones.js";
-import { cumplePerfil, fueraReunion, puede, rolTxt, semanaDisponible } from "./hermanos-reglas.js";
+import { cumplePerfil, fueraReunion, hayVaronParaDiscurso, puede, rolTxt, semanaDisponible } from "./hermanos-reglas.js";
+import { esDiscursoCreencias } from "./modelo.js";
 import { buscarHermano } from "./nombres.js";
 import { nuncaCon, tareasSuaves } from "./reparto-reunion.js";
 import { MESES, clave, deMes, diasEntre, masDias, partes } from "./texto-fechas.js";
@@ -105,7 +106,9 @@ export function avisosSemana(s, uso, hs, { dias = 27, serv = {}, roles = null, i
         const h = hs ? buscarHermano(hs, n) : null;
         if (h && fueraReunion(h, s.fecha))
             res.push(["ficha", n, semanaDisponible(h, s.fecha) ? T.fuera : T.algunas(h.semanas_mes)]);
-        if (h && !puede(h, rol, sala || "P")) {
+        // una hermana en un discurso de «Explique sus creencias» vale si no hay varones
+        const sinVarones = !!h && h.sexo === "M" && rol === "discurso" && esDiscursoCreencias(dic) && !hayVaronParaDiscurso(hs.lista, sala || "P", fecha);
+        if (h && !puede(h, rol, sala || "P") && !sinVarones) {
             if (h.activo === false)
                 res.push(["ficha", n, T.noQuiere]);
             else

@@ -1527,7 +1527,7 @@ async def reunion_lateral(b):
         comprobar("Falta elegir" in await fila.inner_text(), f"{ancho}px: se ve lo que falta")
         if hoja: await pg.click("[data-a=abrir-opciones]"); await pg.wait_for_timeout(300)
         n = await pg.locator(f"{lat} .lat-op").count()
-        comprobar(n >= 11, f"{ancho}px: todas las opciones en el lateral ({n})")
+        comprobar(n >= 9, f"{ancho}px: todas las opciones en el lateral ({n})")
         if hoja: await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
         await fila.click(); await pg.wait_for_timeout(300)
         comprobar(await pg.locator(f"{lat} .lat-op").count() == 0 and await pg.locator(f"{lat} .lat-persona").count() > 0, f"{ancho}px: al tocar una parte, solo lo suyo")
@@ -1549,6 +1549,85 @@ async def reunion_lateral(b):
         await pg.evaluate(J("p.revision={estado:'aprobado',por:'Prueba',fecha:L.hoyIso()};S.guardarPrograma(p);(await import('./js/app.js')).refrescar();")); await pg.wait_for_timeout(300)
         await fila.click(); await pg.wait_for_timeout(300)
         comprobar("visto bueno" in await pg.inner_text(".velo .cab h2") and await pg.locator(".lat-persona:visible").count() == 0, f"{ancho}px: un mes aprobado pide confirmarlo")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
+async def reunion_orden(b):
+    print("Reunión: sustituciones por sala, botones en orden, horas del PDF y «Explique sus creencias» (1.0.178)")
+    J = lambda c: "(async()=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');" + c + "})()"
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 390):
+        tag = "pc" if ancho > 1080 else "movil"
+        ctx, pg, err = await pagina(b, ancho)
+        await ctx.route("https://b.jw-cdn.org/**", lambda r: r.fulfill(json={"files": {}}, headers={"access-control-allow-origin": "*"}))
+        lat = "#pagina .lateral" if ancho > 1080 else ".velo .lateral"
+        foto = lambda n: pg.screenshot(path=f"{cap}/{n}-{tag}.png") if cap else asyncio.sleep(0)
+        # el mes que viene: todo por venir, con un discurso y una escenificación de «Explique sus creencias»
+        mes = await pg.evaluate(J("""const p=S.todosLosProgramas().at(-1),s=p.semanas[0];s.maestros[0]=L.parte('Explique sus creencias',4,{tema:'Discurso. ijwbq artículo 44. Título: Uno'});
+          s.maestros[1]=L.parte('Explique sus creencias',5,{tema:'Escenificación. Tema: Dos'});S.datos.cfg.hora_reunion='';S.guardarPrograma(p);S.guardar();S.guardarYa();return `${p.anio}-${p.mes}`"""))
+        await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(700); await poner_mes(pg, mes); await pg.wait_for_timeout(300)
+        # discurso: un varón, sin ayudante, y las hermanas apagadas
+        await pg.click('[data-sel="maestros:0"]'); await pg.wait_for_timeout(300)
+        sexos = J("const l=[...document.querySelectorAll('.lateral .lat-persona:not(.solo-varones) b')].filter(x=>x.offsetWidth).map(x=>L.buscarHermano(S.datos.hermanos,x.textContent).sexo);return [...new Set(l)].join()")
+        comprobar(await pg.evaluate(sexos) == "H" and "· Ayudante" not in await pg.inner_text(lat), f"{ancho}px: en el discurso solo salen varones, sin ayudante")
+        comprobar(await pg.locator(f"{lat} [data-a=hermanas]").is_disabled(), f"{ancho}px: la opción de las hermanas se ve, apagada")
+        await foto("creencias")
+        await pg.click(f"{lat} [data-a=ver-todos]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".velo .dialogo:has(.leyenda) [data-a=hermanas]").is_disabled(), f"{ancho}px: y en la lista entera, también")
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+        await pg.evaluate(J("for(const h of S.datos.hermanos.lista)if(h.sexo==='H')h.activo=false;(await import('./js/app.js')).refrescar()")); await pg.wait_for_timeout(300)
+        await pg.click(f"{lat} [data-a=hermanas]"); await pg.wait_for_timeout(300)
+        await pg.locator(".velo .persona").first.click(); await pg.wait_for_timeout(400)
+        comprobar(await pg.evaluate(J("return L.buscarHermano(S.datos.hermanos,S.todosLosProgramas().at(-1).semanas[0].maestros[0].p)?.sexo")) == "M", f"{ancho}px: sin varones, se enciende y se puede elegir")
+        await pg.evaluate(J("for(const h of S.datos.hermanos.lista)h.activo=true;S.guardar();const s=S.todosLosProgramas().at(-1);s.semanas[0].maestros[0].p='';L.rellenar(s,[0],S.datos.hermanos,{});S.guardarPrograma(s);S.guardarYa()"))
+        await pg.reload(); await pg.wait_for_timeout(700); await poner_mes(pg, mes); await pg.wait_for_timeout(300)
+        # la escenificación, como siempre: estudiante y ayudante
+        await pg.click('[data-sel="maestros:1"]'); await pg.wait_for_timeout(300)
+        comprobar("Discurso" not in await pg.inner_text(f"{lat} .lat-cab") and "Ayudante" in await pg.inner_text(lat) and not await pg.locator(f"{lat} [data-a=hermanas]").count(), f"{ancho}px: la escenificación lleva ayudante")
+        if ancho > 1080: await pg.click(f"{lat} .lat-cerrar")
+        else: await pg.keyboard.press("Escape")
+        await pg.wait_for_timeout(300)
+        # los botones, en orden
+        orden = ["rellenar", "no-puede", "pdf", "whatsapp"]
+        await abrir_lateral(pg)
+        ops = await pg.locator(f"{lat} [data-a]").evaluate_all("e=>e.map(x=>x.dataset.a)")
+        comprobar([x for x in ops[1:] if x in orden] == [x for x in orden if x != ops[0]] and await pg.locator(f"{lat} .lat-mas .lat-grupo").count() == 3, f"{ancho}px: los botones, en orden y por grupos ({ops})")
+        await foto("botones")
+        # la hora, y en el PDF se pone o se quita sin tocar el programa
+        await pg.locator(f"{lat} [data-a=horas-partes]").click(); await pg.fill(".hp-hora", "19:00")
+        comprobar("20:4" in await pg.inner_text(".hp-fin"), f"{ancho}px: dice a qué hora termina")
+        await pg.click(".velo .pie .acento"); await pg.wait_for_selector(".pf-hora")
+        comprobar(await pg.locator(".pf-hora").first.inner_text() == "19:06–19:16", f"{ancho}px: las horas salen en el programa")
+        con_horas = J("const R=await import('./js/reunion.js'),P=await import('./js/pdfs.js');return (await P.textoDePdf(await R.pdfPrograma(S.todosLosProgramas().at(-1)))).texto.includes('19:06')")
+        await abrir_lateral(pg); await pg.locator(f"{lat} [data-a=pdf]").first.click(); await pg.wait_for_selector(".vista-pdf canvas")
+        comprobar(not await pg.locator(".pdf-inicio").is_visible() and not await pg.evaluate(con_horas), f"{ancho}px: el PDF empieza sin horas")
+        await pg.click(".pdf-horas input"); await pg.wait_for_timeout(300); await pg.wait_for_selector(".vista-pdf canvas")
+        comprobar(await pg.input_value(".pdf-inicio input") == "19:00" and await pg.evaluate(con_horas), f"{ancho}px: la casilla las pone en el PDF")
+        await foto("pdf-entre")
+        await pg.click(".pdf-horas input"); await pg.wait_for_timeout(300); await pg.wait_for_selector(".vista-pdf canvas")
+        await pg.click(".velo .cerrar"); await pg.wait_for_timeout(300)
+        comprobar(not await pg.evaluate(con_horas) and await pg.locator(".pf-hora").first.is_visible(), f"{ancho}px: quitarlas del PDF no las quita del programa")
+        await foto("programa")
+        # sustituciones, en la semana que se estaba viendo y separadas por sala
+        await pg.click(".seg-hojitas [data-s=sustituciones]"); await pg.wait_for_selector(".sus-sala")
+        comprobar("reunion/sustituciones" in pg.url and [x.strip() for x in await pg.locator(".sus-sala > h3").all_inner_texts()] == ["Sala principal", "Sala auxiliar"], f"{ancho}px: sala principal y sala auxiliar")
+        await foto("sustituciones")
+        nombre = await pg.locator(".sus-sala.auxiliar .sus-fila b").last.inner_text()
+        await pg.locator(".sus-sala.auxiliar .no-puede").last.click(); await pg.wait_for_timeout(300)
+        await pg.click(".velo .auto"); await pg.wait_for_timeout(500)
+        comprobar(nombre not in await pg.locator(".sus-sala.auxiliar").inner_text() and nombre in await pg.inner_text(".sus-hechos"), f"{ancho}px: se cambia y queda apuntado")
+        comprobar(await pg.locator("[data-a=suplentes]").is_visible() and await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: suplentes a mano, y cabe a lo ancho")
+        # el PDF del fin de semana
+        await pg.goto(WEB + "index.html#finde"); await pg.wait_for_timeout(600)
+        await pg.evaluate(J("S.datos.cfg.hora_finde='11:00';S.guardar();(await import('./js/app.js')).refrescar()")); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".pf-hora").first.is_visible(), f"{ancho}px: fin de semana, con sus horas")
+        await abrir_lateral(pg); await pg.locator(f"{lat} [data-a=pdf]").first.click(); await pg.wait_for_selector(".vista-pdf canvas")
+        await pg.click(".pdf-horas input"); await pg.wait_for_timeout(300); await pg.wait_for_selector(".vista-pdf canvas")
+        txt = await pg.evaluate(J("const F=await import('./js/reunion/finde.js'),P=await import('./js/pdfs.js');const h=L.partes(L.hoyIso());return (await P.textoDePdf(await F.crearPdfFinde(h.a,h.m))).texto"))
+        comprobar("11:05" in txt and "Reunión fin de semana" in txt and "ESTUDIO DE LA ATALAYA" in txt, f"{ancho}px: el PDF del fin de semana, con horas")
+        await foto("pdf-finde")
+        await pg.click(".velo .cerrar"); await pg.wait_for_timeout(300)
         comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
         await ctx.close()
 
@@ -1631,7 +1710,7 @@ async def reunion_ahora(b):
         comprobar(await ahora() == "anadir-siguiente", f"{ancho}px: ya no quedan semanas → añadir el mes que falta")
         # todas las opciones siguen estando, sin repetir
         ops = await pg.locator(f"{lat} [data-a]").evaluate_all("e=>e.map(x=>x.dataset.a)")
-        comprobar(len(ops) == len(set(ops)) and {"rellenar", "pdf", "whatsapp", "modo-reunion", "no-puede", "suplentes", "mover", "plantillas", "importar", "diseno-pdf", "limpiar", "borrar-meses"} <= set(ops), f"{ancho}px: están todas, sin repetir ({len(ops)})")
+        comprobar(len(ops) == len(set(ops)) and {"rellenar", "pdf", "whatsapp", "no-puede", "mover", "plantillas", "importar", "horas-partes", "diseno-pdf", "limpiar", "borrar-meses"} <= set(ops), f"{ancho}px: están todas, sin repetir ({len(ops)})")
         if ancho < 500: await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
         await (pg.locator(".nav-sem select").select_option("mas") if ancho < 500 else pg.click(".meses-nav [data-a=anadir-mes]")); await pg.wait_for_timeout(600)
         comprobar(await pg.locator(".velo .pie .btn.acento").is_enabled() and await pg.locator(".velo .guia-jw[aria-pressed=true]").count() == 1, f"{ancho}px: «+» enseña las portadas con la que falta ya marcada")
@@ -4025,7 +4104,7 @@ async def horas_partes(b):
         await P.click(".mr-salir"); await P.goto(WEB + "#inicio"); await P.goto(WEB + "#reunion"); await P.wait_for_selector(".pf-hora")
         comprobar(await P.locator(".pf-hora").first.inner_text() == "19:06–19:16", f"{ancho}px: y salen en el programa")
         r = await P.evaluate("""async()=>{const R=await import('./js/reunion.js'),S=await import('./js/store.js'),PDF=await import('./js/pdfs.js');const [a,m]=S.meses()[0],p=S.programa(a,m);
-          const t=async(q)=>(await PDF.textoDePdf(await R.pdfPrograma(q))).texto.includes('19:06');const res=[await t(p),await t({...p,idioma:'va'})];
+          S.datos.cfg.horas_partes=true;const t=async(q)=>(await PDF.textoDePdf(await R.pdfPrograma(q))).texto.includes('19:06');const res=[await t(p),await t({...p,idioma:'va'})];
           S.datos.cfg.horas_partes=false;res.push(await t(p));return res}""")
         comprobar(r == [True, True, False], f"{ancho}px: en el PDF salen solo si están puestas {r}")
         comprobar(not errores, f"sin errores {errores}")
@@ -4104,6 +4183,7 @@ PRUEBAS = {
     "trata": de_que_trata,
     "ahora": reunion_ahora,
     "laterales": laterales,
+    "reunion_orden": reunion_orden,
     "finde": reunion_finde,
     "modo": reunion_modo,
     "revision": revision,
