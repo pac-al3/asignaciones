@@ -3879,6 +3879,10 @@ async def ficha_hermano(b):
             assert not await pg.evaluate("async n=>{const S=await import('./js/store.js'),L=await import('./js/logica.js');return L.puedePresidir(S.datos.hermanos.lista.find(x=>x.nombre===n),'finde')}", nombre)
             ancho_hoja = await ficha.locator('.dialogo').evaluate("e=>e.scrollWidth-e.clientWidth")
             assert ancho_hoja <= 1, f"la ficha se sale por el lado ({ancho_hoja}px)"
+            for k in await ficha.locator('.fi-it').evaluate_all("bs=>bs.map(b=>b.dataset.p)"):      # 1.0.185: el título de cada sección, una sola vez
+                await seccion_ficha(pg, k)
+                titulo = await ficha.locator('.fi-tit').inner_text()
+                await expect(ficha.locator('.fi-sec').get_by_text(titulo, exact=True)).to_have_count(1)
             await seccion_ficha(pg, 'quien')
             await expect(ficha.get_by_text('Situación', exact=True)).to_be_visible()
             historial = await pg.evaluate("async()=>JSON.stringify((await import('./js/store.js')).datos.historial)")

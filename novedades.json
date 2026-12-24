@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.185": {
+   "es": ["En la ficha de cada hermano, el título «Predicación pública» ya no sale dos veces."],
+   "va": ["En la fitxa de cada germà, el títol «Predicació pública» ja no ix dos vegades."]
+  },
   "1.0.184": {
    "es": ["En Predicación pública y en la ficha de cada hermano, los turnos salen con el día entero y su hora: «Martes, de 10:00 a 12:30» en vez de «Mar mañana»."],
    "va": ["En Predicació pública i en la fitxa de cada germà, els torns ixen amb el dia sencer i la seua hora: «Dimarts, de 10:00 a 12:30» en compte del dia abreviat."]
