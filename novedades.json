@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.176": {
+   "es": ["Programa de Windows 4.14.1: ya no lleva escritos nombres, carpetas ni la congregación de nadie."],
+   "va": ["Programa de Windows 4.14.1: ja no porta escrits noms, carpetes ni la congregació de ningú."]
+  },
   "1.0.175": {
    "es": ["Programa de Windows 4.14: abre la web nueva y se actualiza desde ella. Si ya lo usabas, la primera vez te ayuda a no dejarte los datos en la web antigua."],
    "va": ["Programa de Windows 4.14: obri la web nova i s'actualitza des d'ella. Si ja l'usaves, la primera vegada t'ajuda a no deixar-te les dades en la web antiga."]
