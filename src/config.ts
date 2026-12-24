@@ -1,4 +1,4 @@
-export const VERSION = "1.0.178";
+export const VERSION = "1.0.179";
 
 // Código de acceso: se guarda solo su huella (SHA-256 del código en mayúsculas y sin espacios).
 // Para cambiarlo: python3 -c "import hashlib;print(hashlib.sha256('NUEVO-CODIGO'.encode()).hexdigest())"

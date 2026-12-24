@@ -942,6 +942,8 @@ function refrescarCuandoSePueda() {
   refrescoPendiente = false;
   refrescar();
 }
+// 1.0.179: han llegado de jw.org los nombres de canciones que Atril no conocía
+window.addEventListener("atril-canciones", refrescarCuandoSePueda);
 setInterval(() => { if (refrescoPendiente) refrescarCuandoSePueda(); }, 1500);
 window.addEventListener("nube-cambio", (e) => {
   const { deOtros = [] } = e.detail || {};

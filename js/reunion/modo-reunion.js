@@ -7,6 +7,7 @@ import { horario, horarioSeguido, textoRango } from "../comun/horario.js";
 import { infoDeParte, partirLectura } from "../comun/guia-info.js";
 import { dialogoHoras, horaReunion } from "./horas-partes.js";
 import { htmlInfo } from "./trata.js";
+import { nombreCancion } from "./canciones-jw.js";
 import { agendaFinde } from "./finde.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
@@ -17,7 +18,7 @@ export function agenda(s) {
     const va = idiomaActual() === "va";
     const it = [];
     const can = s.canciones || [];
-    it.push({ id: "cancion1", sec: "", tit: t("Canción {n} y oración", { n: can[0] || "" }).replace("  ", " "), min: 5, nota: true, quien: s.oracion_inicial || "" });
+    it.push({ id: "cancion1", sec: "", tit: t("Canción {n} y oración", { n: can[0] || "" }).replace("  ", " "), sub: nombreCancion(can[0]), min: 5, nota: true, quien: s.oracion_inicial || "" });
     it.push({ id: "intro", sec: "", tit: t("Palabras de introducción"), min: 1, quien: s.presidente || "" });
     for (const [i, p] of (s.tesoros || []).entries()) {
         const lec = L.clave(p.titulo).includes("lectura");
@@ -26,7 +27,7 @@ export function agenda(s) {
     for (const [i, p] of (s.maestros || []).entries()) {
         it.push({ id: `maestros:${i}`, parte: p, sec: "mae", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: L.nombresParte(p).join(" · "), aux: L.nombresParte(p, "A").join(" · "), est: [p.p, p.a] });
     }
-    it.push({ id: "cancion2", sec: "", tit: t("Canción {n}", { n: can[1] || "" }).trim(), min: 3, quien: "", cancion: true, nota: true });
+    it.push({ id: "cancion2", sec: "", tit: t("Canción {n}", { n: can[1] || "" }).trim(), sub: nombreCancion(can[1]), min: 3, quien: "", cancion: true, nota: true });
     for (const [i, p] of (s.vida || []).entries())
         it.push({ id: `vida:${i}`, parte: p, sec: "vida", tit: limpio(p.titulo), min: Number(p.min) || 0, quien: p.p || "" });
     if (s.visita)
@@ -35,7 +36,7 @@ export function agenda(s) {
         it.push({ id: "estudio", parte: s.estudio, sec: "vida", tit: limpio(s.estudio.titulo) || (va ? "Estudi bíblic de congregació" : "Estudio bíblico de la congregación"), min: Number(s.estudio.min) || 30,
             quien: s.estudio.conductor || "", aux: s.estudio.lector ? t("Lector: {n}", { n: s.estudio.lector }) : "", auxTxt: true });
     it.push({ id: "conclusion", sec: "", tit: t("Palabras de conclusión"), min: 3, quien: s.presidente || "" });
-    it.push({ id: "cancion3", sec: "", tit: t("Canción {n} y oración", { n: can[2] || "" }).replace("  ", " "), min: 5, nota: true, quien: s.oracion_final || "" });
+    it.push({ id: "cancion3", sec: "", tit: t("Canción {n} y oración", { n: can[2] || "" }).replace("  ", " "), sub: nombreCancion(can[2]), min: 5, nota: true, quien: s.oracion_final || "" });
     return it.filter((x) => x.tit);
 }
 /** 1.0.153: lo que viene después de la parte i. Si es la canción del medio, también la parte que va detrás, que es la que tiene a alguien. */
@@ -45,6 +46,9 @@ export function loSiguiente(items, i) {
         return [];
     return x.cancion && items[i + 2] ? [x, items[i + 2]] : [x];
 }
+/** «Canción 2 y oración» son dos cosas: debajo se dice cuál es la canción y quién hace la oración. */
+const conOracion = (x) => !!x.nota && !x.cancion;
+const etiqueta = (x, txt) => (conOracion(x) ? `<span class="mr-et">${esc(txt)}</span> ` : "");
 /** El nombre y el icono de cada sección. */
 const seccion = (x) => ({
     tes: { nombre: t("Tesoros de la Biblia"), icono: iconoReunion("tesoros") },
@@ -113,7 +117,7 @@ export function abrirModoReunion(mier, cual = "entre") {
         items.forEach((y, j) => {
             if (y.sec && y.sec !== items[j - 1]?.sec)
                 lista.appendChild(el(`<h3 class="mr-lsec ${y.sec}">${seccion(y).icono}<span>${esc(seccion(y).nombre)}</span></h3>`));
-            const b = el(`<button class="mr-item ${y.sec} ${j === i ? "activa" : ""} ${j < i ? "hecha" : ""}" ${j === i ? `aria-current="step"` : ""}><span class="mr-min">${y.min}′</span><span>${esc(y.tit)}${y.sub && y.sec === "tes" ? `<small>${esc(y.sub)}</small>` : ""}${horas[y.id] ? `<small>${esc(textoRango(horas[y.id]))}</small>` : ""}</span></button>`);
+            const b = el(`<button class="mr-item ${y.sec} ${j === i ? "activa" : ""} ${j < i ? "hecha" : ""}" ${j === i ? `aria-current="step"` : ""}><span class="mr-min">${y.min}′</span><span>${esc(y.tit)}${y.sub && (y.sec === "tes" || y.nota) ? `<small>${esc(y.sub)}</small>` : ""}${horas[y.id] ? `<small>${esc(textoRango(horas[y.id]))}</small>` : ""}</span></button>`);
             b.onclick = () => { abrirLista(false); ir(j); };
             lista.appendChild(b);
         });
@@ -125,8 +129,8 @@ export function abrirModoReunion(mier, cual = "entre") {
         parte.innerHTML = `<section class="mr-carta ${x.sec}">${sec.nombre ? `<div class="mr-sec">${sec.icono}<span>${esc(sec.nombre)}</span></div>` : ""}
       <div class="mr-dentro">
       <h2>${!sec.nombre && sec.icono ? sec.icono : ""}<span>${esc(x.tit)}</span></h2>
-      ${x.sub ? `<div class="mr-sub">${esc(x.sub)}</div>` : ""}
-      ${x.quien ? `<div class="mr-quien">${esc(x.quien)}</div>` : x.cancion ? "" : `<div class="mr-quien sin">${esc(t("Sin asignar"))}</div>`}
+      ${x.sub ? `<div class="mr-sub">${etiqueta(x, t("Canción:"))}${esc(x.sub)}</div>` : ""}
+      ${x.quien ? `<div class="mr-quien">${etiqueta(x, t("Oración:"))}${esc(x.quien)}</div>` : x.cancion ? "" : `<div class="mr-quien sin">${etiqueta(x, t("Oración:"))}${esc(t("Sin asignar"))}</div>`}
       ${x.aux ? `<div class="mr-aux">${x.auxTxt ? "" : `<span>${esc(t("Sala auxiliar"))}:</span> `}${esc(x.aux)}</div>` : ""}
       <div class="mr-crono"><div class="mr-reloj"></div><div class="mr-barra"><i></i></div>
       <div class="mr-tiempo">${esc(x.min === 1 ? t("1 minuto") : t("{n} minutos", { n: x.min }))}${horas[x.id] ? ` · <span class="mr-hora">${esc(t("De {a} a {b}", { a: horas[x.id].ini, b: horas[x.id].fin }))}</span>` : ""}</div></div>
@@ -149,7 +153,7 @@ export function abrirModoReunion(mier, cual = "entre") {
         const sig = loSiguiente(items, i);
         despues.classList.toggle("oculto", !sig.length);
         // al empezar una sección se anuncia con su nombre: «Tesoros de la Biblia» y, debajo, la parte y quién la hace
-        despues.innerHTML = sig.map((y, j) => `<div class="mr-desp ${y.sec}"><span class="mr-desp-et">${esc(j ? t("Luego") : t("Siguiente"))}</span><div>${y.sec && y.sec !== x.sec ? `<div class="mr-desp-sec">${seccion(y).icono}<span>${esc(seccion(y).nombre)}</span></div>` : ""}<span class="mr-desp-t">${esc(y.tit)}${y.sub ? ` <small>${esc(y.sub)}</small>` : ""}</span>${y.cancion ? "" : `<b>${esc(y.quien || t("Sin asignar"))}</b>`}${y.aux ? `<span class="mr-desp-aux">${y.auxTxt ? "" : `${esc(t("Sala auxiliar"))}: `}${esc(y.aux)}</span>` : ""}</div></div>`).join("");
+        despues.innerHTML = sig.map((y, j) => `<div class="mr-desp ${y.sec}"><span class="mr-desp-et">${esc(j ? t("Luego") : t("Siguiente"))}</span><div>${y.sec && y.sec !== x.sec ? `<div class="mr-desp-sec">${seccion(y).icono}<span>${esc(seccion(y).nombre)}</span></div>` : ""}<span class="mr-desp-t">${esc(y.tit)}${y.sub ? ` <small>${esc(y.sub)}</small>` : ""}</span>${y.cancion ? "" : `<b>${etiqueta(y, t("Oración:"))}${esc(y.quien || t("Sin asignar"))}</b>`}${y.aux ? `<span class="mr-desp-aux">${y.auxTxt ? "" : `${esc(t("Sala auxiliar"))}: `}${esc(y.aux)}</span>` : ""}</div></div>`).join("");
         tic();
         lista.querySelector(".activa")?.scrollIntoView({ block: "nearest" });
     };

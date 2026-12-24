@@ -19,6 +19,7 @@ import { horarioSeguido, textoRango } from "../comun/horario.js";
 import { generarFinde } from "../comun/pdfs.js";
 import { dialogoHoras, horaPdf, horaReunion } from "./horas-partes.js";
 import { acortador, ventanaPdf } from "./ventana-pdf.js";
+import { alLlegarCanciones, htmlCancion, nombreCancion } from "./canciones-jw.js";
 const COLOR = "#3f6212";
 const PARTES = ["presidente", "discurso", "cancion", "conductor", "lector"];
 const estado = { a: 0, m: 0, i: 0, sel: null };
@@ -99,7 +100,7 @@ export function agendaFinde(mier) {
     const preside = quienEs(mier, "presidente"), lector = visita ? "" : quienEs(mier, "lector");
     const bosquejo = d ? t("Bosquejo {n}", { n: d.n }) : "";
     const res = [
-        { id: "cancion1", sec: "", nota: true, tit: t("Canción {n} y oración", { n: F.datosFinde(cfg(), mier).cancion || "" }).replace("  ", " "), min: 5, quien: preside },
+        { id: "cancion1", sec: "", nota: true, tit: t("Canción {n} y oración", { n: F.datosFinde(cfg(), mier).cancion || "" }).replace("  ", " "), sub: nombreCancion(F.datosFinde(cfg(), mier).cancion), min: 5, quien: preside },
         { id: "discurso", sec: "dis", tit: tema || bosquejo || t("Discurso público"), sub: [tema ? bosquejo : "", cong].filter(Boolean).join(" · "), min: 30, quien: orador },
         { id: "cancion2", sec: "", nota: true, cancion: true, tit: t("Canción {n}", { n: "" }).trim(), min: 5, quien: "" },
         { id: "atalaya", sec: "ata", tit: at.t || t("Estudio de La Atalaya"), min: visita ? 30 : 60, quien: quienEs(mier, "conductor"), aux: lector ? t("Lector: {n}", { n: lector }) : "", auxTxt: true },
@@ -343,7 +344,7 @@ function programa(mier) {
     const f = fechaDe(mier), dias = id === "va" ? L.DIAS_VA : L.DIAS;
     const caja = el(`<section class="carta prog-semana"><h2>${esc(`${L.may(dias[L.diaSemana(f)])}, ${L.fechaCorta(f, id)}`)}</h2></section>`);
     const fijo = quienEs(mier, "conductor") && !F.datosFinde(cfg(), mier).conductor;
-    caja.append(fila("presidente", esc(t("Presidente")), "", nombre("presidente")), el(`<h3 class="prog-sec" style="--c:#6d2e5b">${esc(t("Discurso público"))}</h3>`), fila("discurso", esc(d ? tema || t("Bosquejo {n}", { n: d.n }) : t("Discurso público")), con(hora("discurso"), d ? esc(t("Bosquejo {n}", { n: d.n })) : ""), orador ? `${esc(orador)}${cong ? `<small>${esc(cong)}</small>` : ""}` : sinPoner), fila("cancion", esc(t("Canción del discurso")), hora("cancion1"), cancion ? esc(t("Canción {n}", { n: cancion })) : `<span class="falta">${esc(t("Falta"))}</span>`), el(`<h3 class="prog-sec" style="--c:${COLOR}">${esc(t("Estudio de La Atalaya"))}</h3>`), fila("conductor", at.t ? esc(at.t) : `<span class="suave">${esc(textoSinTema())}</span>`, con(hora("atalaya"), esc(t("Conductor"))), nombre("conductor", fijo ? t("Siempre") : "")));
+    caja.append(fila("presidente", esc(t("Presidente")), "", nombre("presidente")), el(`<h3 class="prog-sec" style="--c:#6d2e5b">${esc(t("Discurso público"))}</h3>`), fila("discurso", esc(d ? tema || t("Bosquejo {n}", { n: d.n }) : t("Discurso público")), con(hora("discurso"), d ? esc(t("Bosquejo {n}", { n: d.n })) : ""), orador ? `${esc(orador)}${cong ? `<small>${esc(cong)}</small>` : ""}` : sinPoner), fila("cancion", esc(t("Canción del discurso")), con(hora("cancion1"), esc(nombreCancion(cancion))), cancion ? esc(t("Canción {n}", { n: cancion })) : `<span class="falta">${esc(t("Falta"))}</span>`), el(`<h3 class="prog-sec" style="--c:${COLOR}">${esc(t("Estudio de La Atalaya"))}</h3>`), fila("conductor", at.t ? esc(at.t) : `<span class="suave">${esc(textoSinTema())}</span>`, con(hora("atalaya"), esc(t("Conductor"))), nombre("conductor", fijo ? t("Siempre") : "")));
     if (!horaReunion("finde")) {
         const h = el(`<button type="button" class="btn peq enlace pf-poner-hora" data-a="poner-hora">${ico("reloj")}<span>${esc(t("Poner a qué hora empieza"))}</span></button>`);
         h.onclick = () => ponerHora(mier);
@@ -482,9 +483,13 @@ function escribir(mier, k, valor) {
 }
 function panelCancion(mier) {
     const i = el(`<input type="number" class="finde-cancion" min="1" max="999" inputmode="numeric" placeholder="${esc(t("Número"))}" value="${esc(F.datosFinde(cfg(), mier).cancion || "")}">`);
-    i.oninput = () => escribir(mier, "cancion", i.value);
+    const nom = el(`<p class="cancion-nom" aria-live="polite"></p>`);
+    const ponerNombre = () => { nom.innerHTML = htmlCancion(i.value); };
+    i.oninput = () => { escribir(mier, "cancion", i.value); ponerNombre(); };
+    ponerNombre();
+    alLlegarCanciones(i, () => { ponerNombre(); document.querySelector("#pagina .prog-semana")?.replaceWith(programa(mier)); });
     const caja = el(`<div class="lat-campos" style="margin-top:12px"></div>`);
-    caja.append(campo(t("Número de la canción"), i), el(`<p class="suave peq" style="margin:0">${esc(t("La que se canta al empezar. La elige el orador."))}</p>`));
+    caja.append(campo(t("Número de la canción"), i), nom, el(`<p class="suave peq" style="margin:0">${esc(t("La que se canta al empezar. La elige el orador."))}</p>`));
     return [cabeceraLateral(t("Canción del discurso"), "", volver), caja];
 }
 function panelQuien(mier, rol) {
@@ -579,7 +584,8 @@ export function textoFinde(mier) {
     if (d)
         l.push(tema || t("Bosquejo {n}", { n: d.n }));
     add(t("Orador"), orador + (orador && cong ? ` (${cong})` : ""));
-    add(t("Canción"), F.datosFinde(cfg(), mier).cancion);
+    const can = F.datosFinde(cfg(), mier).cancion;
+    add(t("Canción"), can && [can, nombreCancion(can)].filter(Boolean).join(". "));
     l.push(`\n_${t("Estudio de La Atalaya")}_`);
     if (temaDe(mier).t)
         l.push(temaDe(mier).t);

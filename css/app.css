@@ -2621,6 +2621,12 @@ html[data-tema="oscuro"] .carta .btn.peq.acento[data-a=hojita] { color: var(--pc
 .lat-campos { display: grid; gap: 10px; justify-items: start; }
 .lat-campos > .campo { width: 100%; }
 .lat-canciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.mr-et { color: var(--suave); font-weight: 400; }
+.cancion-nom { margin: 0; font-size: 14px; line-height: 1.4; }
+.cancion-nom:empty { display: none; }
+.cancion-nom p { margin: 0 0 3px; }
+.cancion-nom b, .pf-cancion b { display: inline-block; min-width: 2.1em; font-variant-numeric: tabular-nums; }
+.pf-cancion b { color: var(--tinta); font-weight: 600; }
 .lat-limpieza { display: flex; gap: 6px; }
 .lat-limpieza input { flex: 1; min-width: 0; }
 .lateral-abrir { display: none; }

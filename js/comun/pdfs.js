@@ -1,6 +1,7 @@
 // Todo lo de PDF: leer la Guía, dibujar el programa (diseño de siempre y diseño de la Guía),
 // rellenar las hojitas S-89 y sacar imágenes para enseñarlas o mandarlas.
 import * as L from "./logica.js";
+import { nombreYTexto } from "./canciones.js";
 import { horario, textoRango } from "./horario.js";
 import { dibujarIcono } from "./iconos-reunion.js";
 const base = new URL("../../", import.meta.url).href;
@@ -187,6 +188,8 @@ function alturaSemana(s) {
     h += 16 + 26 * s.maestros.length;
     h += 16 + 14.5 + 14.5 * s.vida.length + (s.visita ? 16 : 28);
     h += 14 + 14 + (s.oracion_final ? 14 : 0) + 20;
+    if (s.oracion_inicial && nombreYTexto(s.canciones[0], "es"))
+        h += 14; // con el nombre de la canción, la oración va debajo
     return h;
 }
 /** El programa del mes en PDF. En castellano, el diseño de siempre; en valenciano, el de la Guía. */
@@ -239,6 +242,10 @@ export async function generarFinde({ titulo, congregacion, mes, idioma, semanas 
                 c.icono("cancion", xt, y - 3, 13);
                 c.textoMax(xt + 17, y, p.titulo, "N", 10.5, COL.negro, XQ - xt - 27);
                 c.textoMax(XQ, y, p.quien, "N", 10.5, COL.negro, x1 - XQ);
+                if (p.sub) {
+                    y -= 12;
+                    c.textoMax(xt + 17, y, p.sub, "N", 9.5, COL.gris, x1 - xt - 17);
+                }
                 y -= 17;
                 continue;
             }
@@ -360,12 +367,25 @@ function semanaClasica(c, s, primera, est, { T, idioma, X0, XB, XN, XA, XL, hora
     c.textoMax(XN, y, `${T.consejero}: ${s.consejero || ""}`, "B", 10, COL.negro, 576 - XN);
     y -= 15;
     cancion("cancion1", y);
-    const can = s.canciones[0] ? `${T.cancion} ${s.canciones[0]}` : T.cancion;
-    c.texto(52, y, can + (s.oracion_inicial ? `   ·   ${T.oracion}: ${s.oracion_inicial}` : ""));
+    /** «Canción 12» y, más pequeño, su nombre y el texto bíblico. */
+    const lineaCancion = (k, hasta) => {
+        const w = c.texto(52, y, s.canciones[k] ? `${T.cancion} ${s.canciones[k]}` : T.cancion);
+        const nom = nombreYTexto(s.canciones[k], idioma);
+        if (nom)
+            c.textoMax(52 + w + 7, y, nom, "N", 9.5, COL.gris, hasta - 59 - w);
+        return nom ? 0 : w;
+    };
+    const anchoCan = lineaCancion(0, XN - 8);
+    if (s.oracion_inicial && anchoCan)
+        c.texto(52 + anchoCan, y, `   ·   ${T.oracion}: ${s.oracion_inicial}`);
     if (s.limpieza) {
         const t = `${T.limpieza} ${s.limpieza}`;
         c.rect(XN - 1, y - 2, c.ancho(t, "B", 8) + 3, 10, [0.66, 0.94, 0.94]);
         c.texto(XN, y, t, "B", 8);
+    }
+    if (s.oracion_inicial && !anchoCan) {
+        y -= 14;
+        c.texto(52, y, `${T.oracion}: ${s.oracion_inicial}`);
     }
     y -= 15;
     punto(46, y, COL.gris);
@@ -414,7 +434,7 @@ function semanaClasica(c, s, primera, est, { T, idioma, X0, XB, XN, XA, XL, hora
     barra(y, T.vida, "vida", COL.granate, 412, false);
     y -= 19;
     cancion("cancion2", y);
-    c.texto(52, y, s.canciones[1] ? `${T.cancion} ${s.canciones[1]}` : T.cancion);
+    lineaCancion(1, 576);
     y -= 14.5;
     let num = base + s.maestros.length;
     for (const [i, p] of s.vida.entries()) {
@@ -444,7 +464,7 @@ function semanaClasica(c, s, primera, est, { T, idioma, X0, XB, XN, XA, XL, hora
     c.texto(190, y, minTxt(3, idioma), "N", 10);
     y -= 14;
     cancion("cancion3", y);
-    c.texto(52, y, s.canciones[2] ? `${T.cancion} ${s.canciones[2]}` : T.cancion);
+    lineaCancion(2, 576);
     y -= 14;
     if (s.oracion_final) {
         c.texto(52, y, `${T.oracion}: ${s.oracion_final}`);
@@ -499,9 +519,22 @@ async function disenoGuia(prog, { lib, doc, F, T, idioma, congregacion, porHoja,
         const ponHora = (ini, fin = ini) => { if (horas[ini])
             c.derecha(XR - 14, y, textoRango({ ini: horas[ini].ini, fin: horas[fin].fin }), "S", tam - 3, COL.tit); };
         const filas = 3 + s.tesoros.length + 1 + s.maestros.length + 1 + s.vida.length + 3;
-        const extra = s.tesoros.filter((p) => p.a).length + s.maestros.filter((p) => p.a).length;
+        const extra = s.tesoros.filter((p) => p.a).length + s.maestros.filter((p) => p.a).length
+            + s.canciones.filter((x, k) => nombreYTexto(x, idioma) || (k === 0 && s.oracion_inicial)).length;
         const paso = Math.max(14, Math.min(33, (H - 150 - extra * 13) / filas) - ajuste);
         const tam = paso >= 30 ? 14.5 : paso >= 26 ? 13.5 : paso >= 23 ? 12.5 : 11.5;
+        /** El nombre de la canción y su texto bíblico, en pequeño debajo del número. */
+        const nombreDebajo = (k, x) => {
+            // en la del principio, quien preside está en su línea y la oración va debajo
+            const nom = nombreYTexto(s.canciones[k], idioma), reza = k === 0 ? s.oracion_inicial : "";
+            if (!nom && !reza)
+                return;
+            y -= 13;
+            if (nom)
+                c.textoMax(x, y, k === 1 ? nom : `${T.cancion}: ${nom}`, "N", 9.5, COL.cita, XR - 14 - x);
+            if (reza)
+                cursiva(c, XR, y, `${T.oracion}: ${reza}`, 9.5, [0.4, 0.4, 0.4], XFIN - XR);
+        };
         let y = H - 62, xt = X0;
         if (imgLogo) {
             const al = 38, an = al * imgLogo.width / imgLogo.height;
@@ -525,6 +558,7 @@ async function disenoGuia(prog, { lib, doc, F, T, idioma, congregacion, porHoja,
         c.texto(X0 + 45 + w + 3, y, minTxt(1, idioma), "N", tam - 2.5);
         ponHora("cancion1", "intro");
         cursiva(c, XR, y, `${T.presi}: ${s.presidente || ""}`, tam, undefined, XFIN - XR);
+        nombreDebajo(0, X0 + 45);
         y -= paso + 2;
         let num = 0;
         const seccion = (titulo, tipo, color) => {
@@ -574,6 +608,7 @@ async function disenoGuia(prog, { lib, doc, F, T, idioma, congregacion, porHoja,
         c.icono("cancion", X0 + 8, y - 5, 21);
         ponHora("cancion2");
         c.texto(X0 + 45, y, `${T.cancion} ${s.canciones[1] || ""}`, "B", tam);
+        nombreDebajo(1, X0 + 45);
         y -= paso;
         for (const [i, p] of s.vida.entries())
             lineaParte(`vida:${i}`, p.titulo, p.min, COL.vida, p.p || "");
@@ -596,7 +631,8 @@ async function disenoGuia(prog, { lib, doc, F, T, idioma, congregacion, porHoja,
         xx += c.texto(xx, y, "|", "B", tam) + 6;
         c.icono("cancion", xx - 2, y - 3, 17);
         c.texto(xx + 18, y, `${T.cancion} ${s.canciones[2] || ""} ${T.i_oracio}`, "B", tam);
-        cursiva(c, XR, y, s.oracion_final || "", tam, undefined, XFIN - XR);
+        cursiva(c, XR, y, s.oracion_final ? `${T.oracion}: ${s.oracion_final}` : "", tam, undefined, XFIN - XR);
+        nombreDebajo(2, xx + 18);
         c.derecha(XFIN, 24, congregacion, "N", 8, [0.55, 0.55, 0.55]);
         return y;
     };

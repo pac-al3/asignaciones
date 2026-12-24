@@ -11,6 +11,7 @@ import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, 
   cargando, esMovil, conBarraAbajo, esTactil, b64, plegarAvisos } from "../comun/ui.js";
 import { refrescar, enMenu, ir, veo } from "../app.js";
 import { importarHecho } from "./hecho.js";
+import { nombreCancion } from "./canciones-jw.js";
 import { PROXY_JW } from "../config.js";
 import * as Sem from "./semanas.js";
 import { chipsEventos } from "../aplicacion/eventos.js";
@@ -864,6 +865,7 @@ export function datosPrograma(p: any) {
   const bloques = p.semanas.map((s: any) => {
     const d = { fecha: L.rangoSemana(s.fecha, id), lectura: s.lectura_semanal || "", presidente: s.presidente || "", consejero: s.consejero || "",
       cancion1: s.canciones?.[0] || "", cancion2: s.canciones?.[1] || "", cancion3: s.canciones?.[2] || "",
+      cancion1_nom: nombreCancion(s.canciones?.[0], id), cancion2_nom: nombreCancion(s.canciones?.[1], id), cancion3_nom: nombreCancion(s.canciones?.[2], id),
       oracion1: s.oracion_inicial || "", oracion2: s.oracion_final || "", limpieza: s.limpieza || "",
       nota: s.asamblea || (s.visita ? t("Visita del superintendente") : "") };
     if (s.asamblea) return d;

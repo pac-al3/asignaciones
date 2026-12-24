@@ -14,6 +14,7 @@ import { dialogoHoras, horaReunion } from "./horas-partes.js";
 import { htmlInfo } from "./trata.js";
 import { infoDeParte, partirLectura } from "../comun/guia-info.js";
 import { chipPerfil, elegirPersona, opcionHermanas, rankingPersonas } from "./reunion.js";
+import { alLlegarCanciones, htmlCancion, nombreCancion } from "./canciones-jw.js";
 /** «Explique sus creencias» unas semanas es un discurso y otras una escenificación: se dice, si la Guía lo trae. */
 const formaCreencias = (f) => !f.parte || L.detectarTipo(f.parte.titulo) !== "creencias" ? ""
     : L.esDiscursoCreencias(f.parte) ? t("Discurso") : /^\W*(escenific|demostr)/i.test(f.parte.info || f.parte.tema || "") ? t("Escenificación") : "";
@@ -155,11 +156,14 @@ export function programaSemana(c, fecha, va) {
         h.onclick = () => dialogoHoras({ terminaA: (x) => horario(s, x).cancion3.fin }).then(() => refrescar());
         caja.appendChild(h);
     }
-    const canciones = (s.canciones || []).filter(Boolean).join(", ");
+    const canciones = (s.canciones || []).filter(Boolean);
+    // con el nombre, una por línea; si solo hay números, seguidos
+    const conNombre = canciones.some((x) => nombreCancion(x));
     const sinDatos = `<span class="falta">${esc(t("Falta"))}</span>`;
     const datos = el(`<button type="button" class="prog-fila pf-datos ${estado.sel === DATOS ? "sel" : ""}" data-sel="${DATOS}" aria-pressed="${estado.sel === DATOS}">
     <span class="pf-t">${esc(t("Lectura, canciones, limpieza y anuncios"))}
-      <small>${esc(t("Lectura semanal"))}: ${esc(s.lectura_semanal || "") || sinDatos} · ${esc(t("Canciones"))}: ${esc(canciones) || sinDatos}</small></span>${ico("der")}</button>`);
+      <small>${esc(t("Lectura semanal"))}: ${esc(s.lectura_semanal || "") || sinDatos} · ${esc(t("Canciones"))}: ${conNombre ? "" : esc(canciones.join(", ")) || sinDatos}</small>
+      ${conNombre ? canciones.map((x) => `<small class="pf-cancion">${htmlCancion(x) || esc(x)}</small>`).join("") : ""}</span>${ico("der")}</button>`);
     datos.onclick = () => abrirParte(DATOS);
     caja.append(datos, ...f.inicio.map(pintarFila));
     const tx = va === "va" ? ["Tresors de la Paraula de Déu", "Millora en la predicació", "Visquem com a cristians"]
@@ -220,9 +224,12 @@ const ponerFilasAlDia = () => repintarPrograma?.();
 function panelDatos({ p, s }) {
     const caja = el(`<div class="lat-campos"></div>`);
     caja.appendChild(campo(t("Lectura semanal"), casilla(p, s.lectura_semanal, (v) => { s.lectura_semanal = v; })));
-    const can = el(`<div class="lat-canciones"></div>`);
-    ["inicio", "mitad", "final"].forEach((n, k) => can.appendChild(casilla(p, s.canciones[k], (v) => { s.canciones[k] = v.trim(); }, `type="text" inputmode="numeric" placeholder="${esc(t(n))}" aria-label="${esc(t(n))}"`)));
-    caja.appendChild(campo(t("Canciones (inicio, mitad y final)"), can));
+    const can = el(`<div class="lat-canciones"></div>`), nombres = el(`<div class="cancion-nom" aria-live="polite"></div>`);
+    const ponerNombres = () => { nombres.innerHTML = s.canciones.map((x) => htmlCancion(x)).filter(Boolean).map((x) => `<p>${x}</p>`).join(""); };
+    ponerNombres();
+    alLlegarCanciones(can, () => { ponerNombres(); ponerFilasAlDia(); });
+    ["inicio", "mitad", "final"].forEach((n, k) => can.appendChild(casilla(p, s.canciones[k], (v) => { s.canciones[k] = v.trim(); ponerNombres(); }, `type="text" inputmode="numeric" placeholder="${esc(t(n))}" aria-label="${esc(t(n))}"`)));
+    caja.append(campo(t("Canciones (inicio, mitad y final)"), can), nombres);
     const limp = el(`<div class="lat-limpieza"></div>`);
     const grupos = el(`<button type="button" class="btn peq" data-a="grupos" title="${esc(t("Grupos de limpieza"))}">${ico("escoba")}<span>${esc(t("Grupos"))}</span></button>`);
     grupos.onclick = () => dialogoLimpieza(s.fecha);

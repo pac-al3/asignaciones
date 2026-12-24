@@ -36,16 +36,19 @@ export const TIPOS = {
       { k: "presidente", t: "Presidente", ej: "Nombre Apellido" },
       { k: "consejero", t: "Consejero de la sala auxiliar", ej: "Nombre Apellido" },
       { k: "cancion1", t: "Canción del principio", ej: "12" },
+      { k: "cancion1_nom", t: "Canción del principio: nombre y texto", ej: "Nombre de la canción (Salmo 145:12)", opcional: true },
       { k: "oracion1", t: "Oración del principio", ej: "Nombre Apellido" },
       ...parte("t", 1, "Tesoros"), ...parte("t", 2, "Tesoros"), ...parte("t", 3, "Tesoros", true),
       ...parte("m", 1, "Maestros", true), ...parte("m", 2, "Maestros", true), ...parte("m", 3, "Maestros", true), ...parte("m", 4, "Maestros", true),
       { k: "cancion2", t: "Canción de en medio", ej: "34" },
+      { k: "cancion2_nom", t: "Canción de en medio: nombre y texto", ej: "Nombre de la canción (Salmo 26)", opcional: true },
       ...parte("v", 1, "Nuestra vida"), ...parte("v", 2, "Nuestra vida"), ...parte("v", 3, "Nuestra vida"),
       { k: "est_tit", t: "Estudio bíblico: título", ej: "Estudio bíblico de la congregación" },
       { k: "est_hora", t: "Estudio bíblico: hora", ej: "20:37–21:07", opcional: true },
       { k: "est_cond", t: "Estudio bíblico: conductor", ej: "Nombre Apellido" },
       { k: "est_lector", t: "Estudio bíblico: lector", ej: "Nombre Apellido" },
       { k: "cancion3", t: "Canción del final", ej: "56" },
+      { k: "cancion3_nom", t: "Canción del final: nombre y texto", ej: "Nombre de la canción (Proverbios 3:1, 2)", opcional: true },
       { k: "oracion2", t: "Oración del final", ej: "Nombre Apellido" },
       { k: "limpieza", t: "Grupos de limpieza", ej: "3 y 4" },
     ],
@@ -334,12 +337,13 @@ export function nueva(tipo: any) {
   // programa de la reunión: 2 semanas por hoja
   const els: ElementoPlantilla[] = [C("cong", 0.04, 0.03, 0.4, 11, { rep: false, b: true }), T(t("Programa para la reunión Vida y Ministerio"), 0.45, 0.028, 0.51, 13, { rep: false, b: true, al: "d" }),
     C("mes", 0.45, 0.05, 0.51, 10, { rep: false, al: "d", col: "#555555" }), Ln(0.04, 0.07, 0.92, 0, { rep: false, g: 1.2, col: "#222222" })];
+  const nombre = (k: number, x: number, yy: number, w: number) => C(`cancion${k}_nom`, x, yy + 0.0005, w, 8.5, { col: "#555555" });
   let y = 0.085;
   els.push(C("fecha", 0.04, y, 0.3, 11, { b: true }), C("lectura", 0.33, y, 0.3, 10), T(t("Presidente:"), 0.64, y, 0.1, 9, { b: true }), C("presidente", 0.74, y, 0.22, 10));
   y += 0.02;
   els.push(C("nota", 0.04, y, 0.5, 9, { b: true, col: "#a86b00" }), T(t("Consejero sala aux.:"), 0.6, y, 0.14, 8.5, { b: true }), C("consejero", 0.74, y, 0.22, 9.5));
   y += 0.02;
-  els.push(Ic("cancion", 0.036, y - 0.0015, 0.0205), T(t("Canción"), 0.0615, y, 0.06, 9), C("cancion1", 0.121, y, 0.04, 9.5), T(t("Oración:"), 0.16, y, 0.07, 9), C("oracion1", 0.23, y, 0.3, 9.5));
+  els.push(Ic("cancion", 0.036, y - 0.0015, 0.0205), T(t("Canción"), 0.0615, y, 0.06, 9), C("cancion1", 0.121, y, 0.04, 9.5), nombre(1, 0.165, y, 0.37), T(t("Oración:"), 0.55, y, 0.07, 9), C("oracion1", 0.62, y, 0.34, 9.5));
   y += 0.022;
   const hora = (k: string) => C(`${k}_hora`, 0.445, y + 0.001, 0.09, 8.5, { al: "d", col: "#555555" });
   const cabecera = (titulo: any, icono: IconoReunion, color: any) => els.push(Ic(icono, 0.04, y, 0.0336, color),
@@ -358,16 +362,16 @@ export function nueva(tipo: any) {
   seccion(t("SEAMOS MEJORES MAESTROS"), "maestros", "#b7860b", "m", 4, true);
   cabecera(t("NUESTRA VIDA CRISTIANA"), "vida", "#8b2824");
   y += 0.029;
-  els.push(Ic("cancion", 0.045, y - 0.0015, 0.0205), T(t("Canción"), 0.0705, y, 0.06, 9), C("cancion2", 0.13, y, 0.05, 9.5));
+  els.push(Ic("cancion", 0.045, y - 0.0015, 0.0205), T(t("Canción"), 0.0705, y, 0.06, 9), C("cancion2", 0.13, y, 0.05, 9.5), nombre(2, 0.18, y, 0.6));
   y += 0.0175;
   for (let i = 1; i <= 3; i++) { els.push(C(`v${i}_tit`, 0.05, y, 0.39, 9.5), hora(`v${i}`), C(`v${i}_nom`, 0.55, y, 0.41, 9.5)); y += 0.0175; }
   els.push(C("est_tit", 0.05, y, 0.39, 9.5), hora("est"), T(t("Conductor:"), 0.55, y, 0.09, 8.5, { b: true }), C("est_cond", 0.64, y, 0.32, 9.5));
   y += 0.0175;
   els.push(T(t("Lector:"), 0.55, y, 0.09, 8.5, { b: true }), C("est_lector", 0.64, y, 0.32, 9.5));
   y += 0.0175;
-  els.push(Ic("cancion", 0.045, y - 0.0015, 0.0205), T(t("Canción"), 0.0705, y, 0.06, 9), C("cancion3", 0.13, y, 0.04, 9.5), T(t("Oración:"), 0.17, y, 0.07, 9), C("oracion2", 0.24, y, 0.3, 9.5),
+  els.push(Ic("cancion", 0.045, y - 0.0015, 0.0205), T(t("Canción"), 0.0705, y, 0.06, 9), C("cancion3", 0.13, y, 0.04, 9.5), nombre(3, 0.18, y, 0.45), T(t("Oración:"), 0.0705, y + 0.0175, 0.07, 9), C("oracion2", 0.14, y + 0.0175, 0.3, 9.5),
     T(t("Limpieza:"), 0.64, y, 0.09, 8.5, { b: true }), C("limpieza", 0.73, y, 0.23, 9.5));
-  y += 0.025;
+  y += 0.0425;
   els.push(Ln(0.04, y - 0.006, 0.92, 0, { g: 0.6, col: "#999999" }));
   return { modo: "propia", fondo: "", pag: [595, 842], els, rep: { n: 1, dx: 0, dy: 0, n2: 2, dx2: 0, dy2: Math.min(0.46, y - 0.085) } };
 }
