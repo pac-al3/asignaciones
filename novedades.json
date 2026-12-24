@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.183": {
+   "es": ["En el ordenador, el menú de la izquierda se ve más grande: letra, iconos y espacio entre apartados. El buscador se queda arriba, y «Mis horas» y tu nombre, abajo. Si no caben todos los apartados, baja con la rueda del ratón."],
+   "va": ["En l'ordinador, el menú de l'esquerra es veu més gran: lletra, icones i espai entre apartats. El cercador es queda dalt, i «Les meues hores» i el teu nom, baix. Si no caben tots els apartats, baixa amb la roda del ratolí."]
+  },
   "1.0.182": {
    "es": ["Las Guías en valenciano se leen enteras: faltaban algunas de junio, agosto, septiembre y octubre, y en una semana las partes de Seamos mejores maestros salían en Tesoros. Si ya habías añadido la de mayo, julio o septiembre, añádela otra vez: los nombres puestos no se borran.", "Los títulos largos, de tres renglones, ya no salen en blanco.", "En lo que te toca a ti, el compañero que sale es el de tu misma sala."],
    "va": ["Les Guies en valencià es lligen senceres: en faltaven algunes de juny, agost, setembre i octubre, i en una setmana les parts de Millora en la predicació eixien en Tresors. Si ja havies afegit la de maig, juliol o setembre, afig-la una altra vegada: els noms posats no s'esborren.", "Els títols llargs, de tres renglons, ja no ixen en blanc.", "En el que et toca a tu, el company que ix és el de la teua mateixa sala."]

@@ -4231,4 +4231,7 @@ export const VA = {
     "En «Más» y en «En línea», la flecha de arriba te lleva a la pantalla en la que estabas.": "En «Més» i en «En línia», la fletxa de dalt et porta a la pantalla en què estaves.",
     "A cada uno, solo lo suyo": "A cada u, només el seu",
     "Quien espera tu permiso ya no ve aquí ni En línea, ni Ajustes, ni el tutorial. Cuando se lo das, ve lo de su tarea y el tutorial le enseña solo eso.": "Qui espera el teu permís ja no veu ací ni En línia, ni Ajustos, ni el tutorial. Quan li'l dones, veu el de la seua tasca i el tutorial li ensenya només això.",
+    // 1.0.183
+    "El menú, más grande": "El menú, més gran",
+    "En el ordenador, los apartados tienen la letra y los iconos más grandes. Si no caben todos, baja con la rueda del ratón encima del menú: el buscador, «Mis horas» y tu nombre se quedan siempre a la vista.": "En l'ordinador, els apartats tenen la lletra i les icones més grans. Si no caben tots, baixa amb la roda del ratolí damunt del menú: el cercador, «Les meues hores» i el teu nom es queden sempre a la vista.",
 };

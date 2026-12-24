@@ -251,7 +251,7 @@ async def tareas(b):
     comprobar("reunion" in nav and "servicios" in nav and "hojitas" not in nav, f"reunión + servicios → {nav}")
     grupos = await pg.evaluate("[...document.querySelectorAll('#nav .nav-grupo')].map(g=>g.textContent)")
     comprobar(grupos == ["Preparar", "Congregación", "Personal"], f"menú de la izquierda por grupos → {grupos}")
-    comprobar((await pg.evaluate("document.querySelector('.cabecera').getBoundingClientRect().width")) < 300, "en el ordenador el menú está a la izquierda")
+    comprobar((await pg.evaluate("document.querySelector('.cabecera').getBoundingClientRect().width")) < 320, "en el ordenador el menú está a la izquierda")
     # y después se cambia en «Qué hago en la app»
     await pg.evaluate("(async()=>{const A=await import('./js/app.js');A.elegirPerfil()})()"); await pg.wait_for_timeout(400)
     await pg.locator(".perfil-op").nth(1).click(); await pg.locator(".perfil-op").nth(3).click()
@@ -4285,6 +4285,13 @@ async def modo_menu(b):
         if ancho > 860:
             m = await P.evaluate("[...document.querySelector('#nav').children].slice(0,3).map(x=>x.dataset.pag||x.textContent)")
             comprobar(m == ["inicio", "modo", "Preparar"], f"«Modo reunión», justo debajo de «Esta semana» y fuera de «Preparar» ({m})")
+            for alto in (650, 900):   # 1.0.183: el menú, grande también en un portátil, con «Mis horas» y el nombre a la vista
+                await P.set_viewport_size({"width": ancho, "height": alto})
+                await P.goto(WEB + "#estadisticas"); await P.wait_for_timeout(400)
+                g = await P.evaluate("""()=>{const n=document.querySelector('#nav').getBoundingClientRect(),q=s=>document.querySelector(s).getBoundingClientRect(),b=q('#nav [data-pag=reunion]'),a=q('#nav .activa'),m=q('#nav [data-pag=mishoras]');
+                  return {letra:parseFloat(getComputedStyle(document.querySelector('#nav [data-pag=reunion]')).fontSize),alto:b.height,mis:m.bottom<=n.bottom+1,activo:a.top>=n.top-1&&a.bottom<=m.top+1,perfil:q('.perfil-btn').bottom<=innerHeight}}""")
+                comprobar(g["letra"] >= 16 and g["alto"] >= 48 and g["mis"] and g["activo"] and g["perfil"], f"menú grande con {alto} de alto, y nada tapado ({g})")
+            await P.goto(WEB + "#inicio"); await P.wait_for_timeout(300)
         else:
             await P.click("#pestanas [data-pag=mas]"); await P.wait_for_selector(".ha-op")
             comprobar(await P.locator(".hoja-apartados > :first-child [data-pag=modo]").is_visible(), f"{ancho}px: en «Más», el primero")

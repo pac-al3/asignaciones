@@ -325,6 +325,8 @@ export const GUIA = [
         titulo: "Cada uno cambia solo lo suyo", texto: "Cada uno cambia lo de su tarea en su apartado. Lo de otra tarea que le sirve lo ve con «Solo para verlo». La planificación de las dos reuniones la miran todos en «Esta semana», con «Ver la reunión»." },
     { desde: "1.0.181", pagina: "inicio", sel: [".ini-yo", ".sem-mas", "#perfil-btn"],
         titulo: "Tus turnos de predicación", texto: "En «Lo que te toca», cada uno ve también sus turnos de predicación pública y las salidas que dirige, junto a sus partes y sus servicios. Con «Al calendario» pasan a su móvil." },
+    { desde: "1.0.183", pagina: "inicio", sel: ["#nav [data-pag=reunion]", "#nav", "#pestanas"],
+        titulo: "El menú, más grande", texto: "En el ordenador, los apartados tienen la letra y los iconos más grandes. Si no caben todos, baja con la rueda del ratón encima del menú: el buscador, «Mis horas» y tu nombre se quedan siempre a la vista." },
     { desde: "1.0.177", pagina: "modo", sel: [".mo-dos", ".barra"],
         titulo: "Modo reunión, en el menú", texto: "Elige la semana y abre la reunión de entre semana o la del fin de semana. Usa lo mismo que el programa: si alguien cambia algo, aquí también cambia, aunque lo tengas abierto. Si sales y vuelves a entrar, sigue por donde iba." },
     { desde: "1.0.177", pagina: "modo", sel: [".mo-horas", ".mo-dos"],
