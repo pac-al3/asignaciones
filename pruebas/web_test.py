@@ -121,6 +121,12 @@ async def bienvenida(b):
         # sin cuenta: la portada, y desde ella los formularios (con lo escrito a salvo al cambiar de idioma)
         ctx, pg, err = await pagina(b, ancho, datos=False, espacio=False, modo=None, aislada=True)
         comprobar(await pg.locator(".entrada.portada .ent-op").count() == 2, f"{ancho}px: quien es nuevo ve la portada")
+        # 1.0.170: la muestra pasa sola, se puede parar y elegir escena
+        una = await pg.inner_text(".muestra .mu-pie p"); await pg.wait_for_timeout(5800); dos = await pg.inner_text(".muestra .mu-pie p")
+        comprobar(una != dos, f"{ancho}px: la muestra pasa sola ({una} → {dos})")
+        await pg.click(".muestra [data-a=pausa]"); await pg.wait_for_timeout(5800)
+        comprobar(await pg.inner_text(".muestra .mu-pie p") == dos, f"{ancho}px: y se puede parar")
+        await pg.click(".muestra [data-m='3']"); comprobar("Mis horas" in await pg.inner_text(".mu-escena"), f"{ancho}px: y elegir qué se ve")
         await pg.click("[data-i=va]")
         comprobar("Com vols començar?" in await pg.inner_text(".ent-inicio"), f"{ancho}px: se elige el idioma antes de entrar")
         await pg.click("[data-e=nueva]")
