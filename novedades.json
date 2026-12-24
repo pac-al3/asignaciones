@@ -1,5 +1,21 @@
 {
   "versiones": {
+  "1.0.173": {
+   "es": [
+    "Los datos de los hermanos, más protegidos: a cada dispositivo llega solo lo de su tarea. Quien solo lleva los territorios recibe los teléfonos, pero no las notas ni lo de las reuniones.",
+    "Las notas, y quién ya no está en la congregación y por qué, solo los reciben el responsable y quien lo lleva todo.",
+    "El servidor tampoco deja cambiar lo que no es de la tarea de cada uno.",
+    "Si el responsable cambia la tarea de alguien, lo de antes se quita de su dispositivo.",
+    "Todos tienen que usar Atril en mi-atril.github.io: las versiones anteriores ya no pueden guardar los datos de los hermanos."
+   ],
+   "va": [
+    "Les dades dels germans, més protegides: a cada dispositiu arriba només el de la seua tasca. Qui només porta els territoris rep els telèfons, però no les notes ni el de les reunions.",
+    "Les notes, i qui ja no està en la congregació i per què, només les reben el responsable i qui ho porta tot.",
+    "El servidor tampoc deixa canviar el que no és de la tasca de cada u.",
+    "Si el responsable canvia la tasca d'algú, el d'abans es lleva del seu dispositiu.",
+    "Tots han d'usar Atril en mi-atril.github.io: les versions anteriors ja no poden guardar les dades dels germans."
+   ]
+  },
   "1.0.172": {
    "es": ["El móvil vuelve a tener colores: cada apartado con el suyo, como antes, y con menos cosas en cada pantalla.", "«Esta semana» en el móvil: las dos reuniones, cada una en una línea, y un cuadro grande para cada apartado con lo que le falta.", "En las dos reuniones, la semana se cambia con las flechas o tocando la fecha, y debajo de cada parte sale quién la hace.", "Los avisos ocupan una sola línea que se abre con un toque, y un solo botón, «¿Qué quieres hacer?», tiene todo lo demás.", "En Hermanos, el buscador está siempre a la vista; los grupos, el orden y las etiquetas, en «Filtrar y ordenar».", "En la tableta vuelve el diseño de antes: tumbada, el menú con sus nombres a la izquierda; de pie, los apartados abajo."],
    "va": ["El mòbil torna a tindre colors: cada apartat amb el seu, com abans, i amb menys coses en cada pantalla.", "«Esta setmana» en el mòbil: les dos reunions, cada una en una línia, i un quadre gran per a cada apartat amb el que li falta.", "En les dos reunions, la setmana es canvia amb les fletxes o tocant la data, i davall de cada part ix qui la fa.", "Els avisos ocupen una sola línia que s'obri amb un toc, i un sol botó, «Què vols fer?», té tota la resta.", "En Germans, el buscador està sempre a la vista; els grups, l'orde i les etiquetes, en «Filtrar i ordenar».", "En la tauleta torna el disseny d'abans: gitada, el menú amb els seus noms a l'esquerra; dreta, els apartats baix."]

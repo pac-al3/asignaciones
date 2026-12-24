@@ -339,7 +339,7 @@ async function quitar(m: any, rechazar: any) {
 function editarPermisos(m: any) {
   const parte = m.pide || m.perfil;              // 1.0.171: si pide algo, sale ya marcado; no vale hasta que se guarda
   const actuales = new Set(parte === "todo" ? TAREAS : String(parte || "").split("+").filter((k) => TAREAS.includes(k)));
-  const cuerpo = el(`<div class="permisos"><p class="suave" style="margin-top:0">${esc(t("Marca lo que puede hacer {n}. Solo verá y podrá cambiar eso (la lista de hermanos la ven todos; de cada ficha, solo lo de su tarea).", { n: m.nombre || "?" }))}</p></div>`);
+  const cuerpo = el(`<div class="permisos"><p class="suave" style="margin-top:0">${esc(t("Marca lo que puede hacer {n}. A su dispositivo solo llega lo de esas tareas, y solo puede cambiar eso. El nombre, el privilegio, el grupo y cuándo puede cada uno los reciben todos.", { n: m.nombre || "?" }))}</p></div>`);
   if (m.pide) cuerpo.appendChild(el(`<p class="permisos-pide">${esc(t("Está marcado lo que ha pedido. Quita lo que no le toque y guarda."))}</p>`));
   for (const k of TAREAS) {
     const p = (PERFILES as Record<string, any>)[k];

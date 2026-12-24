@@ -9,6 +9,7 @@ import * as S from "./store.js";
 import * as L from "../comun/logica.js";
 import { NUBE_URL, NUBE_CLAVE } from "../config.js";
 import * as Mapas from "../territorios/mapas.js";
+import * as T from "./nube-trozos.js";
 const K_CONF = "asig.nube"; // {cong, codigo, yo, nombre, perfil, admin}  (perfil/admin: lo que el responsable me deja hacer)
 const K_BASE = "asig.nube.base"; // {clave: {v, j}}  (j = JSON de la última versión común)
 // lo que es de cada dispositivo y no se comparte
@@ -65,7 +66,6 @@ export async function pedirTareas(l) {
     await cargarMiembros().catch(() => { });
     avisar();
 }
-/** Lo mismo que comprueba el servidor (puedo_guardar): qué documentos puedo cambiar. */
 /** ¿Veo los mapas de los territorios? (responsable, «todo» o con territorios; igual que el servidor) */
 export function llevoTerritorios(c = conf) {
     if (!c)
@@ -88,14 +88,19 @@ export async function conexionHoras() {
     return { c, cong: conf.cong, ver: Number(conf.clave_ver || 1), uid: sesionId, yo: (conf.yo || ""), priv: (conf.cuenta && conf.priv || ""),
         cifrar: (v) => cifrar(v, key), descifrar: (x) => descifrar(x, key) };
 }
+/** Lo mismo que comprueba el servidor (puedo_guardar): qué documentos puedo cambiar. */
 export function puedoGuardar(clave, c = conf) {
     if (!c || c.admin !== false || !c.perfil)
         return true; // responsable, o aún no se sabe (lo comprueba el servidor)
     const p = c.perfil;
     if (p === "pendiente")
         return false;
-    if (p === "todo" || clave === "hermanos" || clave === "cfg")
+    if (p === "todo")
         return true;
+    if (T.esTrozo(clave))
+        return T.guardaTrozo(clave, p);
+    if (clave === "hermanos" || clave === "cfg")
+        return true; // sin separar todavía
     if (clave === "historial" || clave.startsWith("prog:"))
         return /reunion|hojitas/.test(p);
     if (clave.startsWith("serv:"))
@@ -104,6 +109,20 @@ export function puedoGuardar(clave, c = conf) {
         return /territorios/.test(p);
     return false;
 }
+/** 1.0.173 ¿Me llega ese documento? Lo mismo que comprueba el servidor (puedo_leer). */
+export function puedoLeer(clave, c = conf) {
+    if (!c || c.admin !== false || !c.perfil || c.perfil === "pendiente" || c.perfil === "todo")
+        return true;
+    if (T.esTrozo(clave))
+        return T.leeTrozo(clave, c.perfil);
+    if (clave === "historial")
+        return /reunion|hojitas|servicios|discursos/.test(c.perfil);
+    return clave !== "terr" || /territorios/.test(c.perfil);
+}
+/** ¿Van ya los hermanos y los ajustes en trozos? (lo pasa el dispositivo del responsable) */
+const separado = () => !!conf && conf.datos_ver === 2;
+/** ¿Puedo cambiar los ajustes de la congregación? */
+export const puedoAjustes = () => puedoGuardar(separado() ? "cfg:gen" : "cfg");
 export function alCambiar(fn) { oyentes.add(fn); return () => oyentes.delete(fn); }
 function avisar(extra = {}) { for (const fn of oyentes)
     try {
@@ -137,13 +156,24 @@ const enc = new TextEncoder();
 const cifrar = (valor, key = cifra) => cifrarConClave(valor, key);
 const descifrar = (txt, key = cifra) => descifrarConClave(txt, key);
 const mesDe = (f) => f.slice(0, 7);
+const propia = (k) => CFG_PROPIA.has(k) || k.startsWith("mig_");
+const previo = (clave) => (base[clave] ? JSON.parse(base[clave].j) : null);
 export function documentosLocales() {
     const d = S.datos, r = {};
-    r.hermanos = d.hermanos;
+    const cfg = Object.fromEntries(Object.entries(d.cfg).filter(([k]) => !propia(k)));
+    if (separado()) {
+        const lista = d.hermanos.lista, nuevos = lista.some((h) => !h.id);
+        if (nuevos)
+            T.casarIds(lista, previo("her:base")?.lista || []);
+        Object.assign(r, T.partirHermanos(d.hermanos, previo, puedoGuardar("her:base")), T.partirAjustes(cfg));
+        if (nuevos && !S.enEjemplo())
+            S.guardarRemoto("hermanos"); // que su id no cambie al volver a abrir
+    }
+    else
+        Object.assign(r, { hermanos: d.hermanos, cfg });
     r.historial = d.historial;
     if (d.territorios && (d.territorios.lista.length || d.territorios.registros.length || Object.keys(d.territorios.mapas || {}).length))
         r.terr = d.territorios;
-    r.cfg = Object.fromEntries(Object.entries(d.cfg).filter(([k]) => !CFG_PROPIA.has(k) && !k.startsWith("mig_")));
     for (const [k, p] of Object.entries(d.programas))
         r["prog:" + k] = p;
     const porMes = {};
@@ -151,12 +181,23 @@ export function documentosLocales() {
         (porMes[mesDe(f)] ||= {})[f] = sv;
     for (const [m, v] of Object.entries(porMes))
         r["serv:" + m] = v;
+    for (const k of Object.keys(r))
+        if (!puedoLeer(k))
+            delete r[k];
     return r;
 }
 /** Pone un documento en los datos del dispositivo (null = ya no existe). 1.0.165: sobre lo que ya hay, sin cambiarlo por
  *  otro, para que una ventana abierta no se quede con los datos de antes. */
 function ponerDocumento(clave, valor) {
     const d = S.datos, v = valor == null ? null : structuredClone(valor);
+    if (T.esTrozo(clave)) {
+        if (clave.startsWith("her:")) {
+            T.ponerHermanos(d.hermanos, clave, v, previo);
+            return "hermanos";
+        }
+        T.ponerAjustes(d.cfg, clave, v, propia);
+        return "cfg";
+    }
     if (clave === "hermanos") {
         if (!v)
             return;
@@ -175,7 +216,7 @@ function ponerDocumento(clave, valor) {
         if (!v)
             return;
         for (const k of Object.keys(d.cfg))
-            if (!CFG_PROPIA.has(k) && !k.startsWith("mig_") && !(k in v))
+            if (!propia(k) && !(k in v))
                 delete d.cfg[k];
         for (const [k, x] of Object.entries(v))
             d.cfg[k] = volcar(d.cfg[k], x);
@@ -297,6 +338,7 @@ export async function arrancar() {
         await traer(true);
         await escuchar();
         await subir();
+        await separarDatos();
     }
     catch (e) {
         ponerEstado("sin-conexion", textoError(e));
@@ -317,6 +359,7 @@ async function sondeoTodo() {
         desde = null;
         await traer(true);
         await subir();
+        await separarDatos();
     }
     catch (e) {
         ponerEstado("sin-conexion", textoError(e));
@@ -331,6 +374,7 @@ async function sondeo() {
         if (!canal)
             await escuchar();
         await subir();
+        await separarDatos();
     }
     catch (e) {
         ponerEstado("sin-conexion", textoError(e));
@@ -344,7 +388,10 @@ async function traer(todo = false) {
     ponerEstado("sincronizando");
     const c = await sesion();
     // ¿ha cambiado el código? (si ya no soy de la congregación, no sale nada: lo resuelve cargarMiembros)
-    const { data: cg, error: ecg } = await c.from("congregaciones").select("clave_ver").eq("id", conf.cong).maybeSingle();
+    let { data: cg, error: ecg } = await c.from("congregaciones").select("clave_ver,datos_ver").eq("id", conf.cong).maybeSingle();
+    servidorSepara = !ecg; // (el servidor aún no tiene el paso de la 1.0.173: todo como antes)
+    if (ecg)
+        ({ data: cg, error: ecg } = await c.from("congregaciones").select("clave_ver").eq("id", conf.cong).maybeSingle());
     if (!ecg && !cg) {
         await cargarMiembros();
         return;
@@ -360,12 +407,24 @@ async function traer(todo = false) {
         ponerEstado("codigo-cambiado");
         return;
     }
+    servidorVer = cg?.datos_ver || 1;
+    if (servidorVer === 2 && !separado() && conf.perfil === "pendiente") {
+        await cargarMiembros().catch(() => { });
+        if (!conf)
+            return;
+    } // ¿me han aceptado ya?
+    if (servidorVer === 2 && !separado() && conf.perfil !== "pendiente") {
+        await pasarASeparado(c);
+        todo = true;
+    }
     let q = c.from("docs").select("clave,version,datos,por,actualizado").eq("cong", conf.cong);
     if (!todo && desde)
         q = q.gt("actualizado", desde);
     const { data, error: e } = await q;
     if (e)
         throw e;
+    if (separado())
+        data.push(...(await leerTrozos(c, todo ? null : desde)));
     if (!miembros.length || todo || data.some((f) => f.por && !miembros.some((m) => m.usuario === f.por)))
         await cargarMiembros().catch(() => { });
     const cambiados = [];
@@ -379,6 +438,13 @@ async function traer(todo = false) {
     if (cambiados.length)
         aplicado(cambiados);
     await cargarMiembros().catch(() => { });
+    if (!conf)
+        return;
+    await quitarLoQueNoVeo();
+    if (conf.suyos && conf.perfil !== "pendiente") {
+        delete conf.suyos;
+        guardarConf();
+    }
     ultimaVez = Date.now();
     ponerEstado("al-dia");
     sincronizarMapas();
@@ -392,12 +458,16 @@ async function recibir(fila, avisarYa = true) {
     const b = base[fila.clave];
     if (b && b.v >= fila.version)
         return null;
+    if (!puedoLeer(fila.clave))
+        return null;
     const remoto = await descifrar(fila.datos);
+    if (fila.clave === "her:base" || fila.clave === "her:priv")
+        T.casarIds(S.datos.hermanos.lista, remoto.lista || []);
     const locales = documentosLocales();
     const local = locales[fila.clave] ?? null;
     // sin versión común (primera vez): o manda lo de la congregación, o se juntan las dos cosas
     const junto = !puedoGuardar(fila.clave) ? remoto // lo que no me dejan cambiar: siempre lo de la congregación
-        : b ? fusion(JSON.parse(b.j), local, remoto) : local == null || preferir === "remoto" ? remoto : fusion(null, local, remoto);
+        : b ? fusion(JSON.parse(b.j), local, remoto) : local == null || preferir === "remoto" || conf.suyos ? remoto : fusion(null, local, remoto);
     base[fila.clave] = { v: fila.version, j: JSON.stringify(remoto) };
     guardarBase();
     let cambio = null;
@@ -439,9 +509,13 @@ async function subir() {
     subiendo = (async () => {
         const c = await sesion();
         const locales = documentosLocales();
-        const claves = new Set([...Object.keys(locales), ...Object.keys(base)]);
+        // los trozos, al revés de como se reciben: la lista de quién hay, la última (así nadie se queda a medias)
+        const turno = (k) => T.ORDEN.length - T.ORDEN.indexOf(k);
+        const claves = [...new Set([...Object.keys(locales), ...Object.keys(base)])].sort((x, y) => (T.esTrozo(x) ? turno(x) : 0) - (T.esTrozo(y) ? turno(y) : 0));
         let hubo = false;
         for (const clave of claves) {
+            if (!puedoLeer(clave) || ((separado() || servidorVer === 2) && (clave === "hermanos" || clave === "cfg")))
+                continue;
             if (!puedoGuardar(clave)) { // no me dejan cambiarlo (el servidor tampoco lo aceptaría):
                 const b = base[clave]; // vuelve a lo de la congregación
                 if (b && !igual(JSON.parse(b.j), locales[clave] ?? null))
@@ -461,7 +535,7 @@ async function subir() {
                 const valorAhora = documentosLocales()[clave] ?? null;
                 if (base[clave] && igual(JSON.parse(base[clave].j), valorAhora))
                     break;
-                const { data: v, error: e } = await c.rpc("guardar_doc", { p_cong: conf.cong, p_clave: clave, p_datos: await cifrar(valorAhora), p_version: vActual });
+                const { data: v, error: e } = await c.rpc(T.esTrozo(clave) ? "guardar_trozo" : "guardar_doc", { p_cong: conf.cong, p_clave: clave, p_datos: await cifrar(valorAhora), p_version: vActual });
                 if (e)
                     throw e;
                 if (v > 0) {
@@ -470,7 +544,7 @@ async function subir() {
                     break;
                 }
                 // otro lo cambió antes: traer su versión, juntar y volver a intentar
-                const { data: fila, error: e2 } = await c.from("docs").select("clave,version,datos,por,actualizado").eq("cong", conf.cong).eq("clave", clave).single();
+                const { data: fila, error: e2 } = await c.from(T.esTrozo(clave) ? "trozos" : "docs").select("clave,version,datos,por,actualizado").eq("cong", conf.cong).eq("clave", clave).single();
                 if (e2)
                     throw e2;
                 await recibir(fila);
@@ -490,6 +564,117 @@ async function subir() {
         }
     }
 }
+// ---------------------------------------------------------------- 1.0.173 a cada dispositivo, solo lo de su tarea
+let servidorSepara = false, servidorVer = 1;
+async function leerTrozos(c, desdeCuando) {
+    let q = c.from("trozos").select("clave,version,datos,por,actualizado").eq("cong", conf.cong);
+    if (desdeCuando)
+        q = q.gt("actualizado", desdeCuando);
+    const { data, error: e } = await q;
+    if (e)
+        throw e;
+    return data.sort((x, y) => T.ORDEN.indexOf(x.clave) - T.ORDEN.indexOf(y.clave));
+}
+/** La congregación ya tiene los datos en trozos: este dispositivo cambia de forma sin perder lo que tenga por subir. */
+async function pasarASeparado(c) {
+    const filas = await leerTrozos(c, null), hay = filas.find((f) => f.clave === "her:base");
+    if (!hay)
+        return;
+    const remota = await descifrar(hay.datos), priv = filas.find((f) => f.clave === "her:priv");
+    const alli = [...(remota.lista || []), ...(priv ? (await descifrar(priv.datos)).lista || [] : [])];
+    const antes = previo("hermanos"), ajustes = previo("cfg"), trozos = {};
+    // la última versión común también se parte, con los mismos id: así se sigue sabiendo qué se cambió aquí y qué allí
+    if (antes) {
+        const aqui = S.datos.hermanos.lista, lista = [...antes.lista];
+        T.casarIds(aqui, alli);
+        T.casarIds(lista, alli);
+        T.casarIds(lista, aqui);
+        Object.assign(trozos, T.partirHermanos({ correcciones: {}, dudosos: [], ...antes, lista }, () => null, false));
+        T.casarIds(aqui, lista);
+    }
+    if (ajustes)
+        Object.assign(trozos, T.partirAjustes(ajustes));
+    delete base.hermanos;
+    delete base.cfg;
+    for (const [k, v] of Object.entries(trozos))
+        base[k] = { v: 0, j: JSON.stringify(v) };
+    conf.datos_ver = 2;
+    guardarConf();
+    await quitarLoQueNoVeo();
+    guardarBase();
+    if (canal)
+        escuchar().catch(() => { });
+}
+/** Solo el responsable, y con todo ya igual aquí y en línea: pasa los hermanos y los ajustes a trozos, de una vez.
+ *  Si otro guarda justo entonces, el servidor no cambia nada y se vuelve a probar en la próxima vuelta. */
+async function separarDatos() {
+    if (!servidorSepara || !conf || separado() || !conf.admin || codigoViejo || subiendo || S.enEjemplo() || !base.hermanos || !base.cfg)
+        return;
+    subiendo = separarYa().catch((e) => S.registrarError(e, "separar datos")); // mientras, no se sube nada
+    try {
+        await subiendo;
+    }
+    finally {
+        subiendo = null;
+        if (otraVez) {
+            otraVez = false;
+            pedirSubida(300);
+        }
+    }
+}
+async function separarYa() {
+    const c = await sesion();
+    const locales = documentosLocales();
+    if (!igual(previo("hermanos"), locales.hermanos) || !igual(previo("cfg"), locales.cfg))
+        return;
+    const trozos = { ...T.partirHermanos(S.datos.hermanos, () => null, true), ...T.partirAjustes(locales.cfg) };
+    const p_trozos = [];
+    for (const [clave, v] of Object.entries(trozos))
+        p_trozos.push({ clave, datos: await cifrar(v) });
+    const { data: si, error: e } = await c.rpc("separar_datos", { p_cong: conf.cong, p_trozos,
+        p_hermanos: base.hermanos.v, p_cfg: base.cfg.v });
+    if (e)
+        throw e;
+    if (!si || separado())
+        return;
+    delete base.hermanos;
+    delete base.cfg;
+    for (const [k, v] of Object.entries(trozos))
+        base[k] = { v: 1, j: JSON.stringify(v) };
+    conf.datos_ver = 2;
+    guardarConf();
+    guardarBase();
+    S.guardarRemoto("hermanos");
+    if (canal)
+        await escuchar();
+    pedirSubida(300); // por si se cambió algo aquí mientras tanto
+}
+/** Quita de este dispositivo lo que ya no es de su tarea (también de «Deshacer», la papelera y las copias automáticas). */
+async function quitarLoQueNoVeo() {
+    if (!conf || conf.perfil === "pendiente")
+        return;
+    if (conf.admin !== false || !conf.perfil || conf.perfil === "todo") {
+        delete conf.limpio;
+        return;
+    }
+    const como = conf.perfil + (separado() ? "·2" : "");
+    if (conf.limpio === como)
+        return;
+    const claves = [...(separado() ? T.ORDEN : []), "terr", "historial"].filter((k) => !puedoLeer(k));
+    for (const k of claves) {
+        delete base[k];
+        S.aplicarRemoto(() => ponerDocumento(k, null));
+    }
+    guardarBase();
+    localStorage.removeItem("asig.papelera");
+    S.olvidarDeshacer();
+    const A = await import("./avisos.js");
+    await A.borrarCopiasAutomaticas().catch((e) => S.registrarError(e, "quitar copias"));
+    if (conf) {
+        conf.limpio = como;
+        guardarConf();
+    }
+}
 /** @type {{ auth: boolean, recibir?: ReturnType<typeof setTimeout>, reconectar?: ReturnType<typeof setTimeout> }} */
 const escuchas = { auth: false };
 async function escuchar() {
@@ -506,14 +691,18 @@ async function escuchar() {
         sb.auth.onAuthStateChange((_e, ses) => { if (ses)
             sb.realtime.setAuth(ses.access_token); });
     }
-    canal = sb.channel("cong-" + conf.cong)
-        .on("postgres_changes", { event: "*", schema: "public", table: "docs", filter: "cong=eq." + conf.cong }, (p) => {
+    const alLlegar = (p) => {
         const n = p.new || {};
-        if (!n.clave || (base[n.clave] && base[n.clave].v >= n.version))
+        if (p.eventType !== "DELETE" && (!n.clave || (base[n.clave] && base[n.clave].v >= n.version)))
             return;
         clearTimeout(escuchas.recibir);
         escuchas.recibir = setTimeout(() => traer().catch((e) => ponerEstado("sin-conexion", textoError(e))), 300);
-    })
+    };
+    canal = sb.channel("cong-" + conf.cong)
+        .on("postgres_changes", { event: "*", schema: "public", table: "docs", filter: "cong=eq." + conf.cong }, alLlegar);
+    if (separado())
+        canal.on("postgres_changes", { event: "*", schema: "public", table: "trozos", filter: "cong=eq." + conf.cong }, alLlegar);
+    canal
         .on("postgres_changes", { event: "*", schema: "public", table: "miembros", filter: "cong=eq." + conf.cong }, () => {
         cargarMiembros().then(() => avisar()).catch(() => { });
     })
@@ -554,9 +743,11 @@ async function cargarMiembros() {
         conf.admin = !!yo.admin;
         guardarConf();
         window.dispatchEvent(new CustomEvent("nube-permisos", { detail: { antes } }));
-        // me acaban de aceptar: traer los datos de la congregación
-        if (antes.perfil === "pendiente" && (yo.admin || yo.perfil !== "pendiente"))
+        // me acaban de aceptar, o ahora llevo otras tareas: quitar lo que ya no es mío y traer lo que me falta
+        if (yo.admin || yo.perfil !== "pendiente") {
+            await quitarLoQueNoVeo();
             setTimeout(() => sondeoTodo(), 0);
+        }
     }
     // 1.0.171: lo que he pedido (o que me han contestado) y, para el responsable, si alguien nuevo pide algo
     if (conf.pide !== yo.pide) {
@@ -839,7 +1030,7 @@ async function vaciarDispositivo({ desactivarAvisos = false } = {}) {
     S.datos.horas = { tipos: {}, meses: {} };
     S.datos.territorios = { lista: [], registros: [], mapas: {}, etiquetas: [] };
     for (const k of Object.keys(S.datos.cfg))
-        if (!CFG_PROPIA.has(k) && !k.startsWith("mig_"))
+        if (!propia(k))
             delete S.datos.cfg[k];
     for (const k of ["perfil", "perfiles", "soy", "nube"])
         delete S.datos.cfg[k]; // 1.0.96: ni permisos ni «quién soy» de la anterior
@@ -1136,10 +1327,12 @@ export async function crear({ congregacion, yo, acceso = "", numero = "" }) {
     guardarConf();
     cifra = key;
     base = {};
+    servidorVer = 1;
     guardarBase();
     await subir();
     await traer(true);
     await escuchar();
+    await separarDatos();
     return codigo;
 }
 /** Se une con un código. modo: "suyos" (usar los de la congregación, se guarda copia de los míos) o "juntar". */
@@ -1153,11 +1346,11 @@ export async function unirse({ codigo, yo, modo = "suyos" }) {
         throw new Error(textoError(e));
     const { data: cg } = await c.from("congregaciones").select("nombre,clave_ver").eq("id", cong).single();
     const nombre = cg ? await descifrar(cg.nombre, key).catch(() => "") : "";
+    try {
+        localStorage.setItem("asig.antes_de_unirse", JSON.stringify(S.copia()));
+    }
+    catch { }
     if (modo === "suyos") {
-        try {
-            localStorage.setItem("asig.antes_de_unirse", JSON.stringify(S.copia()));
-        }
-        catch { }
         // lo de este dispositivo se cambia por lo de la congregación
         S.datos.hermanos = { lista: [], correcciones: {}, dudosos: [] };
         S.datos.programas = {};
@@ -1167,6 +1360,8 @@ export async function unirse({ codigo, yo, modo = "suyos" }) {
         S.datos.horas = { tipos: {}, meses: {} };
     }
     conf = { cong, codigo: limpiarCodigo(codigo).match(/.{4}/g).join("-"), yo, nombre, perfil: "pendiente", admin: false, clave_ver: (cg && cg.clave_ver) || 1 };
+    if (modo === "suyos")
+        conf.suyos = true; // hasta que me acepten: entonces manda lo de la congregación
     codigoViejo = false;
     guardarConf();
     cifra = key;
@@ -1206,6 +1401,8 @@ export async function cambiarCodigo({ quitarATodos = false } = {}) {
         const { data: filas, error: e1 } = await c.from("docs").select("clave,version,datos").eq("cong", conf.cong);
         if (e1)
             throw new Error(textoError(e1));
+        if (separado())
+            filas.push(...(await leerTrozos(c, null)));
         const docs = [];
         for (const f of filas)
             docs.push({ clave: f.clave, version: f.version, datos: await cifrar(await descifrar(f.datos), key) });
@@ -1275,6 +1472,7 @@ function salirLocal() {
     desde = null;
     miembros = [];
     codigoViejo = false;
+    servidorVer = 1;
     invitados = [];
     adminApp = null;
     guardarConf();

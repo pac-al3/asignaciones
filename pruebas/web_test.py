@@ -324,6 +324,115 @@ async def entrada_y_enlinea(b):
     await ctxa.close(); await ctxb.close()
 
 
+async def trozos(b):
+    if not mock_listo():
+        print("Datos por tarea: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
+        return
+    print("1.0.173 A cada dispositivo, solo los datos de su tarea")
+    def nube(js):
+        return "(async()=>{const S=await import('./js/store.js'),N=await import('./js/nube.js');" + js + "})()"
+    ahora = nube("await N.ahora();await new Promise(f=>setTimeout(f,700));await N.ahora();return N.info().estado")
+    # llamar al servidor directamente, sin la app
+    directo = """const C=await import('./js/config.js'),cong=N.info().conf.cong;const k=Object.keys(localStorage).find(k=>{try{return JSON.parse(localStorage[k]).access_token}catch{return false}});
+      const cab={apikey:C.NUBE_CLAVE,authorization:'Bearer '+JSON.parse(localStorage[k]).access_token,'content-type':'application/json'};
+      const pide=(m,p,b)=>fetch(C.NUBE_URL+'/rest/v1/'+p,{method:m,headers:cab,body:b&&JSON.stringify(b)});
+      const claves=async(t)=>(await (await pide('GET',t+'?select=clave&cong=eq.'+cong)).json()).map(x=>x.clave).sort();"""
+    fichas = nube("return S.datos.hermanos.lista.map(({id,...h})=>h).sort((a,b)=>a.nombre<b.nombre?-1:1)")
+    ajustes = nube("const c={...S.datos.cfg};for(const k of ['perfil','perfiles','limpio'])delete c[k];return c")
+    guardado = "Object.entries(localStorage).filter(([k])=>k.startsWith('asig.')&&!k.includes('sesion')).map(([k,v])=>k+v).join()"
+    ctxa, A, ea = await pagina(b, datos=True, espacio=False, perfil="todo", mock=True)
+    # al principio, como en un servidor o un dispositivo del responsable sin poner al día: los datos van enteros
+    frenar = lambda r: r.fulfill(status=400, content_type="application/json", headers={"access-control-allow-origin": "*"}, body='{"message":"todavía no"}')
+    await ctxa.route("**/rpc/separar_datos", frenar)
+    await A.evaluate(nube("""const l=S.datos.hermanos.lista;l[0].notas='NOTA-PRIVADA';l[0].telefono='600111222';l[1].situacion='censurado';l[1].notas='NOTA-DOS';l[2].no_con=[l[3].nombre];l[2].servicios={audio:true};
+      S.datos.cfg.discursos={lista:[{n:1,t:'Tema'}],oradores:[{nombre:'Orador Ejemplo',cong:'Otra'}],dados:[]};S.datos.cfg.terr_salon='SALON';S.datos.historial.push({fecha:'2026-01-07',parte:'Lectura',estudiante:l[2].nombre});S.guardar();S.guardarYa()"""))
+    codigo = await A.evaluate(nube("return await N.crear({congregacion:'Ejemplo',yo:'Persona A',acceso:'prueba-acceso'})"))
+    await A.reload(); await A.wait_for_timeout(2000)
+    antes, cfg = await A.evaluate(fichas), await A.evaluate(ajustes)
+    ctxb, B, eb = await pagina(b, datos=False, espacio=False, mock=True)
+    ctxc, C, ec = await pagina(b, 390, datos=False, espacio=False, mock=True)
+    for P, yo in ((B, "Persona B"), (C, "Persona C")):
+        await P.evaluate(nube(f"await N.unirse({{codigo:'{codigo}',yo:'{yo}'}})"))
+    dar = lambda yo, perfil: A.evaluate(nube(f"await N.ahora();const m=N.info().miembros.find(x=>x.nombre==='{yo}');await N.ponerPermisos(m.usuario,'{perfil}',false)"))
+    await dar("Persona B", "todo"); await dar("Persona C", "territorios")
+    for P in (B, C):
+        await P.reload(); await P.wait_for_timeout(1800); await P.evaluate(ahora)
+    n = await A.evaluate(nube(directo + "return await claves('docs')"))
+    comprobar("hermanos" in n and "cfg" in n, "antes de separarlos, los datos van enteros y todo sigue como siempre")
+    comprobar(await B.evaluate(fichas) == antes, "quien lo lleva todo tiene las fichas enteras")
+    comprobar(await C.evaluate(nube("return S.datos.historial.length")) == 0, "a quien solo lleva territorios no le queda lo de las reuniones de antes")
+    # B cambia algo sin conexión, justo antes de separarlos
+    sin_red = lambda r: r.abort()
+    await ctxb.route(SUPABASE + "/**", sin_red)
+    await B.evaluate(nube("S.datos.hermanos.lista.find(h=>h.notas==='NOTA-PRIVADA').notas='NOTA-DE-B';S.datos.cfg.dia_reunion=1;S.guardar();S.guardarYa()")); await B.wait_for_timeout(2000)
+    await ctxa.unroute("**/rpc/separar_datos", frenar)
+    await A.evaluate(ahora); await A.wait_for_timeout(500)
+    docs, tr = await A.evaluate(nube(directo + "return [await claves('docs'),await claves('trozos')]"))
+    comprobar("hermanos" not in docs and "cfg" not in docs and len(tr) == 13, f"el dispositivo del responsable los separa ({len(tr)} trozos)")
+    fa, ca = await A.evaluate(fichas), await A.evaluate(ajustes)
+    dif = [(k, x.get(k), y.get(k)) for x, y in zip(antes, fa) for k in {*x, *y} if x.get(k) != y.get(k)] + [k for k in {*ca, *cfg} if ca.get(k) != cfg.get(k)]
+    comprobar(not dif and len(fa) == len(antes), f"sin cambiar nada de lo suyo ({dif[:3]})")
+    await ctxb.unroute(SUPABASE + "/**", sin_red); await B.evaluate(ahora); await B.evaluate(ahora); await A.evaluate(ahora)
+    for x in antes:
+        if x.get("notas") == "NOTA-PRIVADA":
+            x["notas"] = "NOTA-DE-B"
+    cfg["dia_reunion"] = 1
+    comprobar(await A.evaluate(fichas) == antes and await B.evaluate(fichas) == antes, "lo que otro tenía por subir no se pierde, y los dos acaban igual")
+    ca, cb = await A.evaluate(ajustes), await B.evaluate(ajustes)
+    comprobar(ca == cfg and cb.get("discursos") == cfg["discursos"] and cb["dia_reunion"] == 1, "los ajustes, tampoco")
+    # solo territorios
+    comprobar(await C.evaluate(ahora) == "al-dia", "quien solo lleva territorios sigue al día")
+    txt = await C.evaluate(guardado)
+    malas = [x for x in ("NOTA-", "censurado", "no_con", "Orador Ejemplo", antes[1]["nombre"] if antes[1].get("situacion") else "NOTA-") if x in txt]
+    fuera = next(x["nombre"] for x in antes if x.get("situacion"))
+    comprobar(not malas and fuera not in await C.evaluate(nube("return S.datos.hermanos.lista.map(h=>h.nombre)")), f"en su dispositivo no quedan notas, situaciones ni lo de otras tareas ({malas})")
+    comprobar("600111222" in txt and "SALON" in txt, "pero sí los teléfonos y lo de los territorios")
+    claves = await C.evaluate(nube(directo + "return [await claves('trozos'),await claves('docs')]"))
+    comprobar(claves[0] == ["cfg:disc", "cfg:gen", "cfg:ppoc", "cfg:serv", "cfg:terr", "her:base", "her:cuando", "her:tel"] and "historial" not in claves[1], f"el servidor tampoco se los da pidiéndolos directamente ({claves[0]})")
+    intento = await C.evaluate(nube(directo + """const r={};for(const k of ['her:base','her:priv','her:partes','cfg:gen','cfg:serv','her:tel'])
+      r[k]=await (await pide('POST','rpc/guardar_trozo',{p_cong:cong,p_clave:k,p_datos:'x',p_version:0})).json();
+      r.sep=(await pide('POST','rpc/separar_datos',{p_cong:cong,p_trozos:[],p_hermanos:1,p_cfg:1})).ok;r.borra=(await pide('DELETE','trozos?cong=eq.'+cong)).ok;return r"""))
+    comprobar(all("sin permiso" in str(intento[k]) for k in ("her:base", "her:priv", "her:partes", "cfg:gen", "cfg:serv")) and str(intento["her:tel"]) == "-1" and not intento["sep"] and not intento["borra"],
+              f"ni le deja cambiar lo que no es suyo ({intento})")
+    # cambia un teléfono (suyo) y un nombre (no)
+    quien = await C.evaluate(nube("const h=S.datos.hermanos.lista.find(h=>h.telefono==='600111222');const n=h.nombre;h.telefono='600999888';h.nombre='Nombre Prohibido';S.guardar('hermanos');return n"))
+    await C.wait_for_timeout(2500); await A.evaluate(ahora)
+    r = await A.evaluate(nube(f"const h=S.datos.hermanos.lista.find(h=>h.nombre==='{quien}');return [h?.telefono,h?.notas]"))
+    comprobar(r == ["600999888", "NOTA-DE-B"], f"el teléfono que cambia llega; el nombre, no ({r})")
+    comprobar(quien in await C.evaluate(nube("return S.datos.hermanos.lista.map(h=>h.nombre)")), "y en el suyo vuelve a estar bien")
+    # los ajustes de la congregación, a la vista pero sin poder tocarlos
+    await C.goto(WEB + "index.html#mas/ajustes"); await C.wait_for_timeout(900)
+    if await C.locator("[data-k=dia_reunion]").count():
+        comprobar(await C.is_disabled("[data-k=dia_reunion]"), "los ajustes de la congregación no los cambia")
+    # ahora lleva la reunión en vez de los territorios
+    await dar("Persona C", "reunion"); await C.evaluate(ahora); await C.wait_for_timeout(1500); await C.evaluate(ahora)
+    txt = await C.evaluate(guardado)
+    comprobar("600999888" not in txt and "SALON" not in txt and "NOTA-" not in txt, "al cambiarle de tarea, se quitan los teléfonos y los territorios")
+    llega = ["no_con" in txt, "Orador Ejemplo" in txt, await C.evaluate(nube("return S.datos.historial.length")) == await A.evaluate(nube("return S.datos.historial.length"))]
+    comprobar(all(llega), f"y le llega lo de la reunión ({llega})")
+    # añadir, eliminar y apuntar que alguien ya no está
+    await A.evaluate(nube("""const l=S.datos.hermanos.lista,L=await import('./js/logica.js');l.push(L.nuevoHermano('Nuevo Ejemplo',{sexo:'H',notas:'NOTA-N'}));l.splice(l.findIndex(h=>h.nombre===%r),1);
+      l.find(h=>h.no_con?.length).situacion='se_fue';S.guardar('hermanos')""" % quien)); await A.wait_for_timeout(2500)
+    await B.evaluate(ahora); await C.evaluate(ahora)
+    la, lb, lc = await A.evaluate(fichas), await B.evaluate(fichas), await C.evaluate(fichas)
+    comprobar(la == lb and any(x["nombre"] == "Nuevo Ejemplo" and x["notas"] == "NOTA-N" for x in lb) and not any(x["nombre"] == quien for x in lb), "altas, bajas y situaciones llegan igual a quien lo lleva todo")
+    comprobar(sorted(x["nombre"] for x in lc) == sorted(x["nombre"] for x in la if not x.get("situacion")), "y a los demás, solo quien está en la congregación")
+    # cambiar el código: los trozos también se vuelven a cifrar
+    nuevo = await A.evaluate(nube("return await N.cambiarCodigo()")); await A.wait_for_timeout(500)
+    await C.evaluate(nube(f"await N.ahora();await N.ponerCodigoNuevo('{nuevo}')"))
+    await A.evaluate(nube("S.datos.hermanos.lista.find(h=>h.nombre==='Nuevo Ejemplo').nombre='Nuevo Cambiado';S.guardar('hermanos')")); await A.wait_for_timeout(2500)
+    comprobar(await C.evaluate(ahora) == "al-dia" and "Nuevo Cambiado" in await C.evaluate(nube("return S.datos.hermanos.lista.map(h=>h.nombre)")), "con el código nuevo todo sigue llegando")
+    # nada va y viene: después de estar al día no se sube nada
+    v = nube(directo + "return (await (await pide('GET','trozos?select=clave,version&cong=eq.'+cong)).json()).map(x=>x.clave+x.version).sort().join()")
+    uno = await A.evaluate(v)
+    for P in (A, C, A, C):
+        await P.evaluate(ahora)
+    comprobar(uno == await A.evaluate(v), "y al estar al día no se vuelve a subir nada")
+    comprobar(not (ea + eb + ec), "sin errores" + (f": {(ea + eb + ec)[:2]}" if ea + eb + ec else ""))
+    for c in (ctxa, ctxb, ctxc):
+        await c.close()
+
+
 async def permisos(b):
     if not mock_listo():
         print("Permisos en línea: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
@@ -443,11 +552,11 @@ async def permisos(b):
     comprobar(await B.is_visible(".acceso-nuevo .error-acceso"), "el código antiguo ya no vale")
     await B.fill(".acceso-nuevo [data-c=codigo]", nuevo); await B.click(".acceso-nuevo button[type=submit]"); await B.wait_for_timeout(3000)
     comprobar(not await B.evaluate("(async()=>{const N=await import('./js/nube.js');return N.codigoCambiado()})()"), "con el nuevo sigue")
-    await A.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.hermanos.lista[0].notas='tras el cambio';S.guardar('hermanos')})()")
+    await A.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.hermanos.lista[0].fuera=[['2099-01-01','2099-01-02']];S.guardar('hermanos')})()")
     await A.wait_for_timeout(2500)
     await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await B.wait_for_timeout(2000)
-    nota = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista[0].notas})()")
-    comprobar(nota == "tras el cambio", f"y los cambios le siguen llegando ({nota})")
+    nota = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista[0].fuera})()")
+    comprobar(nota == [["2099-01-01", "2099-01-02"]], f"y los cambios le siguen llegando ({nota})")
     ctxc, Cp, ec = await pagina(b, datos=False, espacio=False, mock=True)
     await crear_cuenta(Cp, codigo, "Persona C"); await Cp.wait_for_timeout(2500)
     comprobar(await Cp.is_visible(".error-acceso"), "con el código antiguo ya no se puede entrar")
@@ -4001,6 +4110,7 @@ PRUEBAS = {
     "oradores": discursos_oradores,
     "enlinea": entrada_y_enlinea,
     "permisos": permisos,
+    "trozos": trozos,
     "cuentas": cuentas,
     "cero": desde_cero,
     "admin": admin_y_permisos,

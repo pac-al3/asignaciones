@@ -4013,7 +4013,6 @@ export const VA = {
     "Estás en línea: también cambiarán para los demás de tu congregación.": "Estàs en línia: també canviaran per als altres de la teua congregació.",
     "Quien está fuera, avisado": "Qui està fora, avisat",
     "Si un hermano tiene apuntado en su ficha que estará fuera, al tocar un hueco de Servicios ya no sale entre los recomendados. Y si ya estaba puesto, sale en los avisos.": "Si un germà té apuntat en la seua fitxa que estarà fora, en tocar un buit de Servicis ja no ix entre els recomanats. I si ja estava posat, ix en els avisos.",
-    "Marca lo que puede hacer {n}. Solo verá y podrá cambiar eso (la lista de hermanos la ven todos; de cada ficha, solo lo de su tarea).": "Marca el que pot fer {n}. Només veurà i podrà canviar això (la llista de germans la veuen tots; de cada fitxa, només el de la seua tasca).",
     "Ves de cada hermano solo lo que necesitas para tu tarea. Lo demás lo lleva el responsable.": "Veus de cada germà només el que necessites per a la teua tasca. La resta la porta el responsable.",
     "Es la lista de la congregación. Las fichas las lleva el responsable.": "És la llista de la congregació. Les fitxes les porta el responsable.",
     "Los añade el responsable de la congregación.": "Els afig el responsable de la congregació.",
@@ -4146,4 +4145,9 @@ export const VA = {
     "En el móvil, cambia de semana con las flechas. Si tocas la fecha, salen todas las semanas y puedes añadir otro mes.": "En el mòbil, canvia de setmana amb les fletxes. Si toques la data, ixen totes les setmanes i pots afegir un altre mes.",
     "En el móvil, «¿Qué quieres hacer?» tiene todo lo del apartado. Lo primero que sale es lo que toca hacer ahora.": "En el mòbil, «Què vols fer?» té tot el de l'apartat. El primer que ix és el que toca fer ara.",
     "Predicación": "Predicació",
+    "Los días y el nombre son de toda la congregación: los cambia el responsable o quien prepara las reuniones.": "Els dies i el nom són de tota la congregació: els canvia el responsable o qui prepara les reunions.",
+    "Quien lleva las fichas de los hermanos los puede añadir.": "Qui porta les fitxes dels germans els pot afegir.",
+    "A cada dispositivo, solo lo suyo": "A cada dispositiu, només el seu",
+    "Quien lleva una tarea recibe solo los datos de esa tarea. Las notas, y quién ya no está en la congregación, solo los recibe quien lo lleva todo. Si le cambias la tarea, lo de antes se quita de su dispositivo.": "Qui porta una tasca rep només les dades d'eixa tasca. Les notes, i qui ja no està en la congregació, només les rep qui ho porta tot. Si li canvies la tasca, el d'abans es lleva del seu dispositiu.",
+    "Marca lo que puede hacer {n}. A su dispositivo solo llega lo de esas tareas, y solo puede cambiar eso. El nombre, el privilegio, el grupo y cuándo puede cada uno los reciben todos.": "Marca el que pot fer {n}. Al seu dispositiu només arriba el d'eixes tasques, i només pot canviar això. El nom, el privilegi, el grup i quan pot cada u els reben tots.",
 };

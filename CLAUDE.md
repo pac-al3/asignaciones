@@ -37,6 +37,10 @@ archivos salvo que haga falta. En su congregación la usan varios: uno prepara l
   (sin DOM). `js/nube.js`: En línea (cifrado, fusión a tres bandas, Supabase). `js/app.js`: páginas, perfiles, entrada.
 - `sw.js`: lista de archivos en caché (`ARCHIVOS`): **añade ahí cada archivo nuevo**.
 - `vendor/`: pdf.js, pdf-lib, tesseract (OCR), `supabase.mjs` (bundle de @supabase/supabase-js con esbuild).
+- `src/datos/nube-trozos.ts` (1.0.173): en línea, los hermanos y los ajustes van en trozos y cada dispositivo recibe solo los
+  de su tarea. **Un campo nuevo de la ficha se apunta en `CAMPOS_TROZO`** (si no, solo lo recibe quien lo lleva todo) y una
+  tarea nueva en `REGLAS` y en `puedo_leer`/`puedo_guardar` del esquema (los compara `pruebas/trozos.test.mjs`). Un ajuste
+  nuevo va a «cfg:gen», que lo reciben todos y lo cambian reunión, hojitas, servicios y discursos.
 - `nube/esquema.sql`: tablas y reglas (RLS) de Supabase. Si lo cambias, pruébalo con `pruebas/nube/preparar.sh` y
   dile al dueño que lo pegue en Supabase › SQL Editor.
 
