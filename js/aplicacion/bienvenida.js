@@ -9,11 +9,6 @@ import { el, esc, ico, $, $$, conBarraAbajo, toast } from "../comun/ui.js";
 import { modoElegido, hayModo, ponerModo } from "./tema.js";
 import { muestra } from "./muestra.js";
 import { guardarTareas, misTareas, textoTareas } from "../app.js";
-// ---------------------------------------------------------------- ¿es nuevo este dispositivo?
-const CONOCIDO = "asig.conocido";
-export const marcarConocido = () => localStorage.setItem(CONOCIDO, "1");
-/** Quien ya usó Atril aquí va directo a su correo y su contraseña; la portada es para quien llega por primera vez. */
-export const esNuevoAqui = () => !localStorage.getItem(CONOCIDO) && !hayModo() && !S.datos.cfg.tutorial_visto && !S.datos.hermanos.lista.length;
 // ---------------------------------------------------------------- idioma (antes de entrar no se podía elegir)
 export function botonesIdioma(alCambiar) {
     const va = idiomaActual() === "va";
