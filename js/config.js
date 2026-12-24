@@ -1,4 +1,4 @@
-export const VERSION = "1.0.187";
+export const VERSION = "1.0.188";
 // Código de acceso: se guarda solo su huella (SHA-256 del código en mayúsculas y sin espacios).
 // Para cambiarlo: python3 -c "import hashlib;print(hashlib.sha256('NUEVO-CODIGO'.encode()).hexdigest())"
 export const ACCESO = "56a8cf54724387c98a3cde0a87c57d6a32c4930d366cbb65c731d37403a66556";
@@ -11,5 +11,5 @@ export const PROXY_JW = `${NUBE_URL}/functions/v1/guia-jw`;
 // Función de Supabase que manda por correo los avisos de errores y las sugerencias (código en nube/opiniones.ts).
 // La dirección a la que llegan no está en la app: es un secreto de Supabase.
 export const OPINIONES = `${NUBE_URL}/functions/v1/opiniones`;
-// Apagado hasta que la función esté creada en Supabase con sus secretos: mientras sea false, la app no enseña ninguna opción de avisar.
-export const OPINIONES_LISTO = false;
+// Encendido el 24 dic 2026. En false, la app no enseña ninguna opción de avisar (por si la función deja de estar en Supabase).
+export const OPINIONES_LISTO = true;

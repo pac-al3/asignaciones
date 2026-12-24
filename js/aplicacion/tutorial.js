@@ -641,8 +641,7 @@ export const GUIA = [
         titulo: "Permisos: los da el responsable", texto: "Quien entra con el código se queda esperando hasta que el responsable le da permiso. El responsable elige qué puede hacer cada uno (reunión, hojitas, servicios, territorios) con «Permisos», y con «Quitar» lo saca del espacio: si vuelve a entrar, tendrá que esperar otra vez." },
     { desde: "1.0.58", pagina: "territorios", antes: abrirLateral, sel: [".lateral [data-a=mapas]", ".barra"], despues: cerrarVentanas,
         titulo: "Mapas compartidos", texto: "Con En línea, las imágenes de los mapas que añade uno les llegan solas al responsable y a quien lleva los territorios. Los demás no las ven." },
-    // al encender OPINIONES_LISTO, poner en «desde» la versión que lo publique
-    ...(OPINIONES_LISTO ? [{ desde: "1.0.168", pagina: "mas", sel: ["[data-op=error]"],
+    ...(OPINIONES_LISTO ? [{ desde: "1.0.188", pagina: "mas", sel: ["[data-op=error]"],
             titulo: "Avisar de un error o sugerencia", texto: "Escribe qué ha pasado o qué te gustaría y toca «Enviar». Se manda desde Atril, sin abrir WhatsApp ni otra app. Si quieres respuesta, pon tu nombre o tu correo." }] : []),
     { desde: "1.0.0", pagina: "mas", sel: ["[data-op=libro]"],
         titulo: "Vuelve a verlo cuando quieras", texto: "Este tutorial está siempre aquí." },

@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.188": {
+   "es": ["Vuelve «Avisar de un error o sugerencia», en «Más»: escribes, tocas «Enviar» y llega por correo, sin abrir ninguna otra app. Si quieres respuesta, pon tu nombre o tu correo."],
+   "va": ["Torna «Avisar d'un error o suggeriment», en «Més»: escrius, toques «Enviar» i arriba per correu, sense obrir cap altra app. Si vols resposta, posa el teu nom o el teu correu."]
+  },
   "1.0.187": {
    "es": ["Puedes poner Atril más pequeño o más grande: toca tu círculo y luego «Tamaño de todo». Hay cinco tamaños y cambia al momento, solo en ese dispositivo.",
      "En el móvil, el tamaño normal es más pequeño y cabe más en la pantalla."],
