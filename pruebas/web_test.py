@@ -82,11 +82,17 @@ def correo_nuevo(quien):
     return f"{quien}-{os.urandom(4).hex()}@prueba.es"
 
 
+async def a_iniciar_sesion(P):
+    """1.0.174: sin sesión se empieza por la portada; «Iniciar sesión» lleva al correo y la contraseña."""
+    if await P.is_visible(".portada [data-e=entrar]"):
+        await P.click(".portada [data-e=entrar]")
+
+
 async def crear_cuenta(P, codigo, yo, correo=None, clave="clave-de-prueba"):
     """En la pantalla de entrada: «Crear cuenta» con el código de la congregación. Devuelve el correo."""
     correo = correo or correo_nuevo(yo.split()[-1].lower())
-    if await P.is_visible(".acceso-seg [data-v=cuenta]"):
-        await P.click(".acceso-seg [data-v=cuenta]")
+    if await P.is_visible(".portada [data-e=cuenta]"):
+        await P.click(".portada [data-e=cuenta]")
     await P.fill("[data-c=yo]", yo); await P.fill("[data-c=correo]", correo); await P.fill("[data-c=clave]", clave)
     if codigo:
         if await P.is_visible(".acceso [data-a=codigo]"):
@@ -157,9 +163,14 @@ async def bienvenida(b):
         await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(600)
         await pg.locator("[data-op=libro]").first.click(); await pg.click(".tema-bienvenida"); await pg.click(".bv [data-t=ppoc]"); await pg.click(".bv [data-a=cerrar]")
         comprobar(await pg.evaluate(cfg) == c, f"{ancho}px: se puede volver a ver sin cambiar nada")
-        # quien ya usó Atril aquí y cerró la sesión va directo a su correo
+        # 1.0.174: sin sesión sale siempre la portada, también donde ya se usaba, y sin el nombre de la congregación de antes
+        await pg.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.cfg.congregacion='Congregación Anterior';S.guardar('cfg');S.guardarYa()})()")
         await pg.evaluate("localStorage.removeItem('asig.nube')"); await pg.reload(); await pg.wait_for_timeout(800)
-        comprobar(await pg.is_visible(".acceso [data-c=clave]") and await pg.locator(".portada").count() == 0, f"{ancho}px: quien ya lo usaba va directo a iniciar sesión")
+        comprobar(await pg.is_visible(".entrada.portada [data-e=entrar]"), f"{ancho}px: sin sesión, quien ya lo usaba también empieza por la portada")
+        await pg.click("[data-e=nueva]")
+        comprobar(await pg.input_value("[data-c=cong]") == "" and "Anterior" not in await pg.inner_text("body"), f"{ancho}px: al crear una congregación no sale el nombre de la anterior")
+        await pg.click("[data-a=volver]"); await pg.click("[data-e=entrar]")
+        comprobar(await pg.is_visible(".acceso [data-c=clave]"), f"{ancho}px: y con un toque se inicia sesión")
         comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
         await ctx.close()
 
@@ -280,9 +291,9 @@ async def entrada_y_enlinea(b):
         return
     print("Entrada con código y En línea (dos personas)")
     ctxa, A, ea = await pagina(b, datos=True, espacio=False, perfil="hojitas", mock=True)
-    comprobar(await A.is_visible(".acceso [data-c=correo]"), "sin espacio sale la pantalla de entrada (correo y contraseña)")
+    comprobar(await A.is_visible(".entrada.portada"), "sin espacio sale la portada, también con datos en el dispositivo")
     # 1.0.93: sin código de acceso ni aprobación: cuenta + congregación y entra ya como responsable
-    await A.click(".acceso-seg [data-v=cuenta]"); await A.click("[data-a=nueva]")
+    await A.click("[data-e=nueva]")
     comprobar(not await A.locator("[data-c=acceso]").count(), "ya no pide código de acceso")
     num_a = str(int.from_bytes(os.urandom(3), "big"))
     await A.fill("[data-c=num]", num_a); await A.fill("[data-c=cong]", "Ejemplo"); await A.fill("[data-c=yo]", "Persona A")
@@ -293,7 +304,7 @@ async def entrada_y_enlinea(b):
     comprobar(n == 0, f"la congregación nueva empieza de cero ({n})")
     # 1.0.97: otra persona intenta crear la misma congregación (mismo número): no se crea otra
     ctxr, R, er = await pagina(b, datos=False, espacio=False, mock=True)
-    await R.click(".acceso-seg [data-v=cuenta]"); await R.click("[data-a=nueva]")
+    await R.click("[data-e=nueva]")
     await R.fill("[data-c=num]", "0" + num_a); await R.fill("[data-c=cong]", "Ejemplo bis"); await R.fill("[data-c=yo]", "Persona R")
     cr = correo_nuevo("r"); await R.fill("[data-c=correo]", cr); await R.fill("[data-c=clave]", "clave-de-prueba")
     await R.click("button[type=submit]"); await R.wait_for_timeout(3500)
@@ -497,17 +508,19 @@ async def desde_cero(b):
     # B cierra sesión (sin quitar los datos) y crea otra congregación: empieza de cero
     await B.evaluate(nube % "await N.cerrarSesion()")
     await B.reload(); await B.wait_for_timeout(1500)
-    await B.click(".acceso-seg [data-v=cuenta]"); await B.click("[data-a=nueva]")
+    await B.click("[data-e=nueva]")
     await B.fill("[data-c=num]", str(int.from_bytes(os.urandom(3), "big"))); await B.fill("[data-c=cong]", "Segunda"); await B.fill("[data-c=yo]", "Persona B")
     await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1")
     await B.click("button[type=submit]"); await B.wait_for_timeout(4000)
     comprobar(await B.is_visible(".velo .codigo-caja code"), "crea la segunda congregación")
     n = await B.evaluate(cuantos)
     comprobar(n == [0, 0, 0], f"y empieza vacía, sin nada de la primera ({n})")
+    resto = await B.evaluate("async()=>{const S=await import('./js/store.js');const t=JSON.stringify(S.datos)+JSON.stringify({...localStorage});return [t.includes('Primera'),S.datos.cfg.congregacion,S.datos.territorios.lista.length+S.datos.historial.length]}")
+    comprobar(resto == [False, "Segunda", 0], f"ni el nombre ni los territorios de la primera quedan guardados ({resto})")
     await B.wait_for_timeout(2500)
     # en otro dispositivo, con su cuenta, entra en la última (la segunda), no en la primera
     ctxc, C, ec = await pagina(b, datos=False, espacio=False, mock=True)
-    await C.fill("[data-c=correo]", cb); await C.fill("[data-c=clave]", "clave-de-b-1"); await C.click("button[type=submit]"); await C.wait_for_timeout(4000)
+    await a_iniciar_sesion(C); await C.fill("[data-c=correo]", cb); await C.fill("[data-c=clave]", "clave-de-b-1"); await C.click("button[type=submit]"); await C.wait_for_timeout(4000)
     nombre = await C.evaluate(nube % "return N.info().conf && N.info().conf.nombre")
     comprobar(nombre == "Segunda", f"al entrar con su cuenta va a la última congregación ({nombre})")
     n = await C.evaluate(cuantos)
@@ -524,10 +537,10 @@ async def desde_cero(b):
     await B.click(".velo .pie .peligro"); await B.wait_for_timeout(300)
     comprobar(await B.locator(".velo").count() >= 1, "sin escribir BORRAR no se elimina")
     await B.fill(".velo [data-c=ok]", "borrar"); await B.click(".velo .pie .peligro"); await B.wait_for_timeout(4000)
-    comprobar(await B.is_visible(".acceso [data-c=correo]"), "al eliminar la cuenta vuelve a la pantalla de entrada")
+    comprobar(await B.is_visible(".entrada.portada"), "al eliminar la cuenta vuelve a la pantalla de entrada")
     n = await B.evaluate(cuantos)
     comprobar(n == [0, 0, 0], f"y en el dispositivo no queda nada ({n})")
-    await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1"); await B.click("button[type=submit]"); await B.wait_for_timeout(2500)
+    await a_iniciar_sesion(B); await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1"); await B.click("button[type=submit]"); await B.wait_for_timeout(2500)
     comprobar(await B.is_visible(".acceso"), "esa cuenta ya no entra en ninguna congregación")
     await A.evaluate(nube % "await N.ahora()"); await A.wait_for_timeout(500)
     m = await A.evaluate(nube % "return N.info().miembros.length")
@@ -578,7 +591,7 @@ async def admin_y_permisos(b):
     v = await poner("servicios", False)
     # con solo un permiso, sale y crea su congregación: es responsable con todo y empieza vacía
     await B.evaluate(nube % "await N.cerrarSesion()"); await B.reload(); await B.wait_for_timeout(1500)
-    await B.click(".acceso-seg [data-v=cuenta]"); await B.click("[data-a=nueva]")
+    await B.click("[data-e=nueva]")
     await B.fill("[data-c=num]", str(int.from_bytes(os.urandom(3), "big"))); await B.fill("[data-c=cong]", "Segunda"); await B.fill("[data-c=yo]", "Persona B")
     await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1")
     await B.click("button[type=submit]"); await B.wait_for_timeout(4000)
@@ -1062,7 +1075,7 @@ async def cuentas(b):
     await ctxn.close()
     ctxn, Nn, en_ = await pagina(b, datos=False, espacio=False, mock=True); errores += en_
     await Nn.evaluate(sin_tuto)
-    await Nn.fill("[data-c=correo]", correo_n); await Nn.fill("[data-c=clave]", "clave-de-n-1"); await Nn.click("button[type=submit]"); await Nn.wait_for_timeout(2500)
+    await a_iniciar_sesion(Nn); await Nn.fill("[data-c=correo]", correo_n); await Nn.fill("[data-c=clave]", "clave-de-n-1"); await Nn.click("button[type=submit]"); await Nn.wait_for_timeout(2500)
     comprobar("llamas" in await Nn.inner_text(".acceso"), "si su cuenta no tiene nombre, se lo pregunta al entrar")
     await Nn.fill("[data-c=yo]", "Nombre"); await Nn.click("button[type=submit]"); await Nn.wait_for_timeout(500)
     comprobar("apellidos" in await Nn.inner_text(".error-acceso"), "y pide nombre y apellidos")
@@ -1092,7 +1105,7 @@ async def cuentas(b):
     # B en otro dispositivo: solo correo y contraseña
     ctxc, C, ec = await pagina(b, datos=False, espacio=False, mock=True); errores += ec
     await C.evaluate(sin_tuto)
-    await C.fill("[data-c=correo]", correo_b); await C.fill("[data-c=clave]", "mala-clave"); await C.click("button[type=submit]"); await C.wait_for_timeout(1500)
+    await a_iniciar_sesion(C); await C.fill("[data-c=correo]", correo_b); await C.fill("[data-c=clave]", "mala-clave"); await C.click("button[type=submit]"); await C.wait_for_timeout(1500)
     comprobar("no son correctos" in await C.inner_text(".error-acceso"), "contraseña mal: avisa")
     await C.fill("[data-c=clave]", "clave-de-b-1"); await C.click("button[type=submit]"); await C.wait_for_timeout(4000)
     comprobar(not await C.is_visible(".acceso"), "con correo y contraseña entra en otro dispositivo")
@@ -1107,14 +1120,14 @@ async def cuentas(b):
     await C.goto(C.url.split("#")[0] + "#enlinea"); await C.wait_for_timeout(1500)
     await C.click("#perfil-btn"); await C.click(".perfil-menu .pm-op.peligro"); await C.wait_for_timeout(300)
     await C.check(".velo [data-c=borrar]"); await C.click(".velo .pie .acento"); await C.wait_for_timeout(3000)
-    comprobar(await C.is_visible(".acceso [data-c=correo]"), "al cerrar sesión vuelve a pedir correo y contraseña")
+    comprobar(await C.is_visible(".entrada.portada"), "al cerrar sesión vuelve a la portada")
     n = await C.evaluate(hermanos)
     comprobar(n == 0, f"y si se pide, quita los datos del dispositivo ({n})")
     await ctxc.close()
     # B con la app abierta; el responsable cambia el código: a B le llega solo
     ctxd, D, ed = await pagina(b, datos=False, espacio=False, mock=True); errores += ed
     await D.evaluate(sin_tuto)
-    await D.fill("[data-c=correo]", correo_b); await D.fill("[data-c=clave]", "clave-de-b-1"); await D.click("button[type=submit]"); await D.wait_for_timeout(3500)
+    await a_iniciar_sesion(D); await D.fill("[data-c=correo]", correo_b); await D.fill("[data-c=clave]", "clave-de-b-1"); await D.click("button[type=submit]"); await D.wait_for_timeout(3500)
     nuevo = await A.evaluate(nube % "await N.ahora();return await N.cambiarCodigo({})"); await A.wait_for_timeout(1500)
     await D.evaluate(nube % "await N.ahora()"); await D.wait_for_timeout(2500)
     est = await D.evaluate(nube % "return [N.codigoCambiado(), N.info().estado, N.info().conf.codigo]")
@@ -1122,7 +1135,7 @@ async def cuentas(b):
     await ctxd.close()
     ctxe, E, ee = await pagina(b, datos=False, espacio=False, mock=True); errores += ee
     await E.evaluate(sin_tuto)
-    await E.fill("[data-c=correo]", correo_b); await E.fill("[data-c=clave]", "clave-de-b-1"); await E.click("button[type=submit]"); await E.wait_for_timeout(3500)
+    await a_iniciar_sesion(E); await E.fill("[data-c=correo]", correo_b); await E.fill("[data-c=clave]", "clave-de-b-1"); await E.click("button[type=submit]"); await E.wait_for_timeout(3500)
     comprobar(not await E.is_visible(".acceso"), "y en otro dispositivo entra sin pedir el código nuevo")
     await ctxe.close()
     # quien ya estaba dentro sin cuenta: crea su cuenta desde En línea y conserva todo
@@ -1138,7 +1151,7 @@ async def cuentas(b):
     await ctxf.close()
     ctxg, G, eg = await pagina(b, datos=False, espacio=False, mock=True); errores += eg
     await G.evaluate(sin_tuto)
-    await G.fill("[data-c=correo]", correo_f); await G.fill("[data-c=clave]", "clave-de-f-1"); await G.click("button[type=submit]"); await G.wait_for_timeout(3500)
+    await a_iniciar_sesion(G); await G.fill("[data-c=correo]", correo_f); await G.fill("[data-c=clave]", "clave-de-f-1"); await G.click("button[type=submit]"); await G.wait_for_timeout(3500)
     comprobar(not await G.is_visible(".acceso"), "y con esa cuenta entra en otro dispositivo")
     mismo = await G.evaluate(nube % "await N.ahora();return N.info().yoId")
     comprobar(mismo == id_f, "siendo la misma persona (mismos permisos)")
@@ -1146,7 +1159,7 @@ async def cuentas(b):
     # A (responsable) entra en otro dispositivo tras cambiar el código: también sin escribirlo
     ctxi, I, ei = await pagina(b, datos=False, espacio=False, mock=True); errores += ei
     await I.evaluate(sin_tuto)
-    await I.fill("[data-c=correo]", correo_a); await I.fill("[data-c=clave]", "clave-de-a-1"); await I.click("button[type=submit]"); await I.wait_for_timeout(3500)
+    await a_iniciar_sesion(I); await I.fill("[data-c=correo]", correo_a); await I.fill("[data-c=clave]", "clave-de-a-1"); await I.click("button[type=submit]"); await I.wait_for_timeout(3500)
     comprobar(not await I.is_visible(".acceso"), "el responsable también entra en otro dispositivo")
     await ctxi.close()
     comprobar(not errores, "sin errores" + (f": {errores[:2]}" if errores else ""))

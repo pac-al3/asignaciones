@@ -38,6 +38,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // ---------------------------------------------------------------- los pasos
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+  { desde: "1.0.174", pagina: "mas", sel: ["[data-op=libro]"],
+    titulo: "Atril empieza siempre igual", texto: "Si no tienes la sesión abierta, sale siempre la bienvenida: con «Iniciar sesión» entras con tu correo. Para verla ahora: «Tutorial › La bienvenida»." },
   { desde: "1.0.170", pagina: "mas", sel: ["[data-op=libro]"],
     titulo: "Atril en marcha", texto: "La bienvenida enseña ahora cómo funciona Atril: el programa que se rellena, las hojitas, los territorios y tus horas. Está en «Tutorial › La bienvenida»." },
   { desde: "1.0.167", pagina: "mas", sel: ["[data-op=libro]"],
