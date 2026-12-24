@@ -1,10 +1,11 @@
 // Reunión (1.0.129): el programa de la semana, en limpio, y su lateral. Sin tocar nada, el lateral enseña todo lo que se
 // puede hacer; al tocar una parte, solo lo de esa parte. En pantallas estrechas el lateral es una hoja que sube desde abajo.
+import { iniciales } from "../hermanos/hermanos.js";
 import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
 import { t } from "../idiomas/i18n.js";
 import { abrirHoja, cabeceraLateral, conHoja, crearLateral, hojaAbierta, panelOpciones } from "../comun/lateral.js";
-import { el, esc, ico, $, toast } from "../comun/ui.js";
+import { el, esc, esMovil, ico, $, toast } from "../comun/ui.js";
 import { refrescar } from "../app.js";
 import { dialogoLimpieza } from "../servicios/servicios.js";
 import { sincronizarOracionInicial } from "../comun/reparto-reunion.js";
@@ -22,6 +23,7 @@ const estado = { sel: null, hueco: 0 };
 let ctx = null;
 const lleno = (h) => !!String(h.dic[h.k] || "").trim();
 const DATOS = "semana";
+let parteAbierta = false;
 /** Al cambiar de semana o de mes no se queda elegida una parte de la anterior. */
 export function soltarParte() { estado.sel = null; estado.hueco = 0; }
 // ---------------------------------------------------------------- las partes de la semana
@@ -106,7 +108,7 @@ function pintarFila(f) {
     const sub = [f.hora ? `<b class="pf-hora">${esc(f.hora)}</b>` : "", f.min ? esc(t("{n} min", { n: f.min })) : "", esc(formaCreencias(f)), textoAuxiliar(f)].filter(Boolean).join(" · ");
     const lec = partirLectura(f.titulo);
     const b = el(`<button type="button" class="prog-fila ${estado.sel === f.id ? "sel" : ""}" data-sel="${f.id}" aria-pressed="${estado.sel === f.id}">
-    <span class="pf-t">${f.num ? `${f.num}. ` : ""}${esc(lec.titulo || t("Parte sin título"))}${lec.texto ? `<span class="pf-lectura">${esc(lec.texto)}</span>` : ""}${sub ? `<small>${sub}</small>` : ""}</span>
+    <span class="pf-t">${f.num ? `<span class="pf-n">${f.num}. </span>` : ""}${esc(lec.titulo || t("Parte sin título"))}${lec.texto ? `<span class="pf-lectura">${esc(lec.texto)}</span>` : ""}${sub ? `<small>${sub}</small>` : ""}</span>
     <span class="pf-q">${nombresFila(f)}</span>${ico("der")}</button>`);
     b.onclick = () => abrirParte(f.id);
     return conInfo(f, b);
@@ -122,6 +124,14 @@ function conInfo(f, fila) {
     <div class="pf-info" id="${idCaja}">
       ${htmlInfo(info)}</div></div>`);
     caja.prepend(fila);
+    if (esMovil()) {
+        // 1.0.186: en el teléfono, al lado de los minutos y no en otra línea
+        const linea = el(`<div class="pf-linea"></div>`), sub = $(".pf-t > small", fila);
+        if (sub)
+            linea.appendChild(sub);
+        linea.appendChild($(".pf-trata", caja));
+        fila.after(linea);
+    }
     const b = $(".pf-trata", caja), texto = $(".pf-info", caja);
     b.setAttribute("aria-label", `${t("De qué trata")}: ${f.titulo}`);
     const poner = () => { const si = abiertas.has(clave); b.setAttribute("aria-expanded", String(si)); texto.hidden = !si; };
@@ -165,7 +175,8 @@ export function programaSemana(c, fecha, va) {
       <small>${esc(t("Lectura semanal"))}: ${esc(s.lectura_semanal || "") || sinDatos} · ${esc(t("Canciones"))}: ${conNombre ? "" : esc(canciones.join(", ")) || sinDatos}</small>
       ${conNombre ? canciones.map((x) => `<small class="pf-cancion">${htmlCancion(x) || esc(x)}</small>`).join("") : ""}</span>${ico("der")}</button>`);
     datos.onclick = () => abrirParte(DATOS);
-    caja.append(datos, ...f.inicio.map(pintarFila));
+    // 1.0.186: en el teléfono se empieza por las personas; las canciones y los anuncios, al final
+    caja.append(...(esMovil() ? [] : [datos]), ...f.inicio.map(pintarFila));
     const tx = va === "va" ? ["Tresors de la Paraula de Déu", "Millora en la predicació", "Visquem com a cristians"]
         : ["Tesoros de la Biblia", "Seamos mejores maestros", "Nuestra vida cristiana"];
     const seccion = (icono, titulo, color, lista, sec) => {
@@ -189,6 +200,8 @@ export function programaSemana(c, fecha, va) {
     seccion("tesoros", tx[0], "var(--tes)", f.tesoros);
     seccion("maestros", tx[1], "var(--mae)", f.maestros, "maestros");
     seccion("vida", tx[2], "var(--vida)", f.vida, "vida");
+    if (esMovil())
+        caja.appendChild(datos);
     if (s.visita)
         caja.appendChild(el(`<p class="suave" style="margin:12px 0 0">${esc(t("Esta semana, en lugar del estudio, el superintendente de circuito da su discurso."))}</p>`));
     return caja;
@@ -260,7 +273,14 @@ function panelParte(c, id) {
         res.push(sitios);
     }
     res.push(...quien(c, f, f.huecos[estado.hueco]));
-    if (f.parte)
+    if (f.parte && esMovil()) {
+        const d = el(`<details class="lat-mas lat-parte" ${parteAbierta ? "open" : ""}><summary><span><b>${esc(t("Cambiar la parte"))}</b></span>${ico("abajo")}</summary></details>`);
+        d.appendChild(camposParte(c, f, f.parte));
+        d.ontoggle = () => { if (d.isConnected)
+            parteAbierta = d.open; };
+        res.push(d);
+    }
+    else if (f.parte)
         res.push(el(`<h3 class="lat-grupo">${esc(t("Cambiar la parte"))}</h3>`), camposParte(c, f, f.parte));
     return res;
 }
@@ -292,9 +312,9 @@ function quien(c, f, h) {
         res.push(a);
     }
     const otros = rankingPersonas(s, h.dic, h.k, h.rol, h.sala, sexo).filter((x) => L.clave(x.h.nombre) !== L.clave(actual));
-    otros.slice(0, 3).forEach((x, i) => {
+    otros.slice(0, esMovil() ? 4 : 3).forEach((x, i) => {
         const recomendado = i === 0 && !actual && x.info.estado === "libre";
-        const b = el(`<button type="button" class="lat-persona ${recomendado ? "recomendada" : ""}"><i class="punto ${x.info.estado}"></i>
+        const b = el(`<button type="button" class="lat-persona ${recomendado ? "recomendada" : ""}">${esMovil() ? `<i class="lat-ini">${esc(iniciales(x.h.nombre))}<i class="punto ${x.info.estado}"></i></i>` : `<i class="punto ${x.info.estado}"></i>`}
       <span><b>${esc(x.h.nombre)}</b><small>${esc(x.texto)}</small></span>
       ${recomendado ? `<span class="lat-chip">${esc(x.h.sexo === "M" ? t("Recomendada") : t("Recomendado"))}</span>` : ""}</button>`);
         b.onclick = () => poner(x.h.nombre);
@@ -302,7 +322,7 @@ function quien(c, f, h) {
     });
     if (!otros.length && !actual)
         res.push(el(`<p class="suave peq">${esc(t("Nadie puede hacer esta parte. Revisa en Hermanos quién puede hacer cada cosa."))}</p>`));
-    const todos = el(`<button type="button" class="btn enlace peq" data-a="ver-todos">${ico("buscar")}<span>${esc(t("Ver todos o escribir un nombre"))}</span></button>`);
+    const todos = el(`<button type="button" class="btn enlace peq" data-a="ver-todos">${ico("buscar")}<span>${esc(esMovil() ? t("Buscar a otro hermano") : t("Ver todos o escribir un nombre"))}</span></button>`);
     todos.onclick = () => elegirPersona(p, s, h.dic, h.k, h.rol, h.sala, sexo).then((v) => { if (typeof v === "string")
         poner(v); });
     res.push(todos);

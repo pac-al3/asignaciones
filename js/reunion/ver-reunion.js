@@ -9,7 +9,8 @@ import { discursoFinde } from "../comun/finde.js";
 import { tituloDe } from "../discursos/discursos-datos.js";
 import * as B from "../servicios/servicios-base.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { dialogo, el, esc, ico, $ } from "../comun/ui.js";
+import { dialogo, el, esc, esMovil, ico, $ } from "../comun/ui.js";
+import { entrarEn, navReunion, pestanasReunion, reunionActual } from "./semana-movil.js";
 const fechaDe = (mier, cual) => (cual === "finde" ? L.diaFinde(mier, B.diaF())
     : L.diaReunion(mier, !!Sem.visita(mier), B.diaE()));
 const diaLargo = (f) => `${L.may((idiomaActual() === "va" ? L.DIAS_VA : L.DIAS)[L.diaSemana(f)])}, ${L.fechaCorta(f, idiomaActual())}`;
@@ -49,9 +50,9 @@ export function verReunion(mier, cual, irA) {
     dialogo({ pie: irA ? [{ texto: t("Ir a su apartado"), accion: (d) => { d.cerrar(); irA(); } }] : [], titulo: cual === "entre" ? t("Reunión entre semana") : t("Reunión fin de semana"), clase: "ver-dialogo",
         cuerpo: el(`<div><p class="suave ver-dia">${esc(diaLargo(fechaDe(mier, cual)))}</p></div>`).appendChild(listaReunion(mier, cual)).parentElement });
 }
-function listaServicios(mier) {
+function listaServicios(mier, cuales = ["entre", "finde"]) {
     const c = el(`<div class="ver-lista"></div>`);
-    for (const cual of ["entre", "finde"]) {
+    for (const cual of cuales) {
         const sin = Sem.sinReunion(mier, cual);
         let h = `<h3>${esc(diaLargo(fechaDe(mier, cual)))}</h3>`;
         if (sin)
@@ -100,6 +101,15 @@ export function paginaVer(cont, pag) {
     }
     if (pag === "eventos") {
         caja.appendChild(listaEventos(hoy));
+        return;
+    }
+    if (esMovil()) {
+        // 1.0.186: en el teléfono, dentro de la reunión que se abrió en la agenda
+        if (pag === "reunion")
+            entrarEn("entre");
+        const { mier, cual } = reunionActual();
+        cont.append(navReunion(), pestanasReunion(pag));
+        caja.appendChild(pag === "reunion" ? listaReunion(mier, "entre") : listaServicios(mier, [cual]));
         return;
     }
     const esta = Sem.miercolesDe(hoy), semanas = Array.from({ length: 14 }, (_, i) => L.masDias(esta, 7 * (i - 4)));

@@ -6,7 +6,7 @@ import * as S from "../datos/store.js";
 import * as Sem from "../reunion/semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo, esMovil } from "../comun/ui.js";
-import { apartados, abrirApartados } from "./mas.js";
+import { paginaAgenda } from "./agenda.js";
 import { ir, veo, cambio, perfil, misTareas } from "../app.js";
 import { abrirRecordatorios, pendientes, semanaQueViene } from "../reunion/recordatorios.js";
 import { hojitaHecha } from "../reunion/hojitas.js";
@@ -85,7 +85,7 @@ const semanasCerca = (hoy: any) => [0, 7, 14, 21].map((n) => L.masDias(Sem.mierc
 /** ¿Lleva las hojitas sin preparar el programa? (cambia la reunión, pero no se le reclama lo que falta) */
 const soloHojitas = () => misTareas().includes("hojitas") && !misTareas().includes("reunion");
 /** Lo que falta en las próximas cuatro semanas. */
-function porHacer(hoy: any) {
+export function porHacer(hoy: any) {
   return unaVez("porHacer" + hoy, () => porHacerYa(hoy));
 }
 function porHacerYa(hoy: any) {
@@ -191,43 +191,11 @@ function plegable(k: string, icono: string, tit: string, sub: string, nodo: Elem
   return d;
 }
 
-type FilaReunion = { tit: string; txt: string; falta: boolean };
-/** 1.0.172 En el móvil, cada reunión en una línea: el día, si falta algo y un solo botón. */
-function reunionMovil(cual: "entre" | "finde", n: number, dia: string, paso: boolean, esHoy: boolean, sin: string, filas: FilaReunion[], ver?: () => void, modo?: () => void, cuando = "") {
-  const faltan = filas.filter((f) => f.falta);
-  const estado = sin || (paso ? t("Ya ha sido") : cuando ? cuando : faltan.length === 1 ? t("Falta: {q}", { q: faltan[0].tit }) : faltan.length ? t("Faltan {n} cosas", { n: faltan.length }) : t("Todo puesto"));
-  const c = el(`<section class="carta sr sem-reunion" data-reunion="${cual}" style="--c:${cual === "entre" ? "#2c5aa0" : "#3f6212"}"><span class="sem-num">${n}<small>${esc(dia.slice(0, 3))}</small></span>
-    <div class="esp"><h2>${esc(cual === "entre" ? t("Entre semana") : t("Fin de semana"))}</h2><p class="${sin || paso || cuando ? "" : faltan.length ? "falta" : "bien"}">${esc(estado)}</p></div></section>`);
-  const [k, texto, fn] = sin ? [] : esHoy && modo ? ["abrir-modo", t("Empezar"), modo] as const : ver ? ["ver-reunion", t("Ver"), ver] as const : [];
-  if (fn) { const b = el(`<button type="button" class="btn" data-a="${k}">${esc(texto)}</button>`); b.onclick = fn; c.appendChild(b); }
-  return c;
-}
-/** 1.0.172 En el móvil, los apartados en cuadros grandes, cada uno de su color y con lo que le falta. */
-function cuadros() {
-  const l = apartados().filter(([k]) => veo(k)), orden = ["modo", "reunion", "hojitas", "servicios", "territorios", "discursos", "ppoc", "hermanos"];
-  // 1.0.177: «Mis horas», siempre: es de cada uno
-  const mios = [...orden.map((k) => l.find((x) => x[0] === k)).filter((x) => !!x), ...l.filter(([k]) => !orden.includes(k) && k !== "finde" && k !== "mishoras")].slice(0, 8);
-  mios.push(...l.filter(([k]) => k === "mishoras"));
-  const pend = pendientesPorPagina() as Record<string, { n: number }>;
-  const c = el(`<div class="cuadros"></div>`);
-  for (const [k, icono, color, tit] of mios) {
-    const n = pend[k]?.n;
-    const b = el(`<button type="button" data-cuadro="${k}" style="--c:${color}">${ico(icono)}<span>${esc(k === "reunion" ? t("Reunión") : k === "ppoc" ? t("Predicación") : tit)}</span>${n ? `<i>${esc(t("faltan {n}", { n }))}</i>` : ""}</button>`);
-    b.onclick = () => ir(k);
-    c.appendChild(b);
-  }
-  const mas = el(`<button type="button" data-cuadro="mas" style="--c:#5c6b73">${ico("menu")}<span>${esc(t("Todo lo demás"))}</span></button>`);
-  mas.onclick = () => abrirApartados();
-  c.appendChild(mas);
-  return c;
-}
-
 /** Las dos reuniones de la semana: quién preside, qué falta y dónde se pone. */
 function tarjetasReuniones(mier: any, hoy: any) {
   const res: HTMLElement[] = [], h = huecosSemana(mier), id = idiomaActual();
-  type Fila = FilaReunion;
+  type Fila = { tit: string; txt: string; falta: boolean };
   const conModo = ["reunion", "hojitas", "servicios"].some(cambio);
-  const movil = esMovil();
   const tarjeta = (cual: "entre" | "finde", fecha: string, filas: Fila[], ver?: () => void, modo = false) => {
     const d = L.partes(fecha), paso = fecha < hoy, sin = Sem.sinReunion(mier, cual);
     const dia = (id === "va" ? DIAS_VA : DIAS_ES)[L.diaSemana(fecha)];
@@ -236,7 +204,6 @@ function tarjetasReuniones(mier: any, hoy: any) {
     // a quien no prepara esa reunión no se le avisa de lo que falta: la lee y ya está
     const soloLeer = !(cual === "entre" ? ["reunion", "servicios"] : ["finde", "servicios", "discursos"]).some(cambio);
     if (soloLeer) filas = filas.filter((f) => f.tit !== t("Partes")).map((f) => ({ ...f, falta: false }));
-    if (movil) { res.push(reunionMovil(cual, d.d, dia, paso, fecha === hoy, sin || "", filas, ver, modo ? () => { void import("../reunion/modo-reunion.js").then((M) => M.abrirModoReunion(mier, cual)); } : undefined, soloLeer ? L.may(cuandoTxt(fecha, hoy)) : "")); return; }
     res.push(c);
     if (sin) { c.appendChild(el(`<p class="sem-sin"><b>${esc(sin)}</b><span>${esc(t("No hay reunión."))}</span></p>`)); return; }
     for (const f of filas) {
@@ -278,6 +245,7 @@ function tarjetasReuniones(mier: any, hoy: any) {
 }
 
 export function paginaInicio(cont: any) {
+  if (esMovil()) return paginaAgenda(cont);   // 1.0.186: en el teléfono, la agenda por días
   const hoy = L.hoyIso();
   const id = idiomaActual();
   const mier = proximaSemana(hoy);
@@ -302,7 +270,7 @@ export function paginaInicio(cont: any) {
   if (reuniones.length) { const r = el(`<div class="sem-dos sem-reuniones"></div>`); r.append(...reuniones); g.appendChild(r); }
 
   const abajo = el(`<div class="sem-dos"></div>`);
-  if (!esMovil()) g.appendChild(abajo);
+  g.appendChild(abajo);
   let prep: ReturnType<typeof tarjetaPreparar> = null;
   if (S.datos.hermanos.lista.length) { try { prep = tarjetaPreparar(hoy); } catch (e) { S.registrarError(e, "preparar el mes"); } }
   // lo que falta y no está ya arriba ni en «Preparar el mes»
@@ -345,19 +313,6 @@ export function paginaInicio(cont: any) {
   const [izq, der] = rejilla.children;
   const soloTerr = perfil() === "territorios";
   mas.appendChild(plegable("detalle", "calendario", t("Ver la semana"), soloTerr ? t("Territorios y eventos") : t("Partes, servicios y eventos"), rejilla));
-
-  if (esMovil()) {
-    // lo demás, en una línea que se abre: la pantalla enseña solo las reuniones y los apartados
-    const resto = el(`<div class="sem-resto"></div>`), np = $(".sem-np", cab);
-    if (np) resto.appendChild(np);
-    resto.appendChild(abajo);
-    // lo que no puede esperar (alguien pide permiso, falta el programa o los hermanos, la visita), siempre a la vista
-    const urge = (it: any) => ["permisos", "programa", "hermanos"].includes(it.paso) || (it.paso === "territorios" && !it.n);
-    const resto2 = items.filter((it: any) => !urge(it)), filas = [...caja.children].filter((_, i) => items[i] && urge(items[i]));
-    if (filas.length) { const c = el(`<section class="carta sem-caja sem-hacer sem-antes"></section>`); c.append(...filas); g.appendChild(c); }
-    g.append(el(`<h2 class="sem-tit">${esc(t("¿Qué quieres hacer?"))}</h2>`), cuadros(),
-      plegable("todo", "campana", t("Más de esta semana"), resto2.length ? resto2.map((it: any) => it.tit).join(" · ") : t("Todo al día"), resto));
-  }
 
   // ---- las partes de esa semana, por salas
   const tarjetaPartes = () => {
@@ -458,7 +413,7 @@ export function paginaInicio(cont: any) {
 }
 
 /** «Lo que te toca»: tus partes y servicios de las próximas semanas. Si aún no sé quién eres, te lo pregunta. */
-function cajaLoQueTeToca(hoy: any) {
+export function cajaLoQueTeToca(hoy: any) {
   const yo = quienSoy();
   const repintar = () => { const c = document.querySelector(".ini-yo"); if (c) c.replaceWith(cajaLoQueTeToca(hoy)); };
   if (!yo) {
@@ -485,7 +440,7 @@ function cajaLoQueTeToca(hoy: any) {
 
 /** 1.0.76 «Necesita atención»: avisos de la próxima semana (repite, muy seguido…) y quién lleva mucho sin parte. */
 const MESES_SIN_PARTE = 3;
-function cajaAtencion(hoy: any, mier: any) {
+export function cajaAtencion(hoy: any, mier: any) {
   const id = idiomaActual();
   const filas = [];
   // 1.0.80: lo urgente primero: avisar del cambio a quien ya tenía la hojita

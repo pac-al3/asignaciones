@@ -49,7 +49,7 @@ function filtrados() {
     return true;
   });
 }
-const iniciales = (n: any) => String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+export const iniciales = (n: any) => String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const colorDe = (h: any) => { const i = L.GRUPOS.indexOf(L.grupo(h)); return i >= 0 ? COLOR_GRUPO[i] : "var(--acento)"; };
 function porGrupo(lista: any) {
   const g: Record<string, import("../../tipos/dominio.js").Hermano[]> = Object.fromEntries(L.GRUPOS.map((x) => [x, []]));

@@ -19,6 +19,8 @@ import { idiomaActual, t } from "../idiomas/i18n.js";
 import { verPdf } from "../reunion/hojitas.js";
 import { nombrePdf, pdfPrograma } from "../reunion/reunion.js";
 import * as Sem from "../reunion/semanas.js";
+import { navReunion, pestanasReunion, reunionActual } from "../reunion/semana-movil.js";
+import { verTambien } from "./servicios-base.js";
 import { aplicarRepartoServicios, semanasPendientesServicios } from "./reparto-servicios.js";
 import { huecosServiciosSemana } from "./turnos-servicios.js";
 let deshacer = null;
@@ -205,6 +207,9 @@ function elegirMes() {
 }
 // ---------------------------------------------------------------- página
 export function paginaServicios(cont) {
+    // 1.0.186: en el teléfono, los de una sola reunión: la que se abrió en la agenda
+    const una = esMovil() ? { ...reunionActual() } : null;
+    verTambien(una ? L.mesDeSemana(una.mier) : null);
     const meses = elegirMes();
     if (!mesesElegidos().length && !meses.some((x) => !esPasado(x))) {
         const b = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Servicios"))}</h1></div><div class="esp"></div>
@@ -212,6 +217,8 @@ export function paginaServicios(cont) {
         if (deshacer)
             $("[data-a=deshacer]", b).onclick = deshacerServicios;
         cont.appendChild(b);
+        if (una)
+            cont.append(navReunion(), pestanasReunion("servicios"));
         inicioServicios(cont);
         return;
     }
@@ -227,7 +234,16 @@ export function paginaServicios(cont) {
     if (deshacer)
         $("[data-a=deshacer]", barra).onclick = deshacerServicios;
     cont.appendChild(barra);
-    const { avisos, huecos } = revisar();
+    if (una) {
+        $("[data-a=meses]", barra).remove();
+        cont.append(navReunion(), pestanasReunion("servicios"));
+    }
+    let { avisos, huecos } = revisar();
+    if (una) {
+        const suyo = (mier, cual) => mier === una.mier && (cual === "semana" || cual === una.cual);
+        avisos = avisos.filter((a) => suyo(a.mier, a.cual));
+        huecos = huecos.filter((h) => suyo(h[0], h[1]) && h[2] !== "oracion");
+    }
     cont = conLateral(cont, opcionesServicios(avisos, huecos), { ayuda: t("Toca un nombre de la tabla para cambiarlo."), ayudaMas: t("Diseño de la tabla, plantilla, borrar…") });
     if (!Object.keys(S.datos.servicios).length) {
         const av = avisoPlantilla("servicios");
@@ -256,13 +272,14 @@ export function paginaServicios(cont) {
         tablas.appendChild(c);
     }
     const zona = el(`<div class="tablas-serv"></div>`);
-    for (const [aa, mm] of mesesVisibles()) {
-        zona.appendChild(tablaMes(aa, mm));
-        zona.appendChild(semanasMovil(aa, mm));
-    }
+    if (una)
+        zona.appendChild(semanasMovil(...L.mesDeSemana(una.mier), una));
+    else
+        for (const [aa, mm] of mesesVisibles()) {
+            zona.appendChild(tablaMes(aa, mm));
+            zona.appendChild(semanasMovil(aa, mm));
+        }
     tablas.appendChild(zona);
-    if (esMovil())
-        unaSemana(zona);
     cont.append(avisoQuitadas(huecos), tablas);
 }
 /** 1.0.136: las columnas quitadas de la tabla y cuántos nombres les faltan, para que no se queden olvidadas. */
@@ -615,39 +632,12 @@ export async function anadirTablaHecha() {
                     toast(t("Tabla añadida. Revisa los avisos de arriba."));
                 } }] });
 }
-/** 1.0.166 En el móvil se ve una semana cada vez y se cambia arriba (o deslizando): antes salían todas, una debajo de otra. */
-let semanaVista = "";
-function unaSemana(zona) {
-    const caja = $$(".sm-semana", zona), fechas = caja.map((c) => c.dataset.mier);
-    if (!fechas.length)
-        return;
-    if (!fechas.includes(semanaVista))
-        semanaVista = fechas.find((f) => L.diaFinde(f, diaF()) >= L.hoyIso()) || fechas[0];
-    const nav = el(`<div class="semana-nav sm-dias" role="group" aria-label="${esc(t("Semana"))}"></div>`);
-    const ver = () => {
-        caja.forEach((c) => c.classList.toggle("oculto", c.dataset.mier !== semanaVista));
-        $$("button", nav).forEach((b) => { const si = b.dataset.mier === semanaVista; b.classList.toggle("activa", si); b.setAttribute("aria-pressed", String(si)); });
-        const act = $(".activa", nav);
-        if (act)
-            nav.scrollLeft = act.offsetLeft - (nav.clientWidth - act.offsetWidth) / 2;
-    };
-    for (const c of caja) {
-        const f = c.dataset.mier, huecos = c.querySelectorAll("button:not(:disabled) .vacio-n").length, { d, m } = L.partes(f);
-        const falta = huecos > 0 && L.diaFinde(f, diaF()) >= L.hoyIso();
-        const b = el(`<button type="button" data-mier="${f}" aria-label="${esc($(".sm-cab b", c).textContent)}"><b>${d}</b><small>${esc(L.mesTxt(m, idiomaActual()).slice(0, 3))}</small>${falta ? `<i title="${esc(t("Faltan nombres"))}"></i>` : ""}</button>`);
-        b.onclick = () => { semanaVista = f; ver(); };
-        nav.appendChild(b);
-    }
-    zona.prepend(nav);
-    ver();
-    requestAnimationFrame(ver);
-}
 /** En el móvil: cada semana en una tarjeta, de arriba abajo (como la hoja). */
-function semanasMovil(a, m) {
+function semanasMovil(a, m, una = null) {
     const caja = el(`<div class="serv-movil"><div class="sm-mes">${esc(L.may(L.mesTxt(m, idiomaActual())))} ${a}</div></div>`);
     const n = L.cuantos(cfg());
-    for (const mier of L.miercolesServicios(a, m)) {
-        const asam = Sem.asamblea(mier);
+    for (const mier of una ? [una.mier] : L.miercolesServicios(a, m)) {
+        const asam = una ? Sem.sinReunion(mier, una.cual) : Sem.asamblea(mier);
         const evs = Sem.eventosSemana(mier).map(Sem.nombreEvento);
         const c = el(`<div class="carta sm-semana" data-mier="${mier}"><div class="sm-cab"><b>${esc(textoFecha(mier, "entre", m))} · ${esc(textoFecha(mier, "finde", m))}</b>
       ${evs.length ? `<span class="chip-mini">${esc(evs.join(", "))}</span>` : ""}</div></div>`);
@@ -676,15 +666,19 @@ function semanasMovil(a, m) {
         // 1.0.99: en el orden y con los que se hayan elegido en «Diseño de la tabla»
         const huecosN = (pu, cual = "semana") => [...Array(Math.max(n[pu] ?? 1, nombres(mier, cual, pu).filter(Boolean).length)).keys()];
         // 1.0.100: con «Cada reunión, otros hermanos», primero los del miércoles y luego los del sábado
-        const conSitio = (pu, cual, i, dia) => [cual, i, [dia, etiquetaHueco(pu, i)].filter(Boolean).join(" · ")];
-        const porReunion = (pu) => TURNOS_REUNION.flatMap((cual) => {
+        const conSitio = (pu, cual, i, dia) => [cual, i, [una ? "" : dia, etiquetaHueco(pu, i)].filter(Boolean).join(" · ")];
+        const porReunion = (pu) => TURNOS_REUNION.filter((c) => !una || c === una.cual).flatMap((cual) => {
             const orden = huecosN(pu, cual);
             if (pu === "audio")
                 orden.reverse();
             return orden.map((i) => conSitio(pu, cual, i, cual === "entre" ? dE : dF));
         });
         for (const pu of L.ordenPuestos(cfg())) {
-            if (pu === "oracion")
+            if (pu === "atalaya" && una?.cual === "entre")
+                continue;
+            if (pu === "oracion" && una)
+                fila(PT("oracion"), "oracion", [[una.cual, 0, una.cual === "entre" ? t("inicio") : t("presidente")], [una.cual, 1, t("conclusión")]]);
+            else if (pu === "oracion")
                 fila(PT("oracion"), "oracion", [["entre", 0, `${dE} · ${t("inicio")}`], ["entre", 1, `${dE} · ${t("conclusión")}`], ["finde", 0, `${dF} · ${t("presidente")}`], ["finde", 1, `${dF} · ${t("conclusión")}`]]);
             else if (dividido(pu))
                 fila(PT(pu), pu, porReunion(pu));
@@ -849,7 +843,11 @@ function opcionesServicios(avisos, huecos) {
             : k ? { titulo: k === 1 ? t("Hay 1 aviso") : t("Hay {n} avisos", { n: k }), texto: t("Alguien repite o choca. Te propongo por quién cambiarlo."),
                 opcion: { a: "ver-avisos", icono: "campana", color: "#a8770f", titulo: t("Revisar los avisos"), fn: () => { document.querySelector(".revisa-serv .av-linea[aria-expanded=false]")?.click(); document.querySelector(".revisa-serv")?.scrollIntoView({ behavior: "smooth", block: "start" }); } } }
                 : { titulo: t("Los servicios están completos"), texto: t("Ya los puedes imprimir o mandar."), opcion: { ...O.pdf, titulo: t("Ver el PDF") } };
-    return repartirOpciones(O, ahora, ["rellenar", "pdf", "quien"]);
+    if (esMovil())
+        O.meses = { a: "meses", icono: "calendario", color: "#5c6b73", titulo: t("Elegir los meses"), texto: t("Los que se rellenan y se imprimen juntos."), fn: elegirMesesServ };
+    if (esMovil() && deshacer)
+        O.deshacer = { a: "deshacer", icono: "deshacer", color: "#0f766e", titulo: t("Deshacer el último cambio"), fn: deshacerServicios };
+    return repartirOpciones(O, ahora, ["rellenar", "pdf", "quien", "deshacer"]);
 }
 async function empezarDeCero() {
     if (!(await confirmar(t("Empezar de cero"), t("¿Borrar todos los servicios de todos los meses (también las oraciones)?\nLos hermanos, las demás partes de la reunión y los eventos no se tocan."), { si: t("Borrar todo"), peligro: true })))

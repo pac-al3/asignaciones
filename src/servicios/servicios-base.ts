@@ -99,8 +99,12 @@ export function ponerMeses(lista: number[][]) {
   if (lista.length) [estado.a, estado.m] = lista[0];
 }
 
+/** 1.0.186 En el teléfono, el mes de la reunión abierta, si no es ninguno de los elegidos. */
+let abierto: [number, number] | null = null;
+export function verTambien(mes: [number, number] | null) { abierto = mes; }
 export function mesesVisibles() {
   const el_ = mesesElegidos();
+  if (abierto && !el_.some(([a, m]: any) => a === abierto![0] && m === abierto![1])) return [abierto];
   if (el_.length) return el_;
   const p = [estado.a, estado.m];
   if (!dosMeses()) return [p];

@@ -2,7 +2,7 @@ import type { Hermanos } from "../../tipos/dominio.js";
 // Más: ajustes, idioma, copia de seguridad, instalar en el móvil y avisar de errores.
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, descargar, compartir, b64, mensaje, menuOpciones, conBarraAbajo } from "../comun/ui.js";
+import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, descargar, compartir, b64, mensaje, menuOpciones, conBarraAbajo, esMovil } from "../comun/ui.js";
 import { ir, refrescar, cambiarIdioma, abrirFeedback, rehacerCabecera, elegirPerfil, perfil, PERFILES, veo, cambio, textoTareas, misTareas, pestanasMovil, enMenu, elegirModo, TEXTO_MODOS, grupoMenu, elegirPestanas, botonVolver } from "../app.js";
 import { anadirPlantilla } from "../reunion/hojitas.js";
 import { VERSION, OPINIONES_LISTO } from "../config.js";
@@ -43,7 +43,9 @@ export function apartados(): string[][] {
 // 1.0.126: en el móvil, «Más» abre una hoja con todos los apartados que no caben abajo (Discursos, Predicación pública…)
 export function abrirApartados() {
   const abajo = pestanasMovil();
-  const l = apartados().filter(([k]) => veo(k) && !abajo.includes(k));
+  // 1.0.186: en el teléfono, las reuniones, los servicios y las hojitas están en la agenda
+  const enAgenda = esMovil() ? ["reunion", "finde", "servicios", "hojitas"] : [];
+  const l = apartados().filter(([k]) => veo(k) && !abajo.includes(k) && !enAgenda.includes(k));
   const cuerpo = el(`<div class="hoja-apartados"><div class="ha-rejilla"></div>
     <div class="ha-pie"><button class="btn" data-a="mas">${ico("ajustes")}<span>${esc(enMas().ajustes ? t("Ajustes y más") : t("Más"))}</span></button>
     <button class="btn enlace" data-a="barra">${esc(t("Cambiar la barra de abajo"))}</button></div></div>`);
@@ -70,10 +72,10 @@ export function abrirApartados() {
 }
 /** 1.0.126 Elegir qué apartados van en la barra de abajo del móvil (junto a «Semana» y «Más»). */
 export function cambiarBarra() {
-  const max = modoElegido() === "sencillo" ? 2 : 4;
+  const max = modoElegido() === "sencillo" ? 2 : esMovil() ? 3 : 4;
   const todos = apartados().filter(([k]) => veo(k));
   let elegidas = pestanasMovil().filter((k) => k !== "inicio" && k !== "mas");
-  const cuerpo = el(`<div class="cambiar-barra"><p class="suave" style="margin:0 0 10px">${esc(t("Elige hasta {n}. «Semana» y «Más» están siempre.", { n: max }))}</p><div class="cb-lista"></div></div>`);
+  const cuerpo = el(`<div class="cambiar-barra"><p class="suave" style="margin:0 0 10px">${esc(esMovil() ? t("Elige hasta {n}. «Agenda» y «Más» están siempre.", { n: max }) : t("Elige hasta {n}. «Semana» y «Más» están siempre.", { n: max }))}</p><div class="cb-lista"></div></div>`);
   const lista = $(".cb-lista", cuerpo);
   const pintarLista = () => {
     lista.innerHTML = "";
@@ -120,7 +122,7 @@ export function paginaMas(cont: any, sub: any) {
   const abajo = conBarraAbajo() ? pestanasMovil() : [];
   const yaEnMenu = (k: any) => (conBarraAbajo() ? abajo.includes(k) : enMenu(k));
   const APARTADOS = apartados().filter(([k]) => ve.enlinea && veo(k) && !yaEnMenu(k) && !(conBarraAbajo() && k === "equilibrio"));
-  if (APARTADOS.length) {
+  if (APARTADOS.length && !esMovil()) {      // 1.0.186: en el teléfono, los apartados ya salen al tocar «Más»
     const g0 = el(`<div class="carta todos-apartados"><div class="ta-tit ta-todos">${esc(t("Todos los apartados"))}</div></div>`);
     let grupoAnterior = "";
     for (const [k, icono, color, tit, txt] of APARTADOS) {

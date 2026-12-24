@@ -5,12 +5,13 @@ import * as PDF from "../comun/pdfs.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { pantallaInicio } from "../comun/ui.js";
 import { avisoPlantilla } from "../comun/editor-plantilla.js";
-import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esTactil, menuOpciones } from "../comun/ui.js";
+import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esTactil, esMovil, menuOpciones } from "../comun/ui.js";
 import { elegirPersona, pestanasSustituciones } from "./reunion.js";
 import { conLateral, repartirOpciones } from "../comun/lateral.js";
 import { conComprobacion } from "../comun/comprobar.js";
 import { cambio, refrescar } from "../app.js";
 import { importarHecho } from "./hecho.js";
+import { entrarEn, navReunion, pestanasReunion, ponerReunion } from "./semana-movil.js";
 import { abrirRecordatorios, recordatoriosPendientes } from "./recordatorios.js";
 const estado = { a: null, m: null };
 const dia = () => Number(S.datos.cfg.dia_reunion ?? 2);
@@ -92,6 +93,9 @@ async function anadirHecho() {
     if (!meses.length)
         return;
     [estado.a, estado.m] = meses[0];
+    const semanas = S.programa(estado.a, estado.m)?.semanas || [], primera = semanas.find((s) => L.masDias(s.fecha, 4) >= L.hoyIso()) || semanas[0];
+    if (primera)
+        ponerReunion(primera.fecha, "entre");
     refrescar();
     toast(t("Listo: ya puedes sacar las hojitas de {m}.", { m: meses.map(([a, m]) => `${L.mesTxt(m, idiomaActual())} ${a}`).join(", ") }), { ms: 6000 });
 }
@@ -133,6 +137,8 @@ function opcionesHojitas(p, asigs, idioma) {
         hecho: { a: "hecho", icono: "subir", color: "#2c5aa0", titulo: t("Añadir programa"), texto: t("El PDF del mes con los nombres puestos"), fn: anadirHecho },
         plantilla: { a: "plantilla", icono: "pdf", color: "#8a5a2b", titulo: t("Plantilla del PDF"), texto: t("La de ejemplo o la vuestra."), fn: () => import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("hojitas")) },
     };
+    if (esMovil() && S.puedeDeshacer())
+        O.deshacer = { a: "deshacer", icono: "deshacer", color: "#0f766e", titulo: t("Deshacer el último cambio"), fn: deshacerHojitas };
     if (!asigs.length) {
         delete O.todas;
         return repartirOpciones(O, { titulo: t("Faltan los estudiantes"), texto: t("Añade el programa con los nombres o ponlos en «Reunión»."), opcion: O.hecho }, ["recordar"]);
@@ -143,19 +149,24 @@ function opcionesHojitas(p, asigs, idioma) {
     const ahora = n ? { titulo: n === 1 ? t("Falta 1 hojita por mandar") : t("Faltan {n} hojitas por mandar", { n }), texto: t("La siguiente es la de {n}.", { n: a.estudiante }),
         opcion: { a: "mandar-siguiente", icono: "hojitas", color: "#2c7a4b", titulo: t("Mandar la siguiente"), fn: () => mandarHojita(a, asigs.filter((x) => x.fecha === a.fecha), idioma, p) } }
         : rec ? { titulo: t("Faltan los recordatorios"), texto: t("{n} pendientes para la semana que viene", { n: rec }), opcion: { ...O.recordar, titulo: t("Mandar los recordatorios") } } : null;
-    return repartirOpciones(O, ahora, ["recordar", "todas", "sustituciones"]);
+    return repartirOpciones(O, ahora, ["recordar", "todas", "sustituciones", "deshacer"]);
 }
 export function paginaHojitas(cont, sub = "") {
     if (sub === "sustituciones") {
-        cont.appendChild(barraDeshacer(t("Sustituciones")));
-        cont.appendChild(pestanasSustituciones("hojitas", true));
+        cont.appendChild(barraDeshacer(esMovil() ? t("Alguien no puede") : t("Sustituciones")));
+        if (!esMovil())
+            cont.appendChild(pestanasSustituciones("hojitas", true));
         import("./sustituciones.js").then((M) => M.paginaSustituciones(cont));
         return;
     }
-    const p = mesElegido();
+    // 1.0.186: en el teléfono, las de una sola reunión: la que se abrió en la agenda
+    const una = esMovil() ? entrarEn("entre") : "";
+    const cab = (b) => cont.append(b, ...(una ? [navReunion(), pestanasReunion("hojitas")] : [pestanasSustituciones("hojitas", false)]));
+    if (una)
+        [estado.a, estado.m] = L.mesDeSemana(una);
+    const p = una ? S.programa(estado.a, estado.m) : mesElegido();
     if (!p) {
-        cont.appendChild(barraDeshacer(t("Hojitas")));
-        cont.appendChild(pestanasSustituciones("hojitas", false));
+        cab(barraDeshacer(t("Hojitas")));
         const av = avisoPlantilla("hojitas");
         if (av)
             cont.appendChild(av);
@@ -166,7 +177,7 @@ export function paginaHojitas(cont, sub = "") {
         return;
     }
     const idioma = p.idioma || "es";
-    const asigs = L.aAsignaciones(p, idioma);
+    const asigs = L.aAsignaciones(p, idioma).filter((a) => !una || a.fecha === una);
     const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Hojitas"))}</h1></div>
     <select style="width:auto;min-width:150px"></select><div class="esp"></div>
     ${S.puedeDeshacer() ? `<button class="btn" data-a="deshacer">${ico("deshacer")}<span>${esc(t("Deshacer"))}</span></button>` : ""}
@@ -177,8 +188,9 @@ export function paginaHojitas(cont, sub = "") {
     sel.onchange = () => { [estado.a, estado.m] = sel.value.split("-").map(Number); refrescar(); };
     if ($("[data-a=deshacer]", barra))
         $("[data-a=deshacer]", barra).onclick = deshacerHojitas;
-    cont.appendChild(barra);
-    cont.appendChild(pestanasSustituciones("hojitas", false));
+    if (una)
+        sel.remove();
+    cab(barra);
     cont = conLateral(cont, opcionesHojitas(p, asigs, idioma), { ayuda: t("Toca «Hojita» en una persona para mandársela."), ayudaMas: t("Añadir un programa, plantilla…") });
     if (!asigs.length) {
         cont.appendChild(el(`<div class="carta vacio"><h2>${esc(t("Aún no hay estudiantes puestos"))}</h2>
@@ -190,7 +202,7 @@ export function paginaHojitas(cont, sub = "") {
     const pendientesTot = asigs.filter((a) => !hojitaHecha(a) && L.diaReunion(a.fecha, a.visita, dia()) >= hoy).length;
     const proxTot = asigs.filter((a) => L.diaReunion(a.fecha, a.visita, dia()) >= hoy).length;
     // progreso del mes
-    if (proxTot) {
+    if (proxTot && !una) {
         const hechasN = proxTot - pendientesTot;
         cont.appendChild(el(`<div class="carta pad progreso-hoj"><div class="esp"><b>${esc(pendientesTot ? t("Faltan {n} hojitas por mandar", { n: pendientesTot }) : t("¡Todas las hojitas mandadas!"))}</b>
       <div class="barra-prog"><span style="width:${Math.round((hechasN / proxTot) * 100)}%"></span></div></div><span class="prog-num">${hechasN}/${proxTot}</span></div>`));
@@ -231,7 +243,7 @@ export function paginaHojitas(cont, sub = "") {
         else
             for (const a of hechasS)
                 caja.appendChild(fila(a));
-        if (pasada) {
+        if (pasada && !una) {
             pasadas.appendChild(caja);
             nPasadas++;
         }

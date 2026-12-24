@@ -1,7 +1,7 @@
 // El lateral de los apartados de Preparar (1.0.135; antes, solo en Reunión). Sin tocar nada enseña todo lo que se puede hacer:
 // «Ahora toca», «También puedes» y «Más opciones». En pantallas estrechas es una hoja que sube desde abajo.
 import { t } from "../idiomas/i18n.js";
-import { $, dialogo, el, esc, ico, type Dialogo } from "./ui.js";
+import { $, dialogo, el, esc, esMovil, ico, type Dialogo } from "./ui.js";
 
 export type Opcion = { a: string; icono: string; color: string; titulo: string; fn: () => unknown; texto?: string; /** «texto» se lee debajo del título (si no, solo al pasar el ratón). */ explicado?: boolean };
 /** «Ahora toca» (un botón grande), «También puedes» y lo que se usa poco, plegado. */
@@ -86,6 +86,15 @@ export function crearLateral(contenido: () => HTMLElement[], abrir: () => void) 
   $("button", boton).onclick = abrir;
   return { aside, boton };
 }
+/** 1.0.186 En el teléfono, «Ahora toca» se ve en la página, en una línea (lo que solo lleva a otro sitio, no). */
+const DE_PASO = ["ir-semana", "pdf", "modo-reunion", "ver-avisos", "anadir-siguiente"];
+export function lineaAhora(ahora: OpcionesLateral["ahora"]) {
+  if (!esMovil() || !ahora || DE_PASO.includes(ahora.opcion.a)) return document.createDocumentFragment();
+  const corto: Record<string, string> = { rellenar: t("Rellenar"), "mandar-siguiente": t("Mandar") };
+  const l = el(`<div class="ahora-linea"><b>${esc(ahora.titulo)}</b><button type="button" class="btn acento" data-a="${ahora.opcion.a}">${ico(ahora.opcion.icono)}<span>${esc(corto[ahora.opcion.a] || ahora.opcion.titulo)}</span></button></div>`);
+  $("button", l).onclick = () => ahora.opcion.fn();
+  return l;
+}
 /** Pone en la página el lateral con sus opciones y devuelve la columna donde va lo demás. */
 export function conLateral(cont: HTMLElement, opciones: OpcionesLateral, textos: TextosLateral) {
   const contenido = () => panelOpciones(opciones, textos);
@@ -93,6 +102,7 @@ export function conLateral(cont: HTMLElement, opciones: OpcionesLateral, textos:
   const columna = el(`<div class="lat-columna"></div>`);
   const dos = el(`<div class="con-lateral"></div>`);
   dos.append(columna, aside);
+  columna.append(lineaAhora(opciones.ahora));
   cont.append(dos, boton);
   return columna;
 }

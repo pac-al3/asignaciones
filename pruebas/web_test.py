@@ -150,7 +150,7 @@ async def bienvenida(b):
         await pg.click(".bv [data-t=reunion]"); await pg.click(".bv [data-t=servicios]"); await pg.click(".bv [data-a=sig]")
         await pg.click(".bv [data-modo=sencillo]"); await pg.click(".bv [data-a=sig]"); await pg.click(".bv [data-a=basico]")
         await pg.wait_for_selector(".guia.lista")
-        comprobar("Sin añadir" not in await pg.inner_text(".sem-reuniones"), f"{ancho}px: lo básico se ve con el ejemplo")
+        comprobar("Sin añadir" not in await pg.locator(".sem-reuniones, .ag-carta[data-reunion]").first.inner_text(), f"{ancho}px: lo básico se ve con el ejemplo")
         n = 0
         while await pg.locator(".guia").count() and n < 20:
             n += 1; await pg.click(".guia [data-a=sig]"); await pg.wait_for_timeout(600)
@@ -274,7 +274,7 @@ async def tareas(b):
                 comprobar(all(k in nav for k in sale) and not any(k in nav for k in no_sale), f"{' + '.join(elegir)} → {nav}")
             else:
                 pest = await pg.evaluate("[...document.querySelectorAll('#pestanas [data-pag]')].map(b=>b.dataset.pag)")
-                comprobar(sale[0] in pest, f"móvil, {' + '.join(elegir)}: su apartado está abajo → {pest}")
+                comprobar(sale[0] in pest or (sale[0] in ("reunion", "hojitas", "servicios") and pest[0] == "inicio"), f"móvil, {' + '.join(elegir)}: su apartado está abajo → {pest}")
             comprobar(not err, "sin errores")
             await ctx.close()
     ctx, pg, err = await pagina(b, perfil="todo")
@@ -803,21 +803,23 @@ async def reunion_finde(b):
         await pg.reload(); await pg.wait_for_timeout(700)
         await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(600)
         comprobar("entre semana" in (await pg.inner_text("#pagina h1")).lower(), f"{ancho}px: la de siempre se llama «Reunión entre semana»")
-        if ancho == 390: await pg.click(".cambio-reunion [data-r=finde]")
+        if ancho == 390:   # 1.0.186: se abre desde la agenda
+            await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(500)
+            await pg.locator(f".ag-carta[data-reunion=finde][data-mier='{mier}'] .ag-cab").click()
         else: await pg.click("#nav [data-pag=finde]")
         await pg.wait_for_timeout(700)
         fila = lambda k: pg.locator(f"#pagina .prog-fila[data-sel={k}]")
         txt = await fila("discurso").inner_text()
         comprobar("Tema inventado" in txt and "Orador Inventado" in txt, f"{ancho}px: el orador y el bosquejo salen de Discursos")
         comprobar(len(pedidos) >= 1 and "pub=w&" in pedidos[0], f"{ancho}px: busca el tema en jw.org")
-        await abrir_lateral(pg)
+        if ancho > 390: await abrir_lateral(pg)      # 1.0.186: en el teléfono está a la vista
         await pg.locator("[data-a=rellenar]:visible").first.click(); await pg.wait_for_timeout(900)
         if await pg.locator(".velo").count(): await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
         quien = {k: (await fila(k).locator(".pf-q").inner_text()).strip() for k in ("presidente", "conductor", "lector")}
         comprobar(len(set(quien.values())) == 3 and not any("Falta" in x for x in quien.values()), f"{ancho}px: rellena a tres hermanos distintos")
         enserv = await pg.evaluate("""async(m)=>{const B=await import('./js/servicios/servicios-base.js');return [B.nombres(m,'finde','oracion')[0],B.nombres(m,'semana','atalaya')[0]]}""", mier)
         comprobar(enserv == [quien["presidente"], quien["lector"]], f"{ancho}px: presidente y lector, los mismos en Servicios")
-        await pg.click(".abre-modo"); await pg.wait_for_selector(".mr-carta")
+        await pg.locator(".abre-modo, #cab-titulo [data-a=abrir-modo]").first.click(); await pg.wait_for_selector(".mr-carta")
         comprobar(await pg.locator(".mr-item").count() == 5 and quien["presidente"] in await pg.inner_text(".mr-carta") and "Orador Inventado" in await pg.inner_text(".mr-despues"), f"{ancho}px: el Modo reunión del fin de semana (1.0.163)")
         await pg.click(".mr-horas"); await pg.fill(".mo-inicio", "11:00"); fin = await pg.inner_text(".mo-fin"); await pg.click(".velo .pie .acento"); await pg.wait_for_selector(".mr-hora")
         comprobar("12:45" in fin and not await pg.evaluate("import('./js/store.js').then(S=>!!S.datos.cfg.horas_partes)"), f"{ancho}px: con sus propias horas ({fin})")
@@ -876,7 +878,7 @@ async def movil(b):
     comprobar(await pg.is_visible(".velo .ha-op[data-pag=discursos]") and await pg.is_visible(".velo .ha-op[data-pag=ppoc]"), "«Más» abre los apartados: Discursos y Predicación pública")
     await pg.click(".velo .ha-op[data-pag=ppoc]"); await pg.wait_for_timeout(900)
     comprobar("#ppoc" in pg.url and not await pg.locator(".velo").count(), "y lleva a Predicación pública")
-    comprobar(await pg.evaluate("(()=>{const b=document.querySelector('#pestanas [data-pag=mas]');return b.classList.contains('activa') && b.dataset.actual==='ppoc'})()"), "abajo, «Más» dice dónde estás")
+    comprobar(await pg.evaluate("(()=>{const b=document.querySelector('#pestanas [data-pag=mas]');return b.classList.contains('activa') && document.querySelector('#cab-titulo b').textContent==='Predicación pública'})()"), "abajo se marca «Más» y arriba está el nombre")
     await pg.set_viewport_size({"width": 390, "height": 560})
     await pg.click("#pestanas [data-pag=mas]"); await pg.wait_for_timeout(300)
     await pg.click(".velo [data-a=barra]"); await pg.wait_for_timeout(500)
@@ -887,7 +889,8 @@ async def movil(b):
     await pg.evaluate("(async()=>{const A=await import('./js/app.js');A.elegirPestanas(['discursos','ppoc'])})()"); await pg.wait_for_timeout(400)
     pest = await pg.evaluate("[...document.querySelectorAll('#pestanas [data-pag]')].map(b=>b.dataset.pag)")
     comprobar(pest == ["inicio", "discursos", "ppoc", "mas"], f"se puede elegir la barra de abajo → {pest}")
-    await pg.evaluate("localStorage.removeItem('asig.pestanas')")
+    comprobar(await pg.evaluate("localStorage.getItem('asig.pestanas')===null && !!localStorage.getItem('asig.barra_movil')"), "y no toca la de la tableta")
+    await pg.evaluate("localStorage.removeItem('asig.barra_movil')")
     comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
     await ctx.close()
     ctx, pg, err = await pagina(b, 1300)
@@ -904,10 +907,21 @@ async def poner_mes(pg, mes):
 
 
 async def abrir_mas(pg):
-    for linea in ("[data-pl=todo]", ".h-filtros"):
-        x = pg.locator(linea + ":not([open]) > summary")
-        if await x.count(): await x.click(); await pg.wait_for_timeout(200)
+    x = pg.locator(".h-filtros:not([open]) > summary")
+    if await x.count(): await x.click(); await pg.wait_for_timeout(200)
 
+
+async def abrir_linea(pg, cual):
+    """«Esta semana»: abre una de sus líneas; en el teléfono (1.0.186), la misma desde la agenda."""
+    movil = pg.locator(f".ag-fila[data-a={ {'atencion': 'avisos'}.get(cual, cual) }]")
+    if await pg.locator(".agenda").count(): await movil.click()
+    else: await pg.click(f"[data-pl={cual}] summary")
+    await pg.wait_for_timeout(300)
+
+
+async def ver_semana(pg, mier, cual="entre"):
+    """En el teléfono, abre la reunión de esa semana."""
+    await pg.evaluate("async([m,c])=>{const M=await import('./js/reunion/semana-movil.js'),A=await import('./js/app.js');M.ponerReunion(m,c);A.refrescar()}", [mier, cual]); await pg.wait_for_timeout(300)
 
 async def movil_y_tableta(b):
     print("Diseño propio del móvil y del iPad (1.0.166)")
@@ -920,21 +934,27 @@ async def movil_y_tableta(b):
             await pg.goto(WEB + "index.html#" + p); await pg.wait_for_timeout(250)
             r = await pg.evaluate("""()=>{const v=s=>{const e=document.querySelector(s);return !!e&&e.getClientRects().length>0};
               const n=document.querySelector('#nav .activa'),r=n&&n.getBoundingClientRect(),c=document.querySelector('#nav').getBoundingClientRect();
-              return {sobra:document.documentElement.scrollWidth-innerWidth,abajo:v('#pestanas'),menu:v('#nav'),titulo:document.querySelector('#cab-titulo').textContent.trim()&&v('#cab-titulo'),
+              return {sobra:document.documentElement.scrollWidth-innerWidth,abajo:v('#pestanas'),menu:v('#nav'),titulo:v('#cab-titulo')&&!!document.querySelector('#cab-titulo').textContent.trim(),pocas:document.querySelectorAll('#pestanas [data-pag]').length,
                 activo:!n||(r.top>=c.top-1&&r.bottom<=c.bottom+1)}}""")
             if r["sobra"] > 0: mal.append(f"{p}: se sale {r['sobra']}px")
             if r["abajo"] != barra or r["menu"] == barra: mal.append(f"{p}: menú equivocado")
-            if movil and p not in ("reunion", "finde") and not r["titulo"]: mal.append(f"{p}: sin nombre arriba")
+            if movil and r["pocas"] > 4: mal.append(f"{p}: demasiados botones abajo")
+            if movil and not r["titulo"]: mal.append(f"{p}: sin nombre arriba")
             if not barra and not r["activo"]: mal.append(f"{p}: su botón no se ve en el menú")
         comprobar(not mal, f"{nom}: los {len(PAGS)} apartados caben, con su menú" + (f" → {mal}" if mal else ""))
         await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(400)
-        comprobar(await pg.locator(".lateral-abrir .btn:visible").count() == (ancho <= 1080), f"{nom}: un solo botón con todo lo que se puede hacer (o el lateral)")
+        comprobar(await pg.locator("[data-a=abrir-opciones]:visible").count() == (ancho <= 1080), f"{nom}: un solo botón con todo lo que se puede hacer (o el lateral)")
         if not barra: comprobar(await pg.locator("#nav [data-pag=servicios] .nav-largo").is_visible(), f"{nom}: el menú, con sus nombres")
         if movil:
-            comprobar(await pg.locator(".sm-semana:visible").count() == 1, f"{nom}: Servicios, una semana cada vez")
-            otra = pg.locator(".sm-dias button").last
-            await otra.click(); await pg.wait_for_timeout(200)
-            comprobar(await pg.locator(".sm-semana:visible").get_attribute("data-mier") == await otra.get_attribute("data-mier"), f"{nom}: y se cambia arriba")
+            comprobar(await pg.locator(".sm-semana:visible").count() == 1, f"{nom}: Servicios, los de una sola reunión")
+            fecha = await pg.locator(".nav-sem b").inner_text()
+            await pg.click(".pie-semanas button:last-child"); await pg.wait_for_timeout(300)
+            comprobar(await pg.locator(".nav-sem b").inner_text() != fecha and await pg.locator(".sm-semana:visible").count() == 1, f"{nom}: y abajo se pasa a la siguiente")
+            otra = await pg.locator(".nav-sem b").inner_text()
+            await pg.click(".pest-reunion [data-p=hojitas]"); await pg.wait_for_timeout(300)
+            comprobar("#hojitas" in pg.url and await pg.locator(".nav-sem b").inner_text() == otra, f"{nom}: Hojitas, de esa misma reunión")
+            await pg.click("#cab-titulo [data-a=atras]"); await pg.wait_for_timeout(300)
+            comprobar("#inicio" in pg.url and await pg.locator(".ag-carta[data-reunion]").count() >= 6 and await pg.locator(".ag-dias button").count() == 7, f"{nom}: la flecha vuelve a la agenda")
             await pg.goto(WEB + "index.html#estadisticas"); await pg.wait_for_timeout(400)
             antes = await pg.locator(".est-tabla .est-fila").count()
             await pg.click(".est-todos"); await pg.wait_for_timeout(200)
@@ -1098,8 +1118,8 @@ async def territorios(b):
     comprobar(await pg.is_visible(".pantalla-inicio"), "importar una lista en CSV: se puede deshacer")
     await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(600)
     pest = await pg.evaluate("[...document.querySelectorAll('#pestanas [data-pag]')].map(b=>b.dataset.pag)")
-    comprobar(len(pest) == 5 and await pg.locator("[data-op=mapa]").count() == 1, f"móvil: cinco botones abajo y Territorios en «Más» → {pest}")
-    comprobar(await pg.locator("[data-op=hermanos]").count() == 1, "móvil: Hermanos en «Más»")
+    await pg.click("#pestanas [data-pag=mas]"); await pg.wait_for_timeout(300)
+    comprobar(pest == ["inicio", "hermanos", "mas"] and await pg.locator(".ha-op[data-pag=territorios]").count() == 1, f"móvil: tres botones abajo y Territorios en «Más» → {pest}")
     comprobar(not err, "sin errores en el móvil" + (f": {err[:2]}" if err else ""))
     await ctx.close()
 
@@ -1111,10 +1131,8 @@ async def visita_e_inicio(b):
       const D=T.vacio(); for(let n=1;n<=9;n++){const x=T.territorio(D,n); x.ultima='2026-0'+n+'-01'; const s=0.001*n; x.zona=[[39.47+n/100,-0.37],[39.47+n/100+s,-0.37],[39.47+n/100+s,-0.37+s],[39.47+n/100,-0.37+s]];}
       S.datos.territorios=D; Sem.anadirEvento('visita', L.masDias(L.hoyIso(), 10)); S.guardar(); S.guardarYa();})()""")
     await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(900)
-    comprobar(await pg.locator(".sem-reunion").count() == 2, "Esta semana: una tarjeta por reunión")
-    comprobar(await pg.locator(".cuadros button").count() == 10, "Esta semana: un cuadro para cada apartado")
-    comprobar("visita" in (await pg.locator(".sem-hacer [data-paso=territorios]").first.inner_text()).lower(), "Esta semana: pide apartar territorios para la visita")
-    comprobar(await pg.locator(".sem-hacer .sem-fila .btn").count() == await pg.locator(".sem-hacer .sem-fila").count(), "Esta semana: cada cosa por hacer, con su botón")
+    comprobar(await pg.locator(".ag-carta[data-reunion]").count() >= 6, "la agenda: una tarjeta por reunión, en su día")
+    comprobar("visita" in (await pg.locator(".ag-fila[data-paso=territorios]").first.inner_text()).lower(), "la agenda: pide apartar territorios para la visita")
     comprobar(await pg.locator("#pestanas .nav-n:not(.oculto)").count() > 0, "las pestañas avisan de que falta algo")
     await pg.evaluate("document.querySelector('.nav [data-pag=territorios]').click()"); await pg.wait_for_timeout(800)
     comprobar("territorios" in pg.url, "la pestaña lleva directo a la tarea")
@@ -1474,7 +1492,7 @@ async def semana(b):
         await pg.evaluate("""async()=>{const S=await import('./js/store.js');const a=S.datos.hermanos.lista.find(h=>h.privilegio==='anciano').nombre;
           for(const p of S.todosLosProgramas())for(const s of p.semanas)s.presidente=a;S.guardar('programas');S.guardarYa();}""")
         await pg.goto(WEB + "index.html#inicio"); await pg.reload(); await pg.wait_for_timeout(900)
-        comprobar(await pg.locator(".ini-atencion .at-fila").count() > 0, f"{ancho}px: salen los avisos para revisar")
+        comprobar(await pg.locator(".ini-atencion .at-fila, .ag-fila[data-a=avisos]").count() > 0, f"{ancho}px: salen los avisos para revisar")
         if ancho > 860:   # 1.0.177: un punto rojo, sin números, y los nombres del menú enteros
             r = await pg.evaluate("""()=>{const ns=[...document.querySelectorAll('.nav .nav-n:not(.oculto)')];
               const mal=[...document.querySelectorAll('.nav [data-pag]')].filter(b=>{const x=b.querySelector('.nav-largo'),n=b.querySelector('.nav-n');n.classList.remove('oculto');
@@ -1484,6 +1502,12 @@ async def semana(b):
         mier = await pg.evaluate("(async()=>{const Sem=await import('./js/semanas.js');const L=await import('./js/logica.js');const m=Sem.miercolesDe(L.hoyIso());return L.partes(L.diaFinde(m,5)).d})()")
         # 1.0.181: en «Esta semana» la planificación solo se mira; se cambia en su apartado
         for cual, donde in (("finde", "#finde"), ("entre", "#reunion")):
+            if ancho == 390:   # 1.0.186: en la agenda, la tarjeta abre su apartado
+                fecha = await pg.locator(f".ag-dia:has([data-reunion={cual}])").first.get_attribute("data-f")
+                await pg.locator(f"[data-reunion={cual}] [data-a=programa]").first.click(); await pg.wait_for_timeout(700)
+                comprobar(donde in pg.url and str(int(fecha[-2:])) in (await pg.inner_text("#cab-titulo b")).split(), f"390px: la agenda lleva a esa reunión ({fecha})")
+                await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(500)
+                continue
             comprobar(await pg.locator(f"[data-reunion={cual}] :is(button.sem-dato, [data-a=completar])").count() == 0, f"{ancho}px: {cual}, sin nada que cambiar ahí")
             await pg.click(f"[data-reunion={cual}] [data-a=ver-reunion]"); await pg.wait_for_timeout(400)
             comprobar("#inicio" in pg.url and await pg.locator(".ver-dialogo .cuerpo :is(button,input,select)").count() == 0, f"{ancho}px: {cual}, se lee sin salir")
@@ -1493,21 +1517,23 @@ async def semana(b):
             await pg.goto(WEB + "index.html#inicio"); await pg.reload(); await pg.wait_for_timeout(900)
         await pg.goto(WEB + "index.html#inicio"); await pg.reload(); await pg.wait_for_timeout(900)
         comprobar(not await pg.locator(".ini-atencion").is_visible(), f"{ancho}px: los avisos salen plegados")
-        await abrir_mas(pg)
-        await pg.click("[data-pl=atencion] summary"); await pg.wait_for_timeout(200)
+        await abrir_linea(pg, "atencion")
         comprobar(await pg.locator(".ini-atencion").is_visible(), f"{ancho}px: y se abren con un toque")
-        await pg.click(".sem-np"); await pg.wait_for_timeout(900)
+        if ancho == 390: await pg.keyboard.press("Escape"); await pg.goto(WEB + "index.html#reunion"); await abrir_lateral(pg); await pg.click(".velo [data-a=no-puede]")
+        else: await pg.click(".sem-np")
+        await pg.wait_for_timeout(900)
         comprobar("#reunion" in pg.url, f"{ancho}px: «Alguien no puede» se hace en Reunión")
-        n = await pg.locator(".anp-lista .es-boton").count()
+        lista, boton = (".sus-fila", ".sus-fila .no-puede") if ancho == 390 else (".anp-lista .es-boton", ".anp-lista .es-boton")
+        n = await pg.locator(lista).count()
         comprobar(n > 3, f"{ancho}px: «Alguien no puede» lista a los de esa semana ({n})")
-        quien = (await pg.inner_text(".anp-lista .es-boton b")).strip()
-        await pg.locator(".anp-lista .es-boton").first.click(); await pg.wait_for_timeout(300)
+        quien = (await pg.locator(lista + " b").first.inner_text()).strip()
+        await pg.locator(boton).first.click(); await pg.wait_for_timeout(300)
         comprobar(quien in await pg.inner_text(".velo .cab"), "y luego pregunta a quién pones")
         await pg.click(".velo .auto"); await pg.wait_for_timeout(500)
         cambios = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return (S.datos.cfg.sustituciones||[]).map(x=>x.antes)})()")
         comprobar(quien in cambios, "«Que lo elija la app» lo cambia")
         if ancho > 500: await pg.keyboard.press("Control+k")
-        else: await pg.click("#buscar-btn")
+        else: await pg.goto(WEB + "index.html#inicio"); await pg.click("#buscar-btn")
         await pg.wait_for_timeout(300)
         comprobar(await pg.locator(".velo .buscador").count() == 1, "se abre el buscador")
         nombre = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista[0].nombre})()")
@@ -1544,6 +1570,7 @@ async def reunion_lateral(b):
         comprobar(r[0] and r[1] and r[0] != r[1] and r[0] in await fila.inner_text() and r[1] in await fila.inner_text(), f"{ancho}px: los dos nombres, puestos y a la vista")
         comprobar(await pg.locator(".velo").count() == 0, f"{ancho}px: la hoja se cierra al completar la parte")
         await pg.click('[data-sel="vida:0"]'); await pg.wait_for_timeout(300)
+        if await pg.locator(f"{lat} .lat-parte:not([open])").count(): await pg.click(f"{lat} .lat-parte summary")   # 1.0.186: en el teléfono, plegado
         await pg.locator(f"{lat} .lat-campos input[type=text]").fill("Otro título"); await pg.wait_for_timeout(200)
         comprobar("Otro título" in await pg.locator('[data-sel="vida:0"]').inner_text(), f"{ancho}px: el título cambia mientras se escribe")
         await pg.click(f"{lat} [data-a=quitar-parte]"); await pg.wait_for_timeout(400)
@@ -1618,7 +1645,9 @@ async def reunion_orden(b):
         comprobar(not await pg.evaluate(con_horas) and await pg.locator(".pf-hora").first.is_visible(), f"{ancho}px: quitarlas del PDF no las quita del programa")
         await foto("programa")
         # sustituciones, en la semana que se estaba viendo y separadas por sala
-        await pg.click(".seg-hojitas [data-s=sustituciones]"); await pg.wait_for_selector(".sus-sala")
+        if ancho == 390: await abrir_lateral(pg); await pg.click(f"{lat} [data-a=no-puede]")
+        else: await pg.click(".seg-hojitas [data-s=sustituciones]")
+        await pg.wait_for_selector(".sus-sala")
         comprobar("reunion/sustituciones" in pg.url and [x.strip() for x in await pg.locator(".sus-sala > h3").all_inner_texts()] == ["Sala principal", "Sala auxiliar"], f"{ancho}px: sala principal y sala auxiliar")
         await foto("sustituciones")
         nombre = await pg.locator(".sus-sala.auxiliar .sus-fila b").last.inner_text()
@@ -1714,7 +1743,11 @@ async def reunion_ahora(b):
         await pg.evaluate(J("const p=S.todosLosProgramas().at(-1);p.semanas.at(-1).presidente=S.datos.hermanos.lista[0].nombre;S.guardar('programas');S.guardarYa();"))
         await el_dia(dias[1])
         comprobar(await ahora() == "modo-reunion", f"{ancho}px: el día de la reunión → el Modo reunión")
-        await el_dia(dias[2])
+        if ancho < 500:   # 1.0.186: esa semana aún no tiene programa y se ofrece añadirlo; las opciones, desde la última que hay
+            await pg.clock.set_fixed_time(dias[2] + "T10:00:00"); await pg.goto(WEB + "index.html#reunion"); await pg.reload(); await pg.wait_for_timeout(900)
+            comprobar(await pg.locator(".pantalla-inicio [data-a=preparar], .pantalla-inicio .btn").first.is_visible(), "390px: sin programa, un botón para añadirlo")
+            await ver_semana(pg, await pg.evaluate(J("return S.todosLosProgramas().at(-1).semanas.at(-1).fecha"))); await pg.click("[data-a=abrir-opciones]"); await pg.wait_for_timeout(300)
+        else: await el_dia(dias[2])
         comprobar(await ahora() == "anadir-siguiente", f"{ancho}px: ya no quedan semanas → añadir el mes que falta")
         # todas las opciones siguen estando, sin repetir
         ops = await pg.locator(f"{lat} [data-a]").evaluate_all("e=>e.map(x=>x.dataset.a)")
@@ -1774,14 +1807,16 @@ async def reunion_modo(b):
         assert indice >= 0
         await poner_mes(pg, f"{anio}-{mes}")
         for _ in range(indice):
-            await pg.click('[data-a=sig]')
+            await pg.click('.pie-semanas button:last-child' if ancho == 390 else '[data-a=sig]')
         await pg.click('[data-sel="semana"]'); await pg.wait_for_timeout(300)
         await pg.fill(".anuncios:visible", "Limpieza general el sábado"); await pg.wait_for_timeout(300)
         if ancho < 500: await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
-        await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(700)
-        await abrir_mas(pg)
-        await pg.click("[data-pl=detalle] summary"); await pg.wait_for_timeout(200)
-        await pg.click("[data-a=modo]"); await pg.wait_for_timeout(400)
+        if ancho == 390: await pg.click("#cab-titulo [data-a=abrir-modo]")
+        else:
+            await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(700)
+            await pg.click("[data-pl=detalle] summary"); await pg.wait_for_timeout(200)
+            await pg.click("[data-a=modo]")
+        await pg.wait_for_timeout(400)
         comprobar(await pg.locator(".modo-r").count() == 1, f"{ancho}px: se abre el Modo reunión")
         n = await pg.locator(".mr-item").count()
         comprobar(n >= 12 or ancho < 500, f"con todas las partes en orden ({n})")
@@ -1882,8 +1917,7 @@ async def coordinacion(b):
         comprobar(await pg.locator(".coord-rev").count() == 1 and await pg.locator(".cb-fila").count() == 4, f"{ancho}px: revisión y resumen por grupos")
         await pg.click(".coord-rev .btn.acento"); await pg.wait_for_timeout(400)
         await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(800)
-        await abrir_mas(pg)
-        await pg.click("[data-pl=atencion] summary"); await pg.wait_for_timeout(200)
+        await abrir_linea(pg, "atencion")
         at = await pg.inner_text(".ini-atencion")
         comprobar("visto bueno" in at, "«Necesita atención» avisa del visto bueno")
         await pg.goto(WEB + "index.html#coordinacion/anio"); await pg.wait_for_timeout(600)
@@ -1954,8 +1988,7 @@ async def seguridad(b):
         await pg.evaluate(J("""const m=L.masDias(Sem.miercolesDe(L.hoyIso()),7);const s=S.todosLosProgramas().flatMap(p=>p.semanas).find(x=>x.fecha===m);L.buscarHermano(S.datos.hermanos,s.presidente).privilegio='bautizado';
           S.datos.hermanos.lista.push(L.nuevoHermano('José García',{sexo:'H',privilegio:'bautizado'}),L.nuevoHermano('Jose Garcia',{sexo:'H',privilegio:'bautizado'}));S.guardar('hermanos')"""))
         await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(1000)
-        await abrir_mas(pg)
-        await pg.click("[data-pl=atencion] summary"); await pg.wait_for_timeout(200)
+        await abrir_linea(pg, "atencion")
         at = await pg.inner_text(".ini-atencion")
         comprobar(f"Avisa a {antes}" in at and "ya no le corresponde" in at and "repetido" in at, f"{ancho}px: avisos de cambio, privilegio y nombres repetidos")
         await pg.click(".ini-atencion .at-fila:has-text('repetido') .btn"); await pg.wait_for_timeout(300)
@@ -2047,32 +2080,48 @@ async def flujos_servicios(b):
             antes = await leer_servicios()
             await pg.reload()
             paso = pg.locator(".prep-paso").filter(has_text="Los servicios")
-            await expect(paso).to_contain_text("1 sin nadie")
-            await abrir_mas(pg)
-            await pg.click("[data-pl=preparar] summary")
+
+            async def dice(texto):
+                """En el teléfono, los pasos están en una hoja que se cierra al tocar un botón: se vuelve a abrir."""
+                for _ in range(30 if ancho == 390 else 0):
+                    if not await pg.locator(".velo").count(): await abrir_linea(pg, "preparar")
+                    if texto in await paso.inner_text(): break
+                    await pg.keyboard.press("Escape"); await pg.wait_for_timeout(500)
+                await expect(paso).to_contain_text(texto, timeout=15000)
+                if ancho == 390: await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200)
+
+            await dice("1 sin nadie")
+            await abrir_linea(pg, "preparar")
             await paso.get_by_role("button", name="Rellenar", exact=True).click()
-            await expect(paso).to_contain_text("Todos puestos", timeout=15000)
+            await dice("Todos puestos")
             comprobar_hueco_completado(antes, await leer_servicios())
             await pg.locator(".toast").get_by_role("button", name="Deshacer", exact=True).click()
-            await expect(paso).to_contain_text("1 sin nadie")
+            await dice("1 sin nadie")
             assert await leer_servicios() == antes
 
             await pg.goto(WEB + "index.html#servicios")
+            if ancho == 390: await ver_semana(pg, miercoles)
             await abrir_lateral(pg)
             await pg.locator(".lateral [data-a=rellenar]:visible").first.click()
             await pg.get_by_role("button", name="Solo los huecos", exact=False).click()
-            deshacer = pg.locator(".barra [data-a=deshacer]")
+            if ancho == 390:   # está en «⋯»
+                for _ in range(60):
+                    if await leer_servicios() != antes: break
+                    await pg.wait_for_timeout(250)
+                await pg.wait_for_timeout(600); await abrir_lateral(pg)
+            deshacer = pg.locator(".velo [data-a=deshacer]" if ancho == 390 else ".barra [data-a=deshacer]")
             await expect(deshacer).to_be_visible(timeout=15000)
             comprobar_hueco_completado(antes, await leer_servicios())
-            await deshacer.click()
+            await deshacer.click(); await pg.wait_for_timeout(500)
             assert await leer_servicios() == antes
 
             await pg.goto(WEB + "index.html#inicio")
+            if ancho == 390: await abrir_linea(pg, "preparar")
             await pg.get_by_role("button", name="Hacer lo que falta", exact=True).click()
-            await expect(paso).to_contain_text("Todos puestos", timeout=15000)
+            await dice("Todos puestos")
             comprobar_hueco_completado(antes, await leer_servicios())
             await pg.locator(".toast").get_by_role("button", name="Deshacer", exact=True).click()
-            await expect(paso).to_contain_text("1 sin nadie")
+            await dice("1 sin nadie")
             assert await leer_servicios() == antes
             await pg.goto(WEB + "index.html#servicios")
 
@@ -2136,6 +2185,7 @@ async def oracion_final_reunion(b):
             assert datos["modoInicial"] is False
             await expect(ajuste).to_have_value("servicios")
             await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(600)
+            if ancho == 390: await ver_semana(pg, datos["fecha"])
             if ancho > 1080:
                 inicial = pg.locator(".tabla-serv tbody tr.semana-ini td.nombre-c").filter(has_text="inicio").locator("button").first
             else:
@@ -2156,6 +2206,7 @@ async def oracion_final_reunion(b):
             assert estado["servicios"] == [datos["presidente"], estado["final"]], estado
 
             await pg.goto(WEB + "index.html#servicios"); await pg.wait_for_timeout(600)
+            if ancho == 390: await ver_semana(pg, datos["fecha"])
             if ancho > 1080:
                 inicial = pg.locator(".tabla-serv tbody tr.semana-ini td.nombre-c").filter(has_text="inicio").locator("button").first
             else:
@@ -2164,6 +2215,7 @@ async def oracion_final_reunion(b):
             if ancho > 1080:
                 finde = pg.locator(".tabla-serv tbody tr.fin-semana td.nombre-c button").last
             else:
+                await ver_semana(pg, datos["fecha"], "finde")
                 finde = pg.locator(".serv-movil .sm-fila").filter(has_text="Oración").locator(".sm-quien button").last
             await expect(finde).to_be_enabled()
             assert estado["finde"] == [
@@ -2176,7 +2228,7 @@ async def oracion_final_reunion(b):
             await pg.wait_for_timeout(300)
             final = pg.locator('[data-sel="oracion-final"]')
             await expect(final).to_be_visible()
-            filas = await pg.locator(".prog-semana .prog-fila").all_inner_texts()
+            filas = await pg.locator(".prog-semana .prog-fila:not(.pf-datos)").all_inner_texts()
             assert filas[-1].strip().startswith("Oración final"), filas
             await expect(final).to_contain_text(estado["final"])
 
@@ -2282,7 +2334,8 @@ async def reparto(b):
         comprobar(nom[1] in await pg.inner_text(".rep-nuevos"), "nuevos y estudiantes")
         await pg.evaluate(J("""const m=Sem.miercolesDe(L.hoyIso());const p=S.todosLosProgramas().find(x=>x.semanas.some(y=>y.fecha===m));const s=p.semanas.find(y=>y.fecha===m);s.vida[0].min=30;S.guardarPrograma(p);"""))
         await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
-        if ancho < 500: await pg.click(".av-linea")
+        if ancho < 500:
+            await ver_semana(pg, await pg.evaluate(J("return Sem.miercolesDe(L.hoyIso())"))); await pg.click(".av-linea")
         comprobar("caben 84" in await pg.inner_text(".revisa"), "aviso de tiempo")
         comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
         await ctx.close()
@@ -2342,12 +2395,10 @@ async def modos(b):
               return [k,b?.textContent.trim()];}))""")
             comprobar(grupos == {'discursos': 'Preparar', 'ppoc': 'Preparar'}, "Discursos y Predicación pública en Preparar")
         else:
-            await pg.goto(WEB + 'index.html#mas')
-            grupos = await pg.evaluate("""()=>Object.fromEntries(['discurso','carrito'].map(k=>{
-              let b=document.querySelector(`.todos-apartados [data-op=${k}]`)?.previousElementSibling;
-              while(b && !b.classList.contains('ta-tit')) b=b.previousElementSibling;
-              return [k,b?.textContent.trim()];}))""")
-            comprobar(grupos == {'discurso': 'Preparar', 'carrito': 'Preparar'}, "Más muestra ambos apartados en Preparar")
+            await pg.click("#pestanas [data-pag=mas]"); await pg.wait_for_timeout(300)
+            grupos = await pg.evaluate("""()=>Object.fromEntries(['discursos','ppoc'].map(k=>[k,document.querySelector(`.ha-op[data-pag=${k}]`)?.parentElement.previousElementSibling?.textContent.trim()]))""")
+            comprobar(grupos == {'discursos': 'Preparar', 'ppoc': 'Preparar'}, f"Más muestra ambos apartados en Preparar ({grupos})")
+            await pg.keyboard.press("Escape")
             await pg.goto(WEB + 'index.html#inicio')
         comprobar(await pg.evaluate("document.documentElement.dataset.modo") == "avanzado", f"{ancho}px: quien ya usaba Atril sigue en avanzado")
         await pg.evaluate("(async()=>{const A=await import('./js/app.js');A.elegirModo()})()"); await pg.wait_for_timeout(400)
@@ -2355,12 +2406,15 @@ async def modos(b):
         comprobar(await pg.evaluate("document.documentElement.dataset.modo") == "sencillo", f"{ancho}px: cambia a sencillo")
         comprobar(await pg.evaluate("document.documentElement.dataset.letra") == "grande", f"{ancho}px: sencillo pone la letra grande")
         n_se = await pg.locator(menu).count()
-        comprobar(n_se < n_av, f"{ancho}px: menú más corto en sencillo ({n_se} < {n_av})")
+        comprobar(n_se < n_av or (ancho < 500 and n_se == 3), f"{ancho}px: menú más corto en sencillo ({n_se} < {n_av})")
         await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(900)
-        comprobar(await pg.locator(".sem-reunion").count() == 2 and await pg.locator(".sem-pl[open]").count() == 0, f"{ancho}px: en «Esta semana», las dos reuniones y lo demás plegado")
+        if ancho < 500: comprobar(await pg.locator(".ag-carta[data-reunion]").count() >= 6, "móvil: la agenda, con cada reunión")
+        else: comprobar(await pg.locator(".sem-reunion").count() == 2 and await pg.locator(".sem-pl[open]").count() == 0, f"{ancho}px: en «Esta semana», las dos reuniones y lo demás plegado")
         await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(700)
-        comprobar(await pg.locator(".todos-apartados [data-op=grafica]").count() == 1, f"{ancho}px: Coordinación sigue en «Más › Todos los apartados»")
-        await pg.click(".todos-apartados [data-op=grafica]"); await pg.wait_for_timeout(800)
+        if ancho < 500: await pg.click("#pestanas [data-pag=mas]"); await pg.wait_for_timeout(300)
+        coord = pg.locator(".ha-op[data-pag=coordinacion]" if ancho < 500 else ".todos-apartados [data-op=grafica]")
+        comprobar(await coord.count() == 1, f"{ancho}px: Coordinación sigue en «Más»")
+        await coord.click(); await pg.wait_for_timeout(800)
         comprobar("#coordinacion" in pg.url, f"{ancho}px: se puede entrar en Coordinación")
         await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(900)
         comprobar(await pg.locator("[data-a=abrir-opciones]" if ancho < 500 else ".reunion-dos .lateral").is_visible(), f"{ancho}px: las opciones de Reunión")
@@ -2746,12 +2800,12 @@ async def cada_reunion(b):
             fila = pg.locator(".tabla-serv tr.fin-semana:not(.pasada)").nth(0)
             await fila.locator("td.nombre-c[style*='93b6e0'] button.n").first.click()
         else:
-            k = await pg.evaluate("(async([m])=>{const L=await import('./js/logica.js');const [a,mm]=m.split('-').map(Number);return L.miercolesServicios(a,mm).indexOf(m)})(%s)" % json.dumps([info["m"]]))
+            await ver_semana(pg, info["m"], "finde")
             if cap:
                 await pg.evaluate("document.querySelectorAll('.toast').forEach(e=>e.remove())")
-                await pg.locator(".sm-semana").nth(k).locator(".sm-fila[style*='93b6e0']").scroll_into_view_if_needed()
+                await pg.locator(".sm-fila[style*='93b6e0']").scroll_into_view_if_needed()
                 await pg.screenshot(path=f"{cap}/2-tabla-movil.png")
-            await pg.locator(".sm-semana").nth(k).locator(".sm-fila[style*='93b6e0'] button").nth(2).click()
+            await pg.locator(".sm-fila[style*='93b6e0'] button").first.click()
         await pg.wait_for_timeout(400)
         await pg.eval_on_selector(".es-todos", "e=>e.open=true"); await pg.wait_for_timeout(200)
         txt = await pg.locator(".es-todos .res").inner_text()
@@ -3670,7 +3724,7 @@ async def permisos_hermanos(b):
             await pg.goto(WEB + "index.html#hermanos"); await pg.reload(); await pg.wait_for_timeout(900)
             nombre, fuera = await pg.evaluate("(async()=>{const S=await import('./js/store.js');const l=S.datos.hermanos.lista;return [l.find(x=>x.privilegio==='anciano').nombre,l.find(x=>x.situacion).nombre]})()")
             todo = perfil == "todo"
-            n = await pg.evaluate("['[data-a=nuevo]','[data-a=elegir]'].map(s=>document.querySelectorAll('#pagina '+s).length)")
+            n = await pg.evaluate("['[data-a=nuevo]','[data-a=elegir]'].map(s=>document.querySelectorAll(':is(#pagina,#cab-titulo) '+s).length)")
             comprobar((min(n) > 0) == todo and (max(n) > 0) == todo, f"{ancho}px {perfil}: añadir y cambiar a varios {'sí' if todo else 'no'} ({n})")
             comprobar(await pg.locator(".h-tarj").count() >= 45, f"{ancho}px {perfil}: ve la lista")
             if not todo:
@@ -3717,6 +3771,7 @@ async def permisos_hermanos(b):
             comprobar(await pg.locator(".gr").count() == 2 and (await pg.locator(".gr [data-a=anadir]").count() > 0) == todo or perfil == "servicios" and await pg.locator(".gr").count() == 0, f"{ancho}px {perfil}: los grupos los ve{' y los cambia' if todo else ', sin cambiarlos'}")
             # su propia ficha: cuándo puede y qué días sale, lleve lo que lleve (desde su nombre)
             await pg.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.cfg.soy=S.datos.hermanos.lista[5].nombre;S.guardar('cfg')})()")
+            if ancho == 390: await pg.goto(WEB + "index.html#inicio"); await pg.wait_for_timeout(300)
             await pg.click("#perfil-btn"); await pg.locator(".pm-op", has_text="Mi disponibilidad").click(); await pg.wait_for_timeout(400)
             l = await pg.evaluate("[...document.querySelectorAll('.velo .fi-it')].map(x=>x.dataset.p)")
             comprobar({"cuando", "ppoc"} <= set(l) and set(l) <= set(secciones) | {"cuando", "ppoc"}, f"{ancho}px {perfil}: en la suya pone su disponibilidad ({l})")
@@ -3763,13 +3818,13 @@ async def ppoc_solo(b):
         v = await pg.evaluate("import('./js/app.js').then(A=>['reunion','hojitas','territorios','finde'].map(A.veo))")
         comprobar(v == [True, True, True, False], f"{ancho}px hojitas y territorios: ve reunión, hojitas y territorios, no el fin de semana ({v})")
         comprobar(await pg.locator("#nav [data-pag=finde], #pestanas [data-pag=finde], [data-cuadro=finde]").count() == 0, f"{ancho}px: el fin de semana no está en el menú")
-        await pg.locator(".sem-reunion[data-reunion=finde] [data-a=ver-reunion]").click(); await pg.wait_for_timeout(300)
+        await pg.locator("[data-reunion=finde] :is([data-a=ver-reunion], [data-a=programa])").first.click(); await pg.wait_for_timeout(300)
         comprobar(await pg.locator(".ver-dialogo .ver-fila").count() >= 3 and await pg.locator(".ver-dialogo .cuerpo button").count() == 0, f"{ancho}px: en «Esta semana» la puede leer")
         await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200)
         if cap:
             await pg.screenshot(path=f"{cap}/5-hojitas-{ancho}.png")
         await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(500)
-        comprobar(await pg.locator(".cambio-reunion").count() == 0, f"{ancho}px: ni el cambio de reunión")
+        comprobar(await pg.locator(".cambio-reunion, .pest-reunion [data-p=finde]").count() == 0, f"{ancho}px: ni el cambio de reunión")
         await pg.goto(WEB + "index.html#finde"); await pg.wait_for_timeout(500)
         comprobar(await pg.evaluate("document.body.dataset.pag") != "finde", f"{ancho}px: ni escribiendo la dirección")
         comprobar(not err, f"{ancho}px hojitas: sin errores {err[:2]}")
@@ -3784,11 +3839,11 @@ async def ppoc_solo(b):
             await pg.goto(WEB + "index.html#inicio"); await pg.reload(); await pg.wait_for_timeout(900)
             r = await pg.evaluate("l=>import('./js/app.js').then(A=>[l.filter(A.cambio),l.filter(k=>A.veo(k)&&!A.cambio(k))])", TODAS)
             comprobar(sorted(r[0]) == sorted(cambia) and sorted(r[1]) == sorted(ve), f"{ancho}px {perfil}: cambia {r[0]} y solo ve {r[1]}")
-            n = await pg.locator(".sem-reunion").count()
-            comprobar(n == 2, f"{ancho}px {perfil}: la reunión, en «Esta semana» ({n})")
+            n = await pg.locator(".sem-reunion, .ag-carta[data-reunion]").count()
+            comprobar(n >= 6 if ancho == 390 else n == 2, f"{ancho}px {perfil}: la reunión, en «Esta semana» ({n})")
             if perfil in ("territorios", "ppoc", "horas"):
-                b1 = pg.locator(".sem-reunion [data-a]")
-                comprobar(set(await b1.evaluate_all("l=>l.map(x=>x.dataset.a)")) <= {"ver-reunion"} and await pg.locator(".sem-reunion button.sem-dato, .sem-reunion .falta, .sem-np").count() == 0, f"{ancho}px {perfil}: sin nada que tocar")
+                b1 = pg.locator(".sem-reunion [data-a], .ag-carta[data-reunion] [data-a]")
+                comprobar(set(await b1.evaluate_all("l=>l.map(x=>x.dataset.a)")) <= {"ver-reunion", "programa"} and await pg.locator(".sem-reunion button.sem-dato, .sem-reunion .falta, .ag-carta .falta, .sem-np").count() == 0, f"{ancho}px {perfil}: sin nada que tocar")
                 if cap and perfil == "territorios":
                     await pg.screenshot(path=f"{cap}/6-semana-territorios-{ancho}.png")
                 await b1.first.click(); await pg.wait_for_timeout(300)
@@ -3828,9 +3883,7 @@ async def ppoc_solo(b):
                       f"{ancho}px {perfil}: sus turnos de predicación, y solo los suyos ({q})")
             comprobar(not r["s"] or any(x.startswith("Presid") for x in q), f"{ancho}px {perfil}: y su parte de la reunión")
             await pg.goto(WEB + "index.html#inicio"); await pg.reload(); await pg.wait_for_timeout(900)
-            if ancho == 390:                                                  # en el móvil está dentro de «Más de esta semana»
-                await pg.get_by_text("Más de esta semana").first.click(); await pg.wait_for_timeout(300)
-            caja = pg.locator(".plegable, details, .sem-mas > *").filter(has_text="Lo que te toca").first
+            caja = pg.locator(".plegable, details, .sem-mas > *, .ag-fila[data-a=yo]").filter(has_text="Lo que te toca").first
             comprobar(await caja.count() == 1, f"{ancho}px {perfil}: al entrar sale «Lo que te toca»")
             if await caja.count() and not await pg.locator(".ini-yo-fila").first.is_visible():
                 await caja.get_by_text("Lo que te toca").first.click(); await pg.wait_for_timeout(300)
@@ -4301,14 +4354,14 @@ async def modo_menu(b):
             comprobar(await P.locator(".hoja-apartados > :first-child [data-pag=modo]").is_visible(), f"{ancho}px: en «Más», el primero")
             if cap: await P.screenshot(path=f"{cap}/mas-{ancho}.png")
             await P.keyboard.press("Escape"); await P.wait_for_timeout(300)
-        if ancho == 390: comprobar(await P.locator(".cuadros [data-cuadro=mishoras], .cuadros [data-cuadro=modo]").count() == 2, "móvil: «Mis horas» y «Modo reunión», en los cuadros")
         comprobar(not errores, f"{ancho}px: sin errores {errores}")
         await ctx.close()
     # con una sola tarea, y esperando el permiso
     for perfil in ("territorios", "servicios", "horas"):
         ctx, P, _ = await pagina(b, 390, perfil=perfil)
         await P.goto(WEB + "#inicio"); await P.reload(); await P.wait_for_timeout(700)
-        comprobar(await P.locator(".cuadros [data-cuadro=mishoras]").count() == 1, f"«Mis horas» le sale a quien solo lleva {perfil}")
+        await P.click("#pestanas [data-pag=mas]"); await P.wait_for_selector(".ha-op")
+        comprobar(await P.locator(".ha-op[data-pag=mishoras]").count() == 1, f"«Mis horas» le sale a quien solo lleva {perfil}")
         await ctx.close()
     for ancho in (1300, 390):
         ctx, P, _ = await pagina(b, ancho)
@@ -4340,7 +4393,7 @@ async def mas_segun_tarea(b):
         comprobar(r == ["ojo", "copia", "candado", "campana", "movil", "info"], f"{ancho}px: en «Más», solo lo de su dispositivo ({r})")
         comprobar(await P.locator(".todos-apartados").count() == 0, f"{ancho}px: sin apartados que aún no puede abrir")
         if cap: await P.screenshot(path=f"{cap}/mas-esperando-{ancho}.png")
-        await P.click(".pagina [data-a=atras]"); await P.wait_for_timeout(400)
+        await P.click(":is(.pagina, #cab-titulo) [data-a=atras]"); await P.wait_for_timeout(400)
         comprobar(await P.is_visible(".esperando [data-a=pedir]"), f"{ancho}px: la flecha vuelve a «Esperando permiso»")
         for h in ("enlinea", "mas/ajustes", "admin"):
             await P.evaluate(f"location.hash='#{h}'"); await P.wait_for_timeout(300)
@@ -4370,12 +4423,12 @@ async def mas_segun_tarea(b):
                 v = await P.evaluate("[...document.querySelectorAll('.ajustes .fila')].filter(x=>x.offsetHeight).map(x=>x.querySelector('[data-k],[data-f]')).map(x=>x.dataset.k||x.dataset.f)")
                 comprobar(v == filas or len(v) == filas, f"{ancho}px, {perfil}: en Ajustes {v}")
                 if cap: await P.screenshot(path=f"{cap}/ajustes-{perfil}-{ancho}.png")
-                await P.click(".pagina [data-a=atras]"); await P.wait_for_timeout(300)
+                await P.click(":is(.pagina, #cab-titulo) [data-a=atras]"); await P.wait_for_timeout(300)
             await P.click("[data-op=nube]"); await P.wait_for_timeout(400)
             if cap and perfil == "reunion": await P.screenshot(path=f"{cap}/enlinea-{ancho}.png")
-            await P.click(".pagina [data-a=atras]"); await P.wait_for_timeout(300)
+            await P.click(":is(.pagina, #cab-titulo) [data-a=atras]"); await P.wait_for_timeout(300)
             comprobar(await P.evaluate("location.hash") == "#mas", f"{ancho}px, {perfil}: de En línea vuelve a «Más»")
-            await P.click(".pagina [data-a=atras]"); await P.wait_for_timeout(300)
+            await P.click(":is(.pagina, #cab-titulo) [data-a=atras]"); await P.wait_for_timeout(300)
             comprobar(await P.evaluate("location.hash") == "#hermanos", f"{ancho}px, {perfil}: y de «Más», a donde estaba")
             pasos = await P.evaluate("""(async()=>{const T=await import('./js/tutorial.js'),A=await import('./js/app.js'),M=await import('./js/aplicacion/lo-mio.js');
               return T.GUIA.filter(p=>M.leToca(p,A.cambio)).map(p=>p.pagina.split('/')[0]+'|'+p.titulo)})()""")

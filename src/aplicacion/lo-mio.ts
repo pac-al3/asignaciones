@@ -5,6 +5,7 @@
 //  · el responsable y quien usa Atril por su cuenta: todo
 import * as N from "../datos/nube.js";
 import * as S from "../datos/store.js";
+import { esMovil } from "../comun/ui.js";
 import { acceso, llevo } from "../hermanos/permisos-hermanos.js";
 
 export function enMas() {
@@ -25,8 +26,8 @@ export function enMas() {
 }
 
 /** ¿Le toca ese paso del tutorial? `para`: «responsable», «todo» (lleva las fichas enteras) o las tareas que lo usan. */
-export function leToca(p: { pagina: string; para?: string | undefined }, cambio: (pag: string) => boolean) {
-  if (N.esperando()) return false;
+export function leToca(p: { pagina: string; para?: string | undefined; movil?: boolean }, cambio: (pag: string) => boolean) {
+  if (N.esperando() || (p.movil && !esMovil())) return false;      // «movil»: solo se enseña en el teléfono
   const pag = p.pagina.split("/")[0]!;
   if (pag !== "enlinea" && !cambio(pag)) return false;
   if (!p.para) return true;

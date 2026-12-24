@@ -1,5 +1,13 @@
 {
   "versiones": {
+  "1.0.186": {
+   "es": ["El móvil, nuevo del todo. Al abrir Atril sale la agenda: la semana arriba y cada reunión en su día, con lo que falta en rojo y lo que te toca a ti.",
+     "En el móvil, cada reunión lo tiene todo junto: Programa, Servicios y Hojitas, en tres pestañas. Los iconos de las secciones y «De qué trata» siguen en su sitio.",
+     "En el móvil hay menos botones y todo es más pequeño: abajo solo Agenda, Hermanos y Más, y lo demás en «⋯». En la tableta y el ordenador no cambia nada."],
+   "va": ["El mòbil, nou del tot. En obrir Atril ix l'agenda: la setmana dalt i cada reunió en el seu dia, amb el que falta en roig i el que et toca a tu.",
+     "En el mòbil, cada reunió ho té tot junt: Programa, Serveis i Fulletes, en tres pestanyes. Les icones de les seccions i «De què tracta» seguixen al seu lloc.",
+     "En el mòbil hi ha menys botons i tot és més xicotet: baix només Agenda, Germans i Més, i la resta en «⋯». En la tauleta i l'ordinador no canvia res."]
+  },
   "1.0.185": {
    "es": ["En la ficha de cada hermano, el título «Predicación pública» ya no sale dos veces."],
    "va": ["En la fitxa de cada germà, el títol «Predicació pública» ja no ix dos vegades."]

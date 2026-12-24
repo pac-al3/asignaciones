@@ -48,7 +48,7 @@ function filtrados() {
         return true;
     });
 }
-const iniciales = (n) => String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+export const iniciales = (n) => String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const colorDe = (h) => { const i = L.GRUPOS.indexOf(L.grupo(h)); return i >= 0 ? COLOR_GRUPO[i] : "var(--acento)"; };
 function porGrupo(lista) {
     const g = Object.fromEntries(L.GRUPOS.map((x) => [x, []]));

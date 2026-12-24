@@ -10,7 +10,8 @@ import { discursoFinde } from "../comun/finde.js";
 import { tituloDe } from "../discursos/discursos-datos.js";
 import * as B from "../servicios/servicios-base.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { dialogo, el, esc, ico, $ } from "../comun/ui.js";
+import { dialogo, el, esc, esMovil, ico, $ } from "../comun/ui.js";
+import { entrarEn, navReunion, pestanasReunion, reunionActual } from "./semana-movil.js";
 
 type Cual = "entre" | "finde";
 export type ApartadoVer = "reunion" | "servicios" | "discursos" | "eventos";
@@ -44,9 +45,9 @@ export function verReunion(mier: string, cual: Cual, irA?: () => void) {
     cuerpo: el(`<div><p class="suave ver-dia">${esc(diaLargo(fechaDe(mier, cual)))}</p></div>`).appendChild(listaReunion(mier, cual)).parentElement as HTMLElement });
 }
 
-function listaServicios(mier: string): HTMLElement {
+function listaServicios(mier: string, cuales: Cual[] = ["entre", "finde"]): HTMLElement {
   const c = el(`<div class="ver-lista"></div>`);
-  for (const cual of ["entre", "finde"] as const) {
+  for (const cual of cuales) {
     const sin = Sem.sinReunion(mier, cual);
     let h = `<h3>${esc(diaLargo(fechaDe(mier, cual)))}</h3>`;
     if (sin) h += `<p class="suave">${esc(sin)}</p>`;
@@ -88,6 +89,14 @@ export function paginaVer(cont: HTMLElement, pag: ApartadoVer) {
   cont.appendChild(caja);
   if (pag === "discursos") { caja.appendChild(listaDiscursos(hoy)); return; }
   if (pag === "eventos") { caja.appendChild(listaEventos(hoy)); return; }
+  if (esMovil()) {
+    // 1.0.186: en el teléfono, dentro de la reunión que se abrió en la agenda
+    if (pag === "reunion") entrarEn("entre");
+    const { mier, cual } = reunionActual();
+    cont.append(navReunion(), pestanasReunion(pag));
+    caja.appendChild(pag === "reunion" ? listaReunion(mier, "entre") : listaServicios(mier, [cual]));
+    return;
+  }
   const esta = Sem.miercolesDe(hoy), semanas = Array.from({ length: 14 }, (_, i) => L.masDias(esta, 7 * (i - 4)));
   if (!semanas.includes(semana)) semana = pag === "reunion" && fechaDe(esta, "entre") < hoy ? L.masDias(esta, 7) : esta;
   const pintar = () => {

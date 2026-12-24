@@ -10,6 +10,8 @@ import { paginaFinde, pasarAServicios } from "./reunion/finde.js";
 import { paginaVer } from "./reunion/ver-reunion.js";
 import type { ApartadoVer } from "./reunion/ver-reunion.js";
 import { paginaModo } from "./reunion/pagina-modo.js";
+import * as Sem from "./reunion/semanas.js";
+import { reunionActual } from "./reunion/semana-movil.js";
 import { paginaHojitas } from "./hojitas.js";
 import { paginaHermanos } from "./hermanos.js";
 import { paginaEquilibrio } from "./equilibrio.js";
@@ -283,6 +285,7 @@ function pintar() {
   apuntarCamino();
   let [nombre, sub] = (location.hash.slice(1) || "inicio").split("/") as [string, string | undefined];
   if (!N.esperando() && nombre in PAGINAS && !["mas", "enlinea", "admin"].includes(nombre) && !veo(nombre)) { nombre = "inicio"; sub = ""; }   // 1.0.181: tampoco escribiendo la dirección
+  quitarCabecera();
   if (N.esperando() && !["mas", "mishoras"].includes(nombre)) { pantallaEsperando(); return; }
   if (N.codigoCambiado() && !["enlinea", "mas", "mishoras"].includes(nombre)) {
     const cont = document.getElementById("pagina");
@@ -314,8 +317,8 @@ function pintar() {
     if (cambio(nombre) || !veo(nombre)) p.fn(cont, sub || ""); else paginaVer(cont!, nombre as ApartadoVer);
     iconoTitulo(cont, (PAGINAS as Record<string, any>)[nombre] ? nombre : "inicio", sub);
     const barra = $$(":scope > .barra", cont!).find((b) => b.querySelector(".titulo-pag"));
-  if (barra) compactarBarra(barra, cont!);
-    tituloMovil((PAGINAS as Record<string, any>)[nombre] ? nombre : "inicio", cont!);
+    if (barra) compactarBarra(barra, cont!);
+    cabeceraMovil((PAGINAS as Record<string, any>)[nombre] ? nombre : "inicio", cont!, sub);
   } catch (e) {
     S.registrarError(e, "pintar " + nombre);
     cont!.appendChild(el(`<div class="carta pad"><h2>${esc(t("Algo no ha ido bien."))}</h2>
@@ -324,19 +327,60 @@ function pintar() {
   }
   window.scrollTo(0, 0);
 }
-/** En el móvil, el nombre del apartado, con su icono y su color, al empezar la página (1.0.172). */
-function tituloMovil(nombre: string, cont: HTMLElement) {
-  let c = document.getElementById("cab-titulo");
-  if (!c) {
-    c = el(`<div class="cab-titulo" id="cab-titulo"></div>`);
+/** 1.0.186 En el teléfono, todo lo de arriba va en la cabecera azul: volver, el nombre (o la fecha de la reunión), el Modo
+ *  reunión, «⋯» con las opciones y, debajo, las pestañas de la reunión o los días de la semana. */
+function quitarCabecera() {
+  document.getElementById("cab-titulo")?.remove();
+  document.getElementById("cab-extra")?.remove();
+  document.body.classList.remove("cab-propia");
+}
+const DE_REUNION = ["reunion", "finde", "servicios", "hojitas"];
+function cabeceraMovil(nombre: string, cont: HTMLElement, sub: string = "") {
+  if (!esMovil()) return;
+  const cab = document.querySelector<HTMLElement>(".cabecera")!, agenda = nombre === "inicio";
+  const p = (PAGINAS as Record<string, any>)[nombre], c = el(`<div class="cab-titulo" id="cab-titulo"></div>`);
+  const suya = cont.querySelector<HTMLElement>(".barra > [data-a=atras]");      // «Más» y «En línea» vuelven a donde se estaba
+  if (suya || (!agenda && !pestanasMovil().includes(nombre))) {
+    const b = suya || botonVolver();
+    if (!suya) b.onclick = () => ir(sub === "sustituciones" ? nombre : "inicio");
+    c.appendChild(b);
   }
-  cont.prepend(c);
-  const p = (PAGINAS as Record<string, any>)[nombre];
-  const cab = cont.querySelector(".sem-cab");
-  const titulo = (cab || cont).querySelector(cab ? "h1" : ".barra h1")?.textContent?.trim() || t(p.titulo);
-  const atras = cont.querySelector(".barra > [data-a=atras]");      // 1.0.180: la flecha, al lado del nombre
-  c.innerHTML = `${ico(p.icono)}<b>${esc(titulo)}${cab ? `<small>${esc(cab.querySelector("p")?.textContent || "")}</small>` : ""}</b>`;
-  if (atras && conBarraAbajo()) c.prepend(atras);
+  const nav = cont.querySelector<HTMLElement>(".nav-sem[data-titulo]");
+  if (nav) { c.append(nav); cont.append(pieSemanas(nav, agenda)); }
+  else c.append(el(`<span class="cab-ico">${ico(p.icono)}</span>`), el(`<b>${esc(cont.querySelector(".barra h1")?.textContent?.trim() || t(p.titulo))}</b>`));
+  if (nav && DE_REUNION.includes(nombre) && veo("modo")) {
+    const { mier, cual } = reunionActual();
+    if (!Sem.sinReunion(mier, cual) && (cual === "finde" || Sem.semanaDe(mier))) {
+      const m = el(`<button type="button" class="btn" data-a="abrir-modo" title="${esc(t("Modo reunión"))}" aria-label="${esc(t("Modo reunión"))}">${ico("modo")}</button>`);
+      m.onclick = () => void import("./reunion/modo-reunion.js").then((M) => M.abrirModoReunion(mier, cual));
+      c.appendChild(m);
+    }
+  }
+  const deshacer = cont.querySelector<HTMLElement>(".barra > [data-a=deshacer]"), mas = cont.querySelector<HTMLElement>(".lateral-abrir button") || cont.querySelector<HTMLElement>(".barra > .mas-movil");
+  if (deshacer && !cont.querySelector(".lateral [data-a=deshacer]")) c.appendChild(deshacer);
+  const nuevo = nombre === "hermanos" && cont.querySelector<HTMLElement>(".barra > [data-a=nuevo]");
+  if (nuevo) { nuevo.className = "btn"; nuevo.title = t("Añadir"); c.appendChild(nuevo); }
+  if (mas) {
+    if (mas.dataset.a === "abrir-opciones") { mas.className = "btn"; mas.innerHTML = ico("mas"); mas.title = t("Más opciones"); mas.setAttribute("aria-label", t("Más opciones")); }
+    c.appendChild(mas);
+    cont.querySelector(".lateral-abrir")?.remove();
+  }
+  cab.querySelector(".marca")!.after(c);
+  const extra = [...cont.querySelectorAll<HTMLElement>("[data-cab]")];
+  if (extra.length) { const x = el(`<div id="cab-extra"></div>`); x.append(...extra); cab.appendChild(x); }
+  document.body.classList.add("cab-propia");
+  document.body.classList.toggle("de-reunion", !!nav && DE_REUNION.includes(nombre));
+}
+/** Al final de la reunión, la de antes y la de después (también se pasa deslizando). */
+function pieSemanas(nav: HTMLElement, agenda: boolean) {
+  const pie = el(`<div class="pie-semanas ${agenda ? "oculto" : ""}"></div>`);
+  for (const [a, txt] of [["ant", t("Semana anterior")], ["sig", t("Semana siguiente")]] as const) {
+    const flecha = nav.querySelector<HTMLButtonElement>(`:scope > [data-a=${a}]`);
+    const b = el(`<button type="button" ${flecha && !flecha.disabled ? "" : "disabled"}>${a === "ant" ? ico("izq") : ""}<span>${esc(txt)}</span>${a === "sig" ? ico("der") : ""}</button>`);
+    b.onclick = () => flecha?.click();
+    pie.appendChild(b);
+  }
+  return pie;
 }
 /** 1.0.68: el icono del apartado, pequeño y con su color, al lado del título. */
 function iconoTitulo(cont: any, nombre: any, sub: any) {
@@ -412,7 +456,7 @@ for (const ancho of [ANCHO_MOVIL, ANCHO_BARRA]) window.matchMedia(ancho).addEven
   pag.addEventListener("touchstart", (e) => {
     const d = e.touches[0];
     // desde el borde no: es el gesto de «atrás» del iPhone y de Android
-    vale = e.touches.length === 1 && d.clientX > 28 && d.clientX < window.innerWidth - 28 && !!(e.target as HTMLElement).closest(".prog-semana, .sm-semana");
+    vale = e.touches.length === 1 && d.clientX > 28 && d.clientX < window.innerWidth - 28 && !!(e.target as HTMLElement).closest(".prog-semana, .sm-semana, .semanas-hojitas");
     x0 = d.clientX; y0 = d.clientY;
   }, { passive: true });
   pag.addEventListener("touchend", (e) => {
@@ -420,7 +464,7 @@ for (const ancho of [ANCHO_MOVIL, ANCHO_BARRA]) window.matchMedia(ancho).addEven
     vale = false;
     const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
     if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) / 2) return;
-    const flecha = pag.querySelector<HTMLButtonElement>(`.nav-sem [data-a=${dx < 0 ? "sig" : "ant"}]`);
+    const flecha = document.querySelector<HTMLButtonElement>(`.nav-sem [data-a=${dx < 0 ? "sig" : "ant"}]`);
     if (flecha) return flecha.click();
     const act = pag.querySelector(".semana-nav .activa");
     const otra = (dx < 0 ? act?.nextElementSibling : act?.previousElementSibling) as HTMLElement | null | undefined;
@@ -442,6 +486,11 @@ export function enMenu(k: any) {
 /** Las pestañas de abajo en el móvil (cinco, o hasta seis si las elige, con «Más» al final). */
 export function pestanasMovil() {
   if (N.esperando()) return ["inicio", "mishoras", "mas"];   // 1.0.177: «Mis horas», también mientras se espera el permiso
+  // 1.0.186: en el teléfono, solo la agenda, los hermanos y «Más»; quien lleva territorios, discursos… tiene también el suyo
+  if (esMovil() && !pestanasElegidas()) {
+    const l = misTareas(), suyos = l.length === TAREAS.length ? [] : l.filter((k: string) => ["territorios", "discursos", "ppoc", "horas"].includes(k)).slice(0, 2);
+    return ["inicio", ...suyos, ...(veo("hermanos") && suyos.length < 2 ? ["hermanos"] : []), "mas"];
+  }
   // 1.0.126: los que eligió para la barra de abajo («Cambiar la barra de abajo», en la hoja de «Más»)
   const elegidas = pestanasElegidas();
   if (elegidas) return ["inicio", ...elegidas.filter((k) => k !== "inicio" && k !== "mas" && (PAGINAS as Record<string, any>)[k] && veo(k))
@@ -450,14 +499,16 @@ export function pestanasMovil() {
   if (modoElegido() === "sencillo") return [...new Set(["inicio", ...misTareas()])].filter((k) => (PAGINAS as Record<string, any>)[k] && veo(k)).slice(0, 3).concat("mas");
   const orden = ["inicio", ...misTareas(), "hermanos", "eventos"];
   const l = [...new Set(orden)].filter((k) => (PAGINAS as Record<string, any>)[k] && ((PAGINAS as Record<string, any>)[k].movil !== false || misTareas().includes(k)) && k !== "mas" && veo(k));
-  return [...l.slice(0, esMovil() ? 4 : 5), "mas"];   // en el móvil cinco, para que se lean y se acierte con el dedo; en la tableta de pie, seis
+  return [...l.slice(0, 5), "mas"];
 }
 /** 1.0.126 Los apartados que eligió para la barra de abajo del móvil (sin Semana ni Más), o null si no ha elegido. */
+// 1.0.186: en el teléfono se apunta aparte: lo elegido para la barra de antes no vale para la agenda
+const claveBarra = () => (esMovil() ? "asig.barra_movil" : "asig.pestanas");
 export function pestanasElegidas(): string[] | null {
-  try { const l = JSON.parse(localStorage.getItem("asig.pestanas") || "null"); return Array.isArray(l) ? l.filter((k) => typeof k === "string") : null; } catch { return null; }
+  try { const l = JSON.parse(localStorage.getItem(claveBarra()) || "null"); return Array.isArray(l) ? l.filter((k) => typeof k === "string") : null; } catch { return null; }
 }
 export function elegirPestanas(l: string[] | null) {
-  if (l) localStorage.setItem("asig.pestanas", JSON.stringify(l)); else localStorage.removeItem("asig.pestanas");
+  if (l) localStorage.setItem(claveBarra(), JSON.stringify(l)); else localStorage.removeItem(claveBarra());
   montarNavegacion();
   pintar();
 }
@@ -466,6 +517,12 @@ function marcarPestanaMas(nombre: string) {
   const b = document.querySelector("#pestanas [data-pag=mas]") as HTMLElement | null;
   if (!b) return;
   const P = PAGINAS as Record<string, any>;
+  // 1.0.186: en el teléfono, el nombre ya está arriba; aquí solo se marca de dónde se viene
+  if (esMovil()) {
+    const suyo = document.querySelector(`#pestanas [data-pag="${nombre}"]`);
+    if (!suyo) document.querySelector(`#pestanas [data-pag=${DE_REUNION.includes(nombre) || nombre === "modo" ? "inicio" : "mas"}]`)?.classList.add("activa");
+    return;
+  }
   const fuera = !!P[nombre] && nombre !== "mas" && !document.querySelector(`#pestanas [data-pag="${nombre}"]`);
   if ((b.dataset.actual || "") === (fuera ? nombre : "")) { if (fuera) b.classList.add("activa"); return; }
   const p = fuera ? P[nombre] : P.mas;
@@ -485,7 +542,7 @@ export function grupoMenu(k: string) {
   if (["hermanos", "grupos", "eventos", "equilibrio", "horas", "coordinacion", "estadisticas"].includes(k)) return "Congregación";
   return "";
 }
-const tituloMenu = (k: string, p: any) => (k === "inicio" && N.esperando() ? { ...p, titulo: "Inicio", corto: "Inicio" } : p);
+const tituloMenu = (k: string, p: any) => (k === "inicio" && esMovil() && !N.esperando() ? { ...p, titulo: "Agenda", corto: "Agenda", icono: "calendario" } : k === "inicio" && N.esperando() ? { ...p, titulo: "Inicio", corto: "Inicio" } : p);
 function montarNavegacion() {
   const nav = document.getElementById("nav"), pest = document.getElementById("pestanas");
   nav!.innerHTML = "";
@@ -517,6 +574,8 @@ function montarNavegacion() {
 /** En el menú, un punto rojo donde falta algo (1.0.177: sin números). */
 function numerosMenu() {
   const r: Record<string, any> = N.esperando() ? {} : pendientesPorPagina();
+  // 1.0.186: en el teléfono, lo de las reuniones se ve en la agenda; lo de los demás apartados, en «Más»
+  if (esMovil()) r.mas = Object.keys(r).some((k) => r[k] && !DE_REUNION.includes(k) && !pestanasMovil().includes(k));
   for (const b of document.querySelectorAll(".nav [data-pag], .pestanas [data-pag]")) {
     const s = b.querySelector(".nav-n");
     if (!s) continue;

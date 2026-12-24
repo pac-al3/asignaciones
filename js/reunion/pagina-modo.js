@@ -2,7 +2,7 @@
 // Todo sale del programa, de Servicios y de Discursos: aquí no se guarda nada, solo la hora a la que empieza.
 import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
-import { el, esc, ico, $ } from "../comun/ui.js";
+import { esMovil, el, esc, ico, $ } from "../comun/ui.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { ir, refrescar, veo, cambio } from "../app.js";
 import { abrirModoReunion, datosReunion, horaInicio, pedirHora, ponerVerHoras, sitioGuardado, verHoras } from "./modo-reunion.js";
@@ -77,7 +77,10 @@ export function paginaModo(cont) {
     const mier = semanas.includes(elegida) ? elegida : proxima;
     cont.appendChild(el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Modo reunión"))}</h1></div></div>`));
     const caja = el(`<div class="modo-pag"><p class="suave mo-que">${esc(t("Para usarlo durante la reunión: cada parte en grande, quién la hace y su tiempo."))}</p></div>`);
-    caja.appendChild(navSemana(semanas.map((x) => { const { a, m } = L.partes(x); return { valor: x, texto: L.rangoSemana(x, id), grupo: `${L.may(L.mesTxt(m, id))} ${a}` }; }), mier, mier === esta ? t("Esta semana") : mier === L.masDias(esta, 7) ? t("La semana que viene") : L.rangoSemana(mier, id), mier === esta || mier === L.masDias(esta, 7) ? L.rangoSemana(mier, id) : "", (x) => { elegida = x; refrescar(); }));
+    const movil = esMovil(), nav = navSemana(semanas.map((x) => { const { a, m } = L.partes(x); return { valor: x, texto: L.rangoSemana(x, id), grupo: `${L.may(L.mesTxt(m, id))} ${a}` }; }), mier, movil ? t("Modo reunión") : mier === esta ? t("Esta semana") : mier === L.masDias(esta, 7) ? t("La semana que viene") : L.rangoSemana(mier, id), movil || mier === esta || mier === L.masDias(esta, 7) ? L.rangoSemana(mier, id) : "", (x) => { elegida = x; refrescar(); });
+    if (movil)
+        nav.dataset.titulo = "1"; // 1.0.186: en el teléfono, en la cabecera
+    caja.appendChild(nav);
     const cuales = ["entre", "finde"].filter(veoReunion), dos = el(`<div class="mo-dos"></div>`);
     // un solo botón de color: el de la próxima reunión que se puede abrir
     const puede = cuales.filter((c) => !Sem.sinReunion(mier, c) && datosReunion(mier, c));

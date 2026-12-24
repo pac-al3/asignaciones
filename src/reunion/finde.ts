@@ -8,7 +8,8 @@ import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, esMovil, plegarAvisos, toast, dialogo } from "../comun/ui.js";
 import { ir, refrescar, veo } from "../app.js";
-import { abrirHoja, cabeceraLateral, conHoja, crearLateral, hojaAbierta, ordenarOpciones, panelOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
+import { iniciales } from "../hermanos/hermanos.js";
+import { abrirHoja, cabeceraLateral, conHoja, crearLateral, hojaAbierta, lineaAhora, ordenarOpciones, panelOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import { chipsEventos } from "../aplicacion/eventos.js";
 import { candidatos } from "../servicios/servicios.js";
 import { diaF, nombres, poner as ponerServicio } from "../servicios/servicios-base.js";
@@ -20,6 +21,7 @@ import { horarioSeguido, textoRango } from "../comun/horario.js";
 import { generarFinde, type SemanaFindePdf } from "../comun/pdfs.js";
 import { dialogoHoras, horaPdf, horaReunion } from "./horas-partes.js";
 import { acortador, ventanaPdf } from "./ventana-pdf.js";
+import { entrarEn, ponerReunion, pestanasReunion, tituloReunion } from "./semana-movil.js";
 import { alLlegarCanciones, htmlCancion, nombreCancion } from "./canciones-jw.js";
 
 type Rol = "presidente" | "conductor" | "lector";
@@ -80,6 +82,7 @@ function falta(mier: string, k: Parte) {
   if (k === "lector" && esVisita(mier)) return false;
   return !quienEs(mier, k);
 }
+export const faltanFinde = (mier: string) => faltan(mier);
 const faltan = (mier: string) => PARTES.filter((k) => falta(mier, k));
 /** 1.0.147 Para «Esta semana»: quién preside, quién da el discurso y quién lee («null» si ese día no hay lector). */
 export function resumenFinde(mier: string) {
@@ -108,6 +111,7 @@ export function abrirFinde(mier: string, parte: "presidente" | "discurso" | "lec
   [estado.a, estado.m] = L.mesDeSemana(mier);
   estado.i = Math.max(0, semanasMes().indexOf(mier));
   estado.sel = parte;
+  ponerReunion(mier, "finde");
   ir("finde");
   if (parte && conHoja()) addEventListener("hashchange", () => setTimeout(abrirSemana, 0), { once: true });
 }
@@ -204,6 +208,7 @@ function irA(mier: string) {
   [estado.a, estado.m] = L.mesDeSemana(mier);
   estado.i = Math.max(0, semanasMes().indexOf(mier));
   estado.sel = null;
+  ponerReunion(mier, "finde");
   refrescar();
 }
 /** El primer fin de semana que aún no ha pasado. */
@@ -213,7 +218,11 @@ function proximo() {
 }
 export function paginaFinde(cont: HTMLElement) {
   if (!estado.a) { [estado.a, estado.m] = L.mesDeSemana(proximo()); estado.i = Math.max(0, semanasMes().indexOf(proximo())); }
-  cambioReunion(cont, "finde");
+  if (esMovil()) {
+    // 1.0.186: en el teléfono, la semana es la que se abrió en la agenda
+    const suya = entrarEn("finde");
+    if (suya !== semana()) { [estado.a, estado.m] = L.mesDeSemana(suya); estado.i = Math.max(0, semanasMes().indexOf(suya)); estado.sel = null; }
+  } else cambioReunion(cont, "finde");
   const mier = semana(), id = idiomaActual(), sin = Sem.sinReunion(mier, "finde");
   const barra = el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Reunión fin de semana"))}</h1></div>
     <div class="meses-nav" role="group" aria-label="${esc(t("Mes"))}"></div>
@@ -231,15 +240,17 @@ export function paginaFinde(cont: HTMLElement) {
     const n0 = estado.a * 12 + estado.m - 1;
     const todas = [...Array(13).keys()].map((k) => n0 - 6 + k).flatMap((n) => { const a = Math.floor(n / 12), m = (n % 12) + 1;
       return L.miercolesDelMes(a, m).map((x) => ({ valor: x, texto: L.fechaCorta(fechaDe(x), id), grupo: `${L.may(L.mesTxt(m, id))} ${a}` })); });
-    barra.append(navSemana(todas, mier, L.rangoSemana(mier, id), `${L.may(dias[L.diaSemana(fechaDe(mier))])}, ${L.fechaCorta(fechaDe(mier), id)}`, irA));
+    const nav = navSemana(todas, mier, ...tituloReunion(mier, "finde"), irA);
+    nav.dataset.titulo = "1";
     $(".meses-nav", barra).remove(); $(".semana-nav", barra).remove();
-  }
-  cont.appendChild(barra);
+    cont.append(barra, nav, pestanasReunion("finde"));
+  } else cont.appendChild(barra);
 
   if (sin) estado.sel = null;
   const { aside, boton } = crearLateral(contenido, () => { estado.sel = null; refrescar(); abrirSemana(); });
   const columna = el(`<div class="lat-columna reunion-prog"></div>`), dos = el(`<div class="con-lateral finde-dos"></div>`);
   dos.append(columna, aside);
+  if (!sin) columna.append(lineaAhora(opciones(mier).ahora));
   cont.append(dos, boton);
   const chips = chipsEventos(mier);
   if (chips) columna.appendChild(el(`<div class="opciones-semana">${chips}</div>`));
@@ -247,7 +258,7 @@ export function paginaFinde(cont: HTMLElement) {
     <div class="suave">${esc(t("Este fin de semana no hay reunión: no hace falta poner a nadie."))}</div></div></div>`));
   else {
     const av = avisos(mier);
-    columna.appendChild(botonModo(mier, "finde"));
+    if (!esMovil()) columna.appendChild(botonModo(mier, "finde"));
     if (av) columna.appendChild(av);
     columna.appendChild(programa(mier));
   }
@@ -467,13 +478,13 @@ function panelQuien(mier: string, rol: Rol) {
   const lista = posibles(mier, rol), otros = lista.filter((x) => L.clave(x.h.nombre) !== L.clave(actual));
   otros.slice(0, 3).forEach((x, i) => {
     const recomendado = i === 0 && !actual && x.info.estado === "libre";
-    const b = el(`<button type="button" class="lat-persona ${recomendado ? "recomendada" : ""}"><i class="punto ${x.info.estado}"></i>
+    const b = el(`<button type="button" class="lat-persona ${recomendado ? "recomendada" : ""}">${esMovil() ? `<i class="lat-ini">${esc(iniciales(x.h.nombre))}<i class="punto ${x.info.estado}"></i></i>` : `<i class="punto ${x.info.estado}"></i>`}
       <span><b>${esc(x.h.nombre)}</b><small>${esc(x.texto)}</small></span>${recomendado ? `<span class="lat-chip">${esc(t("Recomendado"))}</span>` : ""}</button>`);
     b.onclick = () => elegir(x.h.nombre);
     res.push(b);
   });
   if (!otros.length && !actual) res.push(el(`<p class="suave peq">${esc(t("Nadie puede hacer esta parte. Revisa en Hermanos quién puede hacer cada cosa."))}</p>`));
-  const todos = el(`<button type="button" class="btn enlace peq" data-a="ver-todos">${ico("buscar")}<span>${esc(t("Ver todos o escribir un nombre"))}</span></button>`);
+  const todos = el(`<button type="button" class="btn enlace peq" data-a="ver-todos">${ico("buscar")}<span>${esc(esMovil() ? t("Buscar a otro hermano") : t("Ver todos o escribir un nombre"))}</span></button>`);
   todos.onclick = () => elegirDeLista(lista, esFijo ? "" : actual, titulo).then((v) => { if (typeof v === "string") elegir(v); });
   res.push(todos);
   if (rol === "conductor") res.push(...camposAtalaya(mier));

@@ -21,7 +21,8 @@ import { acortador, ventanaPdf } from "./ventana-pdf.js";
 import { avisoPlantilla } from "../comun/editor-plantilla.js";
 import { mesAnteriorTxt } from "./coordinar.js";
 import { alEscribir, contarHuecos, lateral, ponerHojaAlDia, programaSemana, soltarParte } from "./reunion-lateral.js";
-import { ordenarOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
+import { lineaAhora, ordenarOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
+import { entrarEn, navReunion, pestanasReunion, ponerReunion, tituloReunion } from "./semana-movil.js";
 
 const estado: { a: number | null; m: number | null; i: number; deshacer: any } = { a: null, m: null, i: 0, deshacer: null };
 
@@ -110,18 +111,46 @@ async function desbloquear(p: any) {
 /** Antes de cambiar un mes con el visto bueno, pide confirmarlo. */
 export const puedoCambiarMes = async (p: any): Promise<boolean> => !bloqueado(p) || (await desbloquear(p));
 async function paginaSustituciones(cont: HTMLElement, semana: string) {
-  cont.append(barraVacia(), pestanasSustituciones("reunion", true));
+  const b = barraVacia();
+  $("h1", b).textContent = esMovil() ? t("Alguien no puede") : $("h1", b).textContent;
+  cont.appendChild(b);
+  if (!esMovil()) cont.appendChild(pestanasSustituciones("reunion", true));
   const caja = el(`<div></div>`);
   cont.appendChild(caja);
   (await import("./sustituciones.js")).paginaSustituciones(caja, semana);
 }
 let diaSustituciones = "";
+/** 1.0.186 En el teléfono, la semana es la que se abrió en la agenda. Falso: esa semana aún no tiene programa. */
+function semanaDelMovil() {
+  const mier = entrarEn("entre"), [a, m] = L.mesDeSemana(mier), i = S.programa(a, m)?.semanas.findIndex((s: any) => s.fecha === mier) ?? -1;
+  if (i < 0) return false;
+  estado.a = a; estado.m = m; estado.i = i;
+  return true;
+}
+/** El primer mes recién añadido, desde su primera semana (en el teléfono, la primera que aún no ha pasado). */
+function irAMes(a: number, m: number) {
+  estado.a = a; estado.m = m; estado.i = 0;
+  if (!esMovil()) return;
+  const ss = S.programa(a, m)?.semanas || [];
+  const s = ss.find((x: any) => L.masDias(x.fecha, 4) >= L.hoyIso()) || ss[0];
+  if (s) ponerReunion(s.fecha, "entre");
+}
 export function paginaReunion(cont: any, sub: string = "") {
-  cambioReunion(cont, "reunion");
+  const movil = esMovil();
+  if (!movil) cambioReunion(cont, "reunion");
   if (sub === "sustituciones") { void paginaSustituciones(cont, diaSustituciones); diaSustituciones = ""; return; }
+  const conSemana = !movil || semanaDelMovil();
   const p = progActual();
+  if (movil && p && !conSemana) {
+    const falta = mesesQueFaltan();
+    const texto = falta ? t("Añadir {m}", { m: nombreMeses(falta.meses).toLowerCase() }) : t("Añadir programa");
+    cont.append(barraVacia(), navReunion({ texto, fn: elegirGuias }), pestanasReunion("reunion"), pantallaInicio({ icono: "reunion", color: "#2c5aa0", titulo: t("Aún no hay programa para esta semana."),
+      texto: t("Atril busca la Guía en jw.org y pone todas las partes."), boton: texto, fn: elegirGuias }));
+    return;
+  }
   if (!p) {
     cont.appendChild(barraVacia());
+    if (movil) cont.append(navReunion(), pestanasReunion("reunion"));
     const av = avisoPlantilla("reunion");
     if (av) cont.appendChild(av);
     cont.appendChild(pantallaInicio({ icono: "reunion", color: "#2c5aa0", titulo: t("Prepara la reunión"),
@@ -150,14 +179,17 @@ export function paginaReunion(cont: any, sub: string = "") {
   if (esMovil()) {
     const falta = mesesQueFaltan();
     const todas = (S.meses() as [number, number][]).flatMap(([a, m]) => S.programa(a, m).semanas.map((x: any, i: number) => ({ valor: `${a}-${m}-${i}`, texto: L.rangoSemana(x.fecha, idiomaActual()), grupo: etiquetaMes(a, m) })));
-    barra.append(navSemana(todas, `${estado.a}-${estado.m}-${estado.i}`, L.rangoSemana(s.fecha, idiomaActual()), L.may(L.textoDia(s.fecha, s.visita, { idioma: idiomaActual(), diaNormal: dia() })),
+    const nav = navSemana(todas, `${estado.a}-${estado.m}-${estado.i}`, ...tituloReunion(s.fecha, "entre"),
       (v) => { const [a, m, i] = v.split("-").map(Number); irASemana(a, m, i); },
-      { texto: falta ? t("Añadir {m}", { m: nombreMeses(falta.meses) }) : t("Añadir otro mes"), fn: elegirGuias }));
+      { texto: falta ? t("Añadir {m}", { m: nombreMeses(falta.meses) }) : t("Añadir otro mes"), fn: elegirGuias });
+    nav.dataset.titulo = "1";
     $(".meses-nav", barra).remove(); $(".semana-nav", barra).remove();
+    cont.append(barra, nav, pestanasReunion("reunion"));      // «Alguien no puede» está en «⋯»
+  } else {
+    cont.append(barra, pestanasSustituciones("reunion", false));
+    // la pestaña abre el día de la semana que se está viendo
+    $("[data-s=sustituciones]", cont).onclick = () => verSustituciones(s);
   }
-  cont.append(barra, pestanasSustituciones("reunion", false));
-  // la pestaña abre el día de la semana que se está viendo
-  $("[data-s=sustituciones]", cont).onclick = () => verSustituciones(s);
 
   const sinR = Sem.sinReunion(s.fecha, "entre");
   const contexto = { p, s, opciones: opcionesSemana(p, s), puedoCambiar: () => puedoCambiarMes(p) };
@@ -191,8 +223,9 @@ export function paginaReunion(cont: any, sub: string = "") {
     izq.appendChild(ban);
   }
   const pintarPrograma = () => programaSemana(contexto, L.may(L.textoDia(s.fecha, s.visita, { idioma: idiomaActual(), diaNormal: dia() })), va);
+  if (!bloqueado(p)) izq.append(lineaAhora(contexto.opciones.ahora));
   let programa = pintarPrograma();
-  izq.append(botonModo(s.fecha, "entre"), revisa(p, s), programa);
+  izq.append(...(movil ? [] : [botonModo(s.fecha, "entre")]), revisa(p, s), programa);
   alEscribir(() => { const n = pintarPrograma(); programa.replaceWith(n); programa = n; });
   ponerHojaAlDia();
 }
@@ -202,6 +235,7 @@ function verSustituciones(s: SemanaPrograma) {
 }
 function irASemana(a: number, m: number, i: number) {
   estado.a = a; estado.m = m; estado.i = i;
+  ponerReunion(S.programa(a, m).semanas[i].fecha, "entre");
   soltarParte();
   refrescar();
 }
@@ -209,6 +243,7 @@ function irASemana(a: number, m: number, i: number) {
 export function abrirReunion(mier: string) {
   const [a, m] = L.mesDeSemana(mier), i = S.programa(a, m)?.semanas.findIndex((s) => s.fecha === mier) ?? -1;
   if (i >= 0) { estado.a = a; estado.m = m; estado.i = i; soltarParte(); }
+  ponerReunion(mier, "entre");
   ir("reunion");
 }
 // ---- los meses, como botones, y al lado el que falta por añadir (1.0.130)
@@ -269,6 +304,8 @@ function opcionesSemana(p: any, s: any): OpcionesLateral {
     importar: { a: "importar", icono: "subir", color: azul, titulo: t("Añadir programa"), texto: t("La Guía de jw.org o un programa ya hecho."), fn: menuImportar },
     horas: { a: "horas-partes", icono: "reloj", color: azul, titulo: t("Hora de la reunión"), texto: horaReunion() ? t("Empieza a las {h}.", { h: horaReunion() }) : t("Para ver a qué hora empieza y termina cada parte."), fn: () => dialogoHoras({ terminaA: (h) => horario(s, h).cancion3.fin }).then(() => refrescar()) },
     diseno: { a: "diseno-pdf", icono: "ajustes", color: turquesa, titulo: t("Diseño del PDF"), texto: t("La de ejemplo o la vuestra."), fn: () => import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("reunion", { datos: () => datosPrograma(p) })) },
+    maestros: { a: "mas-maestros", icono: "mas1", color: "#8f6510", titulo: t("Añadir una parte a «Seamos mejores maestros»"), fn: () => $("[data-a=anadir-maestros]")?.click() },
+    vida: { a: "mas-vida", icono: "mas1", color: rojo, titulo: t("Añadir una parte a «Nuestra vida cristiana»"), fn: () => $("[data-a=anadir-vida]")?.click() },
     limpiar: { a: "limpiar", icono: "escoba", color: rojo, titulo: t("Quitar los nombres del mes"), texto: t("Quita los nombres del mes y deja el programa."), fn: siPuedo(limpiarMes) },
     borrar: { a: "borrar-meses", icono: "papelera", color: rojo, titulo: t("Borrar meses…"), texto: t("Borra meses enteros que ya no necesites."), fn: borrarMeses },
   };
@@ -277,7 +314,7 @@ function opcionesSemana(p: any, s: any): OpcionesLateral {
   const principales = Sem.sinReunion(s.fecha, "entre") ? [O.mover, O.pdf] : pasada ? [O.pdf, O.whatsapp] : [O.rellenar, O.nopuede, O.pdf, O.whatsapp];
   const otras = (...l: Opcion[]) => l.filter((o) => !principales.includes(o));
   return ordenarOpciones(loQueToca(p, s, O), [...principales, ...(S.puedeDeshacer() ? [O.deshacer] : [])], [
-    { titulo: t("Preparar el mes"), opciones: otras(O.importar, O.rellenar, O.nopuede, O.whatsapp, O.mover, O.plantillas) },
+    { titulo: t("Preparar el mes"), opciones: otras(O.importar, O.rellenar, O.nopuede, O.whatsapp, O.mover, O.plantillas, ...(esMovil() ? [O.maestros, O.vida] : [])) },
     { titulo: t("Cómo sale el programa"), opciones: [O.horas, O.diseno] },
     { titulo: t("Borrar"), opciones: [O.limpiar, O.borrar] },
   ]);
@@ -551,8 +588,7 @@ const mesesDelNumero = (numero: string): [number, number][] => { const a = Numbe
 async function programaHecho() {
   const meses = await importarHecho();
   if (!meses.length) return;
-  [estado.a, estado.m] = meses[0];
-  estado.i = 0;
+  irAMes(...meses[0] as [number, number]);
   refrescar();
   toast(t("Programa guardado: {m}.", { m: meses.map(([a, m]) => etiquetaMes(a, m)).join(", ") }),
     { accion: { texto: t("Ver hojitas"), fn: () => { location.hash = "#hojitas"; } }, ms: 8000 });
@@ -591,8 +627,7 @@ async function importarGuias(guias: { bytes: Uint8Array; nombre: string }[]) {
     fin();
   }
   if (claves.length) {
-    [estado.a, estado.m] = claves.sort((x, y) => x[0] - y[0] || x[1] - y[1])[0];
-    estado.i = 0;
+    irAMes(...claves.sort((x, y) => x[0] - y[0] || x[1] - y[1])[0]!);
     refrescar();
     toast((guias.length - malos.length > 1 ? t("Guías importadas.") : t("Guía importada.")) + " " + hechos.join("; "), { ms: 6000 });
   }
@@ -612,7 +647,7 @@ async function mesVacio(cual?: [number, number]) {
     const m = Number(sel.value), a = Number($("input", cuerpo).value);
     if (S.programa(a, m)) { toast(t("Ese mes ya existe.")); return; }
     S.guardarPrograma(L.programaVacio(a, m, idiomaActual()));
-    estado.a = a; estado.m = m; estado.i = 0;
+    irAMes(a, m);
     d.cerrar();
     refrescar();
   } }] });
