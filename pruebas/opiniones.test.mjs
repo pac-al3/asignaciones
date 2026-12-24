@@ -28,7 +28,23 @@ test("opiniones: manda el correo solo al buzón guardado", async () => {
   assert.deepEqual(f.correos[0].to, ["buzon@ejemplo.es"]);
   assert.equal(f.correos[0].reply_to, "ana@ejemplo.es");
   assert.match(f.correos[0].subject, /1\.0\.168: una sugerencia/);
-  assert.equal(f.correos[0].html, undefined);
+});
+test("opiniones: el correo lleva el estilo de Atril y lo escrito sale solo como texto", async () => {
+  const f = await cargar(SECRETOS);
+  await f.mandar({ tipo: "error", version: "<b>1", contacto: '"><a href="https://malo.example">x</a>',
+    texto: '<img src="https://malo.example/x.png"><script>1</script>\n\n--- Detalles ---\nIdioma: <i>es' });
+  const html = f.correos[0].html;
+  assert.match(html, /mi-atril\.github\.io\/iconos\/icono-192\.png/);
+  assert.match(html, /Un error/);
+  assert.match(html, /Detalles técnicos/);
+  assert.match(html, /&lt;script&gt;/);
+  assert.doesNotMatch(html, /<script|<a |<b>|<i>|src="https:\/\/malo|--- Detalles/);
+  assert.equal(html.match(/<img/g).length, 1);
+  assert.match(f.correos[0].text, /Para responder/);
+  await f.mandar(idea);
+  assert.match(f.correos[1].html, /Una sugerencia/);
+  assert.match(f.correos[1].html, /Pulsa «Responder»/);
+  assert.doesNotMatch(f.correos[1].html, /Detalles técnicos/);
 });
 test("opiniones: el contacto no puede colar otras direcciones ni líneas", async () => {
   const f = await cargar(SECRETOS);
