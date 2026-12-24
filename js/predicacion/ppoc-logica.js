@@ -3,9 +3,6 @@
 //              meses: { "2026-12": { salidas: [{id, f, ini, fin, zona, enc, hs: [], plazas, grupo, turno}], festivos: ["2026-12-08"] } } }
 // cfg.grupos_campo = { n: 8, resp: { "1": "Nombre" }, aux: { "1": "Nombre" } }   ·   hermano: h.grupo_campo = 3, h.ppoc = ["1m", "3t"], h.ppoc_enc = true/false
 import * as L from "../logica.js";
-/** Lunes (0) … domingo (6), como L.diaSemana. */
-export const DIAS_CORTOS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-export const DIAS_CORTOS_VA = ["Dl", "Dt", "Dc", "Dj", "Dv", "Ds", "Dg"];
 export function normalizar(p) {
     const x = (p && typeof p === "object" ? p : {});
     return {
@@ -23,6 +20,25 @@ export const id = () => Math.random().toString(36).slice(2, 9);
 export const franja = (ini) => (String(ini || "") < "14:00" ? "m" : "t");
 /** La clave de disponibilidad de un turno: «1m» = martes por la mañana. */
 export const claveTurno = (dia, ini) => `${dia}${franja(ini)}`;
+/** Lo que se lee de una clave: el día entero y las horas de sus turnos («Martes» y «de 10:00 a 12:30»).
+ *  Con «salidas» cuentan también las de la congregación (solo tienen hora de empezar), si no caen dentro de un turno. */
+export function diaYHoras(P, clave, idioma, salidas = false) {
+    const va = idioma === "va";
+    const suyo = (dia, ini) => claveTurno(dia, ini) === clave;
+    const horas = new Map(); // «10:00-12:30» → texto; ordenadas por la hora
+    const turnos = P.turnos.filter((tu) => suyo(tu.dia, tu.ini));
+    for (const tu of turnos)
+        horas.set(`${tu.ini}-${tu.fin || ""}`, tu.fin ? `de ${tu.ini} a ${tu.fin}` : `${va ? "a les" : "a las"} ${tu.ini}`);
+    if (salidas)
+        for (const s of P.salidasCongregacion) {
+            if (s.hora && s.lugar?.trim() && suyo(s.dia, s.hora) && !turnos.some((tu) => tu.ini <= s.hora && s.hora < (tu.fin || "~")))
+                horas.set(`${s.hora}-`, `${va ? "a les" : "a las"} ${s.hora}`);
+        }
+    return {
+        dia: L.may((va ? L.DIAS_VA : L.DIAS)[Number(clave[0])] || ""),
+        horas: [...horas].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, txt]) => txt).join(va ? " i " : " y "),
+    };
+}
 export const claveMes = (a, m) => `${a}-${String(m).padStart(2, "0")}`;
 export function mesDe(P, a, m) {
     const k = claveMes(a, m);

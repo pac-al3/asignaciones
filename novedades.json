@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.184": {
+   "es": ["En Predicación pública y en la ficha de cada hermano, los turnos salen con el día entero y su hora: «Martes, de 10:00 a 12:30» en vez de «Mar mañana»."],
+   "va": ["En Predicació pública i en la fitxa de cada germà, els torns ixen amb el dia sencer i la seua hora: «Dimarts, de 10:00 a 12:30» en compte del dia abreviat."]
+  },
   "1.0.183": {
    "es": ["En el ordenador, el menú de la izquierda se ve más grande: letra, iconos y espacio entre apartados. El buscador se queda arriba, y «Mis horas» y tu nombre, abajo. Si no caben todos los apartados, baja con la rueda del ratón."],
    "va": ["En l'ordinador, el menú de l'esquerra es veu més gran: lletra, icones i espai entre apartats. El cercador es queda dalt, i «Les meues hores» i el teu nom, baix. Si no caben tots els apartats, baixa amb la roda del ratolí."]

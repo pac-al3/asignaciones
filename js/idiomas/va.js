@@ -3255,7 +3255,6 @@ export const VA = {
     "Predicación pública": "Predicació pública",
     "Los días que quiere salir a los carritos. Atril lo pone esos días, sin repetir.": "Els dies que vol eixir als carrets. Atril el posa eixos dies, sense repetir.",
     "Cuando pongas los turnos en Predicación pública, aquí marcas qué días quiere salir.": "Quan poses els torns en Predicació pública, ací marques quins dies vol eixir.",
-    "tarde": "vesprada",
     "Puede llevar la salida": "Pot portar l'eixida",
     "Las salidas con los carritos de todo el mes (PPOC)": "Les eixides amb els carrets de tot el mes (PPOC)",
     "{a} a {b}": "{a} a {b}",
@@ -4234,4 +4233,6 @@ export const VA = {
     // 1.0.183
     "El menú, más grande": "El menú, més gran",
     "En el ordenador, los apartados tienen la letra y los iconos más grandes. Si no caben todos, baja con la rueda del ratón encima del menú: el buscador, «Mis horas» y tu nombre se quedan siempre a la vista.": "En l'ordinador, els apartats tenen la lletra i les icones més grans. Si no caben tots, baixa amb la roda del ratolí damunt del menú: el cercador, «Les meues hores» i el teu nom es queden sempre a la vista.",
+    "El día entero y su hora": "El dia sencer i la seua hora",
+    "Cada turno sale con el día completo y la hora que pusiste en «Turnos», por ejemplo «Martes, de 10:00 a 12:30». También en la ficha de cada hermano. Si cambias la hora del turno, aquí cambia sola.": "Cada torn ix amb el dia complet i l'hora que vas posar en «Torns», per exemple «Dimarts, de 10:00 a 12:30». També en la fitxa de cada germà. Si canvies l'hora del torn, ací canvia sola.",
 };

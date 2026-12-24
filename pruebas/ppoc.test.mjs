@@ -19,6 +19,16 @@ const turnos = [
 ];
 const cfg = { grupos_campo: { n: 3, resp: { 2: "Siervo Dos" } } };
 
+test("ppoc: cada turno se lee con el día entero y sus horas", () => {
+  const P = X.normalizar({ turnos: [{ id: "c", dia: 1, ini: "12:30", fin: "13:30" }, ...turnos], salidasCongregacion: [
+    { id: "s", dia: 1, hora: "10:00", lugar: "Salón" }, { id: "u", dia: 5, hora: "09:30", lugar: "Salón" }, { id: "w", dia: 5, hora: "11:00", lugar: "Salón" }, { id: "v", dia: 2, hora: "17:00", lugar: "Salón" }] });
+  assert.deepEqual(X.diaYHoras(P, "3t", "es"), { dia: "Jueves", horas: "de 18:00 a 20:00" });
+  assert.deepEqual(X.diaYHoras(P, "1m", "es", true), { dia: "Martes", horas: "de 10:00 a 12:30 y de 12:30 a 13:30" });
+  assert.equal(X.diaYHoras(P, "5m", "es").horas, "de 10:00 a 12:30");
+  assert.equal(X.diaYHoras(P, "5m", "va", true).horas, "a les 09:30 i de 10:00 a 12:30");
+  assert.deepEqual(X.diaYHoras(P, "2t", "es", true), { dia: "Miércoles", horas: "a las 17:00" });
+});
+
 test("ppoc: separa los turnos de carrito de las salidas de cada persona", () => {
   const P = X.normalizar({ meses: {
     "2026-12": { festivos: [], salidas: [
@@ -459,7 +469,7 @@ test("ppoc 1.0.146: quién sale cada sábado, veces al mes", () => {
 test("ppoc 1.0.149: extras de las salidas, apagados si no se activan", () => {
   const hs = ["Abel", "Bruno", "Carlos", "David"].map((n, i) => [n, i + 1]).map(([n, g]) => h(n, { privilegio: "anciano", grupo_campo: g, ppoc: [], ppoc_dias_enc: [] })).concat(h("Otro", { ppoc: [], ppoc_dias_enc: ["5m"] }));
   const base = { grupos_campo: { n: 4, resp: { 1: "Abel", 2: "Bruno", 3: "Carlos", 4: "David" } },
-    eventos: [{ id: "v", tipo: "visita", fecha: "2027-01-12" }, { id: "a", tipo: "circuito", fecha: "2027-01-23" }] };
+    eventos: [{ id: "w", dia: 5, hora: "11:00", lugar: "Salón" }, { id: "v", tipo: "visita", fecha: "2027-01-12" }, { id: "a", tipo: "circuito", fecha: "2027-01-23" }] };
   const salida = (reglas, mas = {}) => ({ salidasCongregacion: [{ id: "s", dia: 5, hora: "10:00", lugar: "Salón", reglas, ...mas }] });
   const mes = (P, cfg) => X.repartirMes(P, hs, cfg, 2027, 1).meses["2027-01"].salidas;
   const turno = [{ id: "t", quien: "turno", grupos: [], veces: 1, cuando: "resto" }];

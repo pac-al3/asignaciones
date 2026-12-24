@@ -20,10 +20,7 @@ function guardar(P) { if (!P)
     return; S.datos.cfg.ppoc = P; S.guardar("cfg"); }
 const va = () => idiomaActual() === "va";
 const diaLargo = (i) => L.may((va() ? L.DIAS_VA : L.DIAS)[i]);
-const diaCorto = (i) => (va() ? X.DIAS_CORTOS_VA : X.DIAS_CORTOS)[i];
 const nomMes = (a, m) => `${L.may(L.mesTxt(m, idiomaActual()))} ${a}`;
-const franjaTxt = (k) => (k === "m" ? t("mañana") : t("tarde"));
-const turnoTxt = (clave) => `${diaCorto(Number(clave[0]))} ${franjaTxt(clave[1])}`;
 const horas = (s) => s.fin ? t("{a} a {b}", { a: s.ini || "", b: s.fin }) : s.ini || "";
 const dm = (f) => { const [, m, d] = f.split("-"); return `${Number(d)}/${Number(m)}`; };
 const hermanosDentro = () => S.datos.hermanos.lista.filter((h) => h.nombre && !h.situacion && h.privilegio !== "estudiante")
@@ -1128,6 +1125,8 @@ function vistaTurnos(cont, P) {
 function vistaHermanos(cont, P) {
     const frEnc = franjasEncargado(P);
     const frCarros = franjas(P);
+    const deTurno = (clave) => X.diaYHoras(P, clave, idiomaActual(), true);
+    const turnoTxt = (clave) => { const x = deTurno(clave); return `${x.dia}, ${x.horas}`; };
     const fr = [...new Set([...frCarros, ...frEnc])].sort();
     const G = X.grupos(S.datos.cfg);
     const [a, m] = mesActual();
@@ -1190,7 +1189,7 @@ function vistaHermanos(cont, P) {
             for (const k of fr) {
                 const n = frCarros.includes(k) ? todos.filter((h) => X.disponibilidad(h).includes(k)).length : 0;
                 const d = todos.filter((h) => X.puedeEncargarse(h) && X.diasEncargado(h, frEnc).includes(k)).length;
-                const b = el(`<button class="ppoc-dia-boton ${k === estado.franja ? "activa" : ""}" aria-pressed="${k === estado.franja}"><b>${esc(turnoTxt(k))}</b><small>${esc(frCarros.includes(k) ? t("{n} pueden participar", { n }) + " · " : "")}${esc(t("{n} pueden dirigir", { n: d }))}</small></button>`);
+                const b = el(`<button class="ppoc-dia-boton ${k === estado.franja ? "activa" : ""}" aria-pressed="${k === estado.franja}"><b>${esc(deTurno(k).dia)}</b><span>${esc(deTurno(k).horas)}</span><small>${esc(frCarros.includes(k) ? t("{n} pueden participar", { n }) + " · " : "")}${esc(t("{n} pueden dirigir", { n: d }))}</small></button>`);
                 b.onclick = () => { estado.franja = k; pintar(); $(".activa", resumen)?.focus({ preventScroll: true }); };
                 resumen.appendChild(b);
             }
@@ -1234,7 +1233,7 @@ function vistaHermanos(cont, P) {
             }
             return;
         }
-        const tabla = el(`<table class="ppoc-quien-tabla"><thead><tr><th scope="col">${esc(t("Nombre"))}</th>${fr.map((k) => `<th scope="col">${esc(turnoTxt(k))}</th>`).join("")}</tr></thead><tbody></tbody></table>`);
+        const tabla = el(`<table class="ppoc-quien-tabla"><thead><tr><th scope="col">${esc(t("Nombre"))}</th>${fr.map((k) => { const x = deTurno(k); return `<th scope="col"><b>${esc(x.dia)}</b><span>${esc(x.horas)}</span></th>`; }).join("")}</tr></thead><tbody></tbody></table>`);
         const tbody = $("tbody", tabla);
         for (const h of hs) {
             const r = el(`<tr class="ppoc-qfila"><th scope="row" class="nom"><b>${esc(h.nombre)}</b><span class="suave peq">${X.grupoDe(h) ? esc(t("Grupo {n}", { n: X.grupoDe(h) })) + " · " : ""}${esc(resumenPersona(h.nombre, h.sexo === "M"))}</span></th></tr>`);

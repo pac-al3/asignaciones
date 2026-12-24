@@ -314,6 +314,8 @@ export const GUIA = [
     titulo: "La visita del superintendente, en una línea", texto: "Cuando se acerca la visita, sale aquí a todo lo ancho, con el botón «Apartar» al lado. Al apartar los dos territorios te dice cuáles son." },
   { desde: "1.0.140", pagina: "territorios", antes: abrirLateral, sel: [".lateral [data-a=s13]"], despues: cerrarVentanas,
     titulo: "Actualizar el S-13", texto: "Si el S-13 del Drive ha cambiado, descárgalo en Word y súbelo aquí, con «Actualizar el S-13». Ves qué es nuevo, qué se ha devuelto y qué se ha corregido, y guardas solo lo que dejes marcado." },
+  { desde: "1.0.184", pagina: "ppoc/hermanos", para: "ppoc", sel: [".ppoc-dia-boton", ".ppoc-hfiltro", ".titulo-pag"],
+    titulo: "El día entero y su hora", texto: "Cada turno sale con el día completo y la hora que pusiste en «Turnos», por ejemplo «Martes, de 10:00 a 12:30». También en la ficha de cada hermano. Si cambias la hora del turno, aquí cambia sola." },
   { desde: "1.0.181", pagina: "hermanos", para: "ppoc", sel: [".h-limite", ".h-tarj"],
     titulo: "Predicación pública en Hermanos", texto: "En «Hermanos», quien lleva solo la predicación pública abre a cada uno directamente en «Predicación pública»: marca qué días sale y cuándo estará fuera. Las asignaciones de la reunión no le salen. Los grupos los ve, pero no los cambia." },
   { desde: "1.0.181", pagina: "inicio", sel: ["[data-a=ver-reunion]", ".sem-reuniones"],

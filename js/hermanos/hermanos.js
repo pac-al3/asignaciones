@@ -507,10 +507,10 @@ export function ficha(h, seccion) {
         const g = el(`<div class="h-ppoc" style="margin:14px 0 12px"><div style="font-weight:600;margin-bottom:6px">${esc(t("Predicación pública"))}</div><div class="pildoras"></div>
       <p class="suave peq" style="margin:6px 0 0">${esc(fr.length ? t("Los días que quiere salir a los carritos. Atril lo pone esos días, sin repetir.") : t("Cuando pongas los turnos en Predicación pública, aquí marcas qué días quiere salir."))}</p></div>`);
         const pil = $(".pildoras", g);
-        const dias = idiomaActual() === "va" ? PP.DIAS_CORTOS_VA : PP.DIAS_CORTOS;
         for (const k of fr) {
             const si = PP.disponibilidad(x).includes(k);
-            const b = el(`<button class="pildora ${si ? "activa" : ""}">${si ? "✓ " : ""}${esc(dias[Number(k[0])] + " " + (k[1] === "m" ? t("mañana") : t("tarde")))}</button>`);
+            const { dia, horas } = PP.diaYHoras(P, k, idiomaActual());
+            const b = el(`<button class="pildora ${si ? "activa" : ""}">${si ? "✓ " : ""}${esc(`${dia}, ${horas}`)}</button>`);
             b.onclick = () => { if (x.sexo === "H" && !Array.isArray(x.ppoc_dias_enc))
                 x.ppoc_dias_enc = [...PP.diasEncargado(x, frEnc)]; x.ppoc = si ? PP.disponibilidad(x).filter((y) => y !== k) : [...PP.disponibilidad(x), k].sort(); guardar(); pintar(); };
             pil.appendChild(b);
