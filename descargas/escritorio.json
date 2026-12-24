@@ -1,10 +1,10 @@
 {
-  "version": "4.13.0",
-  "fecha": "2026-12-02",
+  "version": "4.14.0",
+  "fecha": "2026-12-24",
   "novedades": [
-    "Al abrir el programa se abre directamente Atril (la app nueva), sin pasar por el programa antiguo",
-    "El instalador instala ya Atril; el programa antiguo queda en el menú Inicio solo para pasar datos"
+    "Atril se abre ya en la web nueva, mi-atril.github.io, y se actualiza desde ella",
+    "Si ya usabas Atril, la primera vez te ayuda a no dejarte los datos en la web antigua"
   ],
-  "zip": "Atril-4.13.0.zip",
-  "sha256": "21e58f66e00e915d248ca6f312e71f7cae85c2c6e8edb8bbc1781a1e1d8ecbba"
+  "zip": "Atril-4.14.0.zip",
+  "sha256": "1708d1257b51e85a972c2ae1f5ed4a70443a33ce706b3dafe98ca0d9f588fa6e"
 }
