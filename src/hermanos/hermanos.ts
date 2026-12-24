@@ -7,7 +7,7 @@ import { cambiarNombreEnTodo } from "./cambiar-nombre.js";
 import { ponerQuienSoy, quienSoy } from "../aplicacion/yo.js";
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, dialogo, confirmar, toast, mensaje, cargando, menuOpciones, descargar, compartir, elegirArchivo, esMovil, esTactil } from "../comun/ui.js";
+import { el, esc, ico, $, $$, dialogo, confirmar, toast, mensaje, cargando, menuOpciones, descargar, compartir, elegirArchivo, conBarraAbajo, esMovil, esTactil } from "../comun/ui.js";
 import * as T from "../comun/tablas.js";
 import { leerLista, ACEPTA } from "../comun/leer-archivo.js";
 import * as PDF from "../comun/pdfs.js";
@@ -27,7 +27,7 @@ const SECCIONES: Array<[SeccionFicha, string, string, string, string]> = [
   ["ppoc", "carrito", "#c2410c", "Predicación pública", "Qué puede hacer"]];
 /** El privilegio de uno solo, en el orden de L.GRUPOS. */
 const PRIV_FICHA = ["Anciano", "Siervo ministerial", "Bautizado", "No bautizado", "Sin clasificar", "Bautizada", "No bautizada", "Sin clasificar", "Estudiante de la Biblia"];
-const estado = { vista: "lista", filtro: "todos", etq: "", q: "", eligiendo: false, sel: new Set(), orden: "bloques", cerrados: new Set(), seccion: "quien" as SeccionFicha };
+const estado = { vista: "lista", filtro: "todos", etq: "", q: "", eligiendo: false, sel: new Set(), orden: "bloques", cerrados: new Set(), filtros: false, seccion: "quien" as SeccionFicha };
 const COLOR_GRUPO = ["#2c5aa0", "#2e6b78", "#2c7a4b", "#7a8a3a", "#6b6a66", "#a8507a", "#c07a9a", "#8a6a7a", "#a8770f", "#8c8c8c", "#8c8c8c", "#8c8c8c", "#8c8c8c"];
 // 1.0.88 en el móvil, los bloques de grupo con el nombre corto
 const CORTO = ["Ancianos", "Siervos", "Bautizados", "No bautizados", "Sin clasificar", "Bautizadas", "No bautizadas", "Sin clasificar",
@@ -104,7 +104,7 @@ export function paginaHermanos(cont: any, sub = "") {
       { valor: "varios", icono: "lista", color: "#2c7a4b", titulo: t("Añadir varios"), texto: t("Pega una lista de nombres, uno por línea.") },
       { valor: "archivo", icono: "subir", color: "#2c7a4b", titulo: t("Añadir desde un archivo"), texto: t("Excel, CSV, Word, PDF o una foto de la lista.") },
       { valor: "pasar", icono: "compartir", color: "#2e6b78", titulo: t("Pasar o imprimir"), texto: t("La lista en un archivo para otro dispositivo, o en PDF.") },
-      ...(esMovil() ? [{ valor: "equi", icono: "balanza", color: "#c0532f", titulo: t("Equilibrio"), texto: t("Cuánto sale cada uno al rellenar") }] : []),
+      ...(conBarraAbajo() ? [{ valor: "equi", icono: "balanza", color: "#c0532f", titulo: t("Equilibrio"), texto: t("Cuánto sale cada uno al rellenar") }] : []),
     ]);
     if (v === "varios") anadirVarios();
     else if (v === "archivo") hermanosDeArchivo();
@@ -158,9 +158,17 @@ export function paginaHermanos(cont: any, sub = "") {
     b.onclick = () => { estado.etq = estado.etq === k ? "" : k; refrescar(); };
     chips.appendChild(b);
   }
-  if (A.privilegios) cont.appendChild(tiles);
-  cont.appendChild(herr);
-  if (hs.length && A.partes) cont.appendChild(chips);
+  const mandos = [...(A.privilegios ? [tiles] : []), herr, ...(hs.length && A.partes ? [chips] : [])];
+  if (!esMovil()) cont.append(...mandos);
+  else {
+    // 1.0.172: en el móvil, buscar a la vista; los grupos, el orden y las etiquetas, en una línea que se abre
+    q.classList.add("h-buscar");
+    const puesto = [tiles.querySelector(".activa:not([data-f=todos])")?.getAttribute("title"), chips.querySelector(".activa")?.firstChild?.textContent?.trim()].filter(Boolean).join(" · ");
+    const f = el(`<details class="h-filtros" ${estado.filtros || estado.eligiendo ? "open" : ""}><summary>${ico("lista")}<span>${esc(t("Filtrar y ordenar"))}</span><small>${esc(puesto)}</small>${ico("abajo")}</summary><div class="cuerpo"></div></details>`) as HTMLDetailsElement;
+    $(".cuerpo", f).append(...mandos);
+    f.ontoggle = () => { if (f.isConnected) estado.filtros = f.open; };
+    cont.append(q, f);
+  }
 
   const cuerpo = el(`<div></div>`);
   cont.appendChild(cuerpo);

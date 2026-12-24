@@ -121,7 +121,7 @@ export function dialogo({ titulo = "", cuerpo = "", pie = [], ancho = false, alC
   if (!pie.length) pieEl.remove();
   $(".cerrar", velo).addEventListener("click", () => cerrar(null));
   // 1.0.126: en el móvil, la hoja se cierra también arrastrando su parte de arriba hacia abajo
-  if (esMovil()) {
+  if (conBarraAbajo()) {
     const caja = $(".dialogo", velo), cab = $(".cab", velo);
     let y0 = 0, dy = 0;
     cab.addEventListener("touchstart", (e: TouchEvent) => { y0 = e.touches[0].clientY; dy = 0; caja.style.transition = "none"; }, { passive: true });
@@ -325,8 +325,23 @@ export const b64 = {
 /** Un teléfono, de pie o tumbado (1.0.166: el iPad ya no cuenta como móvil). Es el mismo ancho que en css/app.css y css/movil.css. */
 export const ANCHO_MOVIL = "(max-width: 700px), (max-width: 960px) and (max-height: 500px)";
 export const esMovil = () => window.matchMedia(ANCHO_MOVIL).matches;
+/** El menú va abajo: el móvil y la tableta de pie (1.0.172). Tumbada, el menú está a la izquierda, como en el ordenador. */
+export const ANCHO_BARRA = "(max-width: 860px), (max-width: 960px) and (max-height: 500px)";
+export const conBarraAbajo = () => window.matchMedia(ANCHO_BARRA).matches;
 /** Se maneja con el dedo: un móvil o una tableta. Ahí, compartir abre WhatsApp, correo… y no descarga el archivo. */
 export const esTactil = () => esMovil() || window.matchMedia("(pointer: coarse)").matches;
+const avisosAbiertos = new Set<string>();
+/** 1.0.172 En el móvil, los avisos de un apartado ocupan una línea que se abre con un toque («k» recuerda si estaba abierta). */
+export function plegarAvisos(caja: HTMLElement, k: string, n: number) {
+  if (!esMovil()) return caja;
+  const b = el(`<button type="button" class="av-linea">${ico("error")}<b>${esc(n === 1 ? t("1 aviso para revisar") : t("{n} avisos para revisar", { n }))}</b><span></span></button>`);
+  const poner = () => { const si = avisosAbiertos.has(k); b.setAttribute("aria-expanded", String(si)); b.querySelector("span")!.textContent = si ? t("Ocultar") : t("Ver"); };
+  b.onclick = () => { if (!avisosAbiertos.delete(k)) avisosAbiertos.add(k); poner(); };
+  poner();
+  caja.classList.add("plegada");
+  caja.prepend(b);
+  return caja;
+}
 export function cargando(texto: any) {
   const n = el(`<div class="toast"><span>${esc(texto)}</span></div>`);
   document!.getElementById("avisos")!.appendChild(n);
@@ -383,7 +398,7 @@ export function compactarBarra(barra: HTMLElement, raiz: ParentNode = document) 
   // 1.0.85: en el modo «sencillo», también en el ordenador (las opciones raras, dentro de «Más opciones»)
   // 1.0.86: en el ordenador, en todos los modos: arriba solo lo principal y lo demás en «Más opciones» (con su nombre)
   const simple = document.documentElement.dataset.modo === "sencillo";
-  const pc = !esMovil();
+  const pc = !conBarraAbajo();
   if (!barra || barra.querySelector(".mas-movil") || barra.dataset.sinCompactar!) return;
   const extra = $$("[data-menu-movil]", raiz);
   const queda = (b: any) => b.classList.contains("acento") || b.classList.contains("elegir-meses") || b.dataset.a === "deshacer" || b.dataset.a === "rellenar"

@@ -5,7 +5,8 @@ import * as N from "../datos/nube.js";
 import * as S from "../datos/store.js";
 import * as Sem from "../reunion/semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, dialogo } from "../comun/ui.js";
+import { el, esc, ico, $, dialogo, esMovil } from "../comun/ui.js";
+import { apartados, abrirApartados } from "./mas.js";
 import { ir, veo, perfil, misTareas } from "../app.js";
 import { abrirRecordatorios, pendientes, semanaQueViene } from "../reunion/recordatorios.js";
 import { hojitaHecha } from "../reunion/hojitas.js";
@@ -180,16 +181,47 @@ function plegable(k: string, icono: string, tit: string, sub: string, nodo: Elem
   return d;
 }
 
+type FilaReunion = { tit: string; txt: string; falta: boolean; fn?: (() => void) | undefined };
+/** 1.0.172 En el móvil, cada reunión en una línea: el día, si falta algo y un solo botón. */
+function reunionMovil(cual: "entre" | "finde", n: number, dia: string, paso: boolean, esHoy: boolean, sin: string, filas: FilaReunion[], ver?: () => void, modo?: () => void) {
+  const faltan = filas.filter((f) => f.falta), primera = paso ? undefined : faltan.find((f) => f.fn);
+  const estado = sin || (paso ? t("Ya ha sido") : faltan.length === 1 ? t("Falta: {q}", { q: faltan[0].tit }) : faltan.length ? t("Faltan {n} cosas", { n: faltan.length }) : t("Todo puesto"));
+  const c = el(`<section class="carta sr sem-reunion" data-reunion="${cual}" style="--c:${cual === "entre" ? "#2c5aa0" : "#3f6212"}"><span class="sem-num">${n}<small>${esc(dia.slice(0, 3))}</small></span>
+    <div class="esp"><h2>${esc(cual === "entre" ? t("Entre semana") : t("Fin de semana"))}</h2><p class="${sin || paso ? "" : faltan.length ? "falta" : "bien"}">${esc(estado)}</p></div></section>`);
+  const [k, texto, fn] = sin ? [] : primera ? ["completar", t("Completar"), primera.fn] as const : esHoy && modo ? ["abrir-modo", t("Empezar"), modo] as const : ver ? ["ver-reunion", t("Abrir"), ver] as const : [];
+  if (fn) { const b = el(`<button type="button" class="btn" data-a="${k}">${esc(texto)}</button>`); b.onclick = fn; c.appendChild(b); }
+  return c;
+}
+/** 1.0.172 En el móvil, los apartados en cuadros grandes, cada uno de su color y con lo que le falta. */
+function cuadros() {
+  const l = apartados().filter(([k]) => veo(k)), orden = ["reunion", "hojitas", "servicios", "territorios", "discursos", "ppoc", "hermanos"];
+  const mios = [...orden.map((k) => l.find((x) => x[0] === k)).filter((x) => !!x), ...l.filter(([k]) => !orden.includes(k) && k !== "finde")].slice(0, 7);
+  const pend = pendientesPorPagina() as Record<string, { n: number }>;
+  const c = el(`<div class="cuadros"></div>`);
+  for (const [k, icono, color, tit] of mios) {
+    const n = pend[k]?.n;
+    const b = el(`<button type="button" data-cuadro="${k}" style="--c:${color}">${ico(icono)}<span>${esc(k === "reunion" ? t("Reunión") : k === "ppoc" ? t("Predicación") : tit)}</span>${n ? `<i>${esc(t("faltan {n}", { n }))}</i>` : ""}</button>`);
+    b.onclick = () => ir(k);
+    c.appendChild(b);
+  }
+  const mas = el(`<button type="button" data-cuadro="mas" style="--c:#5c6b73">${ico("menu")}<span>${esc(t("Todo lo demás"))}</span></button>`);
+  mas.onclick = () => abrirApartados();
+  c.appendChild(mas);
+  return c;
+}
+
 /** Las dos reuniones de la semana: quién preside, qué falta y dónde se pone. */
 function tarjetasReuniones(mier: any, hoy: any) {
   const res: HTMLElement[] = [], h = huecosSemana(mier), id = idiomaActual();
-  type Fila = { tit: string; txt: string; falta: boolean; fn?: (() => void) | undefined };
+  type Fila = FilaReunion;
   let destacado = false;
+  const movil = esMovil();
   const tarjeta = (cual: "entre" | "finde", fecha: string, filas: Fila[], ver?: () => void, modo = false) => {
     const d = L.partes(fecha), paso = fecha < hoy, sin = Sem.sinReunion(mier, cual);
     const dia = (id === "va" ? DIAS_VA : DIAS_ES)[L.diaSemana(fecha)];
     const c = el(`<section class="carta sem-caja sem-reunion" data-reunion="${cual}"><div class="sem-dia"><span class="sem-num" style="--c:${cual === "entre" ? "#2c5aa0" : "#3f6212"}">${d.d}<small>${esc(dia.slice(0, 3))}</small></span>
       <div><h2>${esc(cual === "entre" ? t("Entre semana") : t("Fin de semana"))}</h2><p>${esc(paso ? t("Ya ha sido") : L.may(cuandoTxt(fecha, hoy)))}</p></div></div></section>`);
+    if (movil) { res.push(reunionMovil(cual, d.d, dia, paso, fecha === hoy, sin || "", filas, ver, modo ? () => { void import("../reunion/modo-reunion.js").then((M) => M.abrirModoReunion(mier, cual)); } : undefined)); return; }
     res.push(c);
     if (sin) { c.appendChild(el(`<p class="sem-sin"><b>${esc(sin)}</b><span>${esc(t("No hay reunión."))}</span></p>`)); return; }
     for (const f of filas) {
@@ -264,7 +296,7 @@ export function paginaInicio(cont: any) {
   if (reuniones.length) { const r = el(`<div class="sem-dos sem-reuniones"></div>`); r.append(...reuniones); g.appendChild(r); }
 
   const abajo = el(`<div class="sem-dos"></div>`);
-  g.appendChild(abajo);
+  if (!esMovil()) g.appendChild(abajo);
   let prep: ReturnType<typeof tarjetaPreparar> = null;
   if (S.datos.hermanos.lista.length) { try { prep = tarjetaPreparar(hoy); } catch (e) { S.registrarError(e, "preparar el mes"); } }
   // lo que falta y no está ya arriba ni en «Preparar el mes»
@@ -307,6 +339,19 @@ export function paginaInicio(cont: any) {
   const [izq, der] = rejilla.children;
   const soloTerr = perfil() === "territorios";
   mas.appendChild(plegable("detalle", "calendario", t("Ver la semana"), soloTerr ? t("Territorios y eventos") : t("Partes, servicios y eventos"), rejilla));
+
+  if (esMovil()) {
+    // lo demás, en una línea que se abre: la pantalla enseña solo las reuniones y los apartados
+    const resto = el(`<div class="sem-resto"></div>`), np = $(".sem-np", cab);
+    if (np) resto.appendChild(np);
+    resto.appendChild(abajo);
+    // lo que no puede esperar (alguien pide permiso, falta el programa o los hermanos, la visita), siempre a la vista
+    const urge = (it: any) => ["permisos", "programa", "hermanos"].includes(it.paso) || (it.paso === "territorios" && !it.n);
+    const resto2 = items.filter((it: any) => !urge(it)), filas = [...caja.children].filter((_, i) => items[i] && urge(items[i]));
+    if (filas.length) { const c = el(`<section class="carta sem-caja sem-hacer sem-antes"></section>`); c.append(...filas); g.appendChild(c); }
+    g.append(el(`<h2 class="sem-tit">${esc(t("¿Qué quieres hacer?"))}</h2>`), cuadros(),
+      plegable("todo", "campana", t("Más de esta semana"), resto2.length ? resto2.map((it: any) => it.tit).join(" · ") : t("Todo al día"), resto));
+  }
 
   // ---- las partes de esa semana, por salas
   const tarjetaPartes = () => {

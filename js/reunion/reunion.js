@@ -5,7 +5,7 @@ import * as PDF from "../comun/pdfs.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { pantallaInicio } from "../comun/ui.js";
 import { conComprobacion, comprobarPrograma } from "../comun/comprobar.js";
-import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, esMovil, esTactil, b64, imprimirPdf } from "../comun/ui.js";
+import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, esMovil, conBarraAbajo, esTactil, b64, imprimirPdf, plegarAvisos } from "../comun/ui.js";
 import { refrescar, enMenu, ir, veo } from "../app.js";
 import { importarHecho } from "./hecho.js";
 import { PROXY_JW } from "../config.js";
@@ -39,7 +39,7 @@ const idiomaProg = (p) => p.idioma || "es";
 // ---------------------------------------------------------------- página
 /** 1.0.143 «Entre semana» y «Fin de semana» son dos apartados; donde no caben los dos en el menú, se cambia aquí. */
 export function cambioReunion(cont, actual) {
-    if (!veo("reunion") || !veo("finde") || (!esMovil() && enMenu("reunion") && enMenu("finde")))
+    if (!veo("reunion") || !veo("finde") || (!conBarraAbajo() && enMenu("reunion") && enMenu("finde")))
         return;
     const seg = el(`<div class="segmento cambio-reunion" role="group" aria-label="${esc(t("Reunión"))}">
     <button type="button" data-r="reunion">${esc(t("Entre semana"))}</button><button type="button" data-r="finde">${esc(t("Fin de semana"))}</button></div>`);
@@ -49,6 +49,27 @@ export function cambioReunion(cont, actual) {
         b.onclick = () => ir(b.dataset.r);
     });
     cont.appendChild(seg);
+}
+/** 1.0.172 En el móvil, la semana en una línea: flechas a los lados y, al tocarla, la lista de todas. */
+export function navSemana(semanas, actual, titulo, sub, elegir, anadir) {
+    const i = semanas.findIndex((x) => x.valor === actual), grupos = [...new Set(semanas.map((x) => x.grupo))];
+    const alFinal = i === semanas.length - 1 && anadir;
+    const n = el(`<div class="nav-sem" role="group" aria-label="${esc(t("Semana"))}">
+    <button type="button" class="btn" data-a="ant" aria-label="${esc(t("Semana anterior"))}" ${i > 0 ? "" : "disabled"}>${ico("izq")}</button>
+    <label><b>${esc(titulo)}</b><small>${esc(sub)}</small><select aria-label="${esc(t("Elegir la semana"))}">
+      ${grupos.map((g) => `<optgroup label="${esc(g)}">${semanas.filter((x) => x.grupo === g).map((x) => `<option value="${x.valor}" ${x.valor === actual ? "selected" : ""}>${esc(x.texto)}</option>`).join("")}</optgroup>`).join("")}
+      ${anadir ? `<option value="mas">＋ ${esc(anadir.texto)}</option>` : ""}</select></label>
+    ${alFinal ? `<button type="button" class="btn" data-a="anadir-mes" aria-label="${esc(anadir.texto)}">${ico("mas1")}</button>`
+        : `<button type="button" class="btn" data-a="sig" aria-label="${esc(t("Semana siguiente"))}" ${i < semanas.length - 1 ? "" : "disabled"}>${ico("der")}</button>`}</div>`);
+    $("[data-a=ant]", n).onclick = () => elegir(semanas[i - 1].valor);
+    if (alFinal)
+        $("[data-a=anadir-mes]", n).onclick = anadir.fn;
+    else
+        $("[data-a=sig]", n).onclick = () => elegir(semanas[i + 1].valor);
+    const sel = $("select", n);
+    sel.onchange = () => { if (sel.value !== "mas")
+        return elegir(sel.value); sel.value = actual; anadir?.fn(); };
+    return n;
 }
 /** 1.0.163 El Modo reunión, a la vista encima del programa de las dos reuniones. */
 export function botonModo(mier, cual) {
@@ -107,6 +128,13 @@ export function paginaReunion(cont) {
         b.onclick = () => { estado.i = i; soltarParte(); refrescar(); };
         $(".semana-nav", barra).appendChild(b);
     });
+    if (esMovil()) {
+        const falta = mesesQueFaltan();
+        const todas = S.meses().flatMap(([a, m]) => S.programa(a, m).semanas.map((x, i) => ({ valor: `${a}-${m}-${i}`, texto: L.rangoSemana(x.fecha, idiomaActual()), grupo: etiquetaMes(a, m) })));
+        barra.append(navSemana(todas, `${estado.a}-${estado.m}-${estado.i}`, L.rangoSemana(s.fecha, idiomaActual()), L.may(L.textoDia(s.fecha, s.visita, { idioma: idiomaActual(), diaNormal: dia() })), (v) => { const [a, m, i] = v.split("-").map(Number); irASemana(a, m, i); }, { texto: falta ? t("Añadir {m}", { m: nombreMeses(falta.meses) }) : t("Añadir otro mes"), fn: elegirGuias }));
+        $(".meses-nav", barra).remove();
+        $(".semana-nav", barra).remove();
+    }
     cont.appendChild(barra);
     const sinR = Sem.sinReunion(s.fecha, "entre");
     const contexto = { p, s, opciones: opcionesSemana(p, s), puedoCambiar: async () => !bloqueado(p) || (await desbloquear(p)) };
@@ -176,15 +204,14 @@ function mesesQueFaltan() {
     }
     return null;
 }
-function nombreMeses(meses, corto = false) {
+function nombreMeses(meses) {
     const id = idiomaActual();
-    return L.may(meses.map(([, m]) => (corto ? L.mesTxt(m, id).slice(0, 3) : L.mesTxt(m, id))).join(id === "va" ? " i " : " y "));
+    return L.may(meses.map(([, m]) => L.mesTxt(m, id)).join(id === "va" ? " i " : " y "));
 }
 function botonesMeses(caja) {
     const todos = S.meses();
     const falta = mesesQueFaltan();
-    const movil = esMovil(); // 1.0.166: en el móvil, una sola lista con el mes puesto (así cabe en una línea)
-    const caben = movil ? 0 : 3;
+    const caben = 3;
     const i = todos.findIndex(([a, m]) => a === estado.a && m === estado.m);
     const desde = Math.max(0, Math.min(i - 1, todos.length - caben));
     const hoy = L.partes(L.hoyIso());
@@ -196,17 +223,15 @@ function botonesMeses(caja) {
         caja.appendChild(b);
     }
     if (todos.length > caben) {
-        const sel = el(`<select class="mes" aria-label="${esc(t("Otro mes"))}" title="${esc(t("Otro mes"))}">${movil ? "" : `<option value="">${esc(t("Otro mes"))}</option>`}
+        const sel = el(`<select class="mes" aria-label="${esc(t("Otro mes"))}" title="${esc(t("Otro mes"))}"><option value="">${esc(t("Otro mes"))}</option>
       ${todos.map(([a, m]) => `<option value="${a}-${m}">${esc(etiquetaMes(a, m))}</option>`).join("")}</select>`);
-        if (movil)
-            sel.value = `${estado.a}-${estado.m}`;
         sel.onchange = () => { if (sel.value) {
             const [a, m] = sel.value.split("-").map(Number);
             irASemana(a, m, 0);
         } };
         caja.appendChild(sel);
     }
-    const mas = el(falta ? `<button type="button" class="nuevo" data-a="anadir-mes" aria-label="${esc(t("Añadir {m}", { m: nombreMeses(falta.meses) }))}">${ico("mas1")}<span>${esc(nombreMeses(falta.meses, esMovil()))}</span></button>`
+    const mas = el(falta ? `<button type="button" class="nuevo" data-a="anadir-mes" aria-label="${esc(t("Añadir {m}", { m: nombreMeses(falta.meses) }))}">${ico("mas1")}<span>${esc(nombreMeses(falta.meses))}</span></button>`
         : `<button type="button" class="nuevo" data-a="anadir-mes" aria-label="${esc(t("Añadir otro mes"))}" title="${esc(t("Añadir otro mes"))}">${ico("mas1")}</button>`);
     mas.onclick = elegirGuias;
     caja.appendChild(mas);
@@ -361,7 +386,7 @@ function revisa(p, s) {
     // 1.0.129: a la vista solo lo importante; «muy seguido», a un toque
     const menor = (tipo) => tipo === "seguido" || tipo === "ademas";
     avisos.sort((x, y) => Number(menor(x[0])) - Number(menor(y[0])));
-    const max = avisos.length === 1 ? 1 : Math.min(esMovil() ? 1 : 3, avisos.filter(([tipo]) => !menor(tipo)).length);
+    const max = avisos.length === 1 ? 1 : esMovil() ? avisos.length : Math.min(3, avisos.filter(([tipo]) => !menor(tipo)).length);
     avisos.forEach(([tipo, nombre, texto], i) => {
         const f = el(`<div class="aviso-fila ${i >= max ? "oculto mas-av" : ""}"><span class="chip ${tipo}">${esc(t(TIPOS_AVISO[tipo]))}</span>
       <b>${esc(nombre)}</b> <span class="suave">${esc(texto)}</span></div>`);
@@ -372,7 +397,7 @@ function revisa(p, s) {
         b.onclick = () => { $$(".mas-av", caja).forEach((x) => x.classList.remove("oculto")); b.remove(); };
         caja.appendChild(b);
     }
-    return caja;
+    return plegarAvisos(caja, "reunion", avisos.length);
 }
 // ---------------------------------------------------------------- elegir hermano (con símbolos e información)
 function candidatos(rol, sala, sexo) {

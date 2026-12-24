@@ -7,7 +7,7 @@ import * as X from "./discursos-datos.js";
 import { leerZip } from "../territorios/terr.js";
 import { leerLista, ACEPTA } from "../comun/leer-archivo.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, toast, dialogo, confirmar, mensaje, menuOpciones, elegirArchivo, leerBytes, cargando, esMovil } from "../comun/ui.js";
+import { el, esc, ico, $, $$, toast, dialogo, confirmar, mensaje, menuOpciones, elegirArchivo, leerBytes, cargando, conBarraAbajo } from "../comun/ui.js";
 import { conLateral, repartirOpciones } from "../comun/lateral.js";
 import { refrescar, ir } from "../app.js";
 const estado = { pest: "programa", q: "", orden: "numero", todos: false };
@@ -171,7 +171,7 @@ function vistaBosquejos(cont, D) {
             l.sort((a, b) => (a.e.ultima ? 1 : 0) - (b.e.ultima ? 1 : 0) || (a.e.ultima?.f || "").localeCompare(b.e.ultima?.f || "") || a.b.n - b.b.n);
         if (estado.orden === "nadie")
             l.sort((a, b) => a.quien.length - b.quien.length || a.b.n - b.b.n);
-        if (!esMovil())
+        if (!conBarraAbajo())
             z.appendChild(el(`<div class="disc-bfila cab"><span>${esc(t("Nº"))}</span><span>${esc(t("Tema"))}</span><span>${esc(t("Última vez"))}</span><span>${esc(t("Lo tienen"))}</span><span>${esc(t("Próximo"))}</span></div>`));
         for (const x of l) {
             const u = x.e.ultima, p = x.e.proximas[0];

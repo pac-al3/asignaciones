@@ -3,7 +3,7 @@
 import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, esMovil } from "../comun/ui.js";
+import { el, esc, ico, $, $$, esMovil, conBarraAbajo } from "../comun/ui.js";
 import { refrescar } from "../app.js";
 import { ficha } from "./hermanos.js";
 
@@ -132,7 +132,7 @@ export function paginaEstadisticas(cont: any) {
     const o = estado.orden;
     lista.sort((a, b) => (o === "mas" ? b.total - a.total : o === "menos" ? a.total - b.total : o === "repite" ? (b.repite + b.pareja) - (a.repite + a.pareja)
       : o === "tiempo" ? (b.dias ?? 1e5) - (a.dias ?? 1e5) : 0) || a.h.nombre.localeCompare(b.h.nombre));
-    if (!esMovil()) z.appendChild(el(`<div class="est-fila cab"><span>${esc(t("Nombre"))}</span><span>${esc(t("Partes"))}</span><span>${esc(t("Qué ha hecho"))}</span>
+    if (!conBarraAbajo()) z.appendChild(el(`<div class="est-fila cab"><span>${esc(t("Nombre"))}</span><span>${esc(t("Partes"))}</span><span>${esc(t("Qué ha hecho"))}</span>
       <span>${esc(t("Repite"))}</span><span>${esc(t("Última"))}</span><span>${esc(t("Próxima"))}</span></div>`));
     // 1.0.166: en el móvil, los primeros y un botón para ver los demás
     const corta = esMovil() && !k && !verTodos && lista.length > 14 ? 12 : lista.length;

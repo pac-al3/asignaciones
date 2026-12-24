@@ -1,7 +1,7 @@
 // Más: ajustes, idioma, copia de seguridad, instalar en el móvil y avisar de errores.
 import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, compartir, b64, mensaje, menuOpciones, esMovil } from "../comun/ui.js";
+import { el, esc, ico, $, $$, dialogo, confirmar, toast, elegirArchivo, compartir, b64, mensaje, menuOpciones, conBarraAbajo } from "../comun/ui.js";
 import { ir, refrescar, cambiarIdioma, abrirFeedback, rehacerCabecera, veo, pestanasMovil, enMenu, elegirModo, TEXTO_MODOS, grupoMenu, elegirPestanas } from "../app.js";
 import { anadirPlantilla } from "../reunion/hojitas.js";
 import { VERSION, OPINIONES_LISTO } from "../config.js";
@@ -15,7 +15,7 @@ import * as Mapas from "../territorios/mapas.js";
 import { textoEstado } from "../datos/enlinea.js";
 import { acceso } from "../hermanos/permisos-hermanos.js";
 /** Todos los apartados con su icono, color y para qué sirve (en «Más» y en la hoja de abajo del móvil). */
-function apartados() {
+export function apartados() {
     return [
         ["reunion", "reunion", "#2c5aa0", t("Reunión entre semana"), t("El programa de cada semana y el PDF.")],
         ["finde", "atalaya", "#3f6212", t("Reunión fin de semana"), t("Presidente, discurso público y estudio de La Atalaya.")],
@@ -23,12 +23,12 @@ function apartados() {
         ["servicios", "servicios", "#a8770f", t("Servicios"), t("Acomodadores, micros, vídeo, sonido y plataforma.")],
         ["hojitas", "hojitas", "#2c7a4b", t("Hojitas"), t("Mandar las hojitas y los recordatorios.")],
         ["ppoc", "carrito", "#c2410c", t("Predicación pública"), t("Las salidas con los carritos de todo el mes (PPOC)")],
-        ["territorios", "mapa", "#6b4f2a", t("Territorios"), t("Entregar y recoger territorios, mapas por WhatsApp y el S-13.")],
-        ["hermanos", "hermanos", "#5b3a99", t("Hermanos"), t("La lista de hermanos y lo que puede hacer cada uno.")],
+        ["territorios", "mapa", "#8a5a2b", t("Territorios"), t("Entregar y recoger territorios, mapas por WhatsApp y el S-13.")],
+        ["hermanos", "hermanos", "#a8456f", t("Hermanos"), t("La lista de hermanos y lo que puede hacer cada uno.")],
         ["grupos", "grupos", "#4a54a8", t("Grupos"), t("Quién va en cada grupo, su responsable y su auxiliar.")],
         ["horas", "reloj", "#0e7490", t("Horas"), t("Los informes de cada mes y las horas de los precursores.")],
         ["eventos", "estrella", "#5b3a99", t("Eventos especiales"), t("Asambleas, visita del superintendente, Conmemoración…")],
-        ["equilibrio", "balanza", "#8b3a2b", t("Equilibrio"), t("Cuánto sale cada hermano y ajustarlo.")],
+        ["equilibrio", "balanza", "#c0532f", t("Equilibrio"), t("Cuánto sale cada hermano y ajustarlo.")],
         // Coordinación y Estadísticas, siempre las últimas de la congregación (un apartado nuevo va encima de ellas)
         ["coordinacion", "grafica", "#0f766e", t("Coordinación"), t("Revisión del mes, resumen, asistencia y cambios.")],
         ["estadisticas", "barras", "#4f6b2a", t("Estadísticas"), t("Quién ha tenido partes, cuántas y quién repite.")],
@@ -116,11 +116,11 @@ export function paginaMas(cont, sub) {
     }).catch(() => { });
     // 1.0.68: lo que ya está en la barra de arriba (o abajo en el móvil) no se repite aquí
     // 1.0.85: según el modo, los apartados que no caben en el menú salen aquí («Todos los apartados»)
-    const abajo = esMovil() ? pestanasMovil() : [];
-    const yaEnMenu = (k) => (esMovil() ? abajo.includes(k) : enMenu(k));
-    const APARTADOS = apartados().filter(([k]) => veo(k) && !yaEnMenu(k) && !(esMovil() && k === "equilibrio"));
+    const abajo = conBarraAbajo() ? pestanasMovil() : [];
+    const yaEnMenu = (k) => (conBarraAbajo() ? abajo.includes(k) : enMenu(k));
+    const APARTADOS = apartados().filter(([k]) => veo(k) && !yaEnMenu(k) && !(conBarraAbajo() && k === "equilibrio"));
     if (APARTADOS.length) {
-        const g0 = el(`<div class="carta todos-apartados"><div class="ta-tit">${esc(t("Todos los apartados"))}</div></div>`);
+        const g0 = el(`<div class="carta todos-apartados"><div class="ta-tit ta-todos">${esc(t("Todos los apartados"))}</div></div>`);
         let grupoAnterior = "";
         for (const [k, icono, color, tit, txt] of APARTADOS) {
             const grupo = grupoMenu(k);

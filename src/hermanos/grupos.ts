@@ -3,7 +3,7 @@ import type { Hermano } from "../../tipos/dominio.js";
 import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
 import { t } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, dialogo, confirmar, toast, esMovil } from "../comun/ui.js";
+import { el, esc, ico, $, $$, dialogo, confirmar, toast, conBarraAbajo } from "../comun/ui.js";
 import { ir, refrescar } from "../app.js";
 import * as PP from "../predicacion/ppoc-logica.js";
 import * as G from "../comun/grupos-logica.js";
@@ -87,7 +87,7 @@ function tarjeta(n: number, hs: Hermano[]) {
   const todos = hs.filter((h) => G.suGrupo(cfg, h) === n);
   const resp = G.conCargo(cfg, hs, "resp", n), aux = G.conCargo(cfg, hs, "aux", n);
   const demas = todos.filter((h) => h !== resp && h !== aux);
-  const abierta = abiertos.get(n) ?? !esMovil();
+  const abierta = abiertos.get(n) ?? !conBarraAbajo();
   const c = el(`<section class="carta gr" data-g="${n}"><header><span class="gr-id">${n}</span><h2>${esc(t("Grupo {n}", { n }))}</h2><span class="suave peq">${esc(cuantas(todos.length))}</span></header>
     <div class="gr-cargos"></div><div class="gr-gente"></div>
     <button type="button" class="btn gr-anadir" data-a="anadir">${ico("mas1")}<span>${esc(t("Añadir al grupo"))}</span></button></section>`);

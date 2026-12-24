@@ -3,7 +3,7 @@ import type { Hermanos } from "../tipos/dominio.js";
 // Arranque de la app: datos, idioma, navegación, actualizaciones y avisos de errores.
 import * as S from "./store.js";
 import { t, ponerIdioma } from "./i18n.js";
-import { el, esc, ico, toast, dialogo, $, $$, ANCHO_MOVIL, esMovil, compactarBarra, soltarAcoplado, trasAtras } from "./ui.js";
+import { el, esc, ico, toast, dialogo, $, $$, ANCHO_MOVIL, ANCHO_BARRA, esMovil, conBarraAbajo, compactarBarra, soltarAcoplado, trasAtras } from "./ui.js";
 import { VERSION, ACCESO, OPINIONES, OPINIONES_LISTO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
 import { paginaFinde, pasarAServicios } from "./reunion/finde.js";
@@ -279,7 +279,7 @@ function pintar() {
   // en el móvil, el aviso de recordatorios solo sale en Inicio (en las demás pantallas estorbaba)
   // 1.0.75: en «Esta semana» tampoco (los recordatorios ya son uno de sus pasos)
   // 1.0.86: y solo en Hojitas (en todos los apartados liaba)
-  if (nombre === "hojitas" && veo("hojitas") && !esMovil()) { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
+  if (nombre === "hojitas" && veo("hojitas") && !conBarraAbajo()) { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
   numerosMenu();
   try {
     p.fn(cont, sub || "");
@@ -295,17 +295,17 @@ function pintar() {
   }
   window.scrollTo(0, 0);
 }
-/** 1.0.166 En el móvil, el nombre del apartado va en la barra de arriba, con su color (antes había dos cabeceras). */
+/** En el móvil, el nombre del apartado, con su icono y su color, al empezar la página (1.0.172). */
 function tituloMovil(nombre: string, cont: HTMLElement) {
   let c = document.getElementById("cab-titulo");
   if (!c) {
     c = el(`<div class="cab-titulo" id="cab-titulo"></div>`);
-    document.querySelector(".cabecera .marca")?.after(c);
   }
+  cont.prepend(c);
   const p = (PAGINAS as Record<string, any>)[nombre];
-  // con «Entre semana» y «Fin de semana» justo debajo, basta con «Reunión»
-  const titulo = cont.querySelector(".cambio-reunion") ? t("Reunión") : cont.querySelector(".barra h1")?.textContent?.trim() || t(p.titulo);
-  c.innerHTML = `${ico(p.icono)}<b>${esc(titulo)}</b>`;
+  const cab = cont.querySelector(".sem-cab");
+  const titulo = (cab || cont).querySelector(cab ? "h1" : ".barra h1")?.textContent?.trim() || t(p.titulo);
+  c.innerHTML = `${ico(p.icono)}<b>${esc(titulo)}${cab ? `<small>${esc(cab.querySelector("p")?.textContent || "")}</small>` : ""}</b>`;
 }
 /** 1.0.68: el icono del apartado, pequeño y con su color, al lado del título. */
 function iconoTitulo(cont: any, nombre: any, sub: any) {
@@ -369,7 +369,7 @@ window.addEventListener("nube-peticiones", (e) => {
   if (nuevas.length) toast(nuevas.length === 1 ? t("{n} espera tu permiso. Míralo en «En línea».", { n: nuevas[0].nombre || "?" }) : t("{n} personas esperan tu permiso. Míralo en «En línea».", { n: nuevas.length }));
   refrescarCuandoSePueda();
 });
-window.matchMedia(ANCHO_MOVIL).addEventListener("change", () => { if (document!.getElementById("pagina")!.childElementCount) refrescar(); });
+for (const ancho of [ANCHO_MOVIL, ANCHO_BARRA]) window.matchMedia(ancho).addEventListener("change", () => { if (document!.getElementById("pagina")!.childElementCount) { montarNavegacion(); refrescar(); } });
 // 1.0.166: en el móvil y el iPad, se pasa de semana deslizando el programa con el dedo
 {
   let x0 = 0, y0 = 0, vale = false;
@@ -385,6 +385,8 @@ window.matchMedia(ANCHO_MOVIL).addEventListener("change", () => { if (document!.
     vale = false;
     const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
     if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) / 2) return;
+    const flecha = pag.querySelector<HTMLButtonElement>(`.nav-sem [data-a=${dx < 0 ? "sig" : "ant"}]`);
+    if (flecha) return flecha.click();
     const act = pag.querySelector(".semana-nav .activa");
     const otra = (dx < 0 ? act?.nextElementSibling : act?.previousElementSibling) as HTMLElement | null | undefined;
     otra?.click();
@@ -413,7 +415,7 @@ export function pestanasMovil() {
   if (modoElegido() === "sencillo") return [...new Set(["inicio", ...misTareas()])].filter((k) => (PAGINAS as Record<string, any>)[k] && veo(k)).slice(0, 3).concat("mas");
   const orden = ["inicio", ...misTareas(), "hermanos", "eventos"];
   const l = [...new Set(orden)].filter((k) => (PAGINAS as Record<string, any>)[k] && ((PAGINAS as Record<string, any>)[k].movil !== false || misTareas().includes(k)) && k !== "mas" && veo(k));
-  return [...l.slice(0, 4), "mas"];   // 1.0.166: cinco, para que se lean y se acierte con el dedo
+  return [...l.slice(0, esMovil() ? 4 : 5), "mas"];   // en el móvil cinco, para que se lean y se acierte con el dedo; en la tableta de pie, seis
 }
 /** 1.0.126 Los apartados que eligió para la barra de abajo del móvil (sin Semana ni Más), o null si no ha elegido. */
 export function pestanasElegidas(): string[] | null {
@@ -458,7 +460,7 @@ function montarNavegacion() {
   for (const [k, p] of vis) {
     const gk = grupoMenu(k);
     if (gk && !(puesto as Record<string, any>)[gk]) { (puesto as Record<string, any>)[gk] = 1; nav!.appendChild(el(`<div class="nav-grupo">${esc(t(gk))}</div>`)); }
-    const b1 = el(`<button data-pag="${k}" title="${esc(t(p.titulo))}" class="${k === "mas" ? "derecha" : ""}"><span class="nav-ico">${ico(p.icono)}</span><span class="nav-largo">${esc(t(p.titulo))}</span><span class="nav-corto" aria-hidden="true">${esc(t((p as any).corto || p.titulo))}</span><span class="nav-n oculto"></span></button>`);
+    const b1 = el(`<button data-pag="${k}" title="${esc(t(p.titulo))}" class="${k === "mas" ? "derecha" : ""}"><span class="nav-ico">${ico(p.icono)}</span><span class="nav-largo">${esc(t(p.titulo))}</span><span class="nav-n oculto"></span></button>`);
     b1.addEventListener("click", () => ir(k));
     nav!.appendChild(b1);
   }

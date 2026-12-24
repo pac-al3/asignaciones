@@ -9,7 +9,7 @@ import * as X from "./discursos-datos.js";
 import { leerZip } from "../territorios/terr.js";
 import { leerLista, ACEPTA } from "../comun/leer-archivo.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, toast, dialogo, confirmar, mensaje, menuOpciones, elegirArchivo, leerBytes, cargando, esMovil } from "../comun/ui.js";
+import { el, esc, ico, $, $$, toast, dialogo, confirmar, mensaje, menuOpciones, elegirArchivo, leerBytes, cargando, conBarraAbajo } from "../comun/ui.js";
 import { conLateral, repartirOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import { refrescar, ir } from "../app.js";
 
@@ -165,7 +165,7 @@ function vistaBosquejos(cont: any, D: any) {
       .map((b: any) => ({ b, e: (est as Record<string, any>)[b.n] || { ultima: null, proximas: [], veces: 0 }, quien: X.quienLoTiene(D, b.n, hoy) }));
     if (estado.orden === "tiempo") l.sort((a: any, b: any) => (a.e.ultima ? 1 : 0) - (b.e.ultima ? 1 : 0) || (a.e.ultima?.f || "").localeCompare(b.e.ultima?.f || "") || a.b.n - b.b.n);
     if (estado.orden === "nadie") l.sort((a: any, b: any) => a.quien.length - b.quien.length || a.b.n - b.b.n);
-    if (!esMovil()) z.appendChild(el(`<div class="disc-bfila cab"><span>${esc(t("Nº"))}</span><span>${esc(t("Tema"))}</span><span>${esc(t("Última vez"))}</span><span>${esc(t("Lo tienen"))}</span><span>${esc(t("Próximo"))}</span></div>`));
+    if (!conBarraAbajo()) z.appendChild(el(`<div class="disc-bfila cab"><span>${esc(t("Nº"))}</span><span>${esc(t("Tema"))}</span><span>${esc(t("Última vez"))}</span><span>${esc(t("Lo tienen"))}</span><span>${esc(t("Próximo"))}</span></div>`));
     for (const x of l) {
       const u = x.e.ultima, p = x.e.proximas[0];
       const fila = el(`<button type="button" class="disc-bfila ${u ? "" : "nunca"}">

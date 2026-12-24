@@ -96,7 +96,7 @@ export function dialogoEventos(mierInicial = null) {
     dialogo({ titulo: t("Eventos especiales"), cuerpo, pie: [{ texto: t("Listo"), clase: "acento" }], alCerrar: () => refrescar() });
 }
 // ---------------------------------------------------------------- el apartado «Eventos»
-const ICONO_EVENTO = { circuito: "reunion", regional: "reunion", visita: "persona", conmemoracion: "conmemoracion", otro: "info" };
+const ICONO_EVENTO = { circuito: "reunion", regional: "reunion", visita: "persona", conmemoracion: "conmemoracion", cancelada: "error", otro: "info" };
 const QUE_HACE_CORTO = {
     circuito: "Sin reuniones esa semana",
     regional: "Sin reuniones esa semana",

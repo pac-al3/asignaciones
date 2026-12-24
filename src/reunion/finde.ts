@@ -6,7 +6,7 @@ import * as F from "../comun/finde.js";
 import * as N from "../datos/nube.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, esMovil, toast } from "../comun/ui.js";
+import { el, esc, ico, $, esMovil, plegarAvisos, toast } from "../comun/ui.js";
 import { ir, refrescar, veo } from "../app.js";
 import { abrirHoja, cabeceraLateral, conHoja, crearLateral, hojaAbierta, panelOpciones, repartirOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import { chipsEventos } from "../aplicacion/eventos.js";
@@ -14,7 +14,7 @@ import { candidatos } from "../servicios/servicios.js";
 import { diaF, nombres, poner as ponerServicio } from "../servicios/servicios-base.js";
 import { datos as datosDiscursos, programar } from "../discursos/discursos.js";
 import { tituloDe } from "../discursos/discursos-datos.js";
-import { botonModo, cambioReunion, compartirTexto, elegirDeLista, type Candidato } from "./reunion.js";
+import { botonModo, cambioReunion, compartirTexto, elegirDeLista, navSemana, type Candidato } from "./reunion.js";
 import type { ParteReunion } from "./modo-reunion.js";
 
 type Rol = "presidente" | "conductor" | "lector";
@@ -222,10 +222,17 @@ export function paginaFinde(cont: HTMLElement) {
     b.onclick = () => irA(x);
     $(".semana-nav", barra).appendChild(b);
   });
+  if (esMovil()) {
+    const n0 = estado.a * 12 + estado.m - 1;
+    const todas = [...Array(13).keys()].map((k) => n0 - 6 + k).flatMap((n) => { const a = Math.floor(n / 12), m = (n % 12) + 1;
+      return L.miercolesDelMes(a, m).map((x) => ({ valor: x, texto: L.fechaCorta(fechaDe(x), id), grupo: `${L.may(L.mesTxt(m, id))} ${a}` })); });
+    barra.append(navSemana(todas, mier, L.rangoSemana(mier, id), `${L.may(dias[L.diaSemana(fechaDe(mier))])}, ${L.fechaCorta(fechaDe(mier), id)}`, irA));
+    $(".meses-nav", barra).remove(); $(".semana-nav", barra).remove();
+  }
   cont.appendChild(barra);
 
   if (sin) estado.sel = null;
-  const { aside, boton } = crearLateral(contenido, () => { estado.sel = null; refrescar(); abrirSemana(); }, opciones(mier).ahora);
+  const { aside, boton } = crearLateral(contenido, () => { estado.sel = null; refrescar(); abrirSemana(); });
   const columna = el(`<div class="lat-columna reunion-prog"></div>`), dos = el(`<div class="con-lateral finde-dos"></div>`);
   dos.append(columna, aside);
   cont.append(dos, boton);
@@ -243,7 +250,6 @@ export function paginaFinde(cont: HTMLElement) {
   if (semanasMes().some((x) => !temaDe(x).t)) void traerTemas();
 }
 function botonesMeses(caja: HTMLElement) {
-  const movil = esMovil();   // 1.0.166: en el móvil, una sola lista con el mes puesto
   const n0 = estado.a * 12 + estado.m - 1, hoy = L.partes(L.hoyIso());
   const deN = (n: number): [number, number] => [Math.floor(n / 12), (n % 12) + 1];
   const boton = (n: number) => {
@@ -252,10 +258,9 @@ function botonesMeses(caja: HTMLElement) {
     b.onclick = () => irA(L.miercolesDelMes(a, m)[0]);
     return b;
   };
-  for (const n of movil ? [] : [n0 - 1, n0, n0 + 1]) caja.appendChild(boton(n));
-  const sel = el(`<select class="mes" aria-label="${esc(t("Otro mes"))}" title="${esc(t("Otro mes"))}">${movil ? "" : `<option value="">${esc(t("Otro mes"))}</option>`}
+  for (const n of [n0 - 1, n0, n0 + 1]) caja.appendChild(boton(n));
+  const sel = el(`<select class="mes" aria-label="${esc(t("Otro mes"))}" title="${esc(t("Otro mes"))}"><option value="">${esc(t("Otro mes"))}</option>
     ${[...Array(13).keys()].map((k) => deN(n0 - 6 + k)).map(([a, m]) => `<option value="${a}-${m}">${esc(`${L.may(L.mesTxt(m, idiomaActual()))} ${a}`)}</option>`).join("")}</select>`) as unknown as HTMLSelectElement;
-  if (movil) sel.value = `${estado.a}-${estado.m}`;
   sel.onchange = () => { if (sel.value) { const [a, m] = sel.value.split("-").map(Number); irA(L.miercolesDelMes(a, m)[0]); } };
   caja.appendChild(sel);
 }
@@ -271,8 +276,8 @@ function avisos(mier: string) {
   }
   const dobles = [...porNombre.values()].filter((x) => x.que.length > 1);
   if (!dobles.length) return null;
-  return el(`<div class="revisa"><h3>${esc(t("Revisa este fin de semana"))}</h3>${dobles.map((x) => `<div class="aviso-fila"><span class="chip doble">${esc(t("Dos cosas"))}</span>
-    <b>${esc(x.nombre)}</b> <span class="suave">${esc(x.que.join(" · "))}</span></div>`).join("")}</div>`);
+  return plegarAvisos(el(`<div class="revisa"><h3>${esc(t("Revisa este fin de semana"))}</h3>${dobles.map((x) => `<div class="aviso-fila"><span class="chip doble">${esc(t("Dos cosas"))}</span>
+    <b>${esc(x.nombre)}</b> <span class="suave">${esc(x.que.join(" · "))}</span></div>`).join("")}</div>`), "finde", dobles.length);
 }
 function programa(mier: string) {
   const id = idiomaActual(), visita = esVisita(mier);

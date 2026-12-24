@@ -13,7 +13,7 @@ import { avisoPlantilla } from "../comun/editor-plantilla.js";
 import { conLateral, repartirOpciones } from "../comun/lateral.js";
 import * as L from "../comun/logica.js";
 import { ocupadoFinde } from "../comun/finde.js";
-import { $, $$, cargando, confirmar, dialogo, el, elegirArchivo, esc, esMovil, esTactil, ico, mensaje, menuOpciones, pantallaInicio, toast } from "../comun/ui.js";
+import { $, $$, cargando, confirmar, dialogo, el, elegirArchivo, esc, esMovil, esTactil, ico, mensaje, menuOpciones, pantallaInicio, plegarAvisos, toast } from "../comun/ui.js";
 import * as S from "../datos/store.js";
 import { idiomaActual, t } from "../idiomas/i18n.js";
 import { verPdf } from "../reunion/hojitas.js";
@@ -331,7 +331,8 @@ async function abrirPrograma(a, m) {
 }
 /** Debajo de la barra: el programa de los meses que se ven, con su estado. */
 function tiraProgramas() {
-    const c = el(`<div class="serv-progs"><span class="suave peq">${esc(t("Programa de la reunión:"))}</span></div>`);
+    const hechos = mesesVisibles().every(([a, m]) => { const e = comoEstaPrograma(a, m); return e.hay && !e.faltan; });
+    const c = el(`<div class="serv-progs ${hechos ? "hechos" : ""}"><span class="suave peq">${esc(t("Programa de la reunión:"))}</span></div>`);
     for (const [a, m] of mesesVisibles()) {
         const b = el(`<button class="serv-prog">${ico("pdf")}<span>${esc(L.may(L.mesTxt(m, idiomaActual())))}</span>${chipEstadoProg(comoEstaPrograma(a, m))}</button>`);
         b.onclick = () => abrirPrograma(a, m);
@@ -480,7 +481,7 @@ function panelRevisa(avisos) {
         $("button", f).onclick = quienPuede;
         caja.appendChild(f);
     }
-    const max = esMovil() ? 1 : 3; // 1.0.166: en el móvil, uno, para que la semana se vea sin bajar
+    const max = esMovil() ? avisos.length : 3;
     avisos.forEach((a, k) => {
         const sem = L.rangoSemana(a.mier, idiomaActual());
         const f = el(`<div class="aviso-fila av-serv ${k >= max ? "oculto mas-av" : ""}"><div class="av-txt"><span class="chip ${a.tipo === "choque" ? "doble" : a.tipo === "repite" || a.tipo === "seguido" ? "repite" : a.tipo === "doble" ? "servicio" : "ficha"}">${esc(t(TIPOS_AV[a.tipo]))}</span>
@@ -503,7 +504,7 @@ function panelRevisa(avisos) {
         b.onclick = () => { $$(".mas-av", caja).forEach((x) => x.classList.remove("oculto")); b.remove(); };
         caja.appendChild(b);
     }
-    return caja;
+    return plegarAvisos(caja, "servicios", avisos.length + (nadie.length ? 1 : 0) + (sinSiervos ? 1 : 0));
 }
 // ---------------------------------------------------------------- añadir una tabla hecha (foto o captura)
 function imagenGuardada() {
@@ -846,7 +847,7 @@ function opcionesServicios(avisos, huecos) {
         : n ? { titulo: faltan, texto: t("Estos los eliges tú: «Rellenar» no los puede poner."),
             opcion: { a: "poner-siguiente", icono: "persona", color: "#a8770f", titulo: t("Elegir el siguiente"), fn: () => { const [mier, cual, pu, i] = huecos[0]; elegir(mier, cual, pu, i); } } }
             : k ? { titulo: k === 1 ? t("Hay 1 aviso") : t("Hay {n} avisos", { n: k }), texto: t("Alguien repite o choca. Te propongo por quién cambiarlo."),
-                opcion: { a: "ver-avisos", icono: "campana", color: "#a8770f", titulo: t("Revisar los avisos"), fn: () => document.querySelector(".revisa-serv")?.scrollIntoView({ behavior: "smooth", block: "start" }) } }
+                opcion: { a: "ver-avisos", icono: "campana", color: "#a8770f", titulo: t("Revisar los avisos"), fn: () => { document.querySelector(".revisa-serv .av-linea[aria-expanded=false]")?.click(); document.querySelector(".revisa-serv")?.scrollIntoView({ behavior: "smooth", block: "start" }); } } }
                 : { titulo: t("Los servicios están completos"), texto: t("Ya los puedes imprimir o mandar."), opcion: { ...O.pdf, titulo: t("Ver el PDF") } };
     return repartirOpciones(O, ahora, ["rellenar", "pdf", "quien"]);
 }

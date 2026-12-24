@@ -1,69 +1,21 @@
-/* 1.0.166 · Atril en el iPad y otras tabletas, de pie y tumbadas: el menú estrecho a la izquierda deja sitio a la página.
-   En pantallas de más de 1200 px el menú es el ancho de siempre (app.css). */
-@media (min-width: 961px) and (max-width: 1200px), (min-width: 701px) and (max-width: 1200px) and (min-height: 501px) {
-  #app { padding-left: 96px; }
-  .avisos { left: calc(50% + 48px); }
-  .cabecera { width: 96px; gap: 6px; align-items: center; padding: calc(10px + env(safe-area-inset-top, 0px)) 0 calc(8px + var(--abajo)); overflow: hidden; }
-  .cabecera .marca { flex-direction: column; flex-wrap: nowrap; justify-content: center; gap: 5px; padding: 0; }
-  .cabecera .marca > div { display: none; }
-  .cabecera .marca img { width: 38px; height: 38px; }
-  .chip-nube { justify-content: center; min-width: 48px; min-height: 32px; margin: 0; padding: 0 !important; border-color: transparent; }
-  .chip-nube .punto { box-shadow: 0 0 0 2px #fff; }
-  .chip-nube .txt { display: none !important; }
-  .buscar-btn { justify-content: center; width: 48px; min-height: 44px; padding: 0; }
-  .buscar-btn .bb-txt, .buscar-btn kbd { display: none; }
-  .cabecera .nav { align-self: stretch; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 0 7px; gap: 2px; -webkit-overflow-scrolling: touch;
-    -webkit-mask: linear-gradient(#000 calc(100% - 22px), transparent); mask: linear-gradient(#000 calc(100% - 22px), transparent); padding-bottom: 18px; }
-  .nav-grupo { height: 1px; margin: 6px 10px; padding: 0; background: rgba(255, 255, 255, .2); font-size: 0; flex: none; }
-  .nav button[data-pag], .nav button { position: relative; flex-direction: column; justify-content: center; gap: 3px !important; min-height: 52px; padding: 5px 2px !important; text-align: center; }
-  .nav button[data-pag] > .nav-largo { display: none !important; }
-  .nav button[data-pag] > .nav-corto { display: block !important; flex: none; max-width: 100%; font-size: 12.5px; line-height: 1.15; }
-  .nav button[data-pag] svg { width: 28px; height: 28px; padding: 5px; }
-  .nav button .nav-n { position: absolute; top: 2px; left: calc(50% + 7px); margin: 0; }
-  .perfil-btn { width: 48px; min-height: 48px; justify-content: center; padding: 0 !important; }
-  .perfil-nombre { display: none !important; }
-  .pagina { padding: 20px 20px 40px; }
+/* Atril en el iPad y otras tabletas. 1.0.172: el diseño es el de siempre (app.css): tumbada, el menú ancho a la izquierda;
+   de pie (hasta 860 px), la barra de abajo. Aquí va solo lo que es propio de la tableta. */
 
-  /* la cabecera de cada apartado, en una línea: el título cede el sitio a los botones */
-  .pagina .barra > .titulo-pag:has(> .suave) { flex: 1 1 260px; min-width: 0; }
-  /* de los lados del programa al lateral, lo justo */
-  .con-lateral { grid-template-columns: minmax(0, 1fr) 290px; }
-  body[data-pag=servicios] .con-lateral { grid-template-columns: minmax(0, 1fr) 236px; }
-}
-
-/* de pie: sin sitio para el lateral, lo que toca hacer va en una barra abajo */
-@media (min-width: 961px) and (max-width: 1000px), (min-width: 701px) and (max-width: 1000px) and (min-height: 501px) {
-  .lateral-abrir { position: fixed; z-index: 15; left: 96px; right: 0; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; margin: 0; padding: 12px 20px calc(12px + var(--abajo)); background: var(--carta); border-top: 1px solid var(--linea); }
-  .lateral-abrir .btn { width: auto; min-height: 48px; padding-inline: 20px; box-shadow: none; font-size: 16px; background: var(--carta); border-color: var(--linea-2); color: var(--tinta); }
-  .lateral-abrir .btn.acento { background: color-mix(in srgb, var(--pc) 80%, black); border-color: transparent; color: #fff; }
-  .pagina:has(.lateral-abrir) { padding-bottom: 104px; }
-  body:has(.lateral-abrir) .avisos { bottom: 88px; }
-  .con-lateral .tabla-serv { min-width: 0; font-size: 13.5px; }
-  .con-lateral .tabla-serv th { padding: 8px 2px; font-size: 11.5px; letter-spacing: 0; overflow-wrap: anywhere; }
-  .con-lateral .tabla-serv th.mes, .con-lateral .tabla-serv td.fecha { width: 98px; }
-  .con-lateral .tabla-serv td.nombre-c .n { padding: 4px 2px; }
-  .con-lateral .tabla-serv td.nombre-c .n .tras { display: block; margin: 0; }
-  .herr-hermanos input[type=search] { flex: 1 1 120px; min-width: 0; }
-  .herr-hermanos select { flex: 0 1 150px; min-width: 0; }
-}
-
-/* con el dedo (iPad, tabletas): todo a un tamaño que se acierta */
+/* con el dedo: todo a un tamaño que se acierta */
 @media (pointer: coarse) {
   .btn, .cerrar, select, .semana-nav button, .meses-nav button, .pagina .segmento button { min-height: 44px; }
   input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px; }
   .opcion, .es-boton, .prog-fila { min-height: 48px; }
   .cerrar { min-width: 44px; }
+  .chip-nube { position: relative; }
+  .chip-nube::after { content: ""; position: absolute; inset: -9px; }   /* se ve igual y se acierta mejor */
   .tabla-serv td.nombre-c .n:not(:disabled) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 4px; min-height: 40px; }
 }
-@media (min-width: 701px) and (max-width: 1200px) and (min-height: 501px) and (max-height: 900px) {
-  .nav button[data-pag], .nav button { min-height: 46px; padding: 3px 2px !important; }
-  .nav button[data-pag] svg { width: 25px; height: 25px; padding: 4px; }
-  .nav-grupo { margin: 3px 10px; }
-}
 
-/* Horas: con un solo grupo, los nombres en dos columnas en vez de media pantalla vacía */
-@media (min-width: 701px) and (max-width: 1200px) and (min-height: 501px) {
-  .hr-grupos:has(> .hr-grupo:only-child) { grid-template-columns: minmax(0, 1fr); }
-  .hr-grupo:only-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
-  .hr-grupo:only-child > header { grid-column: 1 / -1; }
+/* Servicios: la tabla entera a la vista, sin que se corte la última columna */
+@media (min-width: 701px) and (max-width: 1080px) and (min-height: 501px) {
+  .tablas-serv .tabla-serv { min-width: 0; font-size: 13.5px; }
+  .tablas-serv .tabla-serv th { padding: 8px 2px; font-size: 11.5px; letter-spacing: 0; overflow-wrap: anywhere; }
+  .tablas-serv .tabla-serv th.mes, .tablas-serv .tabla-serv td.fecha { width: 98px; }
+  .tablas-serv .tabla-serv td.nombre-c .n { padding: 4px 2px; }
 }

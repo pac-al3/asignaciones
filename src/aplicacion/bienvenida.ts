@@ -5,7 +5,7 @@
 import * as S from "../datos/store.js";
 import * as N from "../datos/nube.js";
 import { t, idiomaActual, ponerIdioma } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, esMovil, toast } from "../comun/ui.js";
+import { el, esc, ico, $, $$, conBarraAbajo, toast } from "../comun/ui.js";
 import { modoElegido, hayModo, ponerModo, type Modo } from "./tema.js";
 import { muestra } from "./muestra.js";
 import { guardarTareas, misTareas, textoTareas } from "../app.js";
@@ -153,7 +153,7 @@ export function bienvenida({ otraVez = false }: { otraVez?: boolean } = {}) {
     const pasoListo = () => {
       const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       const instalar = instalada() ? "" : iOS ? t("Para tenerla como una app: Compartir › «Añadir a pantalla de inicio».")
-        : esMovil() ? t("Para tenerla como una app: menú ⋮ › «Instalar aplicación».") : t("Para tenerla como un programa: el icono de instalar, en la barra de direcciones.");
+        : conBarraAbajo() ? t("Para tenerla como una app: menú ⋮ › «Instalar aplicación».") : t("Para tenerla como un programa: el icono de instalar, en la barra de direcciones.");
       dentro.innerHTML = `${cabeza(t("Todo listo"), t("Si quieres, te enseño lo básico con una congregación de ejemplo. Es un minuto y tus datos no se tocan."))}
         <ul class="bv-notas">${pedir && cambia() ? `<li class="bv-pide">${ico("candado")}<span>${esc(t("Le pido al responsable: {x}. Cuando lo acepte, te aparecerá solo.", { x: textoTareas(N.textoPermiso([...elegidas])) }))}</span></li>` : ""}
           <li>${ico("libro")}<span>${esc(t("El tutorial completo, por temas, está en «Más › Tutorial»."))}</span></li>

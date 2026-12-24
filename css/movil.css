@@ -1,47 +1,54 @@
 /* 1.0.166 · Atril en el teléfono. Solo para él: la tableta va en tableta.css y el ordenador en app.css.
    El ancho es el mismo que ANCHO_MOVIL (src/comun/ui.ts). */
-.cab-titulo, .nav-corto { display: none; }
-.nav button[data-pag] > .nav-corto { display: none !important; }
+.cab-titulo { display: none; }
 .ha-tit { margin: 14px 2px 8px; color: var(--suave); font-size: 13px; font-weight: 600; }
 .ha-tit:first-child { margin-top: 0; }
 
 @media (max-width: 700px), (max-width: 960px) and (max-height: 500px) {
-  :root { --barra-abajo: calc(62px + var(--abajo)); --pc-osc: color-mix(in srgb, var(--pc, #1d3a6e) 80%, black); }
+  :root { --linea: #eeebe4; --linea-2: #dfdbd2; --radio: 18px;
+    --sombra: 0 1px 2px rgba(20, 28, 45, .05), 0 4px 14px rgba(20, 28, 45, .06);
+    --alto-barra: 66px; --barra-abajo: calc(var(--alto-barra) + var(--abajo)); }
+  html[data-tema="oscuro"] { --linea: #282c33; }
 
-  /* ---- arriba: una sola cabecera, con el nombre y el color del apartado */
-  body { --pc-osc: color-mix(in srgb, var(--pc, #1d3a6e) 80%, black); }
-  .cabecera { min-height: 56px; padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px; gap: 8px; }
-  body:not([data-pag=inicio]) .cabecera, html[data-tema="oscuro"] body:not([data-pag=inicio]) .cabecera { background: var(--pc-osc); border-bottom-color: transparent; }
-  body:not([data-pag=inicio]) .cabecera .marca > :not(.chip-nube) { display: none; }
-  body:not([data-pag=inicio]) .cab-titulo { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; order: -1; color: #fff; }
-  .cab-titulo svg { flex: none; width: 24px; height: 24px; }
-  .cab-titulo b { min-width: 0; font-size: 19px; font-weight: 600; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .perfil-btn { margin-left: 0; }
-  body[data-pag=inicio] .cabecera .marca { flex: 1 1 auto; min-width: 0; }
-  .chip-nube { justify-content: center; min-width: 40px; min-height: 44px; margin: 0; padding: 0; border-color: transparent; }
-  .chip-nube .punto { box-shadow: 0 0 0 2px #fff; }
+  /* 1.0.172: cada apartado con su color, como siempre. --lleno: fondos con letra blanca; --tono: letra e iconos; --tono-s: fondos suaves */
+  body { --lleno: color-mix(in srgb, var(--pc, #2b4f9e) 90%, black); --tono: var(--lleno); --tono-s: color-mix(in srgb, var(--pc, #2b4f9e) 12%, var(--carta)); }
+  html[data-tema="oscuro"] body { --tono: var(--pcl, #a9c4ff); --tono-s: color-mix(in srgb, var(--pcl, #a9c4ff) 16%, var(--carta)); }
+
+  /* ---- arriba, la cabecera de Atril; y al empezar la página, el nombre del apartado con su color */
+  .cabecera, html[data-tema="oscuro"] .cabecera { min-height: 60px; padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 8px; gap: 8px; }
+  .cabecera .marca { flex: 1 1 auto; min-width: 0; }
+  .cabecera .marca img { width: 38px; height: 38px; border-radius: 11px; }
+  .marca-nombre { font-size: 18px; font-weight: 700; line-height: 1.15; }
+  .cab-titulo { display: flex; align-items: center; gap: 12px; margin: 2px 2px 12px; }
+  .cab-titulo svg { flex: none; width: 44px; height: 44px; padding: 9px; border-radius: 13px; background: var(--lleno); color: #fff; }
+  .cab-titulo b { min-width: 0; color: var(--tono); font-size: 25px; font-weight: 700; line-height: 1.1; }
+  .cab-titulo:has(+ .cambio-reunion) { display: none; }   /* las dos pestañas ya lo dicen */
+  .chip-nube { justify-content: center; min-width: 32px; min-height: 44px; margin: 0; padding: 0; border-color: transparent; }
+  .cabecera .buscar-btn, .cabecera .perfil-btn { flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin: 0; padding: 0; justify-content: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .13); color: #fff; }
+  .cabecera .perfil-btn > :first-child { width: 38px; height: 38px; margin: 0; border: 0; box-shadow: none; }
   .informe table { font-size: 13px; }
   .informe td, .informe th { padding: 6px 4px; }
   .informe th { font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
-  .buscar-btn, .perfil-btn { flex: none; min-width: 44px; min-height: 44px; }
 
   /* el título ya está arriba: en la página solo quedan los mandos */
-  .pagina { padding: 12px 12px calc(28px + var(--barra-abajo)); }
+  .pagina { padding: 14px 14px calc(28px + var(--barra-abajo)); }
   .pagina .titulo-pag, .pagina > .barra > h1, .pagina > .barra > .tit-ico { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pagina .barra:has(> .titulo-pag) { position: relative; padding: 0; border: 0; background: none; margin-bottom: 12px; }
   .pagina .barra:has(> .titulo-pag):not(:has(button, select, input, a)), .pagina > .barra:has(> h1):not(:has(button, select, input, a)) { margin: 0; }
   .barra .esp { flex: 0 0 0; }
   .barra > .btn.acento { flex: 1 1 auto; min-height: 46px; }
   .barra > .btn, .barra > select { min-height: 46px; }
+  .barra > select { flex: 1; }
+  .barra > [data-a=deshacer] { flex: 0 0 48px; padding: 0; justify-content: center; }
+  .barra > [data-a=deshacer] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-  /* ---- abajo: la barra de apartados y, encima, lo que toca hacer */
-  .pestanas { min-height: var(--barra-abajo); padding: 5px 4px calc(5px + var(--abajo)); }
-  .pestanas button { gap: 3px; padding: 4px 0; font-size: 12.5px; }
-  .lateral-abrir { position: fixed; z-index: 19; left: 0; right: 0; bottom: var(--barra-abajo); display: flex; gap: 8px; margin: 0; padding: 8px 12px; background: var(--carta); border-top: 1px solid var(--linea); }
-  .lateral-abrir .btn { flex: 0 0 auto; width: auto; min-height: 48px; box-shadow: none; font-size: 16px; background: var(--carta); border-color: var(--linea-2); color: var(--tinta); }
-  .lateral-abrir .btn.acento { flex: 1 1 0; min-width: 0; background: var(--pc-osc); border-color: var(--pc-osc); color: #fff; }
-  .lateral-abrir .btn.acento span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pestanas { box-shadow: none; }
+  /* ---- abajo: los apartados, cada uno con su color, y encima un solo botón con todo lo que se puede hacer */
+  .pestanas { min-height: var(--barra-abajo); }
+  .pestanas button { justify-content: center; font-size: 12.5px; }
+  .pestanas button.activa[data-pag] { font-weight: 700; }
+  .pestanas button svg, .pestanas button.activa svg { height: 30px; padding-block: 3px; }
+  .lateral-abrir { position: fixed; z-index: 19; left: 14px; right: 14px; bottom: calc(var(--barra-abajo) + 10px); margin: 0; }
+  .lateral-abrir .btn { min-height: 54px; border: 0; border-radius: 15px; background: var(--lleno); color: #fff; font-size: 17px; }
   .pagina:has(.lateral-abrir) { padding-bottom: calc(92px + var(--barra-abajo)); }
   body:has(.lateral-abrir) .avisos { bottom: calc(76px + var(--barra-abajo)); }
   body:has(.lateral-abrir) .barra-sel { bottom: calc(72px + var(--barra-abajo)); }
@@ -51,22 +58,53 @@
   .pagina .cambio-reunion.segmento:not(.peq):not(.mini) { margin: -4px 0 12px; }
   .pagina .cambio-reunion.segmento:not(.peq):not(.mini) button { flex: 1; }
   input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px; }   /* con menos, el iPhone amplía la pantalla al escribir */
-  .carta { box-shadow: none; }
 
-  /* ---- Reunión: el mes en una línea y las semanas en otra */
-  .meses-nav { flex-wrap: nowrap; gap: 8px; }
-  .barra .meses-nav select.mes { flex: 1 1 auto; min-height: 46px; padding: 0 12px; font-size: 17px; font-weight: 600; }
-  .meses-nav button { flex: 0 0 auto; min-height: 46px; padding: 6px 14px; }
-  .semana-nav { gap: 6px; }
-  .semana-nav button { min-height: 46px; font-size: 15px; }
+  /* ---- las dos reuniones: la semana, en una sola línea; al tocarla salen todas */
+  .nav-sem { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; padding: 7px; border-radius: var(--radio); background: var(--tono-s); }
+  .nav-sem > .btn { flex: none; width: 46px; min-width: 46px; padding: 0; justify-content: center; border: 0; background: var(--carta); color: var(--tono); }
+  .nav-sem > .btn:disabled { opacity: .35; }
+  .nav-sem label { position: relative; flex: 1; min-width: 0; text-align: center; }
+  .nav-sem label b { display: block; color: var(--tono); font-size: 18px; font-weight: 700; line-height: 1.2; }
+  .nav-sem label small { color: var(--suave); font-size: 13.5px; }
+  .nav-sem select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+  .nav-sem label:focus-within { outline: 2px solid var(--tono); outline-offset: 3px; border-radius: 8px; }
   .prog-semana { padding: 14px 6px; }
-  .prog-fila { grid-template-columns: minmax(0, 1fr) minmax(0, 42%) 14px; min-height: 52px; }
-  .abre-modo { padding: 8px 14px; min-height: 48px; margin-bottom: 12px; }
+  .abre-modo { min-height: 50px; margin-bottom: 10px; padding: 8px 14px; border: 0; border-radius: var(--radio); background: var(--carta); box-shadow: var(--sombra); }
+  .abre-modo b, .abre-modo > svg { color: var(--tono); }
   .abre-modo small { display: none; }
 
-  /* ---- Esta semana */
-  .sem-pie .btn { flex: 1 1 calc(50% - 4px); min-height: 46px; justify-content: center; }
-  .sem-pie .btn.acento { flex-basis: 100%; }
+  /* los avisos, en una línea que se abre */
+  .revisa.plegada:not(.ok) { padding: 0; overflow: hidden; }
+  .revisa.plegada > :not(.av-linea) { display: none; }
+  .revisa.plegada:has(.av-linea[aria-expanded=true]) > :not(.av-linea) { display: block; margin-inline: 14px; }
+  .av-linea { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 8px 14px; border: 0; background: none; color: #6b4700; font: inherit; text-align: left; }
+  .av-linea svg { width: 21px; height: 21px; }
+  .av-linea span { margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
+  html[data-tema="oscuro"] .av-linea { color: #ffd98a; }
+
+  /* ---- Esta semana: las dos reuniones, cada una en una línea, y los apartados en cuadros de su color */
+  .sem-cab { display: none; }
+  .cab-titulo small { display: block; color: var(--suave); font-size: 15px; font-weight: 400; }
+  .sem-grid { gap: 0; } .sem-reuniones { gap: 10px; }
+  .sr .esp { flex: 1; min-width: 0; }
+  .sr.sem-reunion { display: flex; flex-direction: row; align-items: center; gap: 13px; margin: 0; padding: 11px 14px; }
+  .sr .sem-num { width: 54px; padding: 8px 0; border-radius: 14px; font-size: 23px; }
+  .sr h2 { margin: 0; font-size: 18px; font-weight: 700; }
+  .sr p { margin: 3px 0 0; color: var(--suave); font-size: 15px; font-weight: 600; }
+  .sr p.bien { color: #2c7a4b; } .sr p.falta { color: #a63d00; }
+  html[data-tema="oscuro"] .sr p.bien { color: #8fe0b2; } html[data-tema="oscuro"] .sr p.falta { color: #ffb68a; }
+  .sr .btn { flex: none; border: 0; background: var(--c); color: #fff; }
+  .sem-tit { margin: 16px 4px 9px; font-size: 18px; font-weight: 700; }
+  .cuadros { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .cuadros button { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 86px; padding: 12px 14px; border: 0; border-radius: var(--radio); background: var(--c); color: #fff; font: inherit; font-size: 17px; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
+  .cuadros svg { width: 28px; height: 28px; }
+  .cuadros i { position: absolute; top: 13px; right: 12px; padding: 2px 9px; border-radius: 99px; background: #fff; color: var(--c); font-size: 13.5px; font-style: normal; }
+  .sem-pl[data-pl=todo] { border-radius: var(--radio); background: var(--carta); box-shadow: var(--sombra); }
+  .sem-pl[data-pl=todo] > summary { padding-inline: 14px; }
+  .sem-antes { margin-top: 10px; padding: 2px 14px; }
+  .sem-resto { padding: 0 14px 12px; }
+  .sem-resto .carta { box-shadow: none; padding: 0; margin: 0; }
+  .sem-resto .sem-np { width: 100%; justify-content: center; margin-bottom: 8px; }
   .sem-fila .btn { min-height: 44px; }
 
   /* ---- Servicios: una semana cada vez, con los puestos uno debajo de otro */
@@ -76,10 +114,9 @@
   .sm-dias button { position: relative; flex: 1 0 54px; display: grid; justify-items: center; align-content: center; min-height: 54px; line-height: 1.1; }
   .sm-dias button b { font-size: 18px; font-weight: 600; }
   .sm-dias button small { font-size: 12.5px; font-weight: 400; color: var(--suave); }
-  .sm-dias button.activa { background: var(--pc-osc); border-color: var(--pc-osc); }
-  .sm-dias button.activa small { color: #fff; }
+  .sm-dias button.activa { background: var(--tono-s); border-color: transparent; color: var(--tono); }
+  .sm-dias button.activa small { color: inherit; }
   .sm-dias button i { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--rojo); }
-  .sm-dias button.activa i { background: #fff; }
   .sm-cab { background: none; padding: 14px 14px 10px; }
   .sm-cab b { font-size: 17px; }
   .sm-fila { display: block; padding: 10px 12px 12px; }
@@ -95,6 +132,7 @@
   .sm-quien .vacio-n { color: var(--suave); font-weight: 400; }
 
   .serv-progs { flex-wrap: nowrap; overflow-x: auto; margin: 0 0 12px; scrollbar-width: none; }
+  .serv-progs.hechos { display: none; }   /* si está todo, sobra: sigue en «¿Qué quieres hacer?» */
   .serv-progs > * { flex: none; }
   .serv-progs > .suave { display: none; }
   .serv-prog { min-height: 44px; }
@@ -133,14 +171,116 @@
   .ha-tit { margin: 12px 2px 4px; }
   .ha-pie { margin-top: 14px; }
   .ha-pie .btn { flex: 1 1 auto; min-height: 46px; justify-content: center; }
+
+  /* ---------------- 1.0.172 · aspecto: tarjetas blancas sin rayas y, en botones, pestañas e iconos, el color del apartado */
+  .carta, .est-kpi, .ev-tile, .h-tarjetas, .hr-c { border: 0 !important; border-radius: var(--radio); box-shadow: var(--sombra); }
+  .btn { min-height: 46px; border: 1px solid var(--linea-2); border-radius: 14px; }
+  .btn.peq { min-height: 40px; border-radius: 12px; }
+  .btn.acento, .btn.acento:hover, .pagina .barra:has(> .titulo-pag) .btn.acento, .aviso-plantilla .btn.acento, .terr-bloque .btn.acento, .gr-cab .btn.acento, body[data-pag=grupos] .dialogo .pie .btn.acento, .velo.en-lateral .pie .btn.acento:not(.peligro), .lat-ahora .btn.acento { background: var(--lleno); border-color: transparent; color: #fff; box-shadow: none; }
+  .btn.acento.peligro { background: var(--rojo); }
+  html[data-tema="oscuro"] :is(.btn.acento, .filtro.activa) { color: #fff; }
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea { min-height: 48px; border: 1px solid var(--linea-2); border-radius: 14px; background-color: var(--carta); }
+
+  /* pestañas de cada apartado: una pieza redondeada, como en el teléfono */
+  .pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) { gap: 2px; padding: 4px; border: 0; border-radius: 16px; background: var(--carta); box-shadow: var(--sombra); }
+  .pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) button { flex: 1 0 auto; justify-content: center; min-height: 42px; margin: 0; padding: 7px 13px; border: 0; border-radius: 12px; font-weight: 600; color: var(--suave); }
+  .pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) button.activa { background: var(--lleno); color: #fff; }
+  html[data-tema="oscuro"] .pagina .segmento:not(.peq):not(.mini):not(.acceso-seg):not(.letra-seg) button.activa { color: #fff; }
+  .pagina .cambio-reunion.segmento:not(.peq):not(.mini) { margin: 0 0 12px; }
+
+  /* semanas y meses */
+  .semana-nav button { border: 0; border-radius: 14px; background: var(--carta); box-shadow: var(--sombra); }
+  .semana-nav button.activa { background: var(--lleno); color: #fff; }
+
+  /* avisos: un tono suave en toda la tarjeta */
+  .revisa, .banda-prog, .aviso-plantilla, .coord-rev, .mes-bloqueado, .rep-aus, .rep-turnos, .rep-nuevos, .coord-relevo, .semana-asamblea, .ev-tarjeta { border: 0 !important; border-radius: var(--radio); }
+  .revisa:not(.ok) { background: #fdf3dc; padding: 14px 16px; }
+  html[data-tema="oscuro"] .revisa:not(.ok) { background: #2e2716; }
+
+  .sem-ico { width: 42px; height: 42px; border-radius: 13px; background: var(--c); color: #fff; }
+  .sem-fila { min-height: 68px; }
+  .sem-fila .btn { border: 0; background: var(--tono-s); color: var(--tono); }
+
+  /* Reunión y fin de semana */
+  .prog-semana { padding: 6px 0 10px; overflow: hidden; }
+  .prog-semana > h2 { display: none; }   /* el día ya está arriba, con la semana */
+  .prog-sec { margin: 8px 0 0; padding: 10px 14px; border: 0; border-radius: 0; background: var(--c); color: #fff; font-size: 16.5px; }
+  .prog-sec > .ico-reu, html[data-tema="oscuro"] .prog-sec > .ico-reu { background: none; }
+  html[data-tema="oscuro"] .prog-sec { background: color-mix(in srgb, var(--c) 70%, black); color: #fff; }
+  /* cada parte: arriba qué es y debajo quién la tiene */
+  .prog-fila:not(.pf-datos) { grid-template-columns: minmax(0, 1fr) 16px; gap: 3px 12px; min-height: 64px; padding: 10px 14px; }
+  .prog-fila:not(.pf-datos) > * { grid-column: 1; }
+  .prog-fila:not(.pf-datos) > svg { grid-area: 1 / 2 / span 2; align-self: center; }
+  .prog-fila:not(.pf-datos) .pf-t { color: var(--suave); font-size: 15px; }
+  .prog-fila:not(.pf-datos) .pf-q { font-size: 16.5px; }
+  .prog-fila .pf-q .falta { display: inline-block; padding: 2px 10px; border-radius: 99px; background: #fbe6cf; color: #8a3c00; font-size: 14.5px; }
+  html[data-tema="oscuro"] .prog-fila .pf-q .falta { background: #4a3013; color: #ffd0a3; }
+  .prog-fila.pf-datos { padding-inline: 14px; }
+  .prog-fila:last-child { border-bottom: 0; }
+  .pf-trata { margin-left: 14px; border-radius: 12px; }
+  .pf-info { margin-inline: 14px; border: 0; border-radius: 14px; }
+  html[data-tema="oscuro"] .revisa .chip { background: rgba(255, 255, 255, .12); color: var(--tinta); }
+
+  /* Servicios */
+  .sm-dias button.activa { background: var(--lleno); color: #fff; }
+  .sm-dias button.activa i { background: #ffd27a; }
+  .sm-fila { border-color: var(--linea); }
+  .sm-quien button, .sm-quien button + button { min-height: 54px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--c) 17%, var(--carta)); }
+  .sm-quien button:has(.vacio-n) { border: 1.5px dashed var(--linea-2); }
+  .serv-prog { border: 0; border-radius: 13px; box-shadow: var(--sombra); }
+
+  /* Hermanos: buscar a la vista y, lo de filtrar y ordenar, en una línea que se abre */
+  .h-buscar { width: 100%; max-width: none !important; margin-bottom: 10px; }
+  .h-filtros { margin-bottom: 14px; border-radius: var(--radio); background: var(--carta); box-shadow: var(--sombra); }
+  .h-filtros summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px; font-weight: 600; list-style: none; }
+  .h-filtros summary svg { width: 20px; height: 20px; color: var(--tono); } .h-filtros summary svg:last-child { margin-left: auto; }
+  .h-filtros summary small { color: var(--suave); font-size: 14px; font-weight: 400; }
+  .h-filtros .cuerpo { padding: 2px 14px 14px; }
+  .h-filtros .cuerpo > * { flex-wrap: wrap; overflow: visible; margin: 0 0 10px; padding: 0; }
+  .h-filtros .segmento, .h-filtros select { flex: 1 1 100% !important; }
+  .h-grupo, .filtro { min-height: 42px; padding: 8px 14px; border: 0; background: var(--tono-s); box-shadow: none; }
+  .h-grupo.activa, .filtro.activa { background: var(--lleno); color: #fff; }
+  .h-bloque .bloque-cab { color: var(--c); }
+  .h-ava { width: 42px; height: 42px; background: var(--c, var(--lleno)); color: #fff; }
+  .h-tarj { min-height: 66px; padding: 10px 16px; }
+
+  /* Estadísticas, Eventos y Más */
+  .est-kpi { padding: 16px; }
+  .est-kpi b { font-size: 30px; letter-spacing: -.02em; }
+  .ev-tile { align-content: start; padding: 16px; }
+  .ev-tile svg { width: 44px; height: 44px; padding: 9px; border-radius: 13px; background: var(--c); color: #fff; }
+  .menu-mas .opcion { min-height: 60px; padding: 12px 16px; }
+  .todos-apartados .ta-tit { padding: 16px 16px 4px; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .opcion .ico { width: 42px; height: 42px; border-radius: 13px; }
+
+  .todos-apartados .ta-todos, .todos-apartados .opcion .s { display: none; }
+  .botones { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ppoc-mes { width: 100%; justify-content: space-between; }
+  .ppoc-mes b { font-size: 19px; }
+
+  /* ventanas */
+  .dialogo, .dialogo.ancho { border-radius: 28px 28px 0 0; }
+  .dialogo .cab h2 { font-size: 21px; font-weight: 700; }
+  .dialogo .pie { border: 0; }
+  .dialogo .pie .btn { min-height: 50px; }
+  .lat-ahora { border: 0; border-radius: 18px; }
+}
+
+/* teléfonos estrechos */
+@media (max-width: 375px) {
+  .sr.sem-reunion { gap: 10px; padding-inline: 11px; }
+  .sr .btn { padding-inline: 12px; }
 }
 
 /* el teléfono tumbado: menos alto, así que las barras ocupan lo justo */
 @media (max-width: 960px) and (max-height: 500px) {
-  .cabecera { min-height: 46px; padding-top: 2px; padding-bottom: 2px; }
+  .cabecera, html[data-tema="oscuro"] .cabecera { min-height: 48px; padding-top: 2px; padding-bottom: 2px; }
+  :root { --alto-barra: 46px; }
   .pestanas button { flex-direction: row; justify-content: center; gap: 4px; }
-  .pestanas button svg, .pestanas button.activa svg { width: 40px; height: 26px; padding: 2px 9px; }
+  .pestanas button svg, .pestanas button.activa svg { width: 44px; padding-inline: 10px; }
   .pestanas .nav-n { left: calc(50% - 26px); }
-  :root { --barra-abajo: calc(44px + var(--abajo)); }
-  .pagina, .cabecera, .pestanas, .lateral-abrir { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+  .cuadros { grid-template-columns: repeat(4, 1fr); }
+  .sem-reuniones { grid-template-columns: 1fr 1fr; }
+  .pagina, .cabecera { padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px)); }
+  .pestanas { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 }
