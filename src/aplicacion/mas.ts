@@ -1,3 +1,4 @@
+import { idiomaCongregacion, opcionesPais } from "../comun/buscar-congregacion.js";
 import type { Hermanos } from "../../tipos/dominio.js";
 // Más: ajustes, idioma, copia de seguridad, instalar en el móvil y avisar de errores.
 import * as S from "../datos/store.js";
@@ -241,6 +242,10 @@ function ajustes(cont: any) {
   $("[data-a=atras]", cont).onclick = () => ir("mas");
   const f = el(`<div class="carta pad ajustes">
     <div class="fila"><span>${esc(t("Nombre de la congregación"))}</span><input type="text" data-k="congregacion" value="${esc(c.congregacion || "")}"></div>
+    <div class="fila"><span>${esc(t("País"))}</span><select data-k="pais_cong">${opcionesPais(c.pais_cong || "ES")}</select></div>
+    <div class="fila"><span>${esc(t("Población"))}</span><input type="text" data-k="lugar_cong" value="${esc(c.lugar_cong || "")}"></div>
+    <div class="fila"><span>${esc(t("Idioma de la congregación"))}</span><select data-k="idioma_cong"><option value="es">${esc(t("Castellano"))}</option><option value="va">${esc(t("Valenciano"))}</option></select></div>
+    <div class="fila oculto" data-lista><span>${esc(t("Que otras congregaciones la encuentren en Atril"))}</span><input type="checkbox"></div>
     <div class="fila"><span>${esc(t("Reunión entre semana el"))}</span><select data-k="dia_reunion"></select></div>
     <div class="fila"><span>${esc(t("Reunión del fin de semana el"))}</span><select data-k="dia_finde"></select></div>
     <div class="fila"><span>${esc(t("Conduce siempre La Atalaya"))}</span><select data-k="conductor_atalaya"></select></div>
@@ -290,7 +295,24 @@ function ajustes(cont: any) {
     toast(t("Guardado."));
   };
   const congre = /** @type {ControlFormulario} */ ($("[data-k=congregacion]", f) as ControlFormulario);
-  congre.onchange = () => { c.congregacion = congre.value.trim(); S.guardar("cfg"); rehacerCabecera(); toast(t("Guardado.")); };
+  congre.onchange = () => { c.congregacion = congre.value.trim(); S.guardar("cfg"); rehacerCabecera(); toast(t("Guardado.")); ponerLista(); };
+  // la lista de congregaciones de Atril: solo el responsable, y solo si el servidor ya la tiene
+  const enLista = $("[data-lista] input", f) as HTMLInputElement;
+  const ponerLista = (avisar: boolean = false) => {
+    if (!avisar && !enLista.checked) return;
+    N.ponerEnDirectorio(enLista.checked).then(() => { if (avisar) toast(t("Guardado.")); })
+      .catch((e: Error) => { if (avisar) enLista.checked = !enLista.checked; toast(e.message, { error: true }); });
+  };
+  enLista.onchange = () => ponerLista(true);
+  for (const k of ["pais_cong", "lugar_cong", "idioma_cong"]) {
+    const x = $(`[data-k=${k}]`, f) as HTMLInputElement | HTMLSelectElement;
+    if (k === "idioma_cong") x.value = idiomaCongregacion() === "va" ? "va" : "es";
+    x.onchange = () => { c[k] = x.value.trim(); S.guardar("cfg"); toast(t("Guardado.")); ponerLista(); };
+  }
+  if (N.activo() && N.soyResponsable()) N.enDirectorio().then((si) => {
+    if (si === null) return;
+    enLista.checked = si; $("[data-lista]", f).classList.remove("oculto");
+  }).catch(() => {});
   for (const caja of $$("[data-f]", f)) {
     const k = caja.dataset.f!;
     const pintar = () => {

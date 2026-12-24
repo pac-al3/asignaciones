@@ -4498,6 +4498,57 @@ async def opiniones(b):
         await ctx.close()
 
 
+async def buscar_congregacion(b):
+    """Buscar una congregación por país, población, idioma y nombre: al crear la propia y con el buscador que usa Discursos."""
+    if not mock_listo():
+        print("Buscar congregación: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
+        return
+    print("Buscar congregación")
+    marca = os.urandom(3).hex()
+
+    async def nueva(nombre, lugar, idioma, lista=True):
+        ctx, pg, _ = await pagina(b, datos=False, espacio=False, mock=True)
+        await pg.click("[data-e=nueva]")
+        await pg.select_option("[data-c=idioma]", idioma); await pg.fill("[data-c=lugar]", lugar); await pg.fill("[data-c=cong]", nombre)
+        await pg.fill("[data-c=num]", str(int.from_bytes(os.urandom(3), "big"))); await pg.fill("[data-c=yo]", "Persona X")
+        await pg.fill("[data-c=correo]", correo_nuevo("x")); await pg.fill("[data-c=clave]", "clave-de-prueba")
+        if not lista:
+            await pg.uncheck("[data-c=lista]")
+        await pg.click("button[type=submit]"); await pg.wait_for_selector(".velo .codigo-caja code")
+        return ctx, pg
+
+    c1, A = await nueva(f"Núria {marca}", "Alzira", "va")
+    comprobar(await A.evaluate("(async()=>{const c=(await import('./js/store.js')).datos.cfg;return [c.pais_cong,c.lugar_cong,c.idioma_cong]})()") == ["ES", "Alzira", "va"], "se guarda dónde está y su idioma")
+    c2, _ = await nueva(f"Nuria Centro {marca}", "Cullera", "es")
+    c3, _ = await nueva(f"Nuria Oculta {marca}", "Cullera", "es", lista=False)
+    for ancho in (1300, 820, 390):
+        ctx, pg, err = await pagina(b, ancho, datos=False, espacio=False, mock=True)
+        await pg.click("[data-e=nueva]"); await pg.fill("[data-c=cong]", "nuria"); await pg.select_option("[data-c=idioma]", "va")
+        op = pg.locator(".bc-op", has_text=marca)
+        await expect(op).to_have_count(1); comprobar("Alzira" in await op.inner_text(), f"{ancho}px: sin tildes, y en valenciano solo las de habla valenciana")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{ancho}px: no se sale por los lados")
+        await pg.fill("[data-c=yo]", "Persona Y"); await op.click()
+        comprobar(await pg.input_value("[data-c=yo]") == "Persona Y" and not await pg.locator("[data-c=num]").count(), f"{ancho}px: si ya está, lleva a crear solo la cuenta")
+        # el buscador que usa Discursos
+        abrir = "import('./js/comun/buscar-congregacion.js').then(M=>{window.eleg=undefined;M.elegirCongregacion({idioma:'%s',propias:[{nombre:'Nuria Propia " + marca + "',pais:'ES',lugar:'Sueca',idioma:'es'}]}).then(x=>window.eleg=x)});0"
+        await pg.evaluate(abrir % "es"); await pg.fill(".bc [data-b=texto]", "nuria")
+        await expect(pg.locator(".bc-op", has_text=marca)).to_have_count(2)
+        comprobar("Oculta" not in await pg.inner_text(".bc-lista"), f"{ancho}px: salen las de la lista y las propias, no la que no quiso salir")
+        await pg.select_option(".bc [data-b=idioma]", ""); await expect(pg.locator(".bc-op", has_text=marca)).to_have_count(3)
+        await pg.locator(".bc-op", has_text="Propia").click(); await pg.wait_for_timeout(100)
+        comprobar((await pg.evaluate("window.eleg"))["lugar"] == "Sueca", f"{ancho}px: devuelve la elegida")
+        await pg.evaluate(abrir % "va"); await pg.fill(".bc [data-b=texto]", "zzz " + marca); await expect(pg.locator(".bc-lista")).to_contain_text("No sale ninguna")
+        await pg.click(".velo .pie .acento"); await pg.fill(".bc [data-b=lugar]", "Gandia"); await pg.click(".velo .pie .acento"); await pg.wait_for_timeout(100)
+        comprobar(await pg.evaluate("window.eleg") == {"nombre": "zzz " + marca, "pais": "ES", "lugar": "Gandia", "idioma": "va"}, f"{ancho}px: o la escrita a mano")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else "")); await ctx.close()
+    # el responsable la quita de la lista en Ajustes
+    await A.keyboard.press("Escape")
+    r = await A.evaluate("(async()=>{const N=await import('./js/nube.js');const a=await N.enDirectorio();await N.ponerEnDirectorio(false);return [a,await N.enDirectorio(),(await N.buscarEnDirectorio({texto:'%s',idioma:'va'})).length]})()" % marca)
+    comprobar(r == [True, False, 0], f"el responsable la puede quitar ({r})")
+    for c in (c1, c2, c3):
+        await c.close()
+
+
 PRUEBAS = {
     "opiniones": opiniones,
     "horas": horas,
@@ -4566,6 +4617,7 @@ PRUEBAS = {
     "ppoc_solo": ppoc_solo,
     "grupos": grupos_congregacion,
     "copia_mapas": copia_mapas,
+    "buscar_congregacion": buscar_congregacion,
 }
 GRUPOS = os.path.join(RAIZ, "pruebas", "grupos.json")
 

@@ -761,3 +761,46 @@ begin
 end $$;
 revoke all on function public.puedo_horas(uuid), public.guardar_reservado(uuid, text, text, bigint), public.guardar_personal(text, bigint) from public, anon;
 grant execute on function public.puedo_horas(uuid), public.guardar_reservado(uuid, text, text, bigint), public.guardar_personal(text, bigint) to authenticated;
+
+-- Lista de congregaciones de Atril, para buscarlas por país, población, idioma o nombre. Es lo único que va sin cifrar, y solo
+-- si el responsable quiere: nada de hermanos ni el número. La tabla no se lee directamente; se busca con la función.
+create table if not exists public.directorio (
+  cong uuid primary key references public.congregaciones on delete cascade,
+  nombre text not null check (length(nombre) between 1 and 80),
+  pais text not null check (pais ~ '^[A-Z]{2}$'),
+  lugar text not null default '' check (length(lugar) <= 80),
+  idioma text not null default 'es' check (length(idioma) between 1 and 20)
+);
+alter table public.directorio enable row level security;
+revoke all on public.directorio from public, anon, authenticated;
+create or replace function public.sin_tildes(x text) returns text language sql immutable set search_path = '' as $$
+  select translate(lower(x), 'áàäâéèëêíìïîóòöôúùüûñç', 'aaaaeeeeiiiioooouuuunc');
+$$;
+-- También sin cuenta: se busca antes de crear la congregación
+create or replace function public.buscar_congregaciones(p_texto text, p_pais text, p_idioma text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('nombre', x.nombre, 'pais', x.pais, 'lugar', x.lugar, 'idioma', x.idioma)), '[]'::jsonb) from (
+    select d.nombre, d.pais, d.lugar, d.idioma from public.directorio d
+     where (coalesce(p_pais, '') = '' or d.pais = p_pais) and (coalesce(p_idioma, '') = '' or d.idioma = p_idioma)
+       and (position(public.sin_tildes(trim(coalesce(p_texto, ''))) in public.sin_tildes(d.nombre)) > 0
+         or position(public.sin_tildes(trim(coalesce(p_texto, ''))) in public.sin_tildes(d.lugar)) > 0)
+     order by d.nombre limit 50) x;
+$$;
+-- ¿Sale mi congregación en la lista?
+create or replace function public.en_directorio(p_cong uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.soy_miembro(p_cong) and exists (select 1 from public.directorio where cong = p_cong);
+$$;
+-- Solo el responsable: poner su congregación en la lista (o quitarla, con el nombre vacío)
+create or replace function public.poner_en_directorio(p_cong uuid, p_nombre text, p_pais text, p_lugar text, p_idioma text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
+  if coalesce(trim(p_nombre), '') = '' then delete from public.directorio where cong = p_cong; return; end if;
+  insert into public.directorio (cong, nombre, pais, lugar, idioma) values (p_cong, trim(p_nombre), p_pais, trim(coalesce(p_lugar, '')), p_idioma)
+    on conflict (cong) do update set nombre = excluded.nombre, pais = excluded.pais, lugar = excluded.lugar, idioma = excluded.idioma;
+end $$;
+revoke all on function public.sin_tildes(text), public.buscar_congregaciones(text, text, text), public.en_directorio(uuid),
+  public.poner_en_directorio(uuid, text, text, text, text) from public, anon;
+grant execute on function public.buscar_congregaciones(text, text, text) to anon, authenticated;
+grant execute on function public.en_directorio(uuid), public.poner_en_directorio(uuid, text, text, text, text) to authenticated;

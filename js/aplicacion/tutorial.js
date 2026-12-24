@@ -45,6 +45,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // para: a quién se le enseña («todo», «responsable» o las tareas; sin él, a todos): ver leToca en lo-mio.ts
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+    { desde: "1.0.189", pagina: "mas/ajustes", para: "responsable", sel: [".ajustes [data-k=idioma_cong]"],
+        titulo: "Dónde está tu congregación", texto: "Pon el país, la población y el idioma. Si marcas la casilla de debajo, otras congregaciones la encontrarán en Atril. Solo se ven esos datos y el nombre, nunca los hermanos." },
     { desde: "1.0.187", pagina: "inicio", sel: ["#perfil-btn"],
         titulo: "Todo más pequeño o más grande", texto: "Toca tu círculo, arriba a la derecha (en el ordenador, abajo a la izquierda), y luego «Tamaño de todo». Elige entre cinco tamaños: la pantalla cambia al momento y solo en este dispositivo." },
     { desde: "1.0.186", pagina: "inicio", sel: [".ag-dias"], movil: true,
