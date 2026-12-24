@@ -5,6 +5,7 @@ import type { Hermanos, Parte, Programa } from "../../tipos/dominio.js";
 // para sacar las hojitas directamente. Es el mismo lector que la app de escritorio.
 import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
+import { acceso } from "../hermanos/permisos-hermanos.js";
 import { pdfjs } from "../comun/pdfs.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, $, dialogo, mensaje, elegirArchivo, leerBytes, cargando } from "../comun/ui.js";
@@ -428,11 +429,12 @@ export async function importarHecho() {
     ${errores.length ? `<p class="aviso-txt">${esc(t("No he podido leer: {n}", { n: errores.join(", ") }))}</p>` : ""}
     ${nuevos.length ? `<div class="carta" style="margin:0;padding:12px"><b>${esc(t("{n} nombres no están en Hermanos", { n: nuevos.length }))}</b>
       <p class="suave peq" style="margin:4px 0 8px">${esc(nuevos.map((h) => h.nombre).join(", "))}</p>
-      <label class="check"><input type="checkbox" checked> ${esc(t("Añadirlos a Hermanos (luego puedes revisar su ficha)"))}</label></div>` : ""}</div>`);
+      ${acceso().todo ? `<label class="check"><input type="checkbox" checked> ${esc(t("Añadirlos a Hermanos (luego puedes revisar su ficha)"))}</label>`
+    : `<p class="peq" style="margin:0">${esc(t("Quien lleva las fichas de los hermanos los puede añadir."))}</p>`}</div>` : ""}</div>`);
   const ok = await new Promise((fin: (value: any) => void) => dialogo({ titulo: t("Programa ya hecho"), cuerpo, alCerrar: (v: unknown) => fin(!!v),
     pie: [{ texto: t("Cancelar") }, { texto: t("Guardar"), clase: "acento", accion: (d: Dialogo) => d.cerrar(true) }] }));
   if (!ok) return [];
-  const anadir = nuevos.length && $("input[type=checkbox]", cuerpo).checked;
+  const anadir = !!nuevos.length && acceso().todo && $("input[type=checkbox]", cuerpo).checked;
   if (anadir) S.datos.hermanos.lista.push(...nuevos as import("../../tipos/dominio.js").Hermano[]);
   for (const [a, m] of meses) {
     let p = S.programa(a, m);

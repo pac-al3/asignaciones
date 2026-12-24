@@ -26,7 +26,7 @@ import { sincronizar } from "./semanas.js";
 import { paginaMas, abrirApartados } from "./mas.js";
 import { paginaInicio, pendientesPorPagina } from "./inicio.js";
 import * as Tutorial from "./tutorial.js";
-import { bienvenida, botonesIdioma, esNuevoAqui, ladoMarca, marcarConocido, opcionesPortada } from "./aplicacion/bienvenida.js";
+import { bienvenida, botonesIdioma, ladoMarca, opcionesPortada } from "./aplicacion/bienvenida.js";
 import * as N from "./nube.js";
 import { paginaEnLinea, textoEstado, cajaCodigoNuevo, congregacionCreada } from "./enlinea.js";
 import { montarBloqueo } from "./pin.js";
@@ -773,7 +773,7 @@ async function tieneAcceso() {
 /** La entrada: con tu cuenta (correo y contraseña). La primera vez, al crear la cuenta, se escribe el código de la
  *  congregación; después, al iniciar sesión, ya entras en ella. Una congregación nueva (1.0.93) se crea al momento con
  *  tu cuenta, sin código de acceso ni aprobación. */
-/** 1.0.167: quien llega por primera vez ve antes la portada (qué es Atril y por dónde empezar).
+/** 1.0.174: sin sesión abierta se empieza siempre por la portada (qué es Atril y por dónde empezar).
  *  Devuelve el código si acaba de crear su congregación. */
 function pantallaAcceso() {
     return new Promise((ok) => {
@@ -783,7 +783,6 @@ function pantallaAcceso() {
         const cont = document.getElementById("pagina");
         const hayDatos = S.datos.hermanos.lista.length || Object.keys(S.datos.programas).length || Object.keys(S.datos.servicios).length;
         const hecho = (codigo) => {
-            marcarConocido();
             localStorage.setItem("asig.acceso", ACCESO || "si");
             document.body.classList.remove("en-acceso");
             document.querySelector(".cabecera").classList.remove("oculto");
@@ -807,12 +806,8 @@ function pantallaAcceso() {
                 b.innerHTML = txt;
             }
         };
-        let deNuevo = false; // ha entrado por la portada: ya eligió, y «Volver» le lleva allí
         const cabeza = (titulo, texto) => `<img src="iconos/icono-192.png" alt="" width="56" height="56" class="ent-icono"><h1>${esc(titulo)}</h1>
       ${texto ? `<p class="suave">${esc(texto)}</p>` : ""}`;
-        const pestanas = (activa) => deNuevo ? "" : `<div class="segmento acceso-seg" role="tablist">
-      <button type="button" role="tab" data-v="entrar" class="${activa === "entrar" ? "activa" : ""}" aria-selected="${activa === "entrar"}">${esc(t("Iniciar sesión"))}</button>
-      <button type="button" role="tab" data-v="cuenta" class="${activa === "cuenta" ? "activa" : ""}" aria-selected="${activa === "cuenta"}">${esc(t("Crear cuenta"))}</button></div>`;
         const campo = (texto, input) => `<label class="ent-campo"><span>${esc(texto)}</span>${input}</label>`;
         const campoCorreo = () => campo(t("Correo electrónico"), `<input data-c="correo" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" class="normal">`);
         const campoClave = (nueva) => `${campo(nueva ? t("Contraseña (mínimo 8)") : t("Contraseña"), `<input data-c="clave" type="password" autocomplete="${nueva ? "new-password" : "current-password"}" class="normal">`)}
@@ -844,16 +839,13 @@ function pantallaAcceso() {
             window.scrollTo(0, 0);
         };
         function portada() {
-            deNuevo = true;
             repintar = portada;
             poner(opcionesPortada((que) => ({ cuenta, nueva: crear, entrar }[que]())), true);
         }
-        const volverPortada = () => `<button class="enlace peq" data-a="portada">${esc(deNuevo ? t("Volver") : t("Soy nuevo en Atril"))}</button>`;
+        const volverPortada = () => `<button class="enlace peq" data-a="portada">${esc(t("Volver"))}</button>`;
         const montar = (html, foco) => {
             const c = el(`<div class="carta acceso">${html}<p class="error-acceso oculto" role="alert"></p></div>`);
             poner(c);
-            for (const b of c.querySelectorAll(".acceso-seg [data-v]")) /** @type {HTMLElement} */
-                b.onclick = () => ( /** @type {HTMLElement} */b.dataset.v === "entrar" ? entrar() : cuenta());
             const aPortada = $("[data-a=portada]", c);
             if (aPortada)
                 aPortada.onclick = portada;
@@ -869,7 +861,7 @@ function pantallaAcceso() {
         const quiereJuntar = (c) => /** @type {HTMLInputElement | null} */ $("[data-c=juntar]", c)?.checked === true;
         function entrar() {
             repintar = entrar;
-            const c = montar(`${cabeza(t("Iniciar sesión"), t("Entra con tu correo y tu contraseña."))}${pestanas("entrar")}
+            const c = montar(`${cabeza(t("Iniciar sesión"), t("Entra con tu correo y tu contraseña."))}
         <form class="acceso-form" novalidate>${campoCorreo()}${campoClave(false)}
           <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>${volverPortada()}`, "correo");
             $("form", c).onsubmit = (e) => {
@@ -888,15 +880,12 @@ function pantallaAcceso() {
         const dentro = (nombre) => { toast(t("Ya estás en el espacio de {c}.", { c: nombre || t("tu congregación") })); hecho(); };
         function cuenta() {
             repintar = cuenta;
-            const c = montar(`${cabeza(t("Crea tu cuenta"), t("Después, el responsable de tu congregación te acepta y entras."))}${pestanas("cuenta")}
+            const c = montar(`${cabeza(t("Crea tu cuenta"), t("Después, el responsable de tu congregación te acepta y entras."))}
         <form class="acceso-form" novalidate>${campoYo()}${campoCorreo()}${campoClave(true)}
           <div class="con-codigo oculto">${campoCodigo()}${campoJuntar()}</div>
           <button class="btn acento" type="submit">${esc(t("Crear cuenta"))}</button></form>
         <button class="enlace peq" data-a="codigo">${esc(t("Tengo el código de mi congregación"))}</button>
-        ${deNuevo ? volverPortada() : `<button class="enlace peq" data-a="nueva">${esc(t("Mi congregación aún no está en Atril"))}</button>`}`, "yo");
-            const nueva = $("[data-a=nueva]", c);
-            if (nueva)
-                nueva.onclick = crear;
+        ${volverPortada()}`, "yo");
             $("[data-a=codigo]", c).onclick = (e) => { $(".con-codigo", c).classList.remove("oculto"); /** @type {HTMLElement} */ /** @type {HTMLElement} */ e.currentTarget.remove(); $("[data-c=codigo]", c).focus(); };
             $("form", c).onsubmit = (e) => {
                 e.preventDefault();
@@ -945,7 +934,6 @@ function pantallaAcceso() {
         <button class="enlace peq" data-a="codigo">${esc(t("Tengo el código de mi congregación"))}</button>
         <button class="enlace peq" data-a="salir">${esc(t("Cerrar sesión"))}</button>`);
             c.classList.add("acceso-espera");
-            marcarConocido();
             let parar = false;
             const mirar = async () => {
                 const nombre = await N.comprobarAceptado();
@@ -970,7 +958,7 @@ function pantallaAcceso() {
                     error(c, t("Todavía no te ha aceptado. Avísale con tu correo.")); });
             };
             $("[data-a=codigo]", c).onclick = () => { parar = true; pedirCodigo(correo, yo); };
-            $("[data-a=salir]", c).onclick = async () => { parar = true; await N.cerrarSesion(); entrar(); };
+            $("[data-a=salir]", c).onclick = async () => { parar = true; await N.cerrarSesion(); portada(); };
         }
         function pedirCodigo(correo, yoAntes) {
             const c = montar(`${cabeza(t("Tu congregación"), t("Escribe el código de tu congregación. Te lo da el responsable."))}
@@ -1005,8 +993,7 @@ function pantallaAcceso() {
           ${campoYo()}${campoCorreo()}${campoClave(true)}
           <button class="btn acento" type="submit">${esc(t("Crear mi congregación"))}</button></form>
         <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "num");
-            /** @type {ControlFormulario} */ $("[data-c=cong]", c).value = S.datos.cfg.congregacion || "";
-            $("[data-a=volver]", c).onclick = () => (deNuevo ? portada() : cuenta());
+            $("[data-a=volver]", c).onclick = portada; // el nombre va siempre vacío: el que haya guardado aquí es de otra congregación
             $("form", c).onsubmit = (e) => {
                 e.preventDefault();
                 const num = valor(c, "num"), cong = valor(c, "cong"), yo = valor(c, "yo"), correo = valor(c, "correo"), clave = /** @type {ControlFormulario} */ $("[data-c=clave]", c).value;
@@ -1039,10 +1026,7 @@ function pantallaAcceso() {
             }
             hecho(codigo);
         }
-        if (esNuevoAqui())
-            portada();
-        else
-            entrar();
+        portada();
     });
 }
 /** La primera vez: la bienvenida y, si quiere, lo básico con el ejemplo. */

@@ -293,6 +293,10 @@ function ajustes(cont: any) {
     };
     pintar();
   }
+  if (!N.puedoAjustes()) {                                    // 1.0.173: son de toda la congregación
+    for (const x of $$("[data-k]", f)) (x as HTMLInputElement).disabled = true;
+    cont.appendChild(el(`<p class="suave peq">${esc(t("Los días y el nombre son de toda la congregación: los cambia el responsable o quien prepara las reuniones."))}</p>`));
+  }
   cont.appendChild(f);
   cont.appendChild(el(`<p class="suave peq" style="margin-top:12px">${esc(t("Las hojitas S-89 en castellano y en valenciano ya vienen incluidas. Solo hace falta elegir otra si tu congregación usa una distinta."))}</p>`));
 }

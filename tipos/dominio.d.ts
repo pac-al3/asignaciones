@@ -5,6 +5,8 @@ export type Idioma = "es" | "va";
 export type Sala = "P" | "A";
 
 export interface Hermano {
+  /** 1.0.173 Une los trozos de su ficha en línea (nube-trozos.ts). */
+  id?: string;
   grupo_campo?: number | "";
   ppoc?: string[];
   ppoc_enc?: boolean;

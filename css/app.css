@@ -1209,8 +1209,6 @@ html[data-tema="oscuro"] .mm-op svg { color: var(--acento); }
 .prog-lista li > svg { width: 16px; height: 16px; color: var(--tenue); }
 .prog-lista li .esp { flex: 1; }
 /* ---- cuentas: pestañas de la pantalla de entrada */
-.acceso-seg { display: flex; width: 100%; margin-top: 16px; }
-.acceso-seg button { flex: 1; padding: 8px 10px; }
 .acceso-form input[type=password] { text-transform: none; letter-spacing: normal; }
 input[type=password] { width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid var(--linea-2); border-radius: 11px; background: var(--carta); }
 input[type=password]:focus { outline: 2px solid rgba(44, 90, 160, .35); outline-offset: 1px; border-color: var(--acento); }

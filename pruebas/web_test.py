@@ -82,11 +82,17 @@ def correo_nuevo(quien):
     return f"{quien}-{os.urandom(4).hex()}@prueba.es"
 
 
+async def a_iniciar_sesion(P):
+    """1.0.174: sin sesión se empieza por la portada; «Iniciar sesión» lleva al correo y la contraseña."""
+    if await P.is_visible(".portada [data-e=entrar]"):
+        await P.click(".portada [data-e=entrar]")
+
+
 async def crear_cuenta(P, codigo, yo, correo=None, clave="clave-de-prueba"):
     """En la pantalla de entrada: «Crear cuenta» con el código de la congregación. Devuelve el correo."""
     correo = correo or correo_nuevo(yo.split()[-1].lower())
-    if await P.is_visible(".acceso-seg [data-v=cuenta]"):
-        await P.click(".acceso-seg [data-v=cuenta]")
+    if await P.is_visible(".portada [data-e=cuenta]"):
+        await P.click(".portada [data-e=cuenta]")
     await P.fill("[data-c=yo]", yo); await P.fill("[data-c=correo]", correo); await P.fill("[data-c=clave]", clave)
     if codigo:
         if await P.is_visible(".acceso [data-a=codigo]"):
@@ -157,9 +163,14 @@ async def bienvenida(b):
         await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(600)
         await pg.locator("[data-op=libro]").first.click(); await pg.click(".tema-bienvenida"); await pg.click(".bv [data-t=ppoc]"); await pg.click(".bv [data-a=cerrar]")
         comprobar(await pg.evaluate(cfg) == c, f"{ancho}px: se puede volver a ver sin cambiar nada")
-        # quien ya usó Atril aquí y cerró la sesión va directo a su correo
+        # 1.0.174: sin sesión sale siempre la portada, también donde ya se usaba, y sin el nombre de la congregación de antes
+        await pg.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.cfg.congregacion='Congregación Anterior';S.guardar('cfg');S.guardarYa()})()")
         await pg.evaluate("localStorage.removeItem('asig.nube')"); await pg.reload(); await pg.wait_for_timeout(800)
-        comprobar(await pg.is_visible(".acceso [data-c=clave]") and await pg.locator(".portada").count() == 0, f"{ancho}px: quien ya lo usaba va directo a iniciar sesión")
+        comprobar(await pg.is_visible(".entrada.portada [data-e=entrar]"), f"{ancho}px: sin sesión, quien ya lo usaba también empieza por la portada")
+        await pg.click("[data-e=nueva]")
+        comprobar(await pg.input_value("[data-c=cong]") == "" and "Anterior" not in await pg.inner_text("body"), f"{ancho}px: al crear una congregación no sale el nombre de la anterior")
+        await pg.click("[data-a=volver]"); await pg.click("[data-e=entrar]")
+        comprobar(await pg.is_visible(".acceso [data-c=clave]"), f"{ancho}px: y con un toque se inicia sesión")
         comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
         await ctx.close()
 
@@ -280,9 +291,9 @@ async def entrada_y_enlinea(b):
         return
     print("Entrada con código y En línea (dos personas)")
     ctxa, A, ea = await pagina(b, datos=True, espacio=False, perfil="hojitas", mock=True)
-    comprobar(await A.is_visible(".acceso [data-c=correo]"), "sin espacio sale la pantalla de entrada (correo y contraseña)")
+    comprobar(await A.is_visible(".entrada.portada"), "sin espacio sale la portada, también con datos en el dispositivo")
     # 1.0.93: sin código de acceso ni aprobación: cuenta + congregación y entra ya como responsable
-    await A.click(".acceso-seg [data-v=cuenta]"); await A.click("[data-a=nueva]")
+    await A.click("[data-e=nueva]")
     comprobar(not await A.locator("[data-c=acceso]").count(), "ya no pide código de acceso")
     num_a = str(int.from_bytes(os.urandom(3), "big"))
     await A.fill("[data-c=num]", num_a); await A.fill("[data-c=cong]", "Ejemplo"); await A.fill("[data-c=yo]", "Persona A")
@@ -293,7 +304,7 @@ async def entrada_y_enlinea(b):
     comprobar(n == 0, f"la congregación nueva empieza de cero ({n})")
     # 1.0.97: otra persona intenta crear la misma congregación (mismo número): no se crea otra
     ctxr, R, er = await pagina(b, datos=False, espacio=False, mock=True)
-    await R.click(".acceso-seg [data-v=cuenta]"); await R.click("[data-a=nueva]")
+    await R.click("[data-e=nueva]")
     await R.fill("[data-c=num]", "0" + num_a); await R.fill("[data-c=cong]", "Ejemplo bis"); await R.fill("[data-c=yo]", "Persona R")
     cr = correo_nuevo("r"); await R.fill("[data-c=correo]", cr); await R.fill("[data-c=clave]", "clave-de-prueba")
     await R.click("button[type=submit]"); await R.wait_for_timeout(3500)
@@ -322,6 +333,115 @@ async def entrada_y_enlinea(b):
     comprobar(p == "Presidente Nuevo", "el cambio de una le llega a la otra")
     comprobar(not (ea + eb), "sin errores" + (f": {(ea + eb)[:2]}" if ea + eb else ""))
     await ctxa.close(); await ctxb.close()
+
+
+async def trozos(b):
+    if not mock_listo():
+        print("Datos por tarea: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
+        return
+    print("1.0.173 A cada dispositivo, solo los datos de su tarea")
+    def nube(js):
+        return "(async()=>{const S=await import('./js/store.js'),N=await import('./js/nube.js');" + js + "})()"
+    ahora = nube("await N.ahora();await new Promise(f=>setTimeout(f,700));await N.ahora();return N.info().estado")
+    # llamar al servidor directamente, sin la app
+    directo = """const C=await import('./js/config.js'),cong=N.info().conf.cong;const k=Object.keys(localStorage).find(k=>{try{return JSON.parse(localStorage[k]).access_token}catch{return false}});
+      const cab={apikey:C.NUBE_CLAVE,authorization:'Bearer '+JSON.parse(localStorage[k]).access_token,'content-type':'application/json'};
+      const pide=(m,p,b)=>fetch(C.NUBE_URL+'/rest/v1/'+p,{method:m,headers:cab,body:b&&JSON.stringify(b)});
+      const claves=async(t)=>(await (await pide('GET',t+'?select=clave&cong=eq.'+cong)).json()).map(x=>x.clave).sort();"""
+    fichas = nube("return S.datos.hermanos.lista.map(({id,...h})=>h).sort((a,b)=>a.nombre<b.nombre?-1:1)")
+    ajustes = nube("const c={...S.datos.cfg};for(const k of ['perfil','perfiles','limpio'])delete c[k];return c")
+    guardado = "Object.entries(localStorage).filter(([k])=>k.startsWith('asig.')&&!k.includes('sesion')).map(([k,v])=>k+v).join()"
+    ctxa, A, ea = await pagina(b, datos=True, espacio=False, perfil="todo", mock=True)
+    # al principio, como en un servidor o un dispositivo del responsable sin poner al día: los datos van enteros
+    frenar = lambda r: r.fulfill(status=400, content_type="application/json", headers={"access-control-allow-origin": "*"}, body='{"message":"todavía no"}')
+    await ctxa.route("**/rpc/separar_datos", frenar)
+    await A.evaluate(nube("""const l=S.datos.hermanos.lista;l[0].notas='NOTA-PRIVADA';l[0].telefono='600111222';l[1].situacion='censurado';l[1].notas='NOTA-DOS';l[2].no_con=[l[3].nombre];l[2].servicios={audio:true};
+      S.datos.cfg.discursos={lista:[{n:1,t:'Tema'}],oradores:[{nombre:'Orador Ejemplo',cong:'Otra'}],dados:[]};S.datos.cfg.terr_salon='SALON';S.datos.historial.push({fecha:'2026-01-07',parte:'Lectura',estudiante:l[2].nombre});S.guardar();S.guardarYa()"""))
+    codigo = await A.evaluate(nube("return await N.crear({congregacion:'Ejemplo',yo:'Persona A',acceso:'prueba-acceso'})"))
+    await A.reload(); await A.wait_for_timeout(2000)
+    antes, cfg = await A.evaluate(fichas), await A.evaluate(ajustes)
+    ctxb, B, eb = await pagina(b, datos=False, espacio=False, mock=True)
+    ctxc, C, ec = await pagina(b, 390, datos=False, espacio=False, mock=True)
+    for P, yo in ((B, "Persona B"), (C, "Persona C")):
+        await P.evaluate(nube(f"await N.unirse({{codigo:'{codigo}',yo:'{yo}'}})"))
+    dar = lambda yo, perfil: A.evaluate(nube(f"await N.ahora();const m=N.info().miembros.find(x=>x.nombre==='{yo}');await N.ponerPermisos(m.usuario,'{perfil}',false)"))
+    await dar("Persona B", "todo"); await dar("Persona C", "territorios")
+    for P in (B, C):
+        await P.reload(); await P.wait_for_timeout(1800); await P.evaluate(ahora)
+    n = await A.evaluate(nube(directo + "return await claves('docs')"))
+    comprobar("hermanos" in n and "cfg" in n, "antes de separarlos, los datos van enteros y todo sigue como siempre")
+    comprobar(await B.evaluate(fichas) == antes, "quien lo lleva todo tiene las fichas enteras")
+    comprobar(await C.evaluate(nube("return S.datos.historial.length")) == 0, "a quien solo lleva territorios no le queda lo de las reuniones de antes")
+    # B cambia algo sin conexión, justo antes de separarlos
+    sin_red = lambda r: r.abort()
+    await ctxb.route(SUPABASE + "/**", sin_red)
+    await B.evaluate(nube("S.datos.hermanos.lista.find(h=>h.notas==='NOTA-PRIVADA').notas='NOTA-DE-B';S.datos.cfg.dia_reunion=1;S.guardar();S.guardarYa()")); await B.wait_for_timeout(2000)
+    await ctxa.unroute("**/rpc/separar_datos", frenar)
+    await A.evaluate(ahora); await A.wait_for_timeout(500)
+    docs, tr = await A.evaluate(nube(directo + "return [await claves('docs'),await claves('trozos')]"))
+    comprobar("hermanos" not in docs and "cfg" not in docs and len(tr) == 13, f"el dispositivo del responsable los separa ({len(tr)} trozos)")
+    fa, ca = await A.evaluate(fichas), await A.evaluate(ajustes)
+    dif = [(k, x.get(k), y.get(k)) for x, y in zip(antes, fa) for k in {*x, *y} if x.get(k) != y.get(k)] + [k for k in {*ca, *cfg} if ca.get(k) != cfg.get(k)]
+    comprobar(not dif and len(fa) == len(antes), f"sin cambiar nada de lo suyo ({dif[:3]})")
+    await ctxb.unroute(SUPABASE + "/**", sin_red); await B.evaluate(ahora); await B.evaluate(ahora); await A.evaluate(ahora)
+    for x in antes:
+        if x.get("notas") == "NOTA-PRIVADA":
+            x["notas"] = "NOTA-DE-B"
+    cfg["dia_reunion"] = 1
+    comprobar(await A.evaluate(fichas) == antes and await B.evaluate(fichas) == antes, "lo que otro tenía por subir no se pierde, y los dos acaban igual")
+    ca, cb = await A.evaluate(ajustes), await B.evaluate(ajustes)
+    comprobar(ca == cfg and cb.get("discursos") == cfg["discursos"] and cb["dia_reunion"] == 1, "los ajustes, tampoco")
+    # solo territorios
+    comprobar(await C.evaluate(ahora) == "al-dia", "quien solo lleva territorios sigue al día")
+    txt = await C.evaluate(guardado)
+    malas = [x for x in ("NOTA-", "censurado", "no_con", "Orador Ejemplo", antes[1]["nombre"] if antes[1].get("situacion") else "NOTA-") if x in txt]
+    fuera = next(x["nombre"] for x in antes if x.get("situacion"))
+    comprobar(not malas and fuera not in await C.evaluate(nube("return S.datos.hermanos.lista.map(h=>h.nombre)")), f"en su dispositivo no quedan notas, situaciones ni lo de otras tareas ({malas})")
+    comprobar("600111222" in txt and "SALON" in txt, "pero sí los teléfonos y lo de los territorios")
+    claves = await C.evaluate(nube(directo + "return [await claves('trozos'),await claves('docs')]"))
+    comprobar(claves[0] == ["cfg:disc", "cfg:gen", "cfg:ppoc", "cfg:serv", "cfg:terr", "her:base", "her:cuando", "her:tel"] and "historial" not in claves[1], f"el servidor tampoco se los da pidiéndolos directamente ({claves[0]})")
+    intento = await C.evaluate(nube(directo + """const r={};for(const k of ['her:base','her:priv','her:partes','cfg:gen','cfg:serv','her:tel'])
+      r[k]=await (await pide('POST','rpc/guardar_trozo',{p_cong:cong,p_clave:k,p_datos:'x',p_version:0})).json();
+      r.sep=(await pide('POST','rpc/separar_datos',{p_cong:cong,p_trozos:[],p_hermanos:1,p_cfg:1})).ok;r.borra=(await pide('DELETE','trozos?cong=eq.'+cong)).ok;return r"""))
+    comprobar(all("sin permiso" in str(intento[k]) for k in ("her:base", "her:priv", "her:partes", "cfg:gen", "cfg:serv")) and str(intento["her:tel"]) == "-1" and not intento["sep"] and not intento["borra"],
+              f"ni le deja cambiar lo que no es suyo ({intento})")
+    # cambia un teléfono (suyo) y un nombre (no)
+    quien = await C.evaluate(nube("const h=S.datos.hermanos.lista.find(h=>h.telefono==='600111222');const n=h.nombre;h.telefono='600999888';h.nombre='Nombre Prohibido';S.guardar('hermanos');return n"))
+    await C.wait_for_timeout(2500); await A.evaluate(ahora)
+    r = await A.evaluate(nube(f"const h=S.datos.hermanos.lista.find(h=>h.nombre==='{quien}');return [h?.telefono,h?.notas]"))
+    comprobar(r == ["600999888", "NOTA-DE-B"], f"el teléfono que cambia llega; el nombre, no ({r})")
+    comprobar(quien in await C.evaluate(nube("return S.datos.hermanos.lista.map(h=>h.nombre)")), "y en el suyo vuelve a estar bien")
+    # los ajustes de la congregación, a la vista pero sin poder tocarlos
+    await C.goto(WEB + "index.html#mas/ajustes"); await C.wait_for_timeout(900)
+    if await C.locator("[data-k=dia_reunion]").count():
+        comprobar(await C.is_disabled("[data-k=dia_reunion]"), "los ajustes de la congregación no los cambia")
+    # ahora lleva la reunión en vez de los territorios
+    await dar("Persona C", "reunion"); await C.evaluate(ahora); await C.wait_for_timeout(1500); await C.evaluate(ahora)
+    txt = await C.evaluate(guardado)
+    comprobar("600999888" not in txt and "SALON" not in txt and "NOTA-" not in txt, "al cambiarle de tarea, se quitan los teléfonos y los territorios")
+    llega = ["no_con" in txt, "Orador Ejemplo" in txt, await C.evaluate(nube("return S.datos.historial.length")) == await A.evaluate(nube("return S.datos.historial.length"))]
+    comprobar(all(llega), f"y le llega lo de la reunión ({llega})")
+    # añadir, eliminar y apuntar que alguien ya no está
+    await A.evaluate(nube("""const l=S.datos.hermanos.lista,L=await import('./js/logica.js');l.push(L.nuevoHermano('Nuevo Ejemplo',{sexo:'H',notas:'NOTA-N'}));l.splice(l.findIndex(h=>h.nombre===%r),1);
+      l.find(h=>h.no_con?.length).situacion='se_fue';S.guardar('hermanos')""" % quien)); await A.wait_for_timeout(2500)
+    await B.evaluate(ahora); await C.evaluate(ahora)
+    la, lb, lc = await A.evaluate(fichas), await B.evaluate(fichas), await C.evaluate(fichas)
+    comprobar(la == lb and any(x["nombre"] == "Nuevo Ejemplo" and x["notas"] == "NOTA-N" for x in lb) and not any(x["nombre"] == quien for x in lb), "altas, bajas y situaciones llegan igual a quien lo lleva todo")
+    comprobar(sorted(x["nombre"] for x in lc) == sorted(x["nombre"] for x in la if not x.get("situacion")), "y a los demás, solo quien está en la congregación")
+    # cambiar el código: los trozos también se vuelven a cifrar
+    nuevo = await A.evaluate(nube("return await N.cambiarCodigo()")); await A.wait_for_timeout(500)
+    await C.evaluate(nube(f"await N.ahora();await N.ponerCodigoNuevo('{nuevo}')"))
+    await A.evaluate(nube("S.datos.hermanos.lista.find(h=>h.nombre==='Nuevo Ejemplo').nombre='Nuevo Cambiado';S.guardar('hermanos')")); await A.wait_for_timeout(2500)
+    comprobar(await C.evaluate(ahora) == "al-dia" and "Nuevo Cambiado" in await C.evaluate(nube("return S.datos.hermanos.lista.map(h=>h.nombre)")), "con el código nuevo todo sigue llegando")
+    # nada va y viene: después de estar al día no se sube nada
+    v = nube(directo + "return (await (await pide('GET','trozos?select=clave,version&cong=eq.'+cong)).json()).map(x=>x.clave+x.version).sort().join()")
+    uno = await A.evaluate(v)
+    for P in (A, C, A, C):
+        await P.evaluate(ahora)
+    comprobar(uno == await A.evaluate(v), "y al estar al día no se vuelve a subir nada")
+    comprobar(not (ea + eb + ec), "sin errores" + (f": {(ea + eb + ec)[:2]}" if ea + eb + ec else ""))
+    for c in (ctxa, ctxb, ctxc):
+        await c.close()
 
 
 async def permisos(b):
@@ -443,11 +563,11 @@ async def permisos(b):
     comprobar(await B.is_visible(".acceso-nuevo .error-acceso"), "el código antiguo ya no vale")
     await B.fill(".acceso-nuevo [data-c=codigo]", nuevo); await B.click(".acceso-nuevo button[type=submit]"); await B.wait_for_timeout(3000)
     comprobar(not await B.evaluate("(async()=>{const N=await import('./js/nube.js');return N.codigoCambiado()})()"), "con el nuevo sigue")
-    await A.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.hermanos.lista[0].notas='tras el cambio';S.guardar('hermanos')})()")
+    await A.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.hermanos.lista[0].fuera=[['2099-01-01','2099-01-02']];S.guardar('hermanos')})()")
     await A.wait_for_timeout(2500)
     await B.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await B.wait_for_timeout(2000)
-    nota = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista[0].notas})()")
-    comprobar(nota == "tras el cambio", f"y los cambios le siguen llegando ({nota})")
+    nota = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista[0].fuera})()")
+    comprobar(nota == [["2099-01-01", "2099-01-02"]], f"y los cambios le siguen llegando ({nota})")
     ctxc, Cp, ec = await pagina(b, datos=False, espacio=False, mock=True)
     await crear_cuenta(Cp, codigo, "Persona C"); await Cp.wait_for_timeout(2500)
     comprobar(await Cp.is_visible(".error-acceso"), "con el código antiguo ya no se puede entrar")
@@ -497,17 +617,19 @@ async def desde_cero(b):
     # B cierra sesión (sin quitar los datos) y crea otra congregación: empieza de cero
     await B.evaluate(nube % "await N.cerrarSesion()")
     await B.reload(); await B.wait_for_timeout(1500)
-    await B.click(".acceso-seg [data-v=cuenta]"); await B.click("[data-a=nueva]")
+    await B.click("[data-e=nueva]")
     await B.fill("[data-c=num]", str(int.from_bytes(os.urandom(3), "big"))); await B.fill("[data-c=cong]", "Segunda"); await B.fill("[data-c=yo]", "Persona B")
     await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1")
     await B.click("button[type=submit]"); await B.wait_for_timeout(4000)
     comprobar(await B.is_visible(".velo .codigo-caja code"), "crea la segunda congregación")
     n = await B.evaluate(cuantos)
     comprobar(n == [0, 0, 0], f"y empieza vacía, sin nada de la primera ({n})")
+    resto = await B.evaluate("async()=>{const S=await import('./js/store.js');const t=JSON.stringify(S.datos)+JSON.stringify({...localStorage});return [t.includes('Primera'),S.datos.cfg.congregacion,S.datos.territorios.lista.length+S.datos.historial.length]}")
+    comprobar(resto == [False, "Segunda", 0], f"ni el nombre ni los territorios de la primera quedan guardados ({resto})")
     await B.wait_for_timeout(2500)
     # en otro dispositivo, con su cuenta, entra en la última (la segunda), no en la primera
     ctxc, C, ec = await pagina(b, datos=False, espacio=False, mock=True)
-    await C.fill("[data-c=correo]", cb); await C.fill("[data-c=clave]", "clave-de-b-1"); await C.click("button[type=submit]"); await C.wait_for_timeout(4000)
+    await a_iniciar_sesion(C); await C.fill("[data-c=correo]", cb); await C.fill("[data-c=clave]", "clave-de-b-1"); await C.click("button[type=submit]"); await C.wait_for_timeout(4000)
     nombre = await C.evaluate(nube % "return N.info().conf && N.info().conf.nombre")
     comprobar(nombre == "Segunda", f"al entrar con su cuenta va a la última congregación ({nombre})")
     n = await C.evaluate(cuantos)
@@ -524,10 +646,10 @@ async def desde_cero(b):
     await B.click(".velo .pie .peligro"); await B.wait_for_timeout(300)
     comprobar(await B.locator(".velo").count() >= 1, "sin escribir BORRAR no se elimina")
     await B.fill(".velo [data-c=ok]", "borrar"); await B.click(".velo .pie .peligro"); await B.wait_for_timeout(4000)
-    comprobar(await B.is_visible(".acceso [data-c=correo]"), "al eliminar la cuenta vuelve a la pantalla de entrada")
+    comprobar(await B.is_visible(".entrada.portada"), "al eliminar la cuenta vuelve a la pantalla de entrada")
     n = await B.evaluate(cuantos)
     comprobar(n == [0, 0, 0], f"y en el dispositivo no queda nada ({n})")
-    await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1"); await B.click("button[type=submit]"); await B.wait_for_timeout(2500)
+    await a_iniciar_sesion(B); await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1"); await B.click("button[type=submit]"); await B.wait_for_timeout(2500)
     comprobar(await B.is_visible(".acceso"), "esa cuenta ya no entra en ninguna congregación")
     await A.evaluate(nube % "await N.ahora()"); await A.wait_for_timeout(500)
     m = await A.evaluate(nube % "return N.info().miembros.length")
@@ -578,7 +700,7 @@ async def admin_y_permisos(b):
     v = await poner("servicios", False)
     # con solo un permiso, sale y crea su congregación: es responsable con todo y empieza vacía
     await B.evaluate(nube % "await N.cerrarSesion()"); await B.reload(); await B.wait_for_timeout(1500)
-    await B.click(".acceso-seg [data-v=cuenta]"); await B.click("[data-a=nueva]")
+    await B.click("[data-e=nueva]")
     await B.fill("[data-c=num]", str(int.from_bytes(os.urandom(3), "big"))); await B.fill("[data-c=cong]", "Segunda"); await B.fill("[data-c=yo]", "Persona B")
     await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1")
     await B.click("button[type=submit]"); await B.wait_for_timeout(4000)
@@ -1062,7 +1184,7 @@ async def cuentas(b):
     await ctxn.close()
     ctxn, Nn, en_ = await pagina(b, datos=False, espacio=False, mock=True); errores += en_
     await Nn.evaluate(sin_tuto)
-    await Nn.fill("[data-c=correo]", correo_n); await Nn.fill("[data-c=clave]", "clave-de-n-1"); await Nn.click("button[type=submit]"); await Nn.wait_for_timeout(2500)
+    await a_iniciar_sesion(Nn); await Nn.fill("[data-c=correo]", correo_n); await Nn.fill("[data-c=clave]", "clave-de-n-1"); await Nn.click("button[type=submit]"); await Nn.wait_for_timeout(2500)
     comprobar("llamas" in await Nn.inner_text(".acceso"), "si su cuenta no tiene nombre, se lo pregunta al entrar")
     await Nn.fill("[data-c=yo]", "Nombre"); await Nn.click("button[type=submit]"); await Nn.wait_for_timeout(500)
     comprobar("apellidos" in await Nn.inner_text(".error-acceso"), "y pide nombre y apellidos")
@@ -1092,7 +1214,7 @@ async def cuentas(b):
     # B en otro dispositivo: solo correo y contraseña
     ctxc, C, ec = await pagina(b, datos=False, espacio=False, mock=True); errores += ec
     await C.evaluate(sin_tuto)
-    await C.fill("[data-c=correo]", correo_b); await C.fill("[data-c=clave]", "mala-clave"); await C.click("button[type=submit]"); await C.wait_for_timeout(1500)
+    await a_iniciar_sesion(C); await C.fill("[data-c=correo]", correo_b); await C.fill("[data-c=clave]", "mala-clave"); await C.click("button[type=submit]"); await C.wait_for_timeout(1500)
     comprobar("no son correctos" in await C.inner_text(".error-acceso"), "contraseña mal: avisa")
     await C.fill("[data-c=clave]", "clave-de-b-1"); await C.click("button[type=submit]"); await C.wait_for_timeout(4000)
     comprobar(not await C.is_visible(".acceso"), "con correo y contraseña entra en otro dispositivo")
@@ -1107,14 +1229,14 @@ async def cuentas(b):
     await C.goto(C.url.split("#")[0] + "#enlinea"); await C.wait_for_timeout(1500)
     await C.click("#perfil-btn"); await C.click(".perfil-menu .pm-op.peligro"); await C.wait_for_timeout(300)
     await C.check(".velo [data-c=borrar]"); await C.click(".velo .pie .acento"); await C.wait_for_timeout(3000)
-    comprobar(await C.is_visible(".acceso [data-c=correo]"), "al cerrar sesión vuelve a pedir correo y contraseña")
+    comprobar(await C.is_visible(".entrada.portada"), "al cerrar sesión vuelve a la portada")
     n = await C.evaluate(hermanos)
     comprobar(n == 0, f"y si se pide, quita los datos del dispositivo ({n})")
     await ctxc.close()
     # B con la app abierta; el responsable cambia el código: a B le llega solo
     ctxd, D, ed = await pagina(b, datos=False, espacio=False, mock=True); errores += ed
     await D.evaluate(sin_tuto)
-    await D.fill("[data-c=correo]", correo_b); await D.fill("[data-c=clave]", "clave-de-b-1"); await D.click("button[type=submit]"); await D.wait_for_timeout(3500)
+    await a_iniciar_sesion(D); await D.fill("[data-c=correo]", correo_b); await D.fill("[data-c=clave]", "clave-de-b-1"); await D.click("button[type=submit]"); await D.wait_for_timeout(3500)
     nuevo = await A.evaluate(nube % "await N.ahora();return await N.cambiarCodigo({})"); await A.wait_for_timeout(1500)
     await D.evaluate(nube % "await N.ahora()"); await D.wait_for_timeout(2500)
     est = await D.evaluate(nube % "return [N.codigoCambiado(), N.info().estado, N.info().conf.codigo]")
@@ -1122,7 +1244,7 @@ async def cuentas(b):
     await ctxd.close()
     ctxe, E, ee = await pagina(b, datos=False, espacio=False, mock=True); errores += ee
     await E.evaluate(sin_tuto)
-    await E.fill("[data-c=correo]", correo_b); await E.fill("[data-c=clave]", "clave-de-b-1"); await E.click("button[type=submit]"); await E.wait_for_timeout(3500)
+    await a_iniciar_sesion(E); await E.fill("[data-c=correo]", correo_b); await E.fill("[data-c=clave]", "clave-de-b-1"); await E.click("button[type=submit]"); await E.wait_for_timeout(3500)
     comprobar(not await E.is_visible(".acceso"), "y en otro dispositivo entra sin pedir el código nuevo")
     await ctxe.close()
     # quien ya estaba dentro sin cuenta: crea su cuenta desde En línea y conserva todo
@@ -1138,7 +1260,7 @@ async def cuentas(b):
     await ctxf.close()
     ctxg, G, eg = await pagina(b, datos=False, espacio=False, mock=True); errores += eg
     await G.evaluate(sin_tuto)
-    await G.fill("[data-c=correo]", correo_f); await G.fill("[data-c=clave]", "clave-de-f-1"); await G.click("button[type=submit]"); await G.wait_for_timeout(3500)
+    await a_iniciar_sesion(G); await G.fill("[data-c=correo]", correo_f); await G.fill("[data-c=clave]", "clave-de-f-1"); await G.click("button[type=submit]"); await G.wait_for_timeout(3500)
     comprobar(not await G.is_visible(".acceso"), "y con esa cuenta entra en otro dispositivo")
     mismo = await G.evaluate(nube % "await N.ahora();return N.info().yoId")
     comprobar(mismo == id_f, "siendo la misma persona (mismos permisos)")
@@ -1146,7 +1268,7 @@ async def cuentas(b):
     # A (responsable) entra en otro dispositivo tras cambiar el código: también sin escribirlo
     ctxi, I, ei = await pagina(b, datos=False, espacio=False, mock=True); errores += ei
     await I.evaluate(sin_tuto)
-    await I.fill("[data-c=correo]", correo_a); await I.fill("[data-c=clave]", "clave-de-a-1"); await I.click("button[type=submit]"); await I.wait_for_timeout(3500)
+    await a_iniciar_sesion(I); await I.fill("[data-c=correo]", correo_a); await I.fill("[data-c=clave]", "clave-de-a-1"); await I.click("button[type=submit]"); await I.wait_for_timeout(3500)
     comprobar(not await I.is_visible(".acceso"), "el responsable también entra en otro dispositivo")
     await ctxi.close()
     comprobar(not errores, "sin errores" + (f": {errores[:2]}" if errores else ""))
@@ -4001,6 +4123,7 @@ PRUEBAS = {
     "oradores": discursos_oradores,
     "enlinea": entrada_y_enlinea,
     "permisos": permisos,
+    "trozos": trozos,
     "cuentas": cuentas,
     "cero": desde_cero,
     "admin": admin_y_permisos,

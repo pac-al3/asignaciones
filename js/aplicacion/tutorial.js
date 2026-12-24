@@ -43,6 +43,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // ---------------------------------------------------------------- los pasos
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+    { desde: "1.0.174", pagina: "mas", sel: ["[data-op=libro]"],
+        titulo: "Atril empieza siempre igual", texto: "Si no tienes la sesión abierta, sale siempre la bienvenida: con «Iniciar sesión» entras con tu correo. Para verla ahora: «Tutorial › La bienvenida»." },
     { desde: "1.0.170", pagina: "mas", sel: ["[data-op=libro]"],
         titulo: "Atril en marcha", texto: "La bienvenida enseña ahora cómo funciona Atril: el programa que se rellena, las hojitas, los territorios y tus horas. Está en «Tutorial › La bienvenida»." },
     { desde: "1.0.167", pagina: "mas", sel: ["[data-op=libro]"],
@@ -303,6 +305,8 @@ export const GUIA = [
         titulo: "Elegir la semana", texto: "En el móvil, cambia de semana con las flechas. Si tocas la fecha, salen todas las semanas y puedes añadir otro mes." },
     { desde: "1.0.172", pagina: "reunion", sel: [".lateral-abrir", ".lateral"],
         titulo: "Un solo botón", texto: "En el móvil, «¿Qué quieres hacer?» tiene todo lo del apartado. Lo primero que sale es lo que toca hacer ahora." },
+    { desde: "1.0.173", pagina: "enlinea", sel: [".miembros", ".barra"],
+        titulo: "A cada dispositivo, solo lo suyo", texto: "Quien lleva una tarea recibe solo los datos de esa tarea. Las notas, y quién ya no está en la congregación, solo los recibe quien lo lleva todo. Si le cambias la tarea, lo de antes se quita de su dispositivo." },
     { desde: "1.0.171", pagina: "enlinea", sel: [".miembros", ".barra"],
         titulo: "Lo que vas a hacer lo acepta el responsable", texto: "Cada uno elige qué va a hacer en la congregación, pero es una petición: no cambia nada hasta que el responsable la acepta. Para pedir otra cosa: tu nombre › «Editar perfil» › «Qué hago en la app». El responsable lo ve en «Quién está» y lo acepta, lo cambia o lo deja como estaba." },
     { desde: "1.0.167", pagina: "servicios", sel: [".tabla-serv-env", ".serv-movil"],

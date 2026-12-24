@@ -65,6 +65,24 @@ alter table public.miembros alter column perfil set default 'pendiente';
 -- 1.0.171 Lo que cada uno pide hacer. Es solo una petición: no da acceso a nada (lo que vale es «perfil», que solo cambia el responsable).
 alter table public.miembros add column if not exists pide text not null default '';
 
+-- 1.0.173 Los hermanos y los ajustes van en trozos cifrados aparte, para que a cada dispositivo le lleguen solo los de su
+-- tarea. Van en su propia tabla: una versión antigua de Atril borraría de «docs» lo que no conoce.
+create table if not exists public.trozos (
+  cong        uuid not null references public.congregaciones(id) on delete cascade,
+  clave       text not null,                 -- «her:base», «her:tel», «cfg:serv»… (las mismas que en puedo_leer)
+  datos       text not null,                 -- cifrado
+  version     bigint not null default 1,
+  por         uuid not null default auth.uid(),
+  actualizado timestamptz not null default now(),
+  primary key (cong, clave),
+  constraint trozos_tamano check (length(datos) < 4000000),
+  constraint trozos_clave check (clave in ('her:base', 'her:priv', 'her:cuando', 'her:tel', 'her:partes', 'her:serv', 'her:est',
+    'cfg:gen', 'cfg:serv', 'cfg:ppoc', 'cfg:disc', 'cfg:orad', 'cfg:terr'))
+);
+-- 1 = «hermanos» y «cfg» enteros en docs (como siempre); 2 = en trozos. Lo cambia separar_datos.
+alter table public.congregaciones add column if not exists datos_ver int not null default 1;
+
+alter table public.trozos         enable row level security;
 alter table public.congregaciones enable row level security;
 alter table public.miembros       enable row level security;
 alter table public.docs           enable row level security;
@@ -89,10 +107,34 @@ create or replace function public.puedo_guardar(c uuid, p_clave text) returns bo
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.miembros m where m.cong = c and m.usuario = auth.uid() and (
     m.admin or m.perfil = 'todo' or (m.perfil <> 'pendiente' and (
-      p_clave in ('hermanos', 'cfg')
+      p_clave in ('hermanos', 'cfg', 'her:cuando')
+      or (p_clave = 'her:tel' and m.perfil ~ '(hojitas|territorios)')
+      or (p_clave = 'her:partes' and m.perfil ~ '(reunion|hojitas|servicios)')
+      or (p_clave = 'her:serv' and m.perfil ~ '(reunion|servicios|discursos)')
+      or (p_clave = 'her:est' and m.perfil ~ '(reunion|hojitas)')
+      or (p_clave = 'cfg:gen' and m.perfil ~ '(reunion|hojitas|servicios|discursos)')
+      or (p_clave = 'cfg:serv' and m.perfil ~ 'servicios')
+      or (p_clave = 'cfg:ppoc' and m.perfil ~ 'ppoc')
+      or (p_clave in ('cfg:disc', 'cfg:orad') and m.perfil ~ '(reunion|discursos)')
+      or (p_clave = 'cfg:terr' and m.perfil ~ 'territorios')
       or ((p_clave = 'historial' or p_clave like 'prog:%') and m.perfil ~ '(reunion|hojitas)')
       or (p_clave like 'serv:%' and m.perfil ~ 'servicios')
       or (p_clave = 'terr' and m.perfil ~ 'territorios')))));
+$$;
+-- 1.0.173 ¿Me llega este documento o este trozo? El programa y los servicios, a todos: ahí ve cada uno lo que le toca.
+create or replace function public.puedo_leer(c uuid, p_clave text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.miembros m where m.cong = c and m.usuario = auth.uid() and (
+    m.admin or m.perfil = 'todo' or (m.perfil <> 'pendiente' and (
+      p_clave in ('hermanos', 'cfg', 'her:base', 'her:cuando', 'cfg:gen', 'cfg:serv', 'cfg:ppoc', 'cfg:disc')
+      or p_clave like 'prog:%' or p_clave like 'serv:%'
+      or (p_clave = 'historial' and m.perfil ~ '(reunion|hojitas|servicios|discursos)')
+      or (p_clave = 'her:tel' and m.perfil ~ '(hojitas|territorios)')
+      or (p_clave = 'her:partes' and m.perfil ~ '(reunion|hojitas|servicios)')
+      or (p_clave = 'her:serv' and m.perfil ~ '(reunion|hojitas|servicios|discursos)')
+      or (p_clave = 'her:est' and m.perfil ~ '(reunion|hojitas)')
+      or (p_clave = 'cfg:orad' and m.perfil ~ '(reunion|hojitas|discursos)')
+      or (p_clave in ('terr', 'cfg:terr') and m.perfil ~ 'territorios')))));
 $$;
 -- ¿Llevo los territorios? (responsable, «todo» o con permiso de territorios)
 create or replace function public.puedo_territorios(c uuid) returns boolean
@@ -117,7 +159,9 @@ drop policy if exists mi_quitar on public.miembros;
 create policy mi_quitar on public.miembros for delete to authenticated using (usuario = auth.uid() or public.soy_admin(cong));
 
 drop policy if exists docs_ver on public.docs;
-create policy docs_ver on public.docs for select to authenticated using (public.soy_activo(cong));
+create policy docs_ver on public.docs for select to authenticated using (public.puedo_leer(cong, clave));
+drop policy if exists trozos_ver on public.trozos;
+create policy trozos_ver on public.trozos for select to authenticated using (public.puedo_leer(cong, clave));
 drop policy if exists docs_borrar on public.docs;
 create policy docs_borrar on public.docs for delete to authenticated using (public.soy_admin(cong));
 drop policy if exists mapas_ver on public.mapas;
@@ -126,8 +170,8 @@ drop policy if exists mapas_borrar on public.mapas;
 create policy mapas_borrar on public.mapas for delete to authenticated using (public.puedo_territorios(cong));
 
 -- Permisos: nadie sin sesión; con sesión, solo lo justo. Escribir documentos, solo con guardar_doc.
-revoke all on public.congregaciones, public.miembros, public.docs, public.mapas from anon, authenticated;
-grant select on public.congregaciones, public.miembros, public.docs, public.mapas to authenticated;
+revoke all on public.congregaciones, public.miembros, public.docs, public.trozos, public.mapas from anon, authenticated;
+grant select on public.congregaciones, public.miembros, public.docs, public.trozos, public.mapas to authenticated;
 grant delete on public.mapas to authenticated;
 grant update (nombre) on public.congregaciones to authenticated;
 grant delete on public.congregaciones to authenticated;
@@ -179,6 +223,9 @@ declare v bigint;
 begin
   if not public.soy_miembro(p_cong) then raise exception 'no eres de esta congregación'; end if;
   if not public.puedo_guardar(p_cong, p_clave) then raise exception 'sin permiso'; end if;
+  if p_clave in ('hermanos', 'cfg') and (select datos_ver from public.congregaciones where id = p_cong) = 2 then   -- una versión anterior a la 1.0.173
+    raise exception 'Esta versión de Atril es antigua. Cierra Atril y vuelve a abrirlo en mi-atril.github.io.';
+  end if;
   update public.docs set datos = p_datos, version = version + 1, por = auth.uid(), actualizado = now()
     where cong = p_cong and clave = p_clave and version = p_version
     returning version into v;
@@ -190,6 +237,50 @@ begin
   end if;
   return -1;
 end $$;
+
+-- 1.0.173 Lo mismo, para un trozo de los hermanos o de los ajustes.
+create or replace function public.guardar_trozo(p_cong uuid, p_clave text, p_datos text, p_version bigint)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare v bigint;
+begin
+  if not public.soy_miembro(p_cong) then raise exception 'no eres de esta congregación'; end if;
+  if not public.puedo_guardar(p_cong, p_clave) then raise exception 'sin permiso'; end if;
+  if (select datos_ver from public.congregaciones where id = p_cong) <> 2 then return -1; end if;
+  update public.trozos set datos = p_datos, version = version + 1, por = auth.uid(), actualizado = now()
+    where cong = p_cong and clave = p_clave and version = p_version
+    returning version into v;
+  if found then return v; end if;
+  if p_version = 0 then
+    insert into public.trozos (cong, clave, datos) values (p_cong, p_clave, p_datos)
+      on conflict (cong, clave) do nothing returning version into v;
+    if found then return v; end if;
+  end if;
+  return -1;
+end $$;
+-- Solo el responsable: pasar los hermanos y los ajustes a trozos, todo o nada. Tienen que salir de la última versión de
+-- los dos (si otro guardó entre medias, no se cambia nada y se devuelve false; su dispositivo lo vuelve a probar).
+create or replace function public.separar_datos(p_cong uuid, p_trozos jsonb, p_hermanos bigint, p_cfg bigint)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  if not public.soy_admin(p_cong) then raise exception 'solo el responsable'; end if;
+  perform 1 from public.congregaciones where id = p_cong and datos_ver = 1 for update;
+  if not found then return false; end if;
+  perform 1 from public.docs where cong = p_cong and clave in ('hermanos', 'cfg') for update;
+  select count(*) into n from public.docs where cong = p_cong
+    and ((clave = 'hermanos' and version = p_hermanos) or (clave = 'cfg' and version = p_cfg));
+  if n <> 2 then return false; end if;
+  if (select count(distinct e->>'clave') from jsonb_array_elements(p_trozos) e) <> 13 then raise exception 'faltan trozos'; end if;
+  delete from public.trozos where cong = p_cong;
+  insert into public.trozos (cong, clave, datos) select p_cong, e->>'clave', e->>'datos' from jsonb_array_elements(p_trozos) e;
+  delete from public.docs where cong = p_cong and clave in ('hermanos', 'cfg');
+  update public.congregaciones set datos_ver = 2 where id = p_cong;
+  return true;
+end $$;
+revoke all on function public.puedo_leer(uuid, text), public.guardar_trozo(uuid, text, text, bigint),
+  public.separar_datos(uuid, jsonb, bigint, bigint) from public, anon;
+grant execute on function public.puedo_leer(uuid, text), public.guardar_trozo(uuid, text, text, bigint),
+  public.separar_datos(uuid, jsonb, bigint, bigint) to authenticated;
 
 -- Dar o quitar el papel de responsable a otro miembro
 create or replace function public.hacer_admin(p_cong uuid, p_usuario uuid, p_si boolean)
@@ -227,7 +318,16 @@ begin
       select 1 from jsonb_array_elements(p_docs) e where e->>'clave' = d.clave and (e->>'version')::bigint = d.version)) then
     raise exception 'cambiado entre medias';
   end if;
+  -- 1.0.173: y los trozos (una versión anterior no los manda: no puede cambiar el código)
+  if exists (select 1 from public.trozos d where d.cong = p_cong) and not exists (select 1 from jsonb_array_elements(p_docs) e where e->>'clave' = 'her:base') then
+    raise exception 'Esta versión de Atril es antigua. Cierra Atril y vuelve a abrirlo en mi-atril.github.io.';
+  end if;
+  if exists (select 1 from public.trozos d where d.cong = p_cong and not exists (
+      select 1 from jsonb_array_elements(p_docs) e where e->>'clave' = d.clave and (e->>'version')::bigint = d.version)) then
+    raise exception 'cambiado entre medias';
+  end if;
   update public.docs d set datos = e->>'datos' from jsonb_array_elements(p_docs) e where d.cong = p_cong and d.clave = e->>'clave';
+  update public.trozos d set datos = e->>'datos' from jsonb_array_elements(p_docs) e where d.cong = p_cong and d.clave = e->>'clave';
   update public.miembros m set nombre = e->>'nombre' from jsonb_array_elements(p_miembros) e
     where m.cong = p_cong and m.usuario = (e->>'usuario')::uuid;
   if p_quitar then delete from public.miembros where cong = p_cong and usuario <> auth.uid(); end if;
@@ -282,6 +382,9 @@ grant execute on function public.crear_congregacion(text, text, text, text, text
 -- Avisos en directo cuando otro guarda algo
 do $$ begin
   alter publication supabase_realtime add table public.docs;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.trozos;
 exception when duplicate_object then null; end $$;
 do $$ begin
   alter publication supabase_realtime add table public.miembros;
@@ -499,7 +602,7 @@ begin
   return jsonb_build_object(
     'soy_creador', public.soy_creador_app(),
     'congregaciones', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'etiqueta', c.etiqueta, 'creada', c.creada,
-        'actualizado', (select max(d.actualizado) from public.docs d where d.cong = c.id),
+        'actualizado', greatest((select max(d.actualizado) from public.docs d where d.cong = c.id), (select max(d.actualizado) from public.trozos d where d.cong = c.id)),
         'miembros', coalesce((select jsonb_agg(jsonb_build_object('usuario', m.usuario, 'correo', coalesce(u.email, ''), 'admin', m.admin,
             'perfil', m.perfil, 'visto', m.visto) order by m.admin desc, m.desde)
           from public.miembros m left join auth.users u on u.id = m.usuario where m.cong = c.id), '[]'::jsonb)) order by c.creada desc)
