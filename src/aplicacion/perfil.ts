@@ -64,7 +64,7 @@ function abrirMenu(b: any) {
     <div class="pm-cab">${avatar(n, "grande")}<div class="pm-quien"><b>${esc(n || t("Sin nombre"))}</b>
       <span>${esc(cuenta || (N.activo() ? t("Sin cuenta: entras con el código") : t("Solo en este dispositivo")))}</span>
       ${cong ? `<span>${esc(cong)}</span>` : ""}</div></div>
-    <div class="pm-tareas">${esc(t("Qué haces: {x}", { x: tareas }))}</div>
+    <div class="pm-tareas">${esc(N.esperando() ? t("Esperando permiso") : t("Qué haces: {x}", { x: tareas }))}</div>
     <div class="pm-ops"></div></div>`);
   const ops = $(".pm-ops", m);
   const op = (icono: any, texto: any, fn: any, clase: string = "") => {
@@ -82,7 +82,7 @@ function abrirMenu(b: any) {
     op("hermanos", t("Cambiar de cuenta"), async () => { const E = await import("../datos/enlinea.js"); E.pedirCerrarSesion({ cambiar: true }); });
     op("salir", t("Cerrar sesión"), async () => { const E = await import("../datos/enlinea.js"); E.pedirCerrarSesion(); }, "peligro");
     op("papelera", t("Eliminar mi cuenta"), async () => { const E = await import("../datos/enlinea.js"); E.pedirEliminarCuenta(); }, "peligro");
-  } else if (N.activo()) {
+  } else if (N.activo() && !N.esperando()) {
     op("candado", t("Crear mi cuenta"), () => { ir("enlinea"); setTimeout(() => { const c = document.querySelector(".cuenta"); if (c) { c.scrollIntoView({ behavior: "smooth", block: "center" }); const i = c.querySelector("input"); if (i) i.focus(); } }, 400); });
   }
   document!.getElementById("capas")!.appendChild(m);

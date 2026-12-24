@@ -4,7 +4,7 @@ import * as N from "./nube.js";
 import { t } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo, confirmar, mensaje, toast, cargando } from "../comun/ui.js";
 import { TEXTO_HERMANOS } from "../hermanos/permisos-hermanos.js";
-import { ir, refrescar, textoTareas, PERFILES } from "../app.js";
+import { ir, refrescar, textoTareas, PERFILES, botonVolver } from "../app.js";
 const ENLACE = new URL(".", location.href).href;
 export function textoEstado(e = N.info().estado) {
     const m = N.info().mapas;
@@ -30,6 +30,7 @@ const hayDatos = () => S.datos.hermanos.lista.length || Object.keys(S.datos.prog
 export function paginaEnLinea(cont) {
     cont.appendChild(el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("En línea"))}</h1>
     <span class="suave peq">${esc(t("Trabajar entre varios con los mismos datos"))}</span></div></div>`));
+    $(".barra", cont).prepend(botonVolver());
     if (!N.activo())
         return sinEspacio(cont);
     conEspacio(cont);
@@ -226,18 +227,7 @@ function conEspacio(cont) {
         };
         $(".botones", yo).appendChild(b);
     }
-    $("[data-a=salir]", yo).onclick = async () => {
-        // 1.0.165: sin responsable, nadie podría dar permisos ni aceptar a otros
-        const { miembros, yoId } = N.info(), otros = miembros.filter((m) => m.usuario !== yoId);
-        if (N.soyResponsable() && otros.length && !otros.some((m) => m.admin)) {
-            void mensaje(t("Salir de este espacio"), t("Eres el único responsable de una congregación con más hermanos. Antes, haz responsable a otro en En línea › Permisos."));
-            return;
-        }
-        if (!(await confirmar(t("¿Salir de este espacio?"), t("Dejarán de llegarte los cambios de los demás. Para volver a usar Atril tendrás que escribir otra vez el código de la congregación."), { si: t("Salir"), peligro: true })))
-            return;
-        await N.salir();
-        location.reload();
-    };
+    $("[data-a=salir]", yo).onclick = () => void pedirSalir();
     cont.appendChild(yo);
     // (1.0.91: antes se llamaba «quitar», igual que la función de quitar a un hermano; por eso «Quitar» y «Rechazar» no hacían nada
     // y además la pantalla dejaba de ponerse al día: al volver a dar permisos parecía que no se guardaban)
@@ -250,6 +240,19 @@ function conEspacio(cont) {
         pintaMie();
         pintaAcep();
     });
+}
+/** Salir de la congregación en este dispositivo (preguntando antes). */
+export async function pedirSalir() {
+    // 1.0.165: sin responsable, nadie podría dar permisos ni aceptar a otros
+    const { miembros, yoId } = N.info(), otros = miembros.filter((m) => m.usuario !== yoId);
+    if (N.soyResponsable() && otros.length && !otros.some((m) => m.admin)) {
+        void mensaje(t("Salir de este espacio"), t("Eres el único responsable de una congregación con más hermanos. Antes, haz responsable a otro en En línea › Permisos."));
+        return;
+    }
+    if (!(await confirmar(t("¿Salir de este espacio?"), t("Dejarán de llegarte los cambios de los demás. Para volver a usar Atril tendrás que escribir otra vez el código de la congregación."), { si: t("Salir"), peligro: true })))
+        return;
+    await N.salir();
+    location.reload();
 }
 const TAREAS = N.TAREAS;
 /** Solo el responsable: aceptar a alguien por su correo. Entra solo, sin escribir ningún código. */

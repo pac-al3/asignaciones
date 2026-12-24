@@ -6,7 +6,7 @@ import * as F from "../comun/finde.js";
 import * as N from "../datos/nube.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, esMovil, plegarAvisos, toast } from "../comun/ui.js";
+import { el, esc, ico, $, esMovil, plegarAvisos, toast, dialogo } from "../comun/ui.js";
 import { ir, refrescar, veo } from "../app.js";
 import { abrirHoja, cabeceraLateral, conHoja, crearLateral, hojaAbierta, panelOpciones, repartirOpciones } from "../comun/lateral.js";
 import { chipsEventos } from "../aplicacion/eventos.js";
@@ -361,7 +361,7 @@ function opciones(mier) {
         mes: { a: "rellenar-mes", icono: "varita", color: COLOR, titulo: t("Rellenar todo el mes"), texto: t("Presidente, conductor y lector de los fines de semana que faltan por venir."),
             fn: () => rellenar(semanasMes().filter((x) => fechaDe(x) >= L.hoyIso())) },
         whatsapp: { a: "whatsapp", icono: "whatsapp", color: verde, titulo: t("Mandar por WhatsApp"), texto: t("El programa de este fin de semana."), fn: () => compartirTexto(textoFinde(mier)) },
-        fijo: { a: "conductor-fijo", icono: "persona", color: turquesa, titulo: t("Quién conduce siempre La Atalaya"), texto: t("Está en Ajustes."), fn: () => ir("mas", "ajustes") },
+        fijo: { a: "conductor-fijo", icono: "persona", color: turquesa, titulo: t("Quién conduce siempre La Atalaya"), texto: t("El anciano que la conduce todas las semanas."), fn: elegirConductorFijo },
         temas: { a: "temas", icono: "descargar", color: azul, titulo: t("Volver a buscar los temas en jw.org"), fn: () => traerTemas(true) },
         limpiar: { a: "limpiar", icono: "escoba", color: "#8b2824", titulo: t("Quitar los nombres de este fin de semana"), texto: t("El discurso se queda en Discursos."), fn: () => limpiar(mier) },
     };
@@ -494,7 +494,7 @@ function camposAtalaya(mier) {
             F.ponerFinde(cfg(), mier, "conductor", "");
             S.guardar("cfg");
             refrescar();
-            toast(t("Desde ahora la conduce {n}. Lo puedes cambiar en Ajustes.", { n: actual }), { accion: { texto: t("Deshacer"), fn: deshacer } });
+            toast(t("Desde ahora la conduce {n}. Lo puedes cambiar en las opciones.", { n: actual }), { accion: { texto: t("Deshacer"), fn: deshacer } });
         };
         res.push(b);
     }
@@ -539,6 +539,12 @@ export function textoFinde(mier) {
     return l.join("\n");
 }
 // ---------------------------------------------------------------- Ajustes: quién la conduce siempre
+/** 1.0.180: se elige aquí mismo (quien prepara la reunión no tiene los ajustes de la congregación). */
+function elegirConductorFijo() {
+    const cuerpo = el(`<label class="campo"><span>${esc(t("Conduce siempre La Atalaya"))}</span><select data-k="conductor_atalaya"></select></label>`);
+    llenarConductorFijo($("select", cuerpo));
+    dialogo({ titulo: t("Quién conduce siempre La Atalaya"), cuerpo, pie: [{ texto: t("Listo"), clase: "acento", valor: null }], alCerrar: () => refrescar() });
+}
 export function llenarConductorFijo(sel) {
     const s = sel, desde = Sem.miercolesDe(L.hoyIso()), actual = F.conductorFijo(cfg(), desde);
     const ancianos = S.datos.hermanos.lista.filter((h) => h.sexo === "H" && h.privilegio === "anciano" && h.activo !== false && !h.situacion).map((h) => h.nombre);

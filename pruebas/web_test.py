@@ -460,7 +460,7 @@ async def permisos(b):
     n = await B.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.length})()")
     comprobar(n == 0, f"esperando no recibe nada ({n})")
     nav = await B.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
-    comprobar(nav == ["mas", "mishoras"], f"esperando solo ve «Más» y «Mis horas» ({nav})")
+    comprobar(nav == ["inicio", "mas", "mishoras"], f"esperando solo ve «Inicio», «Más» y «Mis horas» ({nav})")
     # 1.0.171: dice qué va a hacer, pero es una petición: ni pidiéndolo todo, ni llamando directamente al servidor, entra ni se da permisos
     await B.click(".esperando [data-a=pedir]"); await B.locator(".velo .perfil-op").first.click(); await B.click(".velo [data-a=listo]"); await B.wait_for_timeout(1500)
     comprobar("Has pedido" in await B.inner_text(".esperando"), "elige lo que va a hacer y queda como petición")
@@ -4097,6 +4097,71 @@ async def modo_menu(b):
         await ctx.close()
 
 
+async def mas_segun_tarea(b):
+    print("«Más» según lo que hace cada uno y la flecha para volver (1.0.180)")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    ops = "[...document.querySelectorAll('.menu-mas .carta:not(.todos-apartados) [data-op]')].map(x=>x.dataset.op)"
+    async def con(ancho, perfil, admin=False):
+        ctx, P, err = await pagina(b, ancho)
+        await P.evaluate("([p,a])=>localStorage.setItem('asig.nube', JSON.stringify({cong:'00000000-0000-0000-0000-000000000000',codigo:'AAAA-AAAA-AAAA-AAAA-AAAA',yo:'Prueba',admin:a,perfil:p,pide:''}))", [perfil, admin])
+        await P.goto(WEB + "#inicio"); await P.reload(); await P.wait_for_timeout(900)
+        return ctx, P, err
+    for ancho in (1300, 390):
+        bar = "#nav" if ancho > 860 else "#pestanas"
+        ctx, P, err = await con(ancho, "pendiente")
+        comprobar(await P.locator(f"{bar} [data-pag=inicio]").is_visible() and await P.locator(".esperando [data-a=enlinea]").count() == 0, f"{ancho}px: esperando, «Inicio» en el menú y sin En línea")
+        if cap: await P.screenshot(path=f"{cap}/esperando-{ancho}.png")
+        await P.click(f"{bar} [data-pag=mas]"); await P.wait_for_timeout(400)
+        r = await P.evaluate(ops)
+        comprobar(r == ["ojo", "copia", "candado", "campana", "movil", "info"], f"{ancho}px: en «Más», solo lo de su dispositivo ({r})")
+        comprobar(await P.locator(".todos-apartados").count() == 0, f"{ancho}px: sin apartados que aún no puede abrir")
+        if cap: await P.screenshot(path=f"{cap}/mas-esperando-{ancho}.png")
+        await P.click(".pagina [data-a=atras]"); await P.wait_for_timeout(400)
+        comprobar(await P.is_visible(".esperando [data-a=pedir]"), f"{ancho}px: la flecha vuelve a «Esperando permiso»")
+        for h in ("enlinea", "mas/ajustes", "admin"):
+            await P.evaluate(f"location.hash='#{h}'"); await P.wait_for_timeout(300)
+            comprobar(await P.locator(".enlinea-estado, .ajustes, .admin-app").count() == 0, f"{ancho}px: {h} no se abre esperando")
+        await P.click("#chip-nube"); await P.wait_for_timeout(300)
+        comprobar(await P.is_visible(".esperando"), f"{ancho}px: el estado de arriba no lleva a En línea")
+        await P.click(".esperando [data-a=salir]"); await P.wait_for_timeout(300)
+        comprobar(await P.locator(".velo .pie .peligro").count() == 1, f"{ancho}px: y puede salir si se equivocó de congregación")
+        comprobar(not err, f"{ancho}px: sin errores {err[:2]}")
+        await ctx.close()
+    TODO = ["nube", "ojo", "ajustes", "pdf", "copia", "papelera", "candado", "campana", "movil", "libro", "info"]
+    sin = lambda *x: [k for k in TODO if k not in x]
+    casos = {"reunion": (sin("pdf", "copia", "papelera"), ["plantilla_es", "plantilla_va", "logo"]), "hojitas": (sin("pdf", "copia", "papelera"), ["plantilla_es", "plantilla_va"]),
+             "servicios": (sin("ajustes", "pdf", "copia", "papelera"), None), "todo": (TODO, 8)}
+    for ancho in (1300, 390):
+        for perfil, (esperado, filas) in casos.items():
+            ctx, P, err = await con(ancho, perfil)
+            await P.evaluate("location.hash='#hermanos'"); await P.wait_for_timeout(300)
+            await P.evaluate("location.hash='#mas'"); await P.wait_for_timeout(400)
+            r = await P.evaluate(ops)
+            comprobar(r == esperado, f"{ancho}px, {perfil}: {r}")
+            if cap: await P.screenshot(path=f"{cap}/mas-{perfil}-{ancho}.png")
+            if filas:
+                await P.click("[data-op=ajustes]"); await P.wait_for_timeout(300)
+                v = await P.evaluate("[...document.querySelectorAll('.ajustes .fila')].filter(x=>x.offsetHeight).map(x=>x.querySelector('[data-k],[data-f]')).map(x=>x.dataset.k||x.dataset.f)")
+                comprobar(v == filas or len(v) == filas, f"{ancho}px, {perfil}: en Ajustes {v}")
+                if cap: await P.screenshot(path=f"{cap}/ajustes-{perfil}-{ancho}.png")
+                await P.click(".pagina [data-a=atras]"); await P.wait_for_timeout(300)
+            await P.click("[data-op=nube]"); await P.wait_for_timeout(400)
+            if cap and perfil == "reunion": await P.screenshot(path=f"{cap}/enlinea-{ancho}.png")
+            await P.click(".pagina [data-a=atras]"); await P.wait_for_timeout(300)
+            comprobar(await P.evaluate("location.hash") == "#mas", f"{ancho}px, {perfil}: de En línea vuelve a «Más»")
+            await P.click(".pagina [data-a=atras]"); await P.wait_for_timeout(300)
+            comprobar(await P.evaluate("location.hash") == "#hermanos", f"{ancho}px, {perfil}: y de «Más», a donde estaba")
+            pasos = await P.evaluate("""(async()=>{const T=await import('./js/tutorial.js'),A=await import('./js/app.js'),M=await import('./js/aplicacion/lo-mio.js');
+              return T.GUIA.filter(p=>M.leToca(p,A.veo)).map(p=>p.pagina.split('/')[0]+'|'+p.titulo)})()""")
+            pags = {p.split("|")[0] for p in pasos}
+            if perfil == "servicios":
+                comprobar("servicios" in pags and not pags & {"reunion", "hojitas", "territorios", "discursos", "ppoc", "coordinacion"} and not any(x in p for p in pasos for x in ("Papelera", "Copia de", "Copia con", "Copia auto", "Plantillas", "Cambiar el código", "Añadir un hermano", "Alguien no puede")), f"{ancho}px: su tutorial, solo de lo suyo ({len(pasos)} pasos)")
+            if perfil == "todo":
+                comprobar(len(pasos) > 150, f"{ancho}px: quien lo lleva todo lo ve entero ({len(pasos)} pasos)")
+            comprobar(not err, f"{ancho}px, {perfil}: sin errores {err[:2]}")
+            await ctx.close()
+
+
 async def opiniones(b):
     print("\n== 1.0.168 Avisar de un error o sugerencia: va directo por correo, sin WhatsApp")
     cap = os.environ.get("ATRIL_CAPTURAS")
@@ -4196,6 +4261,7 @@ PRUEBAS = {
     "iconos_reunion": iconos_reunion,
     "horas_partes": horas_partes,
     "modo_menu": modo_menu,
+    "mas_segun_tarea": mas_segun_tarea,
     "plano": plano,
     "diseno": diseno_servicios,
     "quitar_columnas": quitar_columnas,

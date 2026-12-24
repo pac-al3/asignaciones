@@ -4,7 +4,7 @@ import type { Dialogo } from "../comun/ui.js";
 import * as N from "./nube.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo, confirmar, toast } from "../comun/ui.js";
-import { textoTareas, PERFILES } from "../app.js";
+import { textoTareas, PERFILES, botonVolver } from "../app.js";
 
 const TAREAS = N.TAREAS;
 const fecha = (x: any) => (x ? new Date(x).toLocaleDateString(idiomaActual() === "va" ? "ca-ES-valencia" : "es-ES", { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -12,6 +12,7 @@ const fecha = (x: any) => (x ? new Date(x).toLocaleDateString(idiomaActual() ===
 export function paginaAdmin(cont: any) {
   cont.appendChild(el(`<div class="barra"><div class="titulo-pag"><h1>${esc(t("Administración de Atril"))}</h1>
     <span class="suave peq">${esc(t("Todas las congregaciones y cuentas de Atril"))}</span></div></div>`));
+  $(".barra", cont).prepend(botonVolver());
   const caja = el(`<div class="admin-app"><p class="suave">${esc(t("Cargando…"))}</p></div>`);
   cont.appendChild(caja);
   pintar(caja);

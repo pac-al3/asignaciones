@@ -445,7 +445,7 @@ export function compactarBarra(barra, raiz = document) {
     if (!barra || barra.querySelector(".mas-movil") || barra.dataset.sinCompactar)
         return;
     const extra = $$("[data-menu-movil]", raiz);
-    const queda = (b) => b.classList.contains("acento") || b.classList.contains("elegir-meses") || b.dataset.a === "deshacer" || b.dataset.a === "rellenar"
+    const queda = (b) => b.classList.contains("acento") || b.classList.contains("elegir-meses") || b.dataset.a === "deshacer" || b.dataset.a === "rellenar" || b.dataset.a === "atras"
         || (pc && !simple && (b.dataset.a === "pdf" || b.dataset.a === "recordar" || b.dataset.a === "s13"));
     const mover = $$(":scope > .btn", barra).filter((b) => !queda(b));
     if (mover.length + extra.length < (pc || simple ? 1 : 2))

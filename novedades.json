@@ -1,5 +1,21 @@
 {
   "versiones": {
+  "1.0.180": {
+   "es": [
+    "En «Más» y en «En línea» hay una flecha para volver a donde estabas, sin tener que recargar.",
+    "Quien espera el permiso del responsable tiene «Inicio» en el menú, con lo que ha pedido. En «Más» solo ve lo de su dispositivo: cómo se ve Atril, copia de seguridad, PIN, avisos y descargar o compartir.",
+    "Quien lleva una sola tarea ve en «Más» solo lo suyo. En Ajustes, quien prepara la reunión tiene la plantilla de las hojitas y el logotipo; quien hace las hojitas, la plantilla. Lo de toda la congregación lo cambian el responsable y quien lo lleva todo.",
+    "El tutorial enseña solo lo que cada uno puede hacer.",
+    "En Reunión fin de semana, quién conduce siempre La Atalaya se elige ahí mismo."
+   ],
+   "va": [
+    "En «Més» i en «En línia» hi ha una fletxa per a tornar on estaves, sense haver de recarregar.",
+    "Qui espera el permís del responsable té «Inici» en el menú, amb el que ha demanat. En «Més» només veu el del seu dispositiu: com es veu Atril, còpia de seguretat, PIN, avisos i descarregar o compartir.",
+    "Qui porta una sola tasca veu en «Més» només el seu. En Ajustos, qui prepara la reunió té la plantilla de les fulletes i el logotip; qui fa les fulletes, la plantilla. El de tota la congregació ho canvien el responsable i qui ho porta tot.",
+    "El tutorial ensenya només el que cada u pot fer.",
+    "En Reunió cap de setmana, qui conduïx sempre La Talaia es tria allí mateix."
+   ]
+  },
   "1.0.177": {
    "es": [
     "«Modo reunión» está en el menú, para la reunión de entre semana y la del fin de semana. Eliges la semana y se abre.",
