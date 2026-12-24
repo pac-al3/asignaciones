@@ -7,6 +7,8 @@ import { el, esc, ico, toast, dialogo, $, $$, ANCHO_MOVIL, ANCHO_BARRA, esMovil,
 import { VERSION, ACCESO, OPINIONES, OPINIONES_LISTO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
 import { paginaFinde, pasarAServicios } from "./reunion/finde.js";
+import { paginaVer } from "./reunion/ver-reunion.js";
+import type { ApartadoVer } from "./reunion/ver-reunion.js";
 import { paginaHojitas } from "./hojitas.js";
 import { paginaHermanos } from "./hermanos.js";
 import { paginaEquilibrio } from "./equilibrio.js";
@@ -87,21 +89,23 @@ const PAGINAS = {
   admin: { titulo: "Administración de Atril", icono: "candado", fn: paginaAdmin, movil: false },   // 1.0.96 (solo se llega desde Más)
 };
 // ---------------------------------------------------------------- perfil: qué hace cada uno con la app
+// 1.0.181: «pags» es lo que cambia; «ver», lo de otra tarea que le sirve, solo para leerlo (paginaVer). La reunión de la semana la ven todos en «Esta semana».
 // (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
 export const PERFILES = {
   todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios, territorios, discursos, predicación pública y horas.", icono: "estrella", color: "#2f5bd3",
     pags: ["inicio", "reunion", "finde", "hojitas", "servicios", "territorios", "hermanos", "grupos", "eventos", "equilibrio", "discursos", "ppoc", "horas", "coordinacion", "estadisticas", "mas"] },
   reunion: { titulo: "Preparo el programa de la reunión", texto: "Pongo quién hace cada parte y saco el PDF del programa.", icono: "reunion", color: "#2c5aa0",
-    pags: ["inicio", "reunion", "finde", "eventos", "hermanos", "grupos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
+    pags: ["inicio", "reunion", "finde", "eventos", "hermanos", "grupos", "equilibrio", "coordinacion", "estadisticas", "mas"], ver: ["servicios", "discursos"] },
   hojitas: { titulo: "Hago las hojitas y los recordatorios", texto: "Añado el PDF del programa ya hecho, mando las hojitas y recuerdo las asignaciones.", icono: "hojitas", color: "#2c7a4b",
-    pags: ["inicio", "hojitas", "reunion", "finde", "eventos", "hermanos", "grupos", "equilibrio", "coordinacion", "estadisticas", "mas"] },
+    // 1.0.181: sin la reunión de fin de semana, que no lleva hojitas (lo pidió el dueño)
+    pags: ["inicio", "hojitas", "reunion", "hermanos", "grupos", "mas"] },
   servicios: { titulo: "Hago los servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#a8770f",
-    pags: ["inicio", "servicios", "eventos", "hermanos", "grupos", "equilibrio", "mas"] },
+    pags: ["inicio", "servicios", "hermanos", "equilibrio", "mas"], ver: ["reunion"] },
   territorios: { titulo: "Llevo los territorios", texto: "Entrego y recojo los territorios, mando los mapas y saco el S-13.", icono: "mapa", color: "#6b4f2a",
-    pags: ["inicio", "territorios", "hermanos", "grupos", "mas"] },
+    pags: ["inicio", "territorios", "mas"] },
   // 1.0.111: discursos y predicación pública son tareas aparte (antes iban con la reunión, las hojitas y los servicios)
   discursos: { titulo: "Llevo los discursos públicos", texto: "Bosquejos, oradores de la congregación y de fuera, y quién da cada discurso.", icono: "discurso", color: "#6d2e5b",
-    pags: ["inicio", "discursos", "hermanos", "grupos", "eventos", "mas"] },
+    pags: ["inicio", "discursos", "finde", "hermanos", "grupos", "mas"], ver: ["eventos"] },
   ppoc: { titulo: "Organizo la predicación pública", texto: "Turnos y zonas de los carritos, quién sale cada día y el PDF del mes.", icono: "carrito", color: "#c2410c",
     pags: ["inicio", "ppoc", "hermanos", "grupos", "mas"] },
   horas: { titulo: "Llevo las horas de la congregación", texto: "Quién ha informado cada mes, las horas de los precursores y los totales.", icono: "reloj", color: "#0e7490",   // 1.0.156
@@ -143,7 +147,10 @@ export function misTareas() {
 }
 /** Una sola palabra para lo elegido: la tarea si es una, «todo» si son todas, «varios» si son dos. */
 export const perfil = () => { const l = misTareas(); return l.length === 1 ? l[0] : l.length === TAREAS.length ? "todo" : "varios"; };
-export const veo = (pag: any) => pag === "mishoras" || misTareas().some((k: any) => (PERFILES as Record<string, any>)[k].pags.includes(pag));
+/** ¿Ese apartado es de mi tarea? (lo puedo cambiar) */
+export const cambio = (pag: string) => pag === "mishoras" || misTareas().some((k: string) => (PERFILES as Record<string, { pags: string[] }>)[k]!.pags.includes(pag));
+/** ¿Me sale ese apartado? (para cambiarlo o solo para leerlo) */
+export const veo = (pag: any) => cambio(pag) || misTareas().some((k: string) => (PERFILES as Record<string, { ver?: string[] }>)[k]!.ver?.includes(pag));
 /** El texto de lo que hace alguien: «Preparo el programa… · Hago los servicios». */
 export const textoTareas = (v: any = perfil()) => {
   const l = v === "todo" ? ["todo"] : String(v).split("+").filter((k) => (PERFILES as Record<string, any>)[k]);
@@ -253,7 +260,8 @@ export function ir(nombre: any, sub: string = "") {
 }
 function pintar() {
   window.__nPinta = (window.__nPinta || 0) + 1;      // 1.0.79: para lo que se calcula una vez por pantalla
-  const [nombre, sub] = (location.hash.slice(1) || "inicio").split("/");
+  let [nombre, sub] = (location.hash.slice(1) || "inicio").split("/") as [string, string | undefined];
+  if (!N.esperando() && nombre in PAGINAS && !["mas", "enlinea", "admin"].includes(nombre) && !veo(nombre)) { nombre = "inicio"; sub = ""; }   // 1.0.181: tampoco escribiendo la dirección
   if (N.esperando() && nombre !== "enlinea" && nombre !== "mas") { pantallaEsperando(); return; }
   if (N.codigoCambiado() && nombre !== "enlinea" && nombre !== "mas") {
     const cont = document.getElementById("pagina");
@@ -282,7 +290,7 @@ function pintar() {
   if (nombre === "hojitas" && veo("hojitas") && !conBarraAbajo()) { try { bandaRecordatorios(cont); } catch (e) { S.registrarError(e, "banda recordatorios"); } }
   numerosMenu();
   try {
-    p.fn(cont, sub || "");
+    if (cambio(nombre) || !veo(nombre)) p.fn(cont, sub || ""); else paginaVer(cont!, nombre as ApartadoVer);
     iconoTitulo(cont, (PAGINAS as Record<string, any>)[nombre] ? nombre : "inicio", sub);
     const barra = $$(":scope > .barra", cont!).find((b) => b.querySelector(".titulo-pag"));
   if (barra) compactarBarra(barra, cont!);

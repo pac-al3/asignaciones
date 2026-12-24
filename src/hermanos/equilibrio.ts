@@ -5,7 +5,7 @@ import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
 import { t } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, dialogo, toast } from "../comun/ui.js";
-import { refrescar, veo } from "../app.js";
+import { refrescar, veo, cambio } from "../app.js";
 
 const estado = { q: "", soloAjustados: false, filtro: "todos" };
 const FILTROS = [["todos", "Todos"], ["hermanos", "Hermanos"], ["hermanas", "Hermanas"], ["anciano", "Ancianos"], ["siervo", "Siervos ministeriales"],
@@ -24,11 +24,11 @@ const SERV = ["atalaya", "acomodador", "micros", "plataforma", "video", "sonido"
 
 function areasVisibles() {
   const a = [];
-  if (veo("servicios")) a.push(...SERV);
+  if (cambio("servicios")) a.push(...SERV);
   // presidentes: el de entre semana (solo ancianos) y el del sábado (ancianos y siervos ministeriales)
-  if (veo("reunion") || veo("hojitas")) a.push("presidente_entre");
-  if (veo("servicios")) a.push("presidente_finde");
-  if (veo("reunion") || veo("hojitas")) a.push("reunion");
+  if (cambio("reunion") || veo("hojitas")) a.push("presidente_entre");
+  if (cambio("servicios")) a.push("presidente_finde");
+  if (cambio("reunion") || veo("hojitas")) a.push("reunion");
   return a;
 }
 const nivelTxt = (v: any) => t((L.NIVELES_FREC.find(([n]) => n === Number(v)) || [1, "Normal"])[1]);

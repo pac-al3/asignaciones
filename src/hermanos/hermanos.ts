@@ -14,7 +14,7 @@ import * as PDF from "../comun/pdfs.js";
 import { verPdf } from "../reunion/hojitas.js";
 import { refrescar, ir } from "../app.js";
 import * as PP from "../predicacion/ppoc-logica.js";
-import { acceso, accesoA, llevo } from "./permisos-hermanos.js";
+import { accesoVista as acceso, accesoA, llevo } from "./permisos-hermanos.js";
 import type { SeccionFicha } from "./permisos-hermanos.js";
 
 // 1.0.148 las secciones de la ficha: [clave, icono, color, nombre, grupo]
@@ -64,6 +64,7 @@ function estadoTxt(h: any) {
   if (fuera && fuera[0] <= L.masDias(L.hoyIso(), 30))
     return fuera[0] <= L.hoyIso() ? t("Fuera hasta el {f}", { f: L.fechaCorta(fuera[1], idiomaActual()) })
       : t("Fuera del {a} al {b}", { a: L.fechaCorta(fuera[0], idiomaActual()), b: L.fechaCorta(fuera[1], idiomaActual()) });
+  if (!acceso().partes) return "";                                             // lo que sigue es de los estudiantes
   if (h.solo_ayudante) return t("Solo de ayudante");
   if (h.solo_auxiliar) return t("Solo sala auxiliar");
   return "";
@@ -312,7 +313,7 @@ export function ficha(h: any, seccion?: SeccionFicha) {
         <label class="campo"><span>${esc(t("Hasta"))}</span><input type="date" class="f-hasta"></label>
         <button class="btn acento f-ok">${esc(t("Guardar"))}</button></div>
       <button class="btn f-mas">${ico("mas1")}<span>${esc(t("Añadir fechas"))}</span></button>
-      <p class="suave peq" style="margin:6px 0 0">${esc(t("Esos días no le toca nada: ni partes ni servicios. Luego vuelve solo."))}</p></div>`);
+      <p class="suave peq" style="margin:6px 0 0">${esc(A.asignaciones ? t("Esos días no le toca nada: ni partes ni servicios. Luego vuelve solo.") : t("Esos días no le toca nada. Luego vuelve solo."))}</p></div>`);
     const lista = $(".fuera-lista", g);
     for (const [a, b] of L.ausencias(x)) {
       const fila = el(`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="pildora activa" style="flex:1">${esc(t("Del {a} al {b}", { a: L.fechaCorta(a, va), b: L.fechaCorta(b, va) }))}</span>
@@ -490,7 +491,7 @@ export function ficha(h: any, seccion?: SeccionFicha) {
     const est = estadoTxt(x);
     if (!cab.children.length) {
       cab.innerHTML = `<span class="h-ava"></span><span class="fi-quien"><b></b><span class="suave peq"></span></span><button type="button" class="fi-estado"></button>`;
-      const destino = (): SeccionFicha => (x.situacion ? "quien" : "cuando");
+      const destino = (): SeccionFicha => (x.situacion ? "quien" : A.secciones.includes("cuando") ? "cuando" : "ppoc");
       if (A.secciones.includes(destino())) $(".fi-estado", cab).onclick = () => verSeccion(destino()); else $(".fi-estado", cab).remove();
     }
     $(".h-ava", cab).style.setProperty("--c", A.privilegios ? colorDe(x) : "var(--acento)");
@@ -559,7 +560,7 @@ export function ficha(h: any, seccion?: SeccionFicha) {
         zona.appendChild(b);
       }
     } else if (pest === "cuando") {
-      zona.appendChild(grupoPildoras(t("Asignaciones"), [["si", t("Disponible")], ["no", t("De momento no")]],
+      if (A.asignaciones) zona.appendChild(grupoPildoras(t("Asignaciones"), [["si", t("Disponible")], ["no", t("De momento no")]],
         x.activo === false ? "no" : "si", (v: any) => { x.activo = v === "si"; }));
       if (x.activo !== false) { zona.appendChild(bloqueFuera()); zona.appendChild(bloqueDisponible()); }
     } else if (pest === "finde") {
@@ -582,7 +583,10 @@ export function ficha(h: any, seccion?: SeccionFicha) {
         zona.appendChild(el(`<div class="suave peq" style="margin:6px 0 10px">${hist.length ? esc(t("Últimas asignaciones de estudiante")) + "<br>" +
           hist.map((y) => esc(`${L.fechaCorta(y.fecha, idiomaActual())} · ${y.intervencion || ""}`)).join("<br>") : esc(t("Sin asignaciones de estudiante registradas."))}</div>`));
       }
-    } else if (pest === "ppoc") zona.appendChild(bloquePpoc());
+    } else if (pest === "ppoc") {
+      zona.appendChild(bloquePpoc());
+      if (!A.secciones.includes("cuando")) zona.appendChild(bloqueFuera());      // 1.0.181: quien solo lleva la predicación lo pone aquí
+    }
     else if (pest === "contacto") {
       const campo = (k: any, etq: any, tipo: string = "text", ayuda: string = "") => {
         const c = el(`<label class="campo" style="margin-bottom:10px"><span>${esc(etq)}</span><input type="${tipo}" value="${esc(x[k] || "")}">${ayuda ? `<span class="peq">${esc(ayuda)}</span>` : ""}</label>`);

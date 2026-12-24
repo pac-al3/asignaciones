@@ -6,7 +6,7 @@ import * as Sem from "../reunion/semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo, esMovil } from "../comun/ui.js";
 import { apartados, abrirApartados } from "./mas.js";
-import { ir, veo, perfil } from "../app.js";
+import { ir, veo, cambio, perfil, misTareas } from "../app.js";
 import { abrirRecordatorios, pendientes, semanaQueViene } from "../reunion/recordatorios.js";
 import { hojitaHecha } from "../reunion/hojitas.js";
 import { tardeCuantos, mesesAviso, faltaReservarVisita, reservarVisita } from "../territorios/territorios.js";
@@ -18,6 +18,7 @@ import { acceso } from "../hermanos/permisos-hermanos.js";
 import { tarjetaPreparar } from "./preparar.js";
 import { carpetaPidePermiso, guardarEnCarpetaAhora } from "../datos/avisos.js";
 import { abrirFinde, resumenFinde } from "../reunion/finde.js";
+import { verReunion } from "../reunion/ver-reunion.js";
 import { cajaCambiosRecientes } from "../reunion/coordinar.js";
 const cfg = () => S.datos.cfg;
 const diaE = () => Number(cfg().dia_reunion ?? 2);
@@ -87,6 +88,8 @@ function huecosSemana(mier) {
 }
 /** Las próximas cuatro semanas que aún no han pasado. */
 const semanasCerca = (hoy) => [0, 7, 14, 21].map((n) => L.masDias(Sem.miercolesDe(hoy), n)).filter((mier) => !Sem.asamblea(mier) && L.diaFinde(mier, diaF()) >= hoy);
+/** ¿Lleva las hojitas sin preparar el programa? (cambia la reunión, pero no se le reclama lo que falta) */
+const soloHojitas = () => misTareas().includes("hojitas") && !misTareas().includes("reunion");
 /** Lo que falta en las próximas cuatro semanas. */
 function porHacer(hoy) {
     return unaVez("porHacer" + hoy, () => porHacerYa(hoy));
@@ -96,10 +99,10 @@ function porHacerYa(hoy) {
     // programa del mes que viene
     const { a, m, d } = L.partes(hoy);
     const [sa, sm] = m === 12 ? [a + 1, 1] : [a, m + 1];
-    const dondePrograma = veo("reunion") && perfil() !== "hojitas" ? "reunion" : veo("hojitas") ? "hojitas" : "servicios";
+    const dondePrograma = cambio("reunion") && !soloHojitas() ? "reunion" : veo("hojitas") ? "hojitas" : "servicios";
     const txtProg = perfil() === "servicios" ? t("El PDF que prepara el hermano de la reunión: así nadie tiene servicio la semana que tiene parte.")
         : perfil() === "hojitas" ? t("El PDF con los nombres: salen las hojitas y los recordatorios.") : t("Así lo tienes listo con tiempo.");
-    const conReunion = ["reunion", "hojitas", "servicios"].some(veo);
+    const conReunion = ["reunion", "hojitas", "servicios"].some(cambio);
     if (conReunion && !S.programa(a, m))
         items.push({ paso: "programa", ico: "reunion", color: "#2c5aa0", pag: dondePrograma, tit: t("Añade el programa de {m}", { m: L.mesTxt(m, idiomaActual()) }), txt: txtProg, fn: () => ir(dondePrograma) });
     else if (conReunion && d >= 12 && !S.programa(sa, sm))
@@ -111,9 +114,9 @@ function porHacerYa(hoy) {
         partes += h.partes;
         serv += h.entre + h.finde;
     }
-    if (partes && veo("reunion") && perfil() !== "hojitas")
+    if (partes && cambio("reunion") && !soloHojitas())
         items.push({ paso: "partes", n: partes, pag: "reunion", ico: "varita", color: "#a8770f", tit: t("Faltan {n} partes por asignar", { n: partes }), txt: t("En las próximas semanas. «Rellenar» lo hace por ti."), fn: () => ir("reunion") });
-    if (serv && veo("servicios"))
+    if (serv && cambio("servicios"))
         items.push({ paso: "servicios", n: serv, pag: "servicios", ico: "servicios", color: "#2e6b78", tit: t("Faltan {n} servicios", { n: serv }), txt: t("Acomodadores, micros, vídeo, sonido…"), fn: () => ir("servicios") });
     if (veo("hojitas")) {
         // hojitas sin mandar de las reuniones de las próximas 3 semanas
@@ -169,7 +172,7 @@ export function pendientesSemanas(hoy) {
         for (const [f, n] of porDia)
             r.push({ fecha: L.masDias(f, -10), titulo: t("{n} hojitas por mandar", { n }), texto: t("Para la reunión del {f}.", { f: L.fechaCorta(f, id) }) });
     }
-    if (["reunion", "hojitas", "servicios"].some(veo)) {
+    if (["reunion", "hojitas", "servicios"].some(cambio)) {
         const { a, m } = L.partes(hoy);
         const [sa, sm] = m === 12 ? [a + 1, 1] : [a, m + 1];
         if (!S.programa(sa, sm))
@@ -211,11 +214,11 @@ function plegable(k, icono, tit, sub, nodo, urgente = false) {
     return d;
 }
 /** 1.0.172 En el móvil, cada reunión en una línea: el día, si falta algo y un solo botón. */
-function reunionMovil(cual, n, dia, paso, esHoy, sin, filas, ver, modo) {
+function reunionMovil(cual, n, dia, paso, esHoy, sin, filas, ver, modo, cuando = "") {
     const faltan = filas.filter((f) => f.falta), primera = paso ? undefined : faltan.find((f) => f.fn);
-    const estado = sin || (paso ? t("Ya ha sido") : faltan.length === 1 ? t("Falta: {q}", { q: faltan[0].tit }) : faltan.length ? t("Faltan {n} cosas", { n: faltan.length }) : t("Todo puesto"));
+    const estado = sin || (paso ? t("Ya ha sido") : cuando ? cuando : faltan.length === 1 ? t("Falta: {q}", { q: faltan[0].tit }) : faltan.length ? t("Faltan {n} cosas", { n: faltan.length }) : t("Todo puesto"));
     const c = el(`<section class="carta sr sem-reunion" data-reunion="${cual}" style="--c:${cual === "entre" ? "#2c5aa0" : "#3f6212"}"><span class="sem-num">${n}<small>${esc(dia.slice(0, 3))}</small></span>
-    <div class="esp"><h2>${esc(cual === "entre" ? t("Entre semana") : t("Fin de semana"))}</h2><p class="${sin || paso ? "" : faltan.length ? "falta" : "bien"}">${esc(estado)}</p></div></section>`);
+    <div class="esp"><h2>${esc(cual === "entre" ? t("Entre semana") : t("Fin de semana"))}</h2><p class="${sin || paso || cuando ? "" : faltan.length ? "falta" : "bien"}">${esc(estado)}</p></div></section>`);
     const [k, texto, fn] = sin ? [] : primera ? ["completar", t("Completar"), primera.fn] : esHoy && modo ? ["abrir-modo", t("Empezar"), modo] : ver ? ["ver-reunion", t("Abrir"), ver] : [];
     if (fn) {
         const b = el(`<button type="button" class="btn" data-a="${k}">${esc(texto)}</button>`);
@@ -245,14 +248,19 @@ function cuadros() {
 function tarjetasReuniones(mier, hoy) {
     const res = [], h = huecosSemana(mier), id = idiomaActual();
     let destacado = false;
+    const conModo = ["reunion", "hojitas", "servicios"].some(cambio);
     const movil = esMovil();
     const tarjeta = (cual, fecha, filas, ver, modo = false) => {
         const d = L.partes(fecha), paso = fecha < hoy, sin = Sem.sinReunion(mier, cual);
         const dia = (id === "va" ? DIAS_VA : DIAS_ES)[L.diaSemana(fecha)];
         const c = el(`<section class="carta sem-caja sem-reunion" data-reunion="${cual}"><div class="sem-dia"><span class="sem-num" style="--c:${cual === "entre" ? "#2c5aa0" : "#3f6212"}">${d.d}<small>${esc(dia.slice(0, 3))}</small></span>
       <div><h2>${esc(cual === "entre" ? t("Entre semana") : t("Fin de semana"))}</h2><p>${esc(paso ? t("Ya ha sido") : L.may(cuandoTxt(fecha, hoy)))}</p></div></div></section>`);
+        // a quien no prepara esa reunión no se le avisa de lo que falta: la lee y ya está
+        const soloLeer = !(cual === "entre" ? ["reunion", "servicios"] : ["finde", "servicios", "discursos"]).some(cambio);
+        if (soloLeer)
+            filas = filas.filter((f) => f.tit !== t("Partes")).map((f) => ({ ...f, falta: false }));
         if (movil) {
-            res.push(reunionMovil(cual, d.d, dia, paso, fecha === hoy, sin || "", filas, ver, modo ? () => { void import("../reunion/modo-reunion.js").then((M) => M.abrirModoReunion(mier, cual)); } : undefined));
+            res.push(reunionMovil(cual, d.d, dia, paso, fecha === hoy, sin || "", filas, ver, modo ? () => { void import("../reunion/modo-reunion.js").then((M) => M.abrirModoReunion(mier, cual)); } : undefined, soloLeer ? L.may(cuandoTxt(fecha, hoy)) : ""));
             return;
         }
         res.push(c);
@@ -291,30 +299,31 @@ function tarjetasReuniones(mier, hoy) {
         c.appendChild(pie);
     };
     const quien = (n) => (n || "").trim() || t("Sin poner");
-    const irServicios = veo("servicios") ? () => ir("servicios") : undefined;
+    const irServicios = cambio("servicios") ? () => ir("servicios") : undefined;
     const filaServicios = (n) => ({ tit: t("Servicios"), txt: n ? t("{n} sin nadie", { n }) : t("Todos puestos"), falta: !!n, fn: irServicios });
-    if (["reunion", "hojitas", "servicios"].some(veo)) {
-        const s = Sem.semanaDe(mier);
-        const abrir = veo("reunion") ? () => { void import("../reunion/reunion.js").then((R) => R.abrirReunion(mier)); } : undefined;
+    // 1.0.181: la reunión la ven todos; quien no la prepara, solo la lee
+    {
+        const s = Sem.semanaDe(mier), leer = () => verReunion(mier, "entre");
+        const abrir = cambio("reunion") ? () => { void import("../reunion/reunion.js").then((R) => R.abrirReunion(mier)); } : undefined;
         const filas = s
             ? [{ tit: t("Presidente"), txt: quien(s.presidente), falta: !(s.presidente || "").trim(), fn: abrir },
                 { tit: t("Partes"), txt: h.partes ? t("{n} sin nadie", { n: h.partes }) : t("Todas puestas"), falta: !!h.partes, fn: abrir }]
-            : [{ tit: t("Programa"), txt: t("Sin añadir"), falta: true, fn: () => ir(veo("reunion") ? "reunion" : "servicios") }];
-        if (veo("servicios"))
+            : [{ tit: t("Programa"), txt: t("Sin añadir"), falta: true, fn: cambio("reunion") ? () => ir("reunion") : cambio("hojitas") ? () => ir("hojitas") : irServicios }];
+        if (cambio("servicios"))
             filas.push(filaServicios(h.entre));
-        tarjeta("entre", fechaEntre(mier), filas, abrir, !!s);
+        tarjeta("entre", fechaEntre(mier), filas, abrir || (s ? leer : undefined), !!s && conModo);
     }
-    if (["finde", "servicios", "discursos"].some(veo)) {
+    {
         const r = resumenFinde(mier);
-        const abrir = (parte = null) => (veo("finde") ? () => abrirFinde(mier, parte)
-            : parte === "discurso" ? (veo("discursos") ? () => ir("discursos") : undefined) : irServicios);
+        const abrir = (parte = null) => (cambio("finde") ? () => abrirFinde(mier, parte)
+            : parte === "discurso" ? (cambio("discursos") ? () => ir("discursos") : undefined) : irServicios);
         const filas = [{ tit: t("Presidente"), txt: quien(r.presidente), falta: !r.presidente, fn: abrir("presidente") },
             { tit: t("Discurso"), txt: quien(r.discurso), falta: !r.discurso, fn: abrir("discurso") }];
         if (r.lector !== null)
             filas.push({ tit: t("Lector de La Atalaya"), txt: quien(r.lector), falta: !r.lector, fn: abrir("lector") });
-        if (veo("servicios") && L.cadaReunion(cfg()))
+        if (cambio("servicios") && L.cadaReunion(cfg()))
             filas.push(filaServicios(h.finde - (r.lector === "" ? 1 : 0)));
-        tarjeta("finde", L.diaFinde(mier, diaF()), filas, veo("finde") ? abrir() : undefined, true);
+        tarjeta("finde", L.diaFinde(mier, diaF()), filas, cambio("finde") ? abrir() : () => verReunion(mier, "finde"), ["finde", "servicios", "discursos"].some(cambio));
     }
     return res;
 }
@@ -328,7 +337,7 @@ export function paginaInicio(cont) {
     cont.appendChild(g);
     const cab = el(`<header class="sem-cab"><div><h1>${esc(mier === Sem.miercolesDe(hoy) ? t("Esta semana") : t("La semana que viene"))}</h1>
     <p>${esc(L.rangoSemana(mier, id))}${evs.length ? ` · <b>${esc(evs.join(", "))}</b>` : ""}</p></div></header>`);
-    if (Sem.semanaDe(mier) && (veo("reunion") || veo("hojitas"))) {
+    if (Sem.semanaDe(mier) && cambio("reunion")) {
         const np = el(`<button class="btn sem-np">${ico("error")}<span>${esc(t("Alguien no puede"))}</span></button>`);
         np.onclick = () => alguienNoPuede(mier);
         cab.appendChild(np);
@@ -364,9 +373,9 @@ export function paginaInicio(cont) {
             despues.partes += h.partes;
         despues.serv += h.entre + h.finde;
     }
-    if (despues.partes && veo("reunion") && perfil() !== "hojitas")
+    if (despues.partes && cambio("reunion") && !soloHojitas())
         items.push({ paso: "partes", ico: "reunion", color: "#2c5aa0", tit: t("Faltan {n} partes por asignar", { n: despues.partes }), txt: t("En las semanas siguientes."), fn: () => ir("reunion") });
-    if (despues.serv && veo("servicios"))
+    if (despues.serv && cambio("servicios"))
         items.push({ paso: "servicios", ico: "servicios", color: "#a8770f", tit: t("Faltan {n} servicios", { n: despues.serv }), txt: t("En las semanas siguientes."), fn: () => ir("servicios") });
     const BOTON = { programa: t("Añadir"), hermanos: t("Añadir"), hojitas: t("Mandar"), recordatorios: t("Mandar"), partes: t("Rellenar"), servicios: t("Rellenar") };
     const caja = el(`<section class="carta sem-caja sem-hacer"></section>`);
@@ -386,14 +395,14 @@ export function paginaInicio(cont) {
         const [x] = loQueMeToca(quienSoy());
         mas.appendChild(plegable("yo", "persona", t("Lo que te toca"), x ? `${x.que} · ${cuandoTxt(x.fecha, hoy)}` : t("No tienes nada en las próximas semanas."), cajaLoQueTeToca(hoy)));
     }
-    if (["reunion", "hojitas", "servicios"].some(veo) && S.datos.hermanos.lista.length) {
+    if (["reunion", "hojitas", "servicios"].some(cambio) && S.datos.hermanos.lista.length) {
         const at = cajaAtencion(hoy, mier);
         if (at)
             mas.appendChild(plegable("atencion", "campana", at.n === 1 ? t("1 aviso para revisar") : t("{n} avisos para revisar", { n: at.n }), at.resumen, at.nodo, at.urgente));
     }
     if (prep)
         mas.appendChild(plegable("preparar", "varita", t("Preparar {m}", { m: L.mesTxt(prep.m, id) }), t("{n} de {t} pasos hechos", { n: prep.hechos, t: prep.total }), prep.nodo));
-    if (veo("reunion") || veo("coordinacion")) {
+    if (cambio("reunion") || veo("coordinacion")) {
         const cr = cajaCambiosRecientes(hoy);
         if (cr)
             mas.appendChild(plegable("cambios", "deshacer", t("Cambios recientes"), t("De los últimos siete días"), cr));
@@ -458,7 +467,7 @@ export function paginaInicio(cont) {
     const tarjetaServicios = () => {
         const sv = S.datos.servicios[mier];
         const cs = el(`<section class="carta pad ini-serv"><div class="ini-cab"><h2>${ico("servicios")} ${esc(t("Servicios de esa semana"))}</h2></div><div class="ini-cuerpo"></div>
-      ${veo("servicios") ? `<div class="ini-pie"><button class="btn peq">${esc(t("Ver servicios"))} ${ico("der")}</button></div>` : ""}</section>`);
+      ${cambio("servicios") ? `<div class="ini-pie"><button class="btn peq">${esc(t("Ver servicios"))} ${ico("der")}</button></div>` : ""}</section>`);
         const cuerpo = $(".ini-cuerpo", cs);
         if (Sem.asamblea(mier))
             cuerpo.appendChild(el(`<p><b>${esc(Sem.asamblea(mier))}</b></p>`));
@@ -526,7 +535,7 @@ export function paginaInicio(cont) {
         der.appendChild(tarjetaEventos());
         der.appendChild(tarjetaPartes());
     }
-    else if (perfil() === "todo" || (perfil() === "varios" && veo("servicios"))) {
+    else if (perfil() === "todo" || (perfil() === "varios" && cambio("servicios"))) {
         izq.appendChild(tarjetaPartes());
         der.appendChild(tarjetaServicios());
         der.appendChild(tarjetaEventos());
@@ -545,7 +554,7 @@ function cajaLoQueTeToca(hoy) {
         c.replaceWith(cajaLoQueTeToca(hoy)); };
     if (!yo) {
         const c = el(`<section class="ini-yo carta pad"><div class="ini-yo-cab"><h2 class="ini-h2">${esc(t("¿Quién eres?"))}</h2></div>
-      <p class="suave peq" style="margin:0 0 10px">${esc(t("Dime cuál de los hermanos eres y aquí te saldrá lo que te toca: tus partes de la reunión y tus servicios."))}</p>
+      <p class="suave peq" style="margin:0 0 10px">${esc(t("Dime cuál de los hermanos eres y aquí te saldrá lo que te toca: tus partes de la reunión, tus servicios y tus turnos de predicación."))}</p>
       <button class="btn acento" data-a="soy">${esc(t("Elegir mi nombre"))}</button></section>`);
         $("[data-a=soy]", c).onclick = () => elegirQuienSoy(repintar);
         return c;
@@ -597,11 +606,11 @@ function cajaAtencion(hoy, mier) {
         const avisos = L.avisosSemana(s, usoC(progs), S.datos.hermanos, { serv: S.datos.servicios[mier] || {}, roles: rolesC(progs), idioma: id,
             oracion_final_en_reunion: !!S.datos.cfg.oracion_final_en_reunion }).filter(([tipo]) => tipo !== "ademas");
         for (const [, nombre, texto] of avisos.slice(0, 3))
-            filas.push({ ico: "persona", color: "#2c5aa0", tit: nombre, txt: texto, boton: t("Revisar"), fn: () => ir(veo("reunion") ? "reunion" : "hojitas") });
+            filas.push({ ico: "persona", color: "#2c5aa0", tit: nombre, txt: texto, boton: t("Revisar"), fn: () => ir(cambio("reunion") ? "reunion" : "hojitas") });
         repiten = avisos.length > 0 && filas[0].tit === avisos[0][1];
         ocultos += Math.max(0, avisos.length - 4);
         if (avisos.length > 3)
-            filas.push({ ico: "reunion", color: "#2c5aa0", tit: t("{n} avisos más esta semana", { n: avisos.length - 3 }), txt: t("Los tienes todos en «Revisa esta semana»."), boton: t("Ver"), fn: () => ir(veo("reunion") ? "reunion" : "hojitas") });
+            filas.push({ ico: "reunion", color: "#2c5aa0", tit: t("{n} avisos más esta semana", { n: avisos.length - 3 }), txt: t("Los tienes todos en «Revisa esta semana»."), boton: t("Ver"), fn: () => ir(cambio("reunion") ? "reunion" : "hojitas") });
     }
     // 1.0.78: el programa espera el visto bueno
     if (veo("coordinacion")) {

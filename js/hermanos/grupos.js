@@ -6,7 +6,7 @@ import { el, esc, ico, $, $$, dialogo, confirmar, toast, conBarraAbajo } from ".
 import { ir, refrescar } from "../app.js";
 import * as PP from "../predicacion/ppoc-logica.js";
 import * as G from "../comun/grupos-logica.js";
-import { acceso } from "./permisos-hermanos.js";
+import { accesoVista as acceso } from "./permisos-hermanos.js";
 /** Los grupos cuya lista se ha abierto o cerrado a mano (en el móvil empiezan cerradas). */
 const abiertos = new Map();
 const iniciales = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();

@@ -4,7 +4,7 @@ import * as S from "../datos/store.js";
 import * as Sem from "../reunion/semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, toast, cargando } from "../comun/ui.js";
-import { ir, refrescar, veo } from "../app.js";
+import { ir, refrescar, cambio } from "../app.js";
 import { hojitaHecha } from "../reunion/hojitas.js";
 import { huecosServicios, rellenarServiciosDe } from "../servicios/servicios.js";
 const cfg = () => S.datos.cfg;
@@ -36,7 +36,7 @@ export function pasos(a, m) {
         }
     const res = [{ k: "guia", tit: t("La Guía"), hecho: guia, txt: guia ? t("Añadida") : t("Falta añadirla"), boton: t("Añadir la Guía") },
         { k: "partes", tit: t("Las partes"), hecho: guia && !vacios, txt: !guia ? "" : vacios ? t("{n} sin nadie", { n: vacios }) : t("Todas puestas"), boton: t("Rellenar") }];
-    if (veo("servicios")) {
+    if (cambio("servicios")) {
         const hs = huecosServicios(a, m);
         res.push({ k: "servicios", tit: t("Los servicios"), hecho: !hs, txt: hs ? t("{n} sin nadie", { n: hs }) : t("Todos puestos"), boton: t("Rellenar") });
     }
@@ -102,7 +102,7 @@ export async function prepararTodo(a, m) {
         const np = R.rellenarMesEntero(p);
         if (np)
             hechos.push(t("{n} partes", { n: np }));
-        if (veo("servicios")) {
+        if (cambio("servicios")) {
             const reparto = rellenarServiciosDe(a, m);
             if (!reparto) {
                 refrescar();
@@ -125,7 +125,7 @@ export async function prepararTodo(a, m) {
 }
 /** Los pasos del mes, para «Esta semana»: cuántos van hechos y la lista. */
 export function tarjetaPreparar(hoy = L.hoyIso()) {
-    if (!veo("reunion"))
+    if (!cambio("reunion"))
         return null;
     const [a, m] = mesAPreparar(hoy);
     const ps = pasos(a, m);

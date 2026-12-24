@@ -3,6 +3,7 @@
 // sin estar en línea, se guarda solo en este dispositivo (cfg.soy).
 import * as L from "../comun/logica.js";
 import { conductorAtalaya, discursoFinde } from "../comun/finde.js";
+import { turnosPpoc } from "../horas/horas-logica.js";
 import * as S from "../datos/store.js";
 import * as Sem from "../reunion/semanas.js";
 import * as N from "../datos/nube.js";
@@ -53,7 +54,7 @@ export async function ponerQuienSoy(nombre: any) {
 export function loQueMeToca(nombre: string = quienSoy(), semanas: number = 8) {
   if (!nombre) return [];
   const hoy = L.hoyIso(), va = idiomaActual() === "va";
-  const res: Array<{ fecha: string; que: string; detalle: string; con?: string }> = [];
+  const res: Array<{ fecha: string; que: string; detalle: string; con?: string; hora?: string }> = [];
   const cfg = S.datos.cfg, diaE = Number(cfg.dia_reunion ?? 2), diaF = Number(cfg.dia_finde ?? 5);
   for (let i = 0; i < semanas; i++) {
     const mier = L.masDias(Sem.miercolesDe(hoy), 7 * i);
@@ -101,9 +102,15 @@ export function loQueMeToca(nombre: string = quienSoy(), semanas: number = 8) {
       if (aparte(pu) && hayF) sv!.finde![pu]!.forEach((n, j) => { if (igual(n, nombre)) res.push({ fecha: fF, que: que(j), detalle: "" }); });
     }
   }
+  // 1.0.181: y sus turnos y salidas de la predicación pública
+  const hasta = L.masDias(hoy, 7 * semanas);
+  for (let m = hoy.slice(0, 7); m <= hasta.slice(0, 7); m = L.masDias(m + "-28", 7).slice(0, 7))
+    for (const x of turnosPpoc(cfg.ppoc as Parameters<typeof turnosPpoc>[0], nombre, m)) if (x.f >= hoy && x.f <= hasta)
+      res.push({ fecha: x.f, que: x.dirige ? t("Dirigir la salida de predicación") : t("Predicación pública"), hora: x.ini,
+        detalle: [x.dirige ? x.ini : `${x.ini}-${x.fin}`, x.zona].filter(Boolean).join(" · ") });
   const vistos = new Set();
-  return res.filter((x) => { const k = x.fecha + "|" + x.que; if (vistos.has(k)) return false; vistos.add(k); return true; })
-    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return res.filter((x) => { const k = x.fecha + "|" + x.que + (x.hora || ""); if (vistos.has(k)) return false; vistos.add(k); return true; })
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora || "").localeCompare(b.hora || ""));
 }
 
 /** Elegir quién soy entre los hermanos. */

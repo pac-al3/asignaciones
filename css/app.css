@@ -1702,6 +1702,15 @@ button.sem-dato:hover b { text-decoration: underline; text-underline-offset: 3px
 .sem-dato span { color: var(--suave); }
 .sem-dato b { font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .sem-dato .falta, .sem-fila small.falta { color: var(--rojo); }
+.ver-lista h3 { margin: 18px 0 2px; font-size: 15px; color: var(--acento); }
+.ver-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--linea); }
+.ver-fila small { display: block; color: var(--suave); }
+.ver-fila b { font-weight: 600; text-align: right; flex: none; max-width: 52%; overflow-wrap: anywhere; }
+.ver-dia { margin: 0 0 6px; }
+.ver-aviso { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.ver-aviso svg { flex: none; width: 18px; height: 18px; }
+.ver-carta { max-width: 760px; }
+.ver-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; text-align: center; }
 .sem-pie { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding: 12px 0; border-top: 1px solid var(--linea); }
 .sem-sin { display: grid; gap: 2px; margin: 0; padding: 12px 0; border-top: 1px solid var(--linea); }
 .sem-sin span { color: var(--suave); }

@@ -5,7 +5,7 @@ import * as S from "../datos/store.js";
 import * as Sem from "../reunion/semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo, toast, confirmar } from "../comun/ui.js";
-import { ir, refrescar, veo } from "../app.js";
+import { ir, refrescar, veo, cambio } from "../app.js";
 import { cambiarNombreEnTodo } from "./cambiar-nombre.js";
 
 const cfg = () => S.datos.cfg;
@@ -52,7 +52,7 @@ export function verNoCorresponden(l: any) {
   let d: any;
   for (const x of l) {
     const b = el(`<button class="es-boton"><span class="esp"><b>${esc(x.nombre)}</b><span class="suave peq">${esc(L.fechaCorta(x.fecha, id))} · ${esc(x.que)} · ${esc(x.motivo)}</span></span>${ico("der")}</button>`);
-    b.onclick = () => { d.cerrar(); ir(x.donde === "servicios" || !veo("reunion") ? (veo("servicios") ? "servicios" : "hojitas") : "reunion"); };
+    b.onclick = () => { d.cerrar(); ir(x.donde === "servicios" || !cambio("reunion") ? (cambio("servicios") ? "servicios" : "hojitas") : "reunion"); };
     $(".anp-lista", cuerpo).appendChild(b);
   }
   d = dialogo({ titulo: t("Partes que ya no le corresponden"), cuerpo });

@@ -4,7 +4,7 @@ import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
 import { t } from "../idiomas/i18n.js";
 import { el, esc, $, dialogo, toast } from "../comun/ui.js";
-import { veo } from "../app.js";
+import { veo, cambio } from "../app.js";
 const estado = { q: "", soloAjustados: false, filtro: "todos" };
 const FILTROS = [["todos", "Todos"], ["hermanos", "Hermanos"], ["hermanas", "Hermanas"], ["anciano", "Ancianos"], ["siervo", "Siervos ministeriales"],
     ["bautizado", "Publicadores bautizados"], ["no_bautizado", "Publicadores no bautizados"], ["estudiante", "Estudiantes de la Biblia"]];
@@ -24,14 +24,14 @@ const GRUPOS = [["anciano", "Ancianos"], ["siervo", "Siervos"], ["otros", "Los d
 const SERV = ["atalaya", "acomodador", "micros", "plataforma", "video", "sonido", "oracion"];
 function areasVisibles() {
     const a = [];
-    if (veo("servicios"))
+    if (cambio("servicios"))
         a.push(...SERV);
     // presidentes: el de entre semana (solo ancianos) y el del sábado (ancianos y siervos ministeriales)
-    if (veo("reunion") || veo("hojitas"))
+    if (cambio("reunion") || veo("hojitas"))
         a.push("presidente_entre");
-    if (veo("servicios"))
+    if (cambio("servicios"))
         a.push("presidente_finde");
-    if (veo("reunion") || veo("hojitas"))
+    if (cambio("reunion") || veo("hojitas"))
         a.push("reunion");
     return a;
 }

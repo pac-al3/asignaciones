@@ -15,7 +15,10 @@ test("sin límites (responsable, «todo» o por su cuenta) se ve la ficha entera
 });
 test("quien lleva solo la predicación pública: disponibilidad y días de salida", () => {
   const a = P.accesoDe(["ppoc"]);
-  assert.deepEqual(a.secciones, ["cuando", "ppoc"]);
+  assert.deepEqual(a.secciones, ["ppoc"]);
+  assert.equal(a.asignaciones, false);
+  for (const k of ["reunion", "hojitas", "servicios", "discursos"]) assert.equal(P.accesoDe(["ppoc", k]).asignaciones, true, k);
+  assert.equal(P.conLoMio(a).asignaciones, false);
   assert.ok(!a.todo && !a.privilegios && !a.partes);
 });
 test("«Quién es» (privilegio, situación) no se abre con ninguna tarea suelta, y cada tarea tiene su texto", () => {
@@ -27,7 +30,7 @@ test("«Quién es» (privilegio, situación) no se abre con ninguna tarea suelta
   assert.ok(!P.accesoDe(N.TAREAS.slice(1)).secciones.includes("quien"));
 });
 test("dos tareas suman lo de las dos", () => {
-  assert.deepEqual(P.accesoDe(["territorios", "ppoc"]).secciones, ["cuando", "contacto", "ppoc"]);
+  assert.deepEqual(P.accesoDe(["territorios", "ppoc"]).secciones, ["contacto", "ppoc"]);
 });
 test("en su propia ficha, cada uno pone su disponibilidad y sus días de predicación, y nada más", () => {
   assert.deepEqual(P.conLoMio(P.accesoDe(["horas"])).secciones, ["cuando", "ppoc"]);

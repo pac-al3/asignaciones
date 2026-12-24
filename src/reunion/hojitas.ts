@@ -10,7 +10,7 @@ import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, c
 import { elegirPersona } from "./reunion.js";
 import { conLateral, repartirOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import { conComprobacion } from "../comun/comprobar.js";
-import { refrescar } from "../app.js";
+import { cambio, refrescar } from "../app.js";
 import { importarHecho } from "./hecho.js";
 import { abrirRecordatorios, recordatoriosPendientes } from "./recordatorios.js";
 
@@ -423,7 +423,7 @@ async function mandarHojita(a: any, delaSemana: any, idioma: any, p: any) {
     wa.addEventListener("click", () => { copiarHojita(blob); marcar(); });
     dialogo({ titulo: a.estudiante, cuerpo: vista, alCerrar: () => { if (cambiado) refrescar(); }, pie: [
       { texto: t("Imprimir"), icono: "imprimir", accion: () => imprimirPdf(bytes) },
-      ...(p ? [{ texto: t("Cambiar persona"), icono: "persona", accion: (d: any) => { d.cerrar(); cambiarPersona(p, a); } }] : []),
+      ...(p && cambio("reunion") ? [{ texto: t("Cambiar persona"), icono: "persona", accion: (d: any) => { d.cerrar(); cambiarPersona(p, a); } }] : []),
       { texto: t("Compartir"), icono: "compartir", accion: () => { compartir(blob, nombre, "image/png", ta.value); marcar(); } },
       { texto: marcada ? t("Ya mandada") : t("Marcar como mandada"), icono: "check", accion: (d: Dialogo) => { marcar(); d.cerrar(); toast(t("Hojita marcada como mandada.")); } },
     ] });

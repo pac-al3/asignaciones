@@ -264,7 +264,7 @@ async def tareas(b):
     # 1.0.111 discursos y predicación pública son tareas aparte; Coordinación y Estadísticas, las últimas encima de «Más»
     menu = "[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)"
     for elegir, sale, no_sale in [(["discursos"], ["discursos"], ["reunion", "ppoc", "coordinacion"]),
-                                  (["reunion", "discursos"], ["reunion", "discursos", "coordinacion"], ["ppoc", "servicios"]),
+                                  (["reunion", "discursos"], ["reunion", "discursos", "coordinacion", "servicios"], ["ppoc", "hojitas"]),
                                   (["ppoc"], ["ppoc", "hermanos"], ["discursos", "reunion"])]:
         for ancho in (1300, 390):
             ctx, pg, err = await pagina(b, datos=False, ancho=ancho)
@@ -3569,7 +3569,7 @@ async def permisos_hermanos(b):
     print("\n== 1.0.164 Cada uno ve de los hermanos solo lo de su tarea")
     cap = os.environ.get("ATRIL_CAPTURAS")
     # secciones que se abren con cada permiso (con un hermano que es anciano)
-    casos = {"ppoc": ["cuando", "ppoc"], "territorios": ["contacto"], "servicios": ["cuando", "finde", "servicios"], "discursos": ["cuando", "finde"],
+    casos = {"ppoc": ["ppoc"], "servicios": ["cuando", "finde", "servicios"], "discursos": ["cuando", "finde"],
              "hojitas": ["cuando", "contacto", "estudiante"], "reunion": ["cuando", "entre", "finde", "estudiante"], "horas": [],
              "todo": ["quien", "cuando", "contacto", "entre", "finde", "estudiante", "servicios", "ppoc"]}
     for ancho in (1300, 820, 390):
@@ -3604,10 +3604,12 @@ async def permisos_hermanos(b):
                     vals = await pg.evaluate("[...document.querySelectorAll('.velo .zona input')].map(x=>x.value)")
                     comprobar("600000000" in vals and ("Nota privada" in vals) == todo, f"{ancho}px {perfil}: ve el teléfono y las notas {'también' if todo else 'no'}")
                 if perfil == "ppoc":
-                    await seccion_ficha(pg, "cuando")
-                    await pg.locator(".velo .zona").get_by_role("button", name="De momento no", exact=True).click()
-                    a = await pg.evaluate("async(n)=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.find(x=>x.nombre===n).activo}", nombre)
-                    comprobar(a is False, f"{ancho}px ppoc: puede poner su disponibilidad")
+                    await seccion_ficha(pg, "ppoc")
+                    txt = await pg.locator(".velo .dialogo").inner_text()
+                    comprobar("Asignaciones" not in txt and "De momento no" not in txt and "partes" not in txt, f"{ancho}px ppoc: nada de asignaciones")
+                    await pg.locator(".velo .f-mas").click(); await pg.locator(".velo .f-ok").click()
+                    a = await pg.evaluate("async(n)=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.find(x=>x.nombre===n).fuera?.length}", nombre)
+                    comprobar(a == 1, f"{ancho}px ppoc: apunta cuándo estará fuera")
             # ni por la puerta de atrás: ficha nueva, grupos y copia de seguridad
             if await pg.locator(".velo .dialogo").count():
                 await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
@@ -3616,7 +3618,7 @@ async def permisos_hermanos(b):
                 comprobar(await pg.locator(".velo").count() == 0, f"{ancho}px {perfil}: no puede crear fichas")
             await pg.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.cfg.grupos_campo={n:2};S.datos.hermanos.lista.forEach((h,i)=>h.grupo_campo=i%2+1);S.guardar('cfg','hermanos')})()")
             await pg.goto(WEB + "index.html#grupos"); await pg.wait_for_timeout(500)
-            comprobar(await pg.locator(".gr").count() == 2 and (await pg.locator(".gr [data-a=anadir]").count() > 0) == todo, f"{ancho}px {perfil}: los grupos los ve{' y los cambia' if todo else ', sin cambiarlos'}")
+            comprobar(await pg.locator(".gr").count() == 2 and (await pg.locator(".gr [data-a=anadir]").count() > 0) == todo or perfil == "servicios" and await pg.locator(".gr").count() == 0, f"{ancho}px {perfil}: los grupos los ve{' y los cambia' if todo else ', sin cambiarlos'}")
             # su propia ficha: cuándo puede y qué días sale, lleve lo que lleve (desde su nombre)
             await pg.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.cfg.soy=S.datos.hermanos.lista[5].nombre;S.guardar('cfg')})()")
             await pg.click("#perfil-btn"); await pg.locator(".pm-op", has_text="Mi disponibilidad").click(); await pg.wait_for_timeout(400)
@@ -3630,6 +3632,114 @@ async def permisos_hermanos(b):
             comprobar((await pg.locator("[data-op=copia]").count() > 0) == todo, f"{ancho}px {perfil}: copia de seguridad {'sí' if todo else 'no'}")
             w = await pg.evaluate("document.documentElement.scrollWidth")
             comprobar(w <= ancho, f"{ancho}px {perfil}: nada se sale ({w})")
+            comprobar(not err, f"{ancho}px {perfil}: sin errores {err[:2]}")
+            await ctx.close()
+
+
+async def ppoc_solo(b):
+    print("\n== 1.0.181 Solo predicación pública: responsable que lo elige, y a cada uno lo que le toca")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 820, 390):
+        # el responsable que en «Qué hago en la app» eligió solo la predicación pública
+        ctx, pg, err = await pagina(b, ancho, espacio=False, perfil="ppoc", aislada=True)
+        await pg.evaluate("""async()=>{const S=await import('./js/store.js');S.datos.cfg.grupos_campo={n:2};S.datos.cfg.perfil='ppoc';S.datos.cfg.perfiles=['ppoc'];
+          S.datos.hermanos.lista.forEach((h,i)=>h.grupo_campo=i%2+1);S.guardar('cfg','hermanos');S.guardarYa();
+          localStorage.setItem('asig.nube',JSON.stringify({cong:'00000000-0000-0000-0000-000000000000',codigo:'AAAA-AAAA-AAAA-AAAA-AAAA',yo:'Prueba',admin:true,perfil:'ppoc'}))}""")
+        await pg.goto(WEB + "index.html#hermanos"); await pg.reload(); await pg.wait_for_timeout(900)
+        await pg.locator(".h-tarj").first.click(); await pg.wait_for_timeout(300)
+        l = await pg.evaluate("[...document.querySelectorAll('.velo .fi-it')].map(x=>x.dataset.p)")
+        comprobar(l == ["ppoc"], f"{ancho}px responsable solo con ppoc: la ficha, solo de predicación ({l})")
+        await pg.keyboard.press("Escape")
+        await pg.goto(WEB + "index.html#grupos"); await pg.wait_for_timeout(500)
+        comprobar(await pg.locator(".gr").count() == 2 and await pg.locator(".gr [data-a=anadir]").count() == 0, f"{ancho}px: los grupos, solo verlos")
+        if cap:
+            await pg.screenshot(path=f"{cap}/3-grupos-{ancho}.png")
+        # al volver a «Todo», los puede cambiar
+        await pg.evaluate("(()=>{const c=JSON.parse(localStorage['asig.nube']);c.perfil='todo';localStorage['asig.nube']=JSON.stringify(c)})()")
+        await pg.reload(); await pg.wait_for_timeout(700)
+        comprobar(await pg.locator(".gr [data-a=anadir]").count() > 0, f"{ancho}px: con «Todo», el responsable los cambia")
+        comprobar(not err, f"{ancho}px: sin errores {err[:2]}")
+        await ctx.close()
+        # las hojitas y los territorios: la reunión entre semana, sin la de fin de semana
+        ctx, pg, err = await pagina(b, ancho, espacio=False, perfil="hojitas", aislada=True)
+        await pg.evaluate("""localStorage.setItem('asig.nube',JSON.stringify({cong:'00000000-0000-0000-0000-000000000000',codigo:'AAAA-AAAA-AAAA-AAAA-AAAA',yo:'Prueba',admin:false,perfil:'hojitas+territorios'}))""")
+        await pg.goto(WEB + "index.html#inicio"); await pg.reload(); await pg.wait_for_timeout(900)
+        v = await pg.evaluate("import('./js/app.js').then(A=>['reunion','hojitas','territorios','finde'].map(A.veo))")
+        comprobar(v == [True, True, True, False], f"{ancho}px hojitas y territorios: ve reunión, hojitas y territorios, no el fin de semana ({v})")
+        comprobar(await pg.locator("#nav [data-pag=finde], #pestanas [data-pag=finde], [data-cuadro=finde]").count() == 0, f"{ancho}px: el fin de semana no está en el menú")
+        await pg.locator(".sem-reunion[data-reunion=finde] [data-a=ver-reunion]").click(); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".ver-dialogo .ver-fila").count() >= 3 and await pg.locator(".ver-dialogo .cuerpo button").count() == 0, f"{ancho}px: en «Esta semana» la puede leer")
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200)
+        if cap:
+            await pg.screenshot(path=f"{cap}/5-hojitas-{ancho}.png")
+        await pg.goto(WEB + "index.html#reunion"); await pg.wait_for_timeout(500)
+        comprobar(await pg.locator(".cambio-reunion").count() == 0, f"{ancho}px: ni el cambio de reunión")
+        await pg.goto(WEB + "index.html#finde"); await pg.wait_for_timeout(500)
+        comprobar(await pg.evaluate("document.body.dataset.pag") != "finde", f"{ancho}px: ni escribiendo la dirección")
+        comprobar(not err, f"{ancho}px hojitas: sin errores {err[:2]}")
+        await ctx.close()
+        # cada tarea: lo que cambia y lo que solo ve
+        tabla = {"reunion": (["reunion", "finde", "eventos", "equilibrio", "coordinacion", "estadisticas", "hermanos", "grupos"], ["servicios", "discursos"]), "hojitas": (["hojitas", "reunion", "hermanos", "grupos"], []),
+                 "servicios": (["servicios", "equilibrio", "hermanos"], ["reunion"]), "discursos": (["discursos", "finde", "hermanos", "grupos"], ["eventos"]), "territorios": (["territorios"], []), "ppoc": (["ppoc", "hermanos", "grupos"], []), "horas": (["horas", "hermanos", "grupos"], [])}
+        TODAS = ["reunion", "finde", "discursos", "servicios", "hojitas", "ppoc", "territorios", "horas", "eventos", "equilibrio", "coordinacion", "estadisticas", "hermanos", "grupos"]
+        for perfil, (cambia, ve) in tabla.items():
+            ctx, pg, err = await pagina(b, ancho, espacio=False, perfil=perfil, aislada=True)
+            await pg.evaluate("p=>localStorage.setItem('asig.nube',JSON.stringify({cong:'00000000-0000-0000-0000-000000000000',codigo:'AAAA-AAAA-AAAA-AAAA-AAAA',yo:'Prueba',admin:false,perfil:p}))", perfil)
+            await pg.goto(WEB + "index.html#inicio"); await pg.reload(); await pg.wait_for_timeout(900)
+            r = await pg.evaluate("l=>import('./js/app.js').then(A=>[l.filter(A.cambio),l.filter(k=>A.veo(k)&&!A.cambio(k))])", TODAS)
+            comprobar(sorted(r[0]) == sorted(cambia) and sorted(r[1]) == sorted(ve), f"{ancho}px {perfil}: cambia {r[0]} y solo ve {r[1]}")
+            n = await pg.locator(".sem-reunion").count()
+            comprobar(n == 2, f"{ancho}px {perfil}: la reunión, en «Esta semana» ({n})")
+            if perfil in ("territorios", "ppoc", "horas"):
+                b1 = pg.locator(".sem-reunion [data-a]")
+                comprobar(set(await b1.evaluate_all("l=>l.map(x=>x.dataset.a)")) <= {"ver-reunion"} and await pg.locator(".sem-reunion button.sem-dato, .sem-reunion .falta, .sem-np").count() == 0, f"{ancho}px {perfil}: sin nada que tocar")
+                if cap and perfil == "territorios":
+                    await pg.screenshot(path=f"{cap}/6-semana-territorios-{ancho}.png")
+                await b1.first.click(); await pg.wait_for_timeout(300)
+                comprobar(await pg.locator(".ver-dialogo .ver-fila").count() >= 3 and await pg.locator(".ver-dialogo .cuerpo :is(button,input,select)").count() == 0, f"{ancho}px {perfil}: la lee entera, sin botones")
+                if cap and perfil == "territorios":
+                    await pg.screenshot(path=f"{cap}/7-ver-reunion-{ancho}.png")
+                await pg.keyboard.press("Escape")
+            antes = await pg.evaluate("(async()=>{const S=await import('./js/store.js');return JSON.stringify([S.datos.programas,S.datos.servicios,S.datos.cfg.discursos,S.datos.cfg.eventos])})()")
+            for k in ve:
+                await pg.goto(WEB + "index.html#" + k); await pg.wait_for_timeout(400)
+                comprobar(await pg.locator(".ver-carta .ver-lista").count() == 1 and await pg.locator("#pagina :is(input,select,textarea)").count() == 0, f"{ancho}px {perfil}: {k}, solo para verlo")
+                for x in ("ant", "sig"):
+                    if await pg.locator(f".ver-nav [data-a={x}]").count():
+                        await pg.click(f".ver-nav [data-a={x}]")
+                w = await pg.evaluate("document.documentElement.scrollWidth")
+                comprobar(w <= ancho, f"{ancho}px {perfil}: {k} no se sale ({w})")
+                if cap:
+                    await pg.screenshot(path=f"{cap}/8-ver-{k}-{perfil}-{ancho}.png")
+            comprobar(antes == await pg.evaluate("(async()=>{const S=await import('./js/store.js');return JSON.stringify([S.datos.programas,S.datos.servicios,S.datos.cfg.discursos,S.datos.cfg.eventos])})()"), f"{ancho}px {perfil}: verlo no cambia nada")
+            comprobar(not err, f"{ancho}px {perfil}: sin errores {err[:2]}")
+            await ctx.close()
+        # quien entra con el nombre de un hermano ve lo suyo, lleve la tarea que lleve
+        for perfil in ("ppoc", "hojitas", "servicios", "territorios", "horas"):
+            ctx, pg, err = await pagina(b, ancho, espacio=False, perfil=perfil, aislada=True)
+            r = await pg.evaluate("""async(p)=>{const S=await import('./js/store.js');const L=await import('./js/logica.js');
+              const Sem=await import('./js/semanas.js');const l=S.datos.hermanos.lista;const h=l.find(x=>x.privilegio==='anciano');h.nombre='Pablo Pérez';
+              const hoy=L.hoyIso(), sig=L.masDias(Sem.miercolesDe(hoy),7), f=L.masDias(hoy,6), f2=L.masDias(hoy,7), P={meses:{}};
+              const s=Sem.semanaDe(sig); if(s) s.presidente='Pablo Pérez';
+              for(const [d,x] of [[f,{id:'a',ini:'10:00',fin:'12:00',zona:'Mercado',hs:['Pablo Pérez']}],[f,{id:'b',ini:'18:00',fin:'20:00',zona:'Estación',enc:'Pablo Pérez',hs:[]}],
+                [f2,{id:'c',ini:'10:30',tipo:'salida_congregacion',enc:'Pablo Pérez',hs:[]}],[f2,{id:'d',ini:'17:00',fin:'19:00',zona:'Parque',hs:['Otro']}]]){
+                const m=P.meses[d.slice(0,7)]??={festivos:[],salidas:[]};m.salidas.push({f:d,...x});}
+              S.datos.cfg.ppoc={...S.datos.cfg.ppoc,...P};S.datos.cfg.soy='';S.guardar('cfg','hermanos');S.guardarYa();
+              localStorage.setItem('asig.nube',JSON.stringify({cong:'00000000-0000-0000-0000-000000000000',codigo:'AAAA-AAAA-AAAA-AAAA-AAAA',yo:'Pablo Pérez',admin:false,perfil:p}));
+              const Y=await import('./js/aplicacion/yo.js');return {s:!!s,l:Y.loQueMeToca('Pablo Pérez').map(x=>x.que+'|'+x.detalle)}}""", perfil)
+            q = r["l"]
+            comprobar(sum(x.startswith("Predicación pública|") for x in q) == 2 and any(x.startswith("Dirigir la salida") for x in q) and not any("Parque" in x for x in q),
+                      f"{ancho}px {perfil}: sus turnos de predicación, y solo los suyos ({q})")
+            comprobar(not r["s"] or any(x.startswith("Presid") for x in q), f"{ancho}px {perfil}: y su parte de la reunión")
+            await pg.goto(WEB + "index.html#inicio"); await pg.reload(); await pg.wait_for_timeout(900)
+            caja = pg.locator(".plegable, details, .sem-mas > *").filter(has_text="Lo que te toca").first
+            comprobar(await caja.count() == 1, f"{ancho}px {perfil}: al entrar sale «Lo que te toca»")
+            if await caja.count() and not await pg.locator(".ini-yo-fila").first.is_visible():
+                await caja.get_by_text("Lo que te toca").first.click(); await pg.wait_for_timeout(300)
+            comprobar(await pg.locator(".ini-yo-fila", has_text="Mercado").first.is_visible(), f"{ancho}px {perfil}: con sus turnos")
+            if cap and perfil == "ppoc":
+                await pg.locator(".ini-yo").first.scroll_into_view_if_needed()
+                await pg.screenshot(path=f"{cap}/4-lo-que-te-toca-{ancho}.png")
             comprobar(not err, f"{ancho}px {perfil}: sin errores {err[:2]}")
             await ctx.close()
 
@@ -4148,6 +4258,7 @@ PRUEBAS = {
     "quien_sale_tabla": quien_sale_tabla,
     "ficha_hermano": ficha_hermano,
     "permisos_hermanos": permisos_hermanos,
+    "ppoc_solo": ppoc_solo,
     "grupos": grupos_congregacion,
     "copia_mapas": copia_mapas,
 }

@@ -4,7 +4,7 @@ import * as S from "../datos/store.js";
 import * as Sem from "../reunion/semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, toast, cargando } from "../comun/ui.js";
-import { ir, refrescar, veo } from "../app.js";
+import { ir, refrescar, cambio } from "../app.js";
 import { hojitaHecha } from "../reunion/hojitas.js";
 import { huecosServicios, rellenarServiciosDe } from "../servicios/servicios.js";
 
@@ -29,7 +29,7 @@ export function pasos(a: any, m: any) {
   }
   const res: Array<{ k: string; tit: string; hecho: boolean; txt: string; boton: string; espera?: boolean }> = [{ k: "guia", tit: t("La Guía"), hecho: guia, txt: guia ? t("Añadida") : t("Falta añadirla"), boton: t("Añadir la Guía") },
     { k: "partes", tit: t("Las partes"), hecho: guia && !vacios, txt: !guia ? "" : vacios ? t("{n} sin nadie", { n: vacios }) : t("Todas puestas"), boton: t("Rellenar") }];
-  if (veo("servicios")) {
+  if (cambio("servicios")) {
     const hs = huecosServicios(a, m);
     res.push({ k: "servicios", tit: t("Los servicios"), hecho: !hs, txt: hs ? t("{n} sin nadie", { n: hs }) : t("Todos puestos"), boton: t("Rellenar") });
   }
@@ -74,7 +74,7 @@ export async function prepararTodo(a: any, m: any) {
     const R = await import("../reunion/reunion.js");
     const np = R.rellenarMesEntero(p);
     if (np) hechos.push(t("{n} partes", { n: np }));
-    if (veo("servicios")) {
+    if (cambio("servicios")) {
       const reparto = rellenarServiciosDe(a, m);
       if (!reparto) { refrescar(); return; }
       if (reparto.puestos) hechos.push(t("{n} servicios", { n: reparto.puestos }));
@@ -86,7 +86,7 @@ export async function prepararTodo(a: any, m: any) {
 }
 /** Los pasos del mes, para «Esta semana»: cuántos van hechos y la lista. */
 export function tarjetaPreparar(hoy: string = L.hoyIso()) {
-  if (!veo("reunion")) return null;
+  if (!cambio("reunion")) return null;
   const [a, m] = mesAPreparar(hoy);
   const ps = pasos(a, m);
   if (ps.every((x) => x.hecho)) return null;
