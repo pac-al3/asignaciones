@@ -4129,11 +4129,13 @@ async def mas_segun_tarea(b):
         await ctx.close()
     TODO = ["nube", "ojo", "ajustes", "pdf", "copia", "papelera", "candado", "campana", "movil", "libro", "info"]
     sin = lambda *x: [k for k in TODO if k not in x]
-    casos = {"reunion": (sin("pdf", "copia", "papelera"), ["plantilla_es", "plantilla_va", "logo"]), "hojitas": (sin("pdf", "copia", "papelera"), ["plantilla_es", "plantilla_va"]),
-             "servicios": (sin("ajustes", "pdf", "copia", "papelera"), None), "todo": (TODO, 8)}
+    PL = ["plantilla_es", "plantilla_va", "logo"]
+    una = (sin("ajustes", "pdf", "copia", "papelera"), None)
+    casos = {"reunion": una, "hojitas": una, "servicios": una, "reunion+hojitas": (sin("pdf", "copia", "papelera"), PL),
+             "todo": (TODO, PL), "responsable": (TODO, 8)}
     for ancho in (1300, 390):
         for perfil, (esperado, filas) in casos.items():
-            ctx, P, err = await con(ancho, perfil)
+            ctx, P, err = await con(ancho, "todo" if perfil == "responsable" else perfil, perfil == "responsable")
             await P.evaluate("location.hash='#hermanos'"); await P.wait_for_timeout(300)
             await P.evaluate("location.hash='#mas'"); await P.wait_for_timeout(400)
             r = await P.evaluate(ops)

@@ -42,7 +42,7 @@ export function abrirApartados() {
     const abajo = pestanasMovil();
     const l = apartados().filter(([k]) => veo(k) && !abajo.includes(k));
     const cuerpo = el(`<div class="hoja-apartados"><div class="ha-rejilla"></div>
-    <div class="ha-pie"><button class="btn" data-a="mas">${ico("ajustes")}<span>${esc(enMas().hojitas ? t("Ajustes y más") : t("Más"))}</span></button>
+    <div class="ha-pie"><button class="btn" data-a="mas">${ico("ajustes")}<span>${esc(enMas().ajustes ? t("Ajustes y más") : t("Más"))}</span></button>
     <button class="btn enlace" data-a="barra">${esc(t("Cambiar la barra de abajo"))}</button></div></div>`);
     let d;
     const hueco = $(".ha-rejilla", cuerpo);
@@ -99,7 +99,7 @@ export function cambiarBarra() {
 }
 export function paginaMas(cont, sub) {
     const ve = enMas(); // 1.0.180: a cada uno, solo lo que le sirve
-    if (sub === "ajustes" && ve.hojitas)
+    if (sub === "ajustes" && ve.ajustes)
         return ajustes(cont);
     cont.appendChild(el(`<div class="barra"><h1>${esc(t("Más"))}</h1></div>`));
     $(".barra", cont).prepend(botonVolver());
@@ -138,9 +138,8 @@ export function paginaMas(cont, sub) {
     }
     // 1.0.87: «Idioma» va dentro de «Cómo se ve Atril» (modo, idioma y apariencia juntos)
     g1.appendChild(opcion("ojo", "#2f5bd3", t("Cómo se ve Atril"), t("Modo {m}", { m: t(TEXTO_MODOS[modoElegido()].titulo) }) + " · " + (idiomaActual() === "va" ? "Valencià" : "Castellano"), comoSeVe));
-    if (ve.hojitas)
-        g1.appendChild(opcion("ajustes", "#5c6b73", t("Ajustes"), ve.ajustesCongregacion ? t("Congregación, día de la reunión y logotipo.")
-            : ve.logo ? t("Plantillas de las hojitas y logotipo.") : t("Plantillas de las hojitas."), () => ir("mas", "ajustes")));
+    if (ve.ajustes)
+        g1.appendChild(opcion("ajustes", "#5c6b73", t("Ajustes"), ve.ajustesCongregacion ? t("Congregación, día de la reunión y logotipo.") : t("Plantillas de las hojitas y logotipo."), () => ir("mas", "ajustes")));
     if (ve.plantillas)
         g1.appendChild(opcion("pdf", "#8a5a2b", t("Plantillas"), t("El programa, las hojitas, los servicios y el S-13: la de ejemplo o la vuestra."), () => import("../comun/editor-plantilla.js").then((E) => E.dialogoPlantillas((k) => veo(k)))));
     menu.appendChild(g1);
@@ -252,10 +251,10 @@ function ajustes(cont) {
     <div class="fila"><span>${esc(t("Plantilla de las hojitas (valenciano)"))}</span><div class="archivo-fila" data-f="plantilla_va"></div></div>
     <div class="fila"><span>${esc(t("Logotipo para el programa en valenciano"))}</span><div class="archivo-fila" data-f="logo"></div></div>
   </div>`);
-    // 1.0.180: lo de toda la congregación, solo a quien lo lleva todo; los demás, solo lo de su tarea
+    // 1.0.180: lo de toda la congregación, solo al responsable; los demás, las plantillas y el logotipo
     const ve = enMas();
-    for (const x of $$("[data-k], [data-f]", f))
-        if (x.dataset.k ? !ve.ajustesCongregacion : x.dataset.f === "logo" && !ve.logo)
+    if (!ve.ajustesCongregacion)
+        for (const x of $$("[data-k]", f))
             x.closest(".fila").classList.add("oculto");
     const sf = /** @type {ControlFormulario} */ $("[data-k=dia_finde]", f);
     [5, 6].forEach((i) => sf.appendChild(el(`<option value="${i}" ${Number(c.dia_finde ?? 5) === i ? "selected" : ""}>${esc(L.may(idiomaActual() === "va" ? L.DIAS_VA[i] : L.DIAS[i]))}</option>`)));
@@ -323,11 +322,6 @@ function ajustes(cont) {
                 q.onclick = () => { delete S.datos.archivos[k]; S.guardar("archivos"); pintar(); };
         };
         pintar();
-    }
-    if (ve.ajustesCongregacion && !N.puedoAjustes()) { // 1.0.173: son de toda la congregación
-        for (const x of $$("[data-k]", f))
-            x.disabled = true;
-        cont.appendChild(el(`<p class="suave peq">${esc(t("Los días y el nombre son de toda la congregación: los cambia el responsable o quien prepara las reuniones."))}</p>`));
     }
     cont.appendChild(f);
     cont.appendChild(el(`<p class="suave peq" style="margin-top:12px">${esc(t("Las hojitas S-89 en castellano y en valenciano ya vienen incluidas. Solo hace falta elegir otra si tu congregación usa una distinta."))}</p>`));

@@ -4171,7 +4171,6 @@ export const VA = {
     "Le sale a todo el mundo, haga lo que haga en la app, también a quien espera el permiso del responsable. En el móvil tiene su cuadro en «Esta semana».": "Li ix a tot el món, faça el que faça en l'aplicació, també a qui espera el permís del responsable. En el mòbil té el seu quadre en «Esta setmana».",
     "Durante la reunión: cada parte en grande, quién la hace y su tiempo.": "Durant la reunió: cada part en gran, qui la fa i el seu temps.",
     "Plantillas de las hojitas y logotipo.": "Plantilles de les fulletes i logotip.",
-    "Plantillas de las hojitas.": "Plantilles de les fulletes.",
     "No es mi congregación: salir": "No és la meua congregació: eixir",
     "Usarás la de ejemplo. Puedes cambiarla cuando quieras en las opciones de este apartado.": "Usaràs la d'exemple. La pots canviar quan vulgues en les opcions d'este apartat.",
     "El anciano que la conduce todas las semanas.": "L'ancià que la conduïx totes les setmanes.",
