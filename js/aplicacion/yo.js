@@ -78,7 +78,7 @@ export function loQueMeToca(nombre = quienSoy(), semanas = 8) {
                 if (k === "oracion_final")
                     que = t("Oración de conclusión");
                 const tit = ["tesoros", "perlas", "vida", "necesidades", "demostracion", "discurso", "diria", "ayudante"].includes(rol) && dic.titulo && L.clave(dic.titulo) !== L.clave(que) ? dic.titulo : "";
-                const pareja = { p: "a", p2: "a2", a: "p", a2: "p2" }[k];
+                const pareja = { p: "p2", p2: "p", a: "a2", a2: "a" }[k];
                 const con = (rol === "demostracion" || rol === "ayudante") && pareja ? dic[pareja] || "" : "";
                 res.push({ fecha: fE, que, con, detalle: [tit, sala === "A" ? t("Sala auxiliar") : ""].filter(Boolean).join(" · ") });
             }

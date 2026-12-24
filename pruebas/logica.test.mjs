@@ -284,6 +284,25 @@ test("Guía valenciana de jw.org: encuentra las semanas aunque el PDF separe let
   assert.deepEqual(semanas.map((s) => s.fecha), ["2026-11-04", "2026-12-02"]);
 });
 
+test("Guía valenciana de jw.org (1.0.182): meses y días con apóstrofo, «MILLORA» sola y títulos de tres renglones", () => {
+  const semanas = L.leerGuia([
+    "SETMANA D EL 2 5 AL 3 1 D E MAI G ISAÏ E S 6 5 , 66",
+    "SETMANA D E L’ 1 AL 7 D E J UNY J E R E M I E S 1 – 3",
+    "SETMANA D EL 1 5 AL 2 1 D E J UNY J E R E M I E S 7: 1 – 8 : 2 2 (J E R E M I E S 7, 8 TN M )",
+    "SETMANA D EL 2 7 D E J ULI OL AL 2 D ’AG OST J E R E M I E S 20 , 2 1",
+    "SETMANA D EL 3 AL 9 D ’AG OST J E R E M I E S 2 2 , 2 3",
+    "TRESORS DE", "3. Lectura de la Bíblia (4 min)",
+    "MILLORA", "EN LA PREDICACIÓ", "4. Inicia una conversació (2 min)", "5. Fes una revisita (3 min)",
+    "VISQUEM", "7. Un recorregut per la nostra història:", "La Junta Directiva promou la unitat", "(Part 1) (15 min)", "8. Estudi bíblic de congregació (30 min)",
+    "SETMANA D EL 5 A L’ 11 D ’OCTUB RE J E R E M I E S 4 0 , 4 1",
+  ].join("\n"), 2026, 5);
+  assert.deepEqual(semanas.map((s) => [s.fecha, s.lectura_semanal]), [["2026-05-27", "Isaïes 65, 66"], ["2026-06-03", "Jeremies 1–3"],
+    ["2026-06-17", "Jeremies 7:1–8:22 (Jeremies 7, 8 TNM)"], ["2026-07-29", "Jeremies 20, 21"], ["2026-08-05", "Jeremies 22, 23"], ["2026-10-07", "Jeremies 40, 41"]]);
+  const s = semanas[4];
+  assert.deepEqual([s.tesoros.length, s.maestros.map((p) => p.titulo), s.vida.map((p) => p.titulo), s.estudio.min],
+    [1, ["Inicia una conversació", "Fes una revisita"], ["Un recorregut per la nostra història: La Junta Directiva promou la unitat (Part 1)"], 30]);
+});
+
 test("Guía (1.0.132): una palabra que empieza por tilde no se pega a la de delante", () => {
   assert.equal(L.limpiarTextoGuia("lo que hacemos por ´\nel, los que adoran ´ıdolos y un disc ´ıpulo sin des ´\nanimo"), "lo que hacemos por él, los que adoran ídolos y un discípulo sin desánimo");
 });

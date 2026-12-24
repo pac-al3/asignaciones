@@ -1593,6 +1593,9 @@ async def reunion_orden(b):
         if ancho > 1080: await pg.click(f"{lat} .lat-cerrar")
         else: await pg.keyboard.press("Escape")
         await pg.wait_for_timeout(300)
+        # 1.0.182 el compañero, el de la misma sala
+        r = await pg.evaluate(J("const Y=await import('./js/aplicacion/yo.js'),p=S.todosLosProgramas().find(p=>p.semanas.some(s=>s.fecha>L.hoyIso())),s=p.semanas.find(s=>s.fecha>L.hoyIso()),m=s.maestros.find(x=>L.conAyudante(x)&&x.p&&x.p2&&x.a&&x.a2);const con=(n)=>Y.loQueMeToca(n,30).some(x=>x.con)?Y.loQueMeToca(n,30).filter(x=>x.con).map(x=>x.con):[];return !m||[[m.p,m.p2],[m.a,m.a2]].every(([x,y])=>con(x).includes(y)&&con(y).includes(x))"))
+        comprobar(r, f"{ancho}px: en lo que me toca, el compañero de la misma sala")
         # los botones, en orden
         orden = ["rellenar", "no-puede", "pdf", "whatsapp"]
         await abrir_lateral(pg)

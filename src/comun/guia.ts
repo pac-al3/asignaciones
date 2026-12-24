@@ -59,10 +59,12 @@ const RE_FECHA_EN = /^\s*([A-Za-z]+)\s+(\d{1,2})\s*[-–]\s*(?:([A-Za-z]+)\s+)?(
 const RE_FECHA_VA = /^\s*SETMANA\s+(?:DEL|DE\s+L[’']|DE)\s*(\d{1,2})(?:\s+(?:DE\s+|D[’'])\s*([A-ZÀ-Úa-zà-úç]+))?\s+(?:AL|A\s+L[’']|A)\s*(\d{1,2})\s+(?:DE\s+|D[’'])\s*([A-ZÀ-Úa-zà-úç]+)/i;
 const lletraSeparada = (s: string) => [...s].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*");
 const MES_VA_SEPARAT = `(?:${MESES_VA.map(lletraSeparada).join("|")})`;
+// 1.0.182 también con apòstrof: «AL 2 D ’AG OST», «DE L’ 1 AL 7», «A L’ 11 D ’OCTUB RE»
+const DE_VA = "D\\s*(?:E|[’'])", AL_VA = "A\\s*L\\s*[’']?", DEL_VA = "D\\s*E\\s*L\\s*[’']?";
 const RE_FECHA_VA_SEPARADA = new RegExp(
-  `^\\s*${lletraSeparada("SETMANA")}\\s+${lletraSeparada("DEL")}\\s*(\\d(?:\\s*\\d)?)\\s*` +
-  `(?:${lletraSeparada("DE")}\\s*(${MES_VA_SEPARAT}))?\\s*${lletraSeparada("AL")}\\s*(\\d(?:\\s*\\d)?)\\s*` +
-  `${lletraSeparada("DE")}\\s*(${MES_VA_SEPARAT})`,
+  `^\\s*${lletraSeparada("SETMANA")}\\s+${DEL_VA}\\s*(\\d(?:\\s*\\d)?)\\s*` +
+  `(?:${DE_VA}\\s*(${MES_VA_SEPARAT}))?\\s*${AL_VA}\\s*(\\d(?:\\s*\\d)?)\\s*` +
+  `${DE_VA}\\s*(${MES_VA_SEPARAT})`,
   "i",
 );
 // 1.0.131 lo mismo en castellano: «1 4 -2 0 D E D ICI E M B RE» o «3 0 D E N OVI E M B RE A 6 D E D ICI E M B RE»
@@ -102,13 +104,13 @@ function limpiarTitulo(t: string) {
   if (t.length > 3 && t === t.toUpperCase() && t !== t.toLowerCase()) t = t[0] + t.slice(1).toLowerCase();
   return t;
 }
-const capPalabras = (s: string) => s.split(/\s+/).map((w) => (/^\p{L}+$/u.test(w) ? may(w.toLowerCase()) : w)).join(" ");
+const capPalabras = (s: string) => s.split(/\s+/).map((w) => (/^\p{L}+$/u.test(w) ? may(w.toLowerCase()) : /^\(\p{L}{4,}$/u.test(w) ? `(${may(w.slice(1).toLowerCase())}` : w)).join(" ");
 
 // «J E R E MÍAS 5 1 , 5 2» -> «JEREMÍAS 51, 52»
 function juntarLectura(t: string) {
   return t.replace(/\s+/g, "")
     .replace(/CANTARDELOSCANTARES/i, "CANTAR DE LOS CANTARES").replace(/C[ÀA]NTICDELSC[ÀA]NTICS/i, "CÀNTIC DELS CÀNTICS")
-    .replace(/(?<=\p{L})(?=\d)|(?<=\d)(?=\p{L})|(?<=[,;])/gu, " ").trim();
+    .replace(/(?<=\p{L})(?=\d)|(?<=\d)(?=[\p{L}(])|(?<=[,;])/gu, " ").trim();
 }
 
 export function leerGuia(texto: string, anio: number, mes: number): SemanaPrograma[] {
@@ -120,11 +122,14 @@ export function leerGuia(texto: string, anio: number, mes: number): SemanaProgra
     return paginaLineas.join("\n");
   }).join("\n").split("\n").map((l) => l.trim()).filter(Boolean);
   const unidas: string[] = [];
-  for (const l of lineas) {
+  // 1.0.182 un título puede ocupar tres renglones: «7. Del pasado al presente: El Cuerpo Go-», «bernante…», «(15 mins.)»
+  const cierraEnElSiguiente = (i: number) => /\(\d+\s*min/i.test((lineas[i + 1] || "").slice(0, 90))
+    && !/^\d{1,2}\s*[.)]/.test(lineas[i + 1]) && lineas[i].length <= 90 && fechaDeLinea(lineas[i], anio, mes) === null && !new RegExp(RE_CANCION.source, "i").test(lineas[i]);
+  for (const [i, l] of lineas.entries()) {
     const previa = unidas.length ? unidas[unidas.length - 1] : "";
     if (/^\d{1,2}\s*[.)]$/.test(previa)) unidas[unidas.length - 1] += " " + l;
     else if (/^\d{1,2}\s*[.)]/.test(previa) && !/\(\d+\s*min/i.test(previa) && !/^\d{1,2}\s*[.)]/.test(l)
-      && /\(\d+\s*min/i.test(l.slice(0, 90))) unidas[unidas.length - 1] += " " + l;
+      && (/\(\d+\s*min/i.test(l.slice(0, 90)) || cierraEnElSiguiente(i))) unidas[unidas.length - 1] += " " + l;
     else unidas.push(l);
   }
   const semanas: SemanaPrograma[] = [];
@@ -154,12 +159,12 @@ export function leerGuia(texto: string, anio: number, mes: number): SemanaProgra
       else {
         const fm = l.match(RE_FECHA_VA_SEPARADA) || l.match(RE_FECHA_VA) || l.match(RE_FECHA_ES_SEPARADA) || l.match(RE_FECHA);
         let resto = fm ? l.slice((fm.index ?? 0) + fm[0].length).replace(/^[ |]+|[ |]+$/g, "") : "";
-        if (/\bD E\b/i.test(l)) resto = juntarLectura(resto);
+        if (/\bD (?:E\b|[’'])/i.test(l)) resto = juntarLectura(resto);
         else resto = resto.replace(/(?<=\d)\s+\d{1,3}$/, "");
-        if (/^[0-9]?\s?[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ ]+\s+\d/.test(resto)) s.lectura_semanal = capPalabras(resto);
+        if (/^[0-9]?\s?[A-ZÀ-Ý][A-ZÀ-Ýa-zà-ÿ ]+\s+\d/.test(resto)) s.lectura_semanal = capPalabras(resto);
       }
       const sig = unidas[i + 1];
-      if (sig && /^[0-9]?\s?[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]+\s+\d/.test(sig) && !new RegExp(RE_CANCION.source, "i").test(sig)) {
+      if (sig && fechaDeLinea(sig, anio, mes) === null && /^[0-9]?\s?[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]+\s+\d/.test(sig) && !new RegExp(RE_CANCION.source, "i").test(sig)) {
         s.lectura_semanal = capPalabras(sig);
       }
       return;
@@ -170,7 +175,7 @@ export function leerGuia(texto: string, anio: number, mes: number): SemanaProgra
     for (const c of l.matchAll(RE_CANCION)) canciones.push(c[1]);
     const u = sinAcentos(l).toUpperCase().replace(/[^A-Z ]/g, "").trim();
     if (u === "TESOROS" || u.includes("TESOROS DE LA BIBLIA") || u.includes("TREASURES FROM") || u.startsWith("TRESORS")) { seccion = "tesoros"; abierta = null; return; }
-    if (u === "SEAMOS" || u.includes("SEAMOS MEJORES MAESTROS") || u.includes("APPLY YOURSELF") || u.startsWith("MILLORA EN")) { seccion = "maestros"; abierta = null; return; }
+    if (u === "SEAMOS" || u.includes("SEAMOS MEJORES MAESTROS") || u.includes("APPLY YOURSELF") || u === "MILLORA" || u.startsWith("MILLORA EN")) { seccion = "maestros"; abierta = null; return; }
     if (u === "NUESTRA" || u.includes("NUESTRA VIDA CRISTIANA") || u.includes("LIVING AS CHRISTIANS") || u.startsWith("VISQUEM")) { seccion = "vida"; abierta = null; return; }
     const p = l.match(RE_PARTE);
     if (p) {
