@@ -1,9 +1,3 @@
-// Datos del autor de la app: a dónde llegan los avisos de errores y sugerencias.
-export const CONTACTO = {
-  nombre: "Félix",
-  whatsapp: "34664699498",      // con prefijo de país, sin «+»
-  correo: "",                   // si se deja vacío, solo se ofrece WhatsApp
-};
 // Intermediario (Cloudflare Worker gratuito) para descargar la Guía de jw.org e importarla en un paso.
 // Vacío = no hay: la app abre el PDF de jw.org y luego se añade con un toque. Código en herramientas/cloudflare-worker.js
 export const PROXY_JW = "";

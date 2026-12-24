@@ -2,7 +2,7 @@
 import * as S from "./store.js";
 import { t, ponerIdioma } from "./i18n.js";
 import { el, esc, ico, toast, dialogo, $, $$, esMovil, compactarBarra, trasAtras } from "./ui.js";
-import { CONTACTO, VERSION, ACCESO } from "./config.js";
+import { VERSION, ACCESO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
 import { paginaHojitas } from "./hojitas.js";
 import { paginaHermanos } from "./hermanos.js";
@@ -47,7 +47,7 @@ function avisarError() {
     if (Date.now() - ultimoAviso < 8000)
         return;
     ultimoAviso = Date.now();
-    toast(t("Algo no ha ido bien."), { error: true, accion: { texto: t("Avisar"), fn: () => abrirFeedback(true) } });
+    toast(t("Algo no ha ido bien."), { error: true });
 }
 window.addEventListener("sin-espacio", () => toast(t("No queda espacio para guardar. Haz una copia de seguridad."), { error: true }));
 // ---------------------------------------------------------------- páginas
@@ -565,51 +565,6 @@ async function registrarSW() {
     catch (e) {
         S.registrarError(e, "service worker");
     }
-}
-// ---------------------------------------------------------------- avisar de un error o sugerencia
-export function abrirFeedback(porError = false) {
-    const cuerpo = el(`<div>
-    <p class="suave" style="margin:0 0 10px">${esc(t("Cuéntame qué ha pasado o qué te gustaría que tuviera la app. Lo reviso y, cuando esté arreglado, te llegará la actualización sola."))}</p>
-    <div class="segmento" style="margin-bottom:10px">
-      <button data-tipo="error" class="${porError ? "activa" : ""}">${esc(t("Un error"))}</button>
-      <button data-tipo="idea" class="${porError ? "" : "activa"}">${esc(t("Una sugerencia"))}</button>
-    </div>
-    <textarea placeholder="${esc(t("Por ejemplo: al importar la Guía de marzo no salen las canciones…"))}"></textarea>
-    <label class="check peq"><input type="checkbox" checked> ${esc(t("Incluir detalles técnicos (versión, móvil y errores; sin nombres de hermanos)"))}</label>
-  </div>`);
-    let tipo = porError ? "error" : "idea";
-    cuerpo.querySelectorAll("[data-tipo]").forEach((b) => b.addEventListener("click", () => {
-        tipo = /** @type {HTMLElement} */ b.dataset.tipo;
-        cuerpo.querySelectorAll("[data-tipo]").forEach((x) => x.classList.toggle("activa", x === b));
-    }));
-    const informe = () => {
-        const texto = $("textarea", cuerpo).value.trim();
-        const conDetalles = $("input", cuerpo).checked;
-        let r = `[Atril ${VERSION}] ${tipo === "error" ? "ERROR" : "SUGERENCIA"}\n\n${texto || "(sin descripción)"}`;
-        if (conDetalles) {
-            r += `\n\n--- Detalles ---\nPantalla: ${location.hash || "#reunion"}\nIdioma: ${S.datos.cfg.idioma}\n` +
-                `Navegador: ${navigator.userAgent}\nPantalla: ${screen.width}x${screen.height}\n` +
-                `Instalada: ${window.matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "sí" : "no"}\n` +
-                `Datos: ${S.datos.hermanos.lista.length} hermanos, ${Object.keys(S.datos.programas).length} meses\n`;
-            for (const e of S.errores.slice(-4))
-                r += `\n[${e.cuando}] ${e.donde}\n${sinNombres(e.txt)}\n`;
-        }
-        return r.slice(0, 3500);
-    };
-    /** @type {import("./ui.js").BotonDialogo[]} */
-    const pie = [{ texto: t("WhatsApp"), icono: "whatsapp", clase: "acento", accion: (d) => {
-                window.open(`https://wa.me/${CONTACTO.whatsapp}?text=${encodeURIComponent(informe())}`, "_blank");
-                d.cerrar();
-                toast(t("¡Gracias! Lo reviso en cuanto pueda."));
-            } }];
-    if (CONTACTO.correo) {
-        pie.unshift({ texto: t("Correo"), icono: "correo", accion: (d) => {
-                location.href = `mailto:${CONTACTO.correo}?subject=${encodeURIComponent(`Atril ${VERSION}: ${tipo === "error" ? "error" : "sugerencia"}`)}&body=${encodeURIComponent(informe())}`;
-                d.cerrar();
-                toast(t("¡Gracias! Lo reviso en cuanto pueda."));
-            } });
-    }
-    dialogo({ titulo: t("Avisar de un error o sugerencia"), cuerpo, pie });
 }
 // ---------------------------------------------------------------- acceso (app privada: solo con el código o el enlace)
 // 1.0.97 JW Hub (de jw.org) para buscar el número de la congregación: solo un enlace, Atril no lee sus datos

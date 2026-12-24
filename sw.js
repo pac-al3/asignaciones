@@ -1,6 +1,6 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
 const VERSION = "1.0.129";
-const CACHE = "asignaciones-" + VERSION + "-mudanza";
+const CACHE = "asignaciones-" + VERSION + "-mudanza-2";
 const ARCHIVOS = [
   "js/servicios/servicios-base.js", "js/servicios/servicios-ajustes.js", "js/servicios/servicios-pdf.js",
   "js/territorios/territorios-base.js", "js/territorios/territorios-mapas.js", "js/territorios/territorios-s13.js",

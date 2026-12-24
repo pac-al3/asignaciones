@@ -454,8 +454,6 @@ export const GUIA = [
         titulo: "Permisos: los da el responsable", texto: "Quien entra con el código se queda esperando hasta que el responsable le da permiso. El responsable elige qué puede hacer cada uno (reunión, hojitas, servicios, territorios) con «Permisos», y con «Quitar» lo saca del espacio: si vuelve a entrar, tendrá que esperar otra vez." },
     { desde: "1.0.58", pagina: "territorios", sel: ["[data-a=mapas]", ".barra"],
         titulo: "Mapas compartidos", texto: "Con En línea, las imágenes de los mapas que añade uno les llegan solas al responsable y a quien lleva los territorios. Los demás no las ven." },
-    { desde: "1.0.0", pagina: "mas", sel: ["[data-op=error]"],
-        titulo: "¿Algo no funciona?", texto: "Avísame desde aquí y lo arreglo. Te llegará la actualización sola." },
     { desde: "1.0.0", pagina: "mas", sel: ["[data-op=libro]"],
         titulo: "Vuelve a verlo cuando quieras", texto: "Este tutorial está siempre aquí." },
 ];
