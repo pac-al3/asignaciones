@@ -491,7 +491,7 @@ async def permisos(b):
     comprobar(await B.locator(".bv").count() == 1 and await B.locator(".bv [data-t]").count() == 0 and await B.is_visible(".bv [data-a=sig]"), "y le sale la bienvenida, sin volver a preguntarle qué hace")
     await B.click(".bv [data-a=sig]"); await B.click(".bv [data-a=entrar]"); await B.wait_for_timeout(400)
     nav = await B.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
-    comprobar("servicios" in nav and "reunion" not in nav, f"solo ve lo que le dejan ({nav})")
+    comprobar("servicios" in nav and "hojitas" not in nav and "territorios" not in nav, f"solo ve lo que le dejan ({nav})")
     k = await B.evaluate("(async()=>{const S=await import('./js/store.js');const k=Object.keys(S.datos.programas).sort()[0];S.datos.programas[k].semanas[0].presidente='Cambio Prohibido';S.guardar('programas');return k})()")
     await B.wait_for_timeout(2500)
     await A.evaluate("(async()=>{const N=await import('./js/nube.js');await N.ahora()})()"); await A.wait_for_timeout(800)
@@ -685,14 +685,14 @@ async def admin_y_permisos(b):
     v = await poner("todo", True)
     comprobar("reunion" in v and "servicios" in v, f"responsable con todo: lo ve todo ({v})")
     v = await poner("servicios", False)
-    comprobar("servicios" in v and "reunion" not in v, f"quitarle permisos: solo servicios ({v})")
+    comprobar("servicios" in v and "hojitas" not in v and "finde" not in v, f"quitarle permisos: solo servicios ({v})")
     v = await poner("todo", True)
     comprobar("reunion" in v and "territorios" in v, f"volver a dárselos: lo ve todo otra vez ({v})")
     # 1.0.111 solo discursos, o discursos y reunión (el servidor los acepta y cada uno ve solo lo suyo)
     v = await poner("discursos", False)
     comprobar("discursos" in v and "reunion" not in v and "ppoc" not in v, f"solo discursos ({v})")
     v = await poner("reunion+discursos", False)
-    comprobar("discursos" in v and "reunion" in v and "servicios" not in v, f"discursos y reunión ({v})")
+    comprobar("discursos" in v and "reunion" in v and "hojitas" not in v, f"discursos y reunión ({v})")
     v = await poner("ppoc", False)
     comprobar("ppoc" in v and "discursos" not in v, f"solo predicación pública ({v})")
     r = await A.evaluate(nube % f"try{{await N.ponerPermisos('{uid}','reunion+otra',false);return 'sí'}}catch(e){{return e.message}}")
@@ -1163,7 +1163,7 @@ async def cuentas(b):
     n = await B.evaluate(hermanos)
     comprobar(n == 50, f"y le llegan los datos de la congregación ({n})")
     nav = await B.evaluate("[...document.querySelectorAll('#nav [data-pag]')].map(b=>b.dataset.pag)")
-    comprobar("servicios" in nav and "reunion" not in nav, f"con lo que el responsable marcó ({nav})")
+    comprobar("servicios" in nav and "hojitas" not in nav and "territorios" not in nav, f"con lo que el responsable marcó ({nav})")
     nombres = await A.evaluate(nube % "await N.ahora();return N.info().miembros.map(m=>m.nombre)")
     comprobar("Persona B" in nombres, f"y el responsable le ve con su nombre ({nombres})")
     # quién es entre los hermanos: Inicio se lo pregunta y luego le dice lo que le toca
@@ -3815,6 +3815,8 @@ async def ppoc_solo(b):
                       f"{ancho}px {perfil}: sus turnos de predicación, y solo los suyos ({q})")
             comprobar(not r["s"] or any(x.startswith("Presid") for x in q), f"{ancho}px {perfil}: y su parte de la reunión")
             await pg.goto(WEB + "index.html#inicio"); await pg.reload(); await pg.wait_for_timeout(900)
+            if ancho == 390:                                                  # en el móvil está dentro de «Más de esta semana»
+                await pg.get_by_text("Más de esta semana").first.click(); await pg.wait_for_timeout(300)
             caja = pg.locator(".plegable, details, .sem-mas > *").filter(has_text="Lo que te toca").first
             comprobar(await caja.count() == 1, f"{ancho}px {perfil}: al entrar sale «Lo que te toca»")
             if await caja.count() and not await pg.locator(".ini-yo-fila").first.is_visible():
