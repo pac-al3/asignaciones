@@ -5,7 +5,7 @@ const ARCHIVOS = [
   "js/servicios/servicios-base.js", "js/servicios/servicios-ajustes.js", "js/servicios/servicios-pdf.js",
   "js/territorios/territorios-base.js", "js/territorios/territorios-mapas.js", "js/territorios/territorios-s13.js",
   "js/comun/texto-fechas.js", "js/comun/modelo.js", "js/comun/hermanos-reglas.js", "js/comun/nombres.js",
-  "js/comun/guia.js", "js/comun/guia-info.js", "js/comun/iconos-reunion.js", "js/comun/horario.js", "js/reunion/horas-partes.js", "js/reunion/trata.js", "js/comun/reparto.js", "js/comun/asignaciones.js", "js/comun/planificacion.js", "js/comun/avisos-logica.js",
+  "js/comun/guia.js", "js/comun/guia-info.js", "js/comun/iconos-reunion.js", "js/comun/horario.js", "js/comun/canciones.js", "js/comun/canciones-lista.js", "js/reunion/canciones-jw.js", "js/reunion/horas-partes.js", "js/reunion/ventana-pdf.js", "js/reunion/trata.js", "js/comun/reparto.js", "js/comun/asignaciones.js", "js/comun/planificacion.js", "js/comun/avisos-logica.js",
   "js/comun/reglas-servicios.js", "js/comun/reparto-reunion.js",
   "js/datos/nube-cripto.js", "js/predicacion/modelo.js", "js/predicacion/ppoc.js", "js/predicacion/ppoc-logica.js", "js/ppoc.js", "js/datos/nube-horas.js", "js/horas/horas-logica.js", "js/horas/piezas.js", "js/horas/mis-datos.js", "js/horas/mis-horas.js", "js/horas/horas-congregacion.js", "js/ppoc-logica.js",
   // Módulos organizados por función; las rutas antiguas siguen disponibles.
@@ -17,7 +17,7 @@ const ARCHIVOS = [
   "js/datos/nube.js", "js/datos/papelera.js", "js/datos/pin-hash.js", "js/datos/pin.js", "js/datos/store.js",
   "js/discursos/discursos-datos.js", "js/discursos/discursos.js", "js/hermanos/equilibrio.js", "js/hermanos/estadisticas.js", "js/hermanos/hermanos.js", "js/hermanos/permisos-hermanos.js", "js/hermanos/grupos.js", "js/comun/grupos-logica.js",
   "js/hermanos/revisar-datos.js", "js/hermanos/cambiar-nombre.js", "js/idiomas/i18n.js", "js/idiomas/va.js", "js/reunion/asistencia.js", "js/reunion/coordinacion.js", "js/reunion/superintendente.js",
-  "js/reunion/coordinar.js", "js/reunion/hecho.js", "js/reunion/hojitas.js", "js/reunion/modo-reunion.js", "js/reunion/ver-reunion.js", "js/reunion/recordatorios.js",
+  "js/reunion/coordinar.js", "js/reunion/hecho.js", "js/reunion/hojitas.js", "js/reunion/modo-reunion.js", "js/reunion/ver-reunion.js", "js/reunion/pagina-modo.js", "js/reunion/recordatorios.js",
   "js/reunion/reparto.js", "js/reunion/reunion.js", "js/reunion/finde.js", "js/comun/finde.js", "js/reunion/reunion-lateral.js", "js/reunion/semanas.js", "js/reunion/sustituciones.js", "js/servicios/reparto-servicios.js",
   "js/servicios/servicios.js", "js/servicios/turnos-servicios.js", "js/territorios/editor-mapa.js", "js/territorios/mapas.js", "js/territorios/s13-cambios.js", "js/territorios/s13word.js",
   "js/territorios/terr-deshacer.js", "js/territorios/terr-plano.js", "js/territorios/terr-zona.js", "js/territorios/terr.js", "js/territorios/territorios.js",

@@ -9,6 +9,7 @@ import { paginaReunion } from "./reunion.js";
 import { paginaFinde, pasarAServicios } from "./reunion/finde.js";
 import { paginaVer } from "./reunion/ver-reunion.js";
 import type { ApartadoVer } from "./reunion/ver-reunion.js";
+import { paginaModo } from "./reunion/pagina-modo.js";
 import { paginaHojitas } from "./hojitas.js";
 import { paginaHermanos } from "./hermanos.js";
 import { paginaEquilibrio } from "./equilibrio.js";
@@ -63,6 +64,8 @@ window.addEventListener("sin-espacio", () => toast(t("No queda espacio para guar
 // ---------------------------------------------------------------- páginas
 const PAGINAS = {
   inicio: { titulo: "Esta semana", corto: "Semana", icono: "inicio", fn: paginaInicio },
+  // 1.0.177: para las dos reuniones; justo debajo de «Esta semana» y sin grupo (lo pidió el dueño)
+  modo: { titulo: "Modo reunión", corto: "Modo", icono: "modo", fn: paginaModo, movil: false },
   // Preparar: primero las reuniones y lo que cuelga de ellas; después, la predicación (1.0.166)
   // 1.0.143: las dos reuniones, cada una en su apartado
   reunion: { titulo: "Reunión entre semana", corto: "Reunión", icono: "reunion", fn: paginaReunion },
@@ -93,19 +96,19 @@ const PAGINAS = {
 // (en la congregación, uno prepara la reunión, otro hace las hojitas y otro los servicios: cada uno ve solo lo suyo)
 export const PERFILES = {
   todo: { titulo: "Todo", texto: "Reunión, hojitas, servicios, territorios, discursos, predicación pública y horas.", icono: "estrella", color: "#2f5bd3",
-    pags: ["inicio", "reunion", "finde", "hojitas", "servicios", "territorios", "hermanos", "grupos", "eventos", "equilibrio", "discursos", "ppoc", "horas", "coordinacion", "estadisticas", "mas"] },
+    pags: ["inicio", "reunion", "finde", "modo", "hojitas", "servicios", "territorios", "hermanos", "grupos", "eventos", "equilibrio", "discursos", "ppoc", "horas", "coordinacion", "estadisticas", "mas"] },
   reunion: { titulo: "Preparo el programa de la reunión", texto: "Pongo quién hace cada parte y saco el PDF del programa.", icono: "reunion", color: "#2c5aa0",
-    pags: ["inicio", "reunion", "finde", "eventos", "hermanos", "grupos", "equilibrio", "coordinacion", "estadisticas", "mas"], ver: ["servicios", "discursos"] },
+    pags: ["inicio", "reunion", "finde", "modo", "eventos", "hermanos", "grupos", "equilibrio", "coordinacion", "estadisticas", "mas"], ver: ["servicios", "discursos"] },
   hojitas: { titulo: "Hago las hojitas y los recordatorios", texto: "Añado el PDF del programa ya hecho, mando las hojitas y recuerdo las asignaciones.", icono: "hojitas", color: "#2c7a4b",
     // 1.0.181: sin la reunión de fin de semana, que no lleva hojitas (lo pidió el dueño)
-    pags: ["inicio", "hojitas", "reunion", "hermanos", "grupos", "mas"] },
+    pags: ["inicio", "hojitas", "reunion", "modo", "hermanos", "grupos", "mas"] },
   servicios: { titulo: "Hago los servicios", texto: "Acomodadores, micros, vídeo, sonido, plataforma, oración y lectura de La Atalaya.", icono: "servicios", color: "#a8770f",
-    pags: ["inicio", "servicios", "hermanos", "equilibrio", "mas"], ver: ["reunion"] },
+    pags: ["inicio", "servicios", "modo", "hermanos", "equilibrio", "mas"], ver: ["reunion"] },
   territorios: { titulo: "Llevo los territorios", texto: "Entrego y recojo los territorios, mando los mapas y saco el S-13.", icono: "mapa", color: "#6b4f2a",
     pags: ["inicio", "territorios", "mas"] },
   // 1.0.111: discursos y predicación pública son tareas aparte (antes iban con la reunión, las hojitas y los servicios)
   discursos: { titulo: "Llevo los discursos públicos", texto: "Bosquejos, oradores de la congregación y de fuera, y quién da cada discurso.", icono: "discurso", color: "#6d2e5b",
-    pags: ["inicio", "discursos", "finde", "hermanos", "grupos", "mas"], ver: ["eventos"] },
+    pags: ["inicio", "discursos", "finde", "modo", "hermanos", "grupos", "mas"], ver: ["eventos"] },
   ppoc: { titulo: "Organizo la predicación pública", texto: "Turnos y zonas de los carritos, quién sale cada día y el PDF del mes.", icono: "carrito", color: "#c2410c",
     pags: ["inicio", "ppoc", "hermanos", "grupos", "mas"] },
   horas: { titulo: "Llevo las horas de la congregación", texto: "Quién ha informado cada mes, las horas de los precursores y los totales.", icono: "reloj", color: "#0e7490",   // 1.0.156
@@ -262,8 +265,8 @@ function pintar() {
   window.__nPinta = (window.__nPinta || 0) + 1;      // 1.0.79: para lo que se calcula una vez por pantalla
   let [nombre, sub] = (location.hash.slice(1) || "inicio").split("/") as [string, string | undefined];
   if (!N.esperando() && nombre in PAGINAS && !["mas", "enlinea", "admin"].includes(nombre) && !veo(nombre)) { nombre = "inicio"; sub = ""; }   // 1.0.181: tampoco escribiendo la dirección
-  if (N.esperando() && nombre !== "enlinea" && nombre !== "mas") { pantallaEsperando(); return; }
-  if (N.codigoCambiado() && nombre !== "enlinea" && nombre !== "mas") {
+  if (N.esperando() && !["enlinea", "mas", "mishoras"].includes(nombre)) { pantallaEsperando(); return; }
+  if (N.codigoCambiado() && !["enlinea", "mas", "mishoras"].includes(nombre)) {
     const cont = document.getElementById("pagina");
     cont!.innerHTML = "";
     const c = cajaCodigoNuevo(); c.classList.add("esperando"); cont!.appendChild(c);
@@ -408,13 +411,13 @@ export function refrescar() {
 /** 1.0.85 Qué apartados salen en el menú según el modo (los demás siguen en «Más › Todos los apartados»). */
 export function enMenu(k: any) {
   const m = modoElegido();
-  if (m === "avanzado" || k === "inicio" || k === "mas" || k === "mishoras") return true;
+  if (m === "avanzado" || k === "inicio" || k === "mas" || k === "mishoras" || k === "modo") return true;
   if (m === "normal") return !["equilibrio", "coordinacion", "enlinea"].includes(k);
   return k === "hermanos" || misTareas().includes(k);
 }
 /** Las pestañas de abajo en el móvil (cinco, o hasta seis si las elige, con «Más» al final). */
 export function pestanasMovil() {
-  if (N.esperando()) return ["mas"];
+  if (N.esperando()) return ["mishoras", "mas"];   // 1.0.177: «Mis horas», también mientras se espera el permiso
   // 1.0.126: los que eligió para la barra de abajo («Cambiar la barra de abajo», en la hoja de «Más»)
   const elegidas = pestanasElegidas();
   if (elegidas) return ["inicio", ...elegidas.filter((k) => k !== "inicio" && k !== "mas" && (PAGINAS as Record<string, any>)[k] && veo(k))
@@ -462,20 +465,20 @@ function montarNavegacion() {
   const nav = document.getElementById("nav"), pest = document.getElementById("pestanas");
   nav!.innerHTML = "";
   pest!.innerHTML = "";
-  const vis = Object.entries(PAGINAS).filter(([k]) => (N.esperando() ? k === "mas" : veo(k) && enMenu(k)));
+  const vis = Object.entries(PAGINAS).filter(([k]) => (N.esperando() ? k === "mas" || k === "mishoras" : veo(k) && enMenu(k)));
   // 1.0.75: en el ordenador, el menú va a la izquierda, por grupos
   let puesto = {};
   for (const [k, p] of vis) {
     const gk = grupoMenu(k);
     if (gk && !(puesto as Record<string, any>)[gk]) { (puesto as Record<string, any>)[gk] = 1; nav!.appendChild(el(`<div class="nav-grupo">${esc(t(gk))}</div>`)); }
-    const b1 = el(`<button data-pag="${k}" title="${esc(t(p.titulo))}" class="${k === "mas" ? "derecha" : ""}"><span class="nav-ico">${ico(p.icono)}</span><span class="nav-largo">${esc(t(p.titulo))}</span><span class="nav-n oculto"></span></button>`);
+    const b1 = el(`<button data-pag="${k}" title="${esc(t(p.titulo))}" class="${k === "mas" ? "derecha" : ""}"><span class="nav-ico">${ico(p.icono)}</span><span class="nav-largo">${esc(t(p.titulo))}</span><span class="nav-n punto oculto" role="img" aria-label="${esc(t("Falta algo"))}"></span></button>`);
     b1.addEventListener("click", () => ir(k));
     nav!.appendChild(b1);
   }
   // en el móvil: Inicio, tus tareas y, si queda sitio, Hermanos y Eventos; lo demás, en «Más»
   for (const k of pestanasMovil()) {
     const p = (PAGINAS as Record<string, any>)[k];
-    const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span class="pest-txt">${esc(t((p as any).corto || p.titulo))}</span><span class="nav-n oculto"></span></button>`);
+    const b2 = el(`<button data-pag="${k}">${ico(p.icono)}<span class="pest-txt">${esc(t((p as any).corto || p.titulo))}</span><span class="nav-n punto oculto" role="img" aria-label="${esc(t("Falta algo"))}"></span></button>`);
     // 1.0.126: «Más» abre la hoja con todos los apartados (Discursos, Predicación pública…) a un toque
     b2.addEventListener("click", () => (k === "mas" && !N.esperando() ? abrirApartados() : ir(k)));
     pest!.appendChild(b2);
@@ -483,7 +486,7 @@ function montarNavegacion() {
   document!.getElementById("congre")!.textContent = S.datos.cfg.congregacion
     ? t("Congregación {c}", { c: S.datos.cfg.congregacion }) : t("Vida y Ministerio");
 }
-/** 1.0.75: en el menú, cuánto falta en cada apartado. */
+/** En el menú, un punto rojo donde falta algo (1.0.177: sin números). */
 function numerosMenu() {
   const r: Record<string, any> = N.esperando() ? {} : pendientesPorPagina();
   for (const b of document.querySelectorAll(".nav [data-pag], .pestanas [data-pag]")) {
@@ -491,8 +494,6 @@ function numerosMenu() {
     if (!s) continue;
     const x = r[/** @type {HTMLElement} */ (b as HTMLElement).dataset.pag!];
     s.classList.toggle("oculto", !x);
-    s.classList.toggle("punto", !!x && !x.n);
-    s.textContent = x && x.n ? (x.n > 99 ? "99+" : String(x.n)) : "";
   }
 }
 export function cambiarIdioma(i: any) {
@@ -950,6 +951,8 @@ function refrescarCuandoSePueda() {
   refrescoPendiente = false;
   refrescar();
 }
+// 1.0.179: han llegado de jw.org los nombres de canciones que Atril no conocía
+window.addEventListener("atril-canciones", refrescarCuandoSePueda);
 setInterval(() => { if (refrescoPendiente) refrescarCuandoSePueda(); }, 1500);
 window.addEventListener("nube-cambio", (e) => {
   const { deOtros = [] } = e.detail || {};

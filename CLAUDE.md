@@ -41,6 +41,8 @@ archivos salvo que haga falta. En su congregación la usan varios: uno prepara l
   de su tarea. **Un campo nuevo de la ficha se apunta en `CAMPOS_TROZO`** (si no, solo lo recibe quien lo lleva todo) y una
   tarea nueva en `REGLAS` y en `puedo_leer`/`puedo_guardar` del esquema (los compara `pruebas/trozos.test.mjs`). Un ajuste
   nuevo va a «cfg:gen», que lo reciben todos y lo cambian reunión, hojitas, servicios y discursos.
+- `src/comun/canciones-lista.ts` (1.0.179): nombre y texto bíblico de cada canción; lo hace `herramientas/canciones.py` con lo de
+  jw.org. De las más nuevas, la app busca sola el nombre (`src/reunion/canciones-jw.ts`).
 - `nube/esquema.sql`: tablas y reglas (RLS) de Supabase. Si lo cambias, pruébalo con `pruebas/nube/preparar.sh` y
   dile al dueño que lo pegue en Supabase › SQL Editor.
 

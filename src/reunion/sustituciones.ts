@@ -5,7 +5,7 @@ import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo, toast } from "../comun/ui.js";
 import { refrescar, ir } from "../app.js";
-import { elegirPersona, rankingPersonas } from "./reunion.js";
+import { elegirPersona, puedoCambiarMes, rankingPersonas } from "./reunion.js";
 
 const cfg = () => S.datos.cfg;
 const dia = () => Number(cfg().dia_reunion ?? 2);
@@ -41,7 +41,22 @@ export function etiqueta(dic: any, k: any, rol: any, s: any) {
   return r;
 }
 
-export function paginaSustituciones(cont: any) {
+/** 1.0.178 Quien no puede, separado por sala: primero la principal (con el presidente y las partes comunes) y después la auxiliar. */
+type HuecoLleno = [dic: any, k: string, rol: string, sala: string, comp?: string | null];
+function porSalas(hs: HuecoLleno[]) {
+  const enAux = ([, , rol, sala]: HuecoLleno) => sala === "A" || rol === "consejero";
+  return [
+    { titulo: t("Sala principal"), clase: "principal", huecos: hs.filter((h) => !enAux(h)) },
+    { titulo: t("Sala auxiliar"), clase: "auxiliar", huecos: hs.filter(enAux) },
+  ].filter((x) => x.huecos.length);
+}
+/** Todos los que tienen algo en la reunión. La oración de inicio no sale si la hace siempre el presidente. */
+const conNombre = (s: any) => (L.huecos(s, true) as HuecoLleno[]).filter(([dic, k, , sala]) =>
+  (conAux() || sala !== "A") && !(cfg().oracion_final_en_reunion && dic === s && k === "oracion_inicial") && (dic[k] || "").trim());
+
+/** «semana»: la que se estaba viendo en Reunión, para empezar por ella. */
+export function paginaSustituciones(cont: any, semana: string = "") {
+  if (semana) elegida = semana;
   const sems = semanasProximas();
   if (!sems.length) {
     cont.appendChild(el(`<div class="carta vacio"><h2>${esc(t("No hay reuniones próximas"))}</h2>
@@ -71,22 +86,32 @@ export function paginaSustituciones(cont: any) {
     [t("Seamos mejores maestros"), (rol: any) => ["demostracion", "discurso", "diria", "ayudante"].includes(rol)],
     [t("Nuestra vida cristiana"), (rol: any) => ["vida", "necesidades", "conductor", "lector"].includes(rol)],
   ];
-  const hs = L.huecos(s, conAux()).filter(([dic, k]) =>
-    !(cfg().oracion_final_en_reunion && dic === s && k === "oracion_inicial") && (dic[k] || "").trim());
-  for (const [titulo, es] of grupos) {
-    const deEste = hs.filter(([, , rol]) => es(rol));
-    if (!deEste.length) continue;
-    caja.appendChild(el(`<div class="sus-grupo">${esc(titulo)}</div>`));
-    for (const [dic, k, rol, sala] of deEste) {
-      const nombre = dic[k].trim();
-      const f = el(`<div class="sus-fila"><div class="esp"><b>${esc(nombre)}</b>
-        <span class="suave peq">${esc(etiqueta(dic, k, rol, s))}${sala === "A" ? ` · ${esc(t("Sala auxiliar"))}` : ""}</span></div>
-        <button class="btn peq no-puede">${ico("error")}<span>${esc(t("No puede"))}</span></button></div>`);
-      $("button", f).onclick = () => noPuede(p, s, dic, k, rol, sala, nombre);
-      caja.appendChild(f);
+  const salas = porSalas(conNombre(s));
+  if (!salas.length) caja.appendChild(el(`<p class="suave">${esc(t("Aún no hay nadie asignado."))}</p>`));
+  const dos = el(`<div class="sus-salas ${salas.length > 1 ? "dos" : ""}"></div>`);
+  for (const { titulo: nombreSala, clase, huecos } of salas) {
+    const zona = el(`<section class="sus-sala ${clase}"><h3>${esc(nombreSala)}</h3></section>`);
+    for (const [titulo, es] of grupos) {
+      const deEste = huecos.filter(([, , rol]) => es(rol));
+      if (!deEste.length) continue;
+      zona.appendChild(el(`<div class="sus-grupo">${esc(titulo)}</div>`));
+      for (const [dic, k, rol, sala] of deEste) {
+        const nombre = dic[k].trim();
+        const f = el(`<div class="sus-fila"><div class="esp"><b>${esc(nombre)}</b>
+          <span class="suave peq">${esc(etiqueta(dic, k, rol, s))}</span></div>
+          <button class="btn peq no-puede" aria-label="${esc(t("{n} no puede", { n: nombre }))}">${ico("error")}<span>${esc(t("No puede"))}</span></button></div>`);
+        $("button", f).onclick = async () => { if (await puedoCambiarMes(p)) noPuede(p, s, dic, k, rol, sala, nombre); };
+        zona.appendChild(f);
+      }
     }
+    dos.appendChild(zona);
   }
+  caja.appendChild(dos);
   cont.appendChild(caja);
+  const sup = el(`<button class="btn sus-suplentes" data-a="suplentes">${ico("hermanos")}<span>${esc(t("Suplentes de reserva"))}</span></button>`);
+  sup.title = t("Un hermano libre para cada parte, por si alguien no puede.");
+  sup.onclick = () => verSuplentes(p);
+  cont.appendChild(sup);
 
   const hechos = (cfg().sustituciones || []).filter((x: any) => x.fecha >= L.masDias(L.hoyIso(), -7)).slice(-8).reverse();
   if (hechos.length) {
@@ -245,16 +270,19 @@ export function alguienNoPuede(mier: any) {
   const par = semanasProximas().find(([, s]) => s.fecha === mier) || semanasProximas()[0];
   if (!par) { toast(t("Aún no hay programa para esta semana."), { error: true }); return; }
   const [p, s] = par;
-  const hs = L.huecos(s, conAux()).filter(([dic, k]) =>
-    !(cfg().oracion_final_en_reunion && dic === s && k === "oracion_inicial") && (dic[k] || "").trim());
+  const salas = porSalas(conNombre(s));
   const cuerpo = el(`<div class="anp"><p class="suave" style="margin-top:0">${esc(t("¿Quién ha avisado de que no puede?"))}</p><div class="anp-lista"></div></div>`);
   let d: any;
-  for (const [dic, k, rol, sala] of hs) {
-    const nombre = dic[k].trim();
-    const b = el(`<button class="es-boton"><span class="esp"><b>${esc(nombre)}</b><span class="suave peq">${esc(etiqueta(dic, k, rol, s))}${sala === "A" ? ` · ${esc(t("Sala auxiliar"))}` : ""}</span></span>${ico("der")}</button>`);
-    b.onclick = () => { d.cerrar(); noPuede(p, s, dic, k, rol, sala, nombre); };
-    $(".anp-lista", cuerpo).appendChild(b);
+  for (const { titulo, clase, huecos } of salas) {
+    const zona = el(`<section class="sus-sala ${clase}"><h3>${esc(titulo)}</h3></section>`);
+    for (const [dic, k, rol, sala] of huecos) {
+      const nombre = dic[k].trim();
+      const b = el(`<button class="es-boton"><span class="esp"><b>${esc(nombre)}</b><span class="suave peq">${esc(etiqueta(dic, k, rol, s))}</span></span>${ico("der")}</button>`);
+      b.onclick = () => { d.cerrar(); noPuede(p, s, dic, k, rol, sala, nombre); };
+      zona.appendChild(b);
+    }
+    $(".anp-lista", cuerpo).appendChild(zona);
   }
-  if (!hs.length) $(".anp-lista", cuerpo).appendChild(el(`<p class="suave">${esc(t("Aún no hay nadie asignado."))}</p>`));
+  if (!salas.length) $(".anp-lista", cuerpo).appendChild(el(`<p class="suave">${esc(t("Aún no hay nadie asignado."))}</p>`));
   d = dialogo({ titulo: t("Alguien no puede"), cuerpo });
 }

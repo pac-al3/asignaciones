@@ -6,7 +6,7 @@ import { t, idiomaActual } from "../idiomas/i18n.js";
 import { pantallaInicio } from "../comun/ui.js";
 import { avisoPlantilla } from "../comun/editor-plantilla.js";
 import { el, esc, ico, $, dialogo, toast, elegirArchivo, leerBytes, descargar, compartir, cargando, b64, mensaje, imprimirPdf, esTactil, menuOpciones } from "../comun/ui.js";
-import { elegirPersona } from "./reunion.js";
+import { elegirPersona, pestanasSustituciones } from "./reunion.js";
 import { conLateral, repartirOpciones } from "../comun/lateral.js";
 import { conComprobacion } from "../comun/comprobar.js";
 import { cambio, refrescar } from "../app.js";
@@ -124,13 +124,6 @@ function deshacerHojitas() {
         toast(t("Hecho: está como antes."));
     }
 }
-function segmento(cont, sub) {
-    const seg = el(`<div class="segmento seg-hojitas"><button data-s="" class="${sub ? "" : "activa"}">${ico("hojitas")}<span>${esc(t("Hojitas"))}</span></button>
-    <button data-s="sustituciones" class="${sub === "sustituciones" ? "activa" : ""}">${ico("persona")}<span>${esc(t("Sustituciones"))}</span></button></div>`);
-    for (const b of seg.querySelectorAll("button"))
-        b.onclick = () => { location.hash = "#hojitas" + (b.dataset.s ? "/" + b.dataset.s : ""); };
-    cont.appendChild(seg);
-}
 /** Lo que se puede hacer en Hojitas, con lo que toca ahora lo primero. */
 function opcionesHojitas(p, asigs, idioma) {
     const O = {
@@ -155,14 +148,14 @@ function opcionesHojitas(p, asigs, idioma) {
 export function paginaHojitas(cont, sub = "") {
     if (sub === "sustituciones") {
         cont.appendChild(barraDeshacer(t("Sustituciones")));
-        segmento(cont, sub);
+        cont.appendChild(pestanasSustituciones("hojitas", true));
         import("./sustituciones.js").then((M) => M.paginaSustituciones(cont));
         return;
     }
     const p = mesElegido();
     if (!p) {
         cont.appendChild(barraDeshacer(t("Hojitas")));
-        segmento(cont, "");
+        cont.appendChild(pestanasSustituciones("hojitas", false));
         const av = avisoPlantilla("hojitas");
         if (av)
             cont.appendChild(av);
@@ -185,7 +178,7 @@ export function paginaHojitas(cont, sub = "") {
     if ($("[data-a=deshacer]", barra))
         $("[data-a=deshacer]", barra).onclick = deshacerHojitas;
     cont.appendChild(barra);
-    segmento(cont, "");
+    cont.appendChild(pestanasSustituciones("hojitas", false));
     cont = conLateral(cont, opcionesHojitas(p, asigs, idioma), { ayuda: t("Toca «Hojita» en una persona para mandársela."), ayudaMas: t("Añadir un programa, plantilla…") });
     if (!asigs.length) {
         cont.appendChild(el(`<div class="carta vacio"><h2>${esc(t("Aún no hay estudiantes puestos"))}</h2>
@@ -253,7 +246,7 @@ export function paginaHojitas(cont, sub = "") {
 }
 /** Los datos de una hojita para una plantilla propia (1.0.69). */
 function datosHojita(a, idioma) {
-    return { nombre: a.estudiante || "", ayudante: L.TIPOS[a.tipo][2] ? a.ayudante || "" : "",
+    return { nombre: a.estudiante || "", ayudante: a.ayudante || "",
         fecha: L.fechaLarga(L.diaReunion(a.fecha, a.visita, dia()), idioma), parte: a.intervencion || "",
         sala_p: a.sala === "P" ? "X" : "", sala_a: a.sala === "A" ? "X" : "", sala: a.sala === "A" ? t("Sala auxiliar") : t("Sala principal") };
 }
@@ -409,7 +402,7 @@ async function cambiarPersona(p, a) {
     if (!r)
         return;
     let cual = "est";
-    if (a.ayudante || L.TIPOS[a.tipo][2]) {
+    if (a.ayudante || r.rol === "demostracion") {
         cual = await menuOpciones(t("¿A quién cambias?"), [
             { valor: "est", icono: "persona", color: "#2c5aa0", titulo: a.estudiante, texto: t("Estudiante") },
             { valor: "ayu", icono: "persona", color: "#7a5aa8", titulo: a.ayudante || t("Sin ayudante"), texto: t("Ayudante") },

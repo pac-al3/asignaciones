@@ -8,7 +8,7 @@ import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, esMovil, plegarAvisos, toast } from "../comun/ui.js";
 import { ir, refrescar, veo } from "../app.js";
-import { abrirHoja, cabeceraLateral, conHoja, crearLateral, hojaAbierta, panelOpciones, repartirOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
+import { abrirHoja, cabeceraLateral, conHoja, crearLateral, hojaAbierta, ordenarOpciones, panelOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import { chipsEventos } from "../aplicacion/eventos.js";
 import { candidatos } from "../servicios/servicios.js";
 import { diaF, nombres, poner as ponerServicio } from "../servicios/servicios-base.js";
@@ -16,6 +16,11 @@ import { datos as datosDiscursos, programar } from "../discursos/discursos.js";
 import { tituloDe } from "../discursos/discursos-datos.js";
 import { botonModo, cambioReunion, compartirTexto, elegirDeLista, navSemana, type Candidato } from "./reunion.js";
 import type { ParteReunion } from "./modo-reunion.js";
+import { horarioSeguido, textoRango } from "../comun/horario.js";
+import { generarFinde, type SemanaFindePdf } from "../comun/pdfs.js";
+import { dialogoHoras, horaPdf, horaReunion } from "./horas-partes.js";
+import { acortador, ventanaPdf } from "./ventana-pdf.js";
+import { alLlegarCanciones, htmlCancion, nombreCancion } from "./canciones-jw.js";
 
 type Rol = "presidente" | "conductor" | "lector";
 type Parte = Rol | "discurso" | "cancion";
@@ -87,7 +92,7 @@ export function agendaFinde(mier: string): ParteReunion[] {
   const preside = quienEs(mier, "presidente"), lector = visita ? "" : quienEs(mier, "lector");
   const bosquejo = d ? t("Bosquejo {n}", { n: d.n }) : "";
   const res: ParteReunion[] = [
-    { id: "cancion1", sec: "", nota: true, tit: t("Canción {n} y oración", { n: F.datosFinde(cfg(), mier).cancion || "" }).replace("  ", " "), min: 5, quien: preside },
+    { id: "cancion1", sec: "", nota: true, tit: t("Canción {n} y oración", { n: F.datosFinde(cfg(), mier).cancion || "" }).replace("  ", " "), sub: nombreCancion(F.datosFinde(cfg(), mier).cancion), min: 5, quien: preside },
     { id: "discurso", sec: "dis", tit: tema || bosquejo || t("Discurso público"), sub: [tema ? bosquejo : "", cong].filter(Boolean).join(" · "), min: 30, quien: orador },
     { id: "cancion2", sec: "", nota: true, cancion: true, tit: t("Canción {n}", { n: "" }).trim(), min: 5, quien: "" },
     { id: "atalaya", sec: "ata", tit: at.t || t("Estudio de La Atalaya"), min: visita ? 30 : 60, quien: quienEs(mier, "conductor"), aux: lector ? t("Lector: {n}", { n: lector }) : "", auxTxt: true },
@@ -290,21 +295,61 @@ function programa(mier: string) {
     b.onclick = () => { estado.sel = k; refrescar(); if (conHoja()) abrirSemana(); };
     return b;
   };
+  // 1.0.178 con la hora de inicio puesta, a qué hora empieza y termina cada parte
+  const horas = horarioSeguido(agendaFinde(mier), horaReunion("finde"));
+  const hora = (id: string) => (horas[id] ? `<b class="pf-hora">${esc(textoRango(horas[id]))}</b>` : "");
+  const con = (...l: string[]) => l.filter(Boolean).join(" · ");
   const f = fechaDe(mier), dias = id === "va" ? L.DIAS_VA : L.DIAS;
   const caja = el(`<section class="carta prog-semana"><h2>${esc(`${L.may(dias[L.diaSemana(f)])}, ${L.fechaCorta(f, id)}`)}</h2></section>`);
   const fijo = quienEs(mier, "conductor") && !F.datosFinde(cfg(), mier).conductor;
   caja.append(
     fila("presidente", esc(t("Presidente")), "", nombre("presidente")),
     el(`<h3 class="prog-sec" style="--c:#6d2e5b">${esc(t("Discurso público"))}</h3>`),
-    fila("discurso", esc(d ? tema || t("Bosquejo {n}", { n: d.n }) : t("Discurso público")), d ? esc(t("Bosquejo {n}", { n: d.n })) : "",
+    fila("discurso", esc(d ? tema || t("Bosquejo {n}", { n: d.n }) : t("Discurso público")), con(hora("discurso"), d ? esc(t("Bosquejo {n}", { n: d.n })) : ""),
       orador ? `${esc(orador)}${cong ? `<small>${esc(cong)}</small>` : ""}` : sinPoner),
-    fila("cancion", esc(t("Canción del discurso")), "", cancion ? esc(t("Canción {n}", { n: cancion })) : `<span class="falta">${esc(t("Falta"))}</span>`),
+    fila("cancion", esc(t("Canción del discurso")), con(hora("cancion1"), esc(nombreCancion(cancion))), cancion ? esc(t("Canción {n}", { n: cancion })) : `<span class="falta">${esc(t("Falta"))}</span>`),
     el(`<h3 class="prog-sec" style="--c:${COLOR}">${esc(t("Estudio de La Atalaya"))}</h3>`),
-    fila("conductor", at.t ? esc(at.t) : `<span class="suave">${esc(textoSinTema())}</span>`, esc(t("Conductor")), nombre("conductor", fijo ? t("Siempre") : "")),
+    fila("conductor", at.t ? esc(at.t) : `<span class="suave">${esc(textoSinTema())}</span>`, con(hora("atalaya"), esc(t("Conductor"))), nombre("conductor", fijo ? t("Siempre") : "")),
   );
+  if (!horaReunion("finde")) {
+    const h = el(`<button type="button" class="btn peq enlace pf-poner-hora" data-a="poner-hora">${ico("reloj")}<span>${esc(t("Poner a qué hora empieza"))}</span></button>`);
+    h.onclick = () => ponerHora(mier);
+    $("h2", caja).after(h);
+  }
   if (visita) caja.appendChild(el(`<div class="prog-fila pf-fija"><span class="pf-t">${esc(t("Lector de La Atalaya"))}</span><span class="pf-q"><span class="suave">${esc(t("Sin lectura (visita)"))}</span></span></div>`));
   else caja.appendChild(fila("lector", esc(t("Lector de La Atalaya")), "", nombre("lector")));
   return caja;
+}
+
+const ponerHora = (mier: string) => dialogoHoras({ cual: "finde", terminaA: (h) => horarioSeguido(agendaFinde(mier), h).cancion3.fin }).then(() => refrescar());
+
+// ---------------------------------------------------------------- 1.0.178 el PDF del mes
+const COLORES_PDF: Record<string, number[]> = { dis: [0.427, 0.18, 0.357], ata: [0.247, 0.384, 0.071], sup: [0.545, 0.157, 0.141] };
+export function crearPdfFinde(a: number, m: number) {
+  const id = idiomaActual(), corto = acortador(), dias = id === "va" ? L.DIAS_VA : L.DIAS;
+  const secciones: Record<string, string> = { dis: t("Discurso público"), ata: t("Estudio de La Atalaya"), sup: t("Superintendente de circuito") };
+  const semanas = L.miercolesDelMes(a, m).map((mier): SemanaFindePdf => {
+    const f = fechaDe(mier), sin = Sem.sinReunion(mier, "finde"), preside = corto(quienEs(mier, "presidente"));
+    const partes = sin ? [] : agendaFinde(mier), horas = horarioSeguido(partes, horaPdf("finde"));
+    return { fecha: `${L.may(dias[L.diaSemana(f)])}, ${L.fechaCorta(f, id)}`, sin: sin || "", derecha: sin || !preside ? "" : `${t("Presidente")}: ${preside}`,
+      partes: partes.map((p) => {
+        const atalaya = p.id === "atalaya", lector = atalaya && !esVisita(mier) ? corto(quienEs(mier, "lector")) : "";
+        const quien = corto(p.quien);
+        return { cancion: !!p.nota, seccion: secciones[p.sec] || "", color: COLORES_PDF[p.sec] || [0, 0, 0], titulo: p.tit, min: p.min, sub: p.sub || "", hora: textoRango(horas[p.id]),
+          // el presidente ya está arriba; en la canción del final, quien hace la oración si se ha apuntado
+          quien: p.nota ? (p.id === "cancion3" && quien ? `${t("Oración")}: ${quien}` : "") : atalaya && quien ? `${t("Conductor")}: ${quien}` : quien,
+          debajo: lector ? t("Lector: {n}", { n: lector }) : "" };
+      }) };
+  });
+  return generarFinde({ titulo: t("Reunión fin de semana"), congregacion: cfg().congregacion || "", mes: `${L.may(L.mesTxt(m, id))} ${a}`, idioma: id, semanas });
+}
+function menuPdfFinde() {
+  const { a, m } = estado, id = idiomaActual();
+  const que: Record<Parte, string> = { presidente: t("Presidente"), discurso: t("Discurso público"), cancion: t("Canción del discurso"), conductor: t("Conductor de La Atalaya"), lector: t("Lector de La Atalaya") };
+  const avisos = L.miercolesDelMes(a, m).filter((x) => !Sem.sinReunion(x, "finde")).flatMap((x) => faltan(x).map((k) =>
+    ({ nivel: k === "cancion" ? "aviso" : "error", semana: L.fechaCorta(fechaDe(x), id), quien: t("Falta"), texto: que[k] })));
+  void ventanaPdf({ titulo: t("PDF del programa"), nombre: `${t("Reunión fin de semana")} ${L.may(L.mesTxt(m, id))} ${a}.pdf`, cual: "finde", crear: () => crearPdfFinde(a, m), avisos })
+    .then(() => refrescar());
 }
 
 // ---------------------------------------------------------------- el lateral
@@ -318,19 +363,28 @@ function contenido(): HTMLElement[] {
 function opciones(mier: string): OpcionesLateral {
   const verde = "#2c7a4b", azul = "#2c5aa0", turquesa = "#0f766e";
   const O: Record<string, Opcion> = {
-    rellenar: { a: "rellenar", icono: "varita", color: COLOR, titulo: t("Rellenar este fin de semana"), fn: () => rellenar([mier]) },
+    rellenar: { a: "rellenar", icono: "varita", color: COLOR, titulo: t("Rellenar este fin de semana"), texto: t("Atril propone al presidente, al conductor y al lector."), fn: () => rellenar([mier]) },
     mes: { a: "rellenar-mes", icono: "varita", color: COLOR, titulo: t("Rellenar todo el mes"), texto: t("Presidente, conductor y lector de los fines de semana que faltan por venir."),
       fn: () => rellenar(semanasMes().filter((x) => fechaDe(x) >= L.hoyIso())) },
+    pdf: { a: "pdf", icono: "pdf", color: verde, titulo: t("PDF del programa"), texto: t("Para verlo, imprimirlo o mandarlo."), fn: menuPdfFinde },
+    horas: { a: "horas-partes", icono: "reloj", color: azul, titulo: t("Hora de la reunión"), fn: () => ponerHora(mier) },
     whatsapp: { a: "whatsapp", icono: "whatsapp", color: verde, titulo: t("Mandar por WhatsApp"), texto: t("El programa de este fin de semana."), fn: () => compartirTexto(textoFinde(mier)) },
     fijo: { a: "conductor-fijo", icono: "persona", color: turquesa, titulo: t("Quién conduce siempre La Atalaya"), texto: t("Está en Ajustes."), fn: () => ir("mas", "ajustes") },
     temas: { a: "temas", icono: "descargar", color: azul, titulo: t("Volver a buscar los temas en jw.org"), fn: () => traerTemas(true) },
     limpiar: { a: "limpiar", icono: "escoba", color: "#8b2824", titulo: t("Quitar los nombres de este fin de semana"), texto: t("El discurso se queda en Discursos."), fn: () => limpiar(mier) },
   };
-  if (veo("discursos")) O.discursos = { a: "discursos", icono: "discurso", color: "#6d2e5b", titulo: t("Ir a Discursos"), fn: () => ir("discursos") };
-  if (veo("servicios")) O.servicios = { a: "servicios", icono: "servicios", color: "#a8770f", titulo: t("Ir a Servicios"), fn: () => ir("servicios") };
-  const r = repartirOpciones(O, ahoraToca(mier, O), ["mes", "whatsapp", "discursos"]);
-  if (S.puedeDeshacer()) r.cerca.unshift({ a: "deshacer", icono: "deshacer", color: turquesa, titulo: t("Deshacer el último cambio"), fn: deshacer });
-  return r;
+  // 1.0.178 siempre en el mismo orden, como en la de entre semana
+  const irA: Opcion[] = [];
+  if (veo("discursos")) irA.push({ a: "discursos", icono: "discurso", color: "#6d2e5b", titulo: t("Ir a Discursos"), fn: () => ir("discursos") });
+  if (veo("servicios")) irA.push({ a: "servicios", icono: "servicios", color: "#a8770f", titulo: t("Ir a Servicios"), fn: () => ir("servicios") });
+  const principales = Sem.sinReunion(mier, "finde") || fechaDe(mier) < L.hoyIso() ? [O.pdf, O.whatsapp] : [O.rellenar, O.pdf, O.whatsapp];
+  if (S.puedeDeshacer()) principales.push({ a: "deshacer", icono: "deshacer", color: turquesa, titulo: t("Deshacer el último cambio"), fn: deshacer });
+  return ordenarOpciones(ahoraToca(mier, O), principales, [
+    { titulo: t("Preparar el mes"), opciones: [O.rellenar, O.mes, O.temas, O.fijo].filter((o) => !principales.includes(o)) },
+    { titulo: t("Cómo sale el programa"), opciones: [O.horas] },
+    { titulo: t("Ir a otro apartado"), opciones: irA },
+    { titulo: t("Borrar"), opciones: [O.limpiar] },
+  ]);
 }
 function ahoraToca(mier: string, O: Record<string, Opcion>): OpcionesLateral["ahora"] {
   const hoy = L.hoyIso(), porHacer = (x: string) => fechaDe(x) >= hoy && !Sem.sinReunion(x, "finde") && faltan(x).length > 0;
@@ -346,7 +400,7 @@ function ahoraToca(mier: string, O: Record<string, Opcion>): OpcionesLateral["ah
   const otra = semanasMes().find((x) => x !== mier && porHacer(x)) || (fechaDe(mier) < hoy ? proximo() : "");
   if (otra) return { titulo: Sem.sinReunion(mier, "finde") ? t("Este fin de semana no hay reunión") : fechaDe(mier) < hoy ? t("Este fin de semana ya ha pasado") : t("Este fin de semana está completo"),
     texto: porHacer(otra) ? t("En otro falta algo.") : "", opcion: { a: "ir-semana", icono: "der", color: COLOR, titulo: t("Ir al {f}", { f: L.fechaCorta(fechaDe(otra), idiomaActual()) }), fn: () => irA(otra) } };
-  return Sem.sinReunion(mier, "finde") ? null : { titulo: t("El mes está completo"), texto: t("Ya lo puedes mandar."), opcion: O.whatsapp };
+  return Sem.sinReunion(mier, "finde") ? null : { titulo: t("El mes está completo"), texto: t("Ya lo puedes mandar o imprimir."), opcion: O.pdf };
 }
 function limpiar(mier: string) {
   if (llevoServicios(mier)) for (const rol of ["presidente", "lector"] as const) if (enServicios(mier, rol)) ponerQuien(mier, rol, "");
@@ -381,9 +435,13 @@ function escribir(mier: string, k: "cancion" | "tema", valor: string) {
 }
 function panelCancion(mier: string) {
   const i = el(`<input type="number" class="finde-cancion" min="1" max="999" inputmode="numeric" placeholder="${esc(t("Número"))}" value="${esc(F.datosFinde(cfg(), mier).cancion || "")}">`);
-  i.oninput = () => escribir(mier, "cancion", i.value);
+  const nom = el(`<p class="cancion-nom" aria-live="polite"></p>`);
+  const ponerNombre = () => { nom.innerHTML = htmlCancion(i.value); };
+  i.oninput = () => { escribir(mier, "cancion", i.value); ponerNombre(); };
+  ponerNombre();
+  alLlegarCanciones(i, () => { ponerNombre(); document.querySelector("#pagina .prog-semana")?.replaceWith(programa(mier)); });
   const caja = el(`<div class="lat-campos" style="margin-top:12px"></div>`);
-  caja.append(campo(t("Número de la canción"), i), el(`<p class="suave peq" style="margin:0">${esc(t("La que se canta al empezar. La elige el orador."))}</p>`));
+  caja.append(campo(t("Número de la canción"), i), nom, el(`<p class="suave peq" style="margin:0">${esc(t("La que se canta al empezar. La elige el orador."))}</p>`));
   return [cabeceraLateral(t("Canción del discurso"), "", volver), caja];
 }
 function panelQuien(mier: string, rol: Rol) {
@@ -460,7 +518,8 @@ export function textoFinde(mier: string) {
   l.push(`\n_${t("Discurso público")}_`);
   if (d) l.push(tema || t("Bosquejo {n}", { n: d.n }));
   add(t("Orador"), orador + (orador && cong ? ` (${cong})` : ""));
-  add(t("Canción"), F.datosFinde(cfg(), mier).cancion);
+  const can = F.datosFinde(cfg(), mier).cancion;
+  add(t("Canción"), can && [can, nombreCancion(can)].filter(Boolean).join(". "));
   l.push(`\n_${t("Estudio de La Atalaya")}_`);
   if (temaDe(mier).t) l.push(temaDe(mier).t);
   add(t("Conductor"), quienEs(mier, "conductor"));

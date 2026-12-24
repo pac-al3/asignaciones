@@ -10,10 +10,14 @@ import { dialogoLimpieza } from "../servicios/servicios.js";
 import { sincronizarOracionInicial } from "../comun/reparto-reunion.js";
 import { iconoReunion } from "../comun/iconos-reunion.js";
 import { horario, textoRango } from "../comun/horario.js";
-import { horaDeInicio } from "./horas-partes.js";
+import { dialogoHoras, horaReunion } from "./horas-partes.js";
 import { htmlInfo } from "./trata.js";
 import { infoDeParte, partirLectura } from "../comun/guia-info.js";
-import { chipPerfil, elegirPersona, rankingPersonas } from "./reunion.js";
+import { chipPerfil, elegirPersona, opcionHermanas, rankingPersonas } from "./reunion.js";
+import { alLlegarCanciones, htmlCancion, nombreCancion } from "./canciones-jw.js";
+/** «Explique sus creencias» unas semanas es un discurso y otras una escenificación: se dice, si la Guía lo trae. */
+const formaCreencias = (f) => !f.parte || L.detectarTipo(f.parte.titulo) !== "creencias" ? ""
+    : L.esDiscursoCreencias(f.parte) ? t("Discurso") : /^\W*(escenific|demostr)/i.test(f.parte.info || f.parte.tema || "") ? t("Escenificación") : "";
 const estado = { sel: null, hueco: 0 };
 let ctx = null;
 const lleno = (h) => !!String(h.dic[h.k] || "").trim();
@@ -45,7 +49,7 @@ function filas(s) {
         return parte("tesoros", x, i, ti.includes("lectura") ? porSalas(x, "lectura", false) : [uno(x, "p", L.esPerlas(ti) ? "perlas" : "tesoros", "")]);
     });
     const maestros = s.maestros.map((x, i) => {
-        const ayud = L.conAyudante(x.titulo);
+        const ayud = L.conAyudante(x);
         return parte("maestros", x, i, porSalas(x, ayud ? "demostracion" : L.detectarTipo(x.titulo) === "diria" ? "diria" : "discurso", ayud));
     });
     const vida = s.vida.map((x, i) => parte("vida", x, i, [uno(x, "p", L.esNecesidades(x.titulo) ? "necesidades" : "vida", "")]));
@@ -55,7 +59,7 @@ function filas(s) {
     if (S.datos.cfg.oracion_final_en_reunion)
         vida.push({ id: "oracion-final", titulo: t("Oración final"),
             huecos: [uno(s, "oracion_final", "oracion", t("Oración de conclusión"))] });
-    const horas = horario(s, horaDeInicio());
+    const horas = horario(s, horaReunion());
     for (const f of [...tesoros, ...maestros, ...vida])
         f.hora = textoRango(horas[f.id]);
     return { inicio, tesoros, maestros, vida };
@@ -99,7 +103,7 @@ function textoAuxiliar(f) {
     return aux[0].hace_falta ? `<span class="falta">${esc(t("Falta la sala auxiliar"))}</span>` : "";
 }
 function pintarFila(f) {
-    const sub = [f.hora ? `<b class="pf-hora">${esc(f.hora)}</b>` : "", f.min ? esc(t("{n} min", { n: f.min })) : "", textoAuxiliar(f)].filter(Boolean).join(" · ");
+    const sub = [f.hora ? `<b class="pf-hora">${esc(f.hora)}</b>` : "", f.min ? esc(t("{n} min", { n: f.min })) : "", esc(formaCreencias(f)), textoAuxiliar(f)].filter(Boolean).join(" · ");
     const lec = partirLectura(f.titulo);
     const b = el(`<button type="button" class="prog-fila ${estado.sel === f.id ? "sel" : ""}" data-sel="${f.id}" aria-pressed="${estado.sel === f.id}">
     <span class="pf-t">${f.num ? `${f.num}. ` : ""}${esc(lec.titulo || t("Parte sin título"))}${lec.texto ? `<span class="pf-lectura">${esc(lec.texto)}</span>` : ""}${sub ? `<small>${sub}</small>` : ""}</span>
@@ -147,11 +151,19 @@ export function programaSemana(c, fecha, va) {
     }
     const f = filas(s);
     const caja = el(`<section class="carta prog-semana"><h2>${esc(fecha)}</h2></section>`);
-    const canciones = (s.canciones || []).filter(Boolean).join(", ");
+    if (!horaReunion()) {
+        const h = el(`<button type="button" class="btn peq enlace pf-poner-hora" data-a="poner-hora">${ico("reloj")}<span>${esc(t("Poner a qué hora empieza"))}</span></button>`);
+        h.onclick = () => dialogoHoras({ terminaA: (x) => horario(s, x).cancion3.fin }).then(() => refrescar());
+        caja.appendChild(h);
+    }
+    const canciones = (s.canciones || []).filter(Boolean);
+    // con el nombre, una por línea; si solo hay números, seguidos
+    const conNombre = canciones.some((x) => nombreCancion(x));
     const sinDatos = `<span class="falta">${esc(t("Falta"))}</span>`;
     const datos = el(`<button type="button" class="prog-fila pf-datos ${estado.sel === DATOS ? "sel" : ""}" data-sel="${DATOS}" aria-pressed="${estado.sel === DATOS}">
     <span class="pf-t">${esc(t("Lectura, canciones, limpieza y anuncios"))}
-      <small>${esc(t("Lectura semanal"))}: ${esc(s.lectura_semanal || "") || sinDatos} · ${esc(t("Canciones"))}: ${esc(canciones) || sinDatos}</small></span>${ico("der")}</button>`);
+      <small>${esc(t("Lectura semanal"))}: ${esc(s.lectura_semanal || "") || sinDatos} · ${esc(t("Canciones"))}: ${conNombre ? "" : esc(canciones.join(", ")) || sinDatos}</small>
+      ${conNombre ? canciones.map((x) => `<small class="pf-cancion">${htmlCancion(x) || esc(x)}</small>`).join("") : ""}</span>${ico("der")}</button>`);
     datos.onclick = () => abrirParte(DATOS);
     caja.append(datos, ...f.inicio.map(pintarFila));
     const tx = va === "va" ? ["Tresors de la Paraula de Déu", "Millora en la predicació", "Visquem com a cristians"]
@@ -212,9 +224,12 @@ const ponerFilasAlDia = () => repintarPrograma?.();
 function panelDatos({ p, s }) {
     const caja = el(`<div class="lat-campos"></div>`);
     caja.appendChild(campo(t("Lectura semanal"), casilla(p, s.lectura_semanal, (v) => { s.lectura_semanal = v; })));
-    const can = el(`<div class="lat-canciones"></div>`);
-    ["inicio", "mitad", "final"].forEach((n, k) => can.appendChild(casilla(p, s.canciones[k], (v) => { s.canciones[k] = v.trim(); }, `type="text" inputmode="numeric" placeholder="${esc(t(n))}" aria-label="${esc(t(n))}"`)));
-    caja.appendChild(campo(t("Canciones (inicio, mitad y final)"), can));
+    const can = el(`<div class="lat-canciones"></div>`), nombres = el(`<div class="cancion-nom" aria-live="polite"></div>`);
+    const ponerNombres = () => { nombres.innerHTML = s.canciones.map((x) => htmlCancion(x)).filter(Boolean).map((x) => `<p>${x}</p>`).join(""); };
+    ponerNombres();
+    alLlegarCanciones(can, () => { ponerNombres(); ponerFilasAlDia(); });
+    ["inicio", "mitad", "final"].forEach((n, k) => can.appendChild(casilla(p, s.canciones[k], (v) => { s.canciones[k] = v.trim(); ponerNombres(); }, `type="text" inputmode="numeric" placeholder="${esc(t(n))}" aria-label="${esc(t(n))}"`)));
+    caja.append(campo(t("Canciones (inicio, mitad y final)"), can), nombres);
     const limp = el(`<div class="lat-limpieza"></div>`);
     const grupos = el(`<button type="button" class="btn peq" data-a="grupos" title="${esc(t("Grupos de limpieza"))}">${ico("escoba")}<span>${esc(t("Grupos"))}</span></button>`);
     grupos.onclick = () => dialogoLimpieza(s.fecha);
@@ -232,7 +247,7 @@ function panelParte(c, id) {
     const f = buscarFila(c.s, id);
     if (!f)
         return opcionesSemana(c);
-    const res = [cabeceraLateral(f.titulo || t("Parte sin título"), f.min ? t("{n} min", { n: f.min }) : "", volver)];
+    const res = [cabeceraLateral(f.titulo || t("Parte sin título"), [f.min ? t("{n} min", { n: f.min }) : "", formaCreencias(f)].filter(Boolean).join(" · "), volver)];
     estado.hueco = Math.min(estado.hueco, f.huecos.length - 1);
     if (f.huecos.length > 1) {
         const sitios = el(`<div class="lat-sitios"></div>`);
@@ -291,6 +306,9 @@ function quien(c, f, h) {
     todos.onclick = () => elegirPersona(p, s, h.dic, h.k, h.rol, h.sala, sexo).then((v) => { if (typeof v === "string")
         poner(v); });
     res.push(todos);
+    const hermanas = opcionHermanas(s, h.dic, h.k, h.rol, h.sala, poner);
+    if (hermanas)
+        res.push(hermanas);
     return res;
 }
 function camposParte(c, f, parte) {

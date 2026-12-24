@@ -147,6 +147,8 @@ export function puede(h, rol, sala = "P") {
     }
     return true;
 }
+/** 1.0.178 ¿Hay algún varón que pueda dar un discurso de estudiante esa semana en esa sala? Si lo hay, no lo da una hermana. */
+export const hayVaronParaDiscurso = (lista, sala, fecha) => lista.some((h) => h.sexo === "H" && puede(h, "discurso", sala) && !fueraReunion(h, fecha));
 // ---------------------------------------------------------------- 1.0.88 etiquetas de cada hermano y partes con un perfil
 /** Etiquetas que se ponen en la ficha (las define la app): [clave, como hermano, como hermana, en plural]. */
 export const ETIQUETAS = [

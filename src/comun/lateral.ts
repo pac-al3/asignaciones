@@ -3,9 +3,11 @@
 import { t } from "../idiomas/i18n.js";
 import { $, dialogo, el, esc, ico, type Dialogo } from "./ui.js";
 
-export type Opcion = { a: string; icono: string; color: string; titulo: string; fn: () => unknown; texto?: string };
+export type Opcion = { a: string; icono: string; color: string; titulo: string; fn: () => unknown; texto?: string; /** «texto» se lee debajo del título (si no, solo al pasar el ratón). */ explicado?: boolean };
 /** «Ahora toca» (un botón grande), «También puedes» y lo que se usa poco, plegado. */
-export type OpcionesLateral = { ahora: { titulo: string; texto: string; opcion: Opcion } | null; cerca: Opcion[]; resto: Opcion[] };
+export type OpcionesLateral = { ahora: { titulo: string; texto: string; opcion: Opcion } | null; cerca: Opcion[]; resto: Opcion[];
+  /** 1.0.178 En «Más opciones», las del resto por grupos con su nombre (en vez de «resto»). */
+  grupos?: { titulo: string; opciones: Opcion[] }[] };
 /** «ayuda» va debajo del título; «ayudaMas», debajo de «Más opciones». */
 export type TextosLateral = { ayuda: string; ayudaMas: string };
 
@@ -21,6 +23,12 @@ export function repartirOpciones(todas: Record<string, Opcion>, ahora: OpcionesL
   return { ahora, cerca, resto: Object.values(todas).filter((o) => o.a !== ahora?.opcion.a && !cerca.includes(o)) };
 }
 
+/** 1.0.178 Las opciones siempre en el mismo sitio: primero las de cada semana, por orden de uso, y el resto por grupos. */
+export function ordenarOpciones(ahora: OpcionesLateral["ahora"], principales: Opcion[], grupos: { titulo: string; opciones: Opcion[] }[]): OpcionesLateral {
+  const queda = (o: Opcion) => o.a !== ahora?.opcion.a;
+  return { ahora, cerca: principales.filter(queda).map((o) => ({ ...o, explicado: true })), resto: [],
+    grupos: grupos.map((g) => ({ ...g, opciones: g.opciones.filter(queda) })) };
+}
 export function cabeceraLateral(titulo: string, sub: string, volver?: () => void) {
   const c = el(`<div class="lat-cab"><div><h2>${esc(titulo)}</h2>${sub ? `<p class="suave peq">${esc(sub)}</p>` : ""}</div>
     ${volver ? `<button type="button" class="lat-cerrar" aria-label="${esc(t("Volver a las opciones"))}" title="${esc(t("Volver a las opciones"))}">×</button>` : ""}</div>`);
@@ -34,11 +42,11 @@ const pulsarOpcion = (o: Opcion) => () => {
 };
 function botonOpcion(o: Opcion) {
   const b = el(`<button type="button" class="lat-op" data-a="${o.a}" style="--c:${o.color}" ${o.texto ? `title="${esc(o.texto)}"` : ""}>
-    <span class="lat-ico">${ico(o.icono)}</span><span><b>${esc(o.titulo)}</b></span></button>`);
+    <span class="lat-ico">${ico(o.icono)}</span><span><b>${esc(o.titulo)}</b>${o.explicado && o.texto ? `<small>${esc(o.texto)}</small>` : ""}</span></button>`);
   b.onclick = pulsarOpcion(o);
   return b;
 }
-export function panelOpciones({ ahora, cerca, resto }: OpcionesLateral, textos: TextosLateral) {
+export function panelOpciones({ ahora, cerca, resto, grupos }: OpcionesLateral, textos: TextosLateral) {
   const res: HTMLElement[] = [cabeceraLateral(t("¿Qué quieres hacer?"), textos.ayuda)];
   if (ahora) {
     const a = el(`<div class="lat-ahora"><small>${esc(t("Ahora toca"))}</small><b>${esc(ahora.titulo)}</b><p>${esc(ahora.texto)}</p>
@@ -47,9 +55,10 @@ export function panelOpciones({ ahora, cerca, resto }: OpcionesLateral, textos: 
     res.push(a);
   }
   if (cerca.length) res.push(el(`<h3 class="lat-grupo">${esc(t("También puedes"))}</h3>`), ...cerca.map(botonOpcion));
-  if (resto.length) {
+  const porGrupos = (grupos || []).filter((g) => g.opciones.length);
+  if (resto.length || porGrupos.length) {
     const mas = el(`<details class="lat-mas" ${masAbierto ? "open" : ""}><summary><span><b>${esc(t("Más opciones"))}</b><small>${esc(textos.ayudaMas)}</small></span>${ico("abajo")}</summary></details>`) as HTMLDetailsElement;
-    mas.append(...resto.map(botonOpcion));
+    mas.append(...resto.map(botonOpcion), ...porGrupos.flatMap((g) => [el(`<h3 class="lat-grupo">${esc(g.titulo)}</h3>`), ...g.opciones.map(botonOpcion)]));
     mas.ontoggle = () => { masAbierto = mas.open; };
     res.push(mas);
   }

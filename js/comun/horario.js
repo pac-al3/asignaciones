@@ -7,11 +7,10 @@ const minutos = (h) => {
 const hhmm = (n) => `${String(Math.floor(n / 60) % 24).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 export const horaValida = (h) => minutos(h) !== null;
 export const CAMPOS_HORA = { entre: { si: "horas_partes", hora: "hora_reunion", inicial: HORA_INICIAL }, finde: { si: "horas_finde", hora: "hora_finde", inicial: "11:00" } };
-/** La hora de inicio si las horas están puestas; si no, "". */
-export const horaPuesta = (cfg, cual = "entre") => {
-    const c = CAMPOS_HORA[cual];
-    return cfg[c.si] && horaValida(cfg[c.hora]) ? cfg[c.hora] : "";
-};
+/** A qué hora empieza la reunión, si se ha dicho; si no, "". */
+export const horaPuesta = (cfg, cual = "entre") => (horaValida(cfg[CAMPOS_HORA[cual].hora]) ? cfg[CAMPOS_HORA[cual].hora] : "");
+/** Lo mismo, pero solo si el PDF lleva las horas. */
+export const horaEnPdf = (cfg, cual = "entre") => (cfg[CAMPOS_HORA[cual].si] ? horaPuesta(cfg, cual) : "");
 /** Las horas de la semana, por parte: «cancion1», «intro», «tesoros:0», «maestros:0», «cancion2», «vida:0», «estudio»
  *  (o el discurso del superintendente), «conclusion» y «cancion3». Sin hora de inicio, vacío. */
 export function horario(s, inicio) {

@@ -13,6 +13,8 @@ description: Publica una versión nueva de la web de Atril (número de versión,
 4. **Tutorial** (`src/aplicacion/tutorial.ts`, lista `GUIA`): cada cosa nueva o cambiada lleva su paso con `desde: "1.0.44"`,
    `pagina`, `sel` (selectores; el primero que exista) y `titulo`/`texto` cortos. Si es un tema nuevo, añádelo a `TEMAS`.
    Los textos también van al valenciano (paso 3).
+   **Canciones**: `python3 herramientas/canciones.py` pone al día la lista con las que haya sacado jw.org (nombre y texto bíblico).
+   Si cambia `src/comun/canciones-lista.ts`, va en esta versión.
 5. **Archivos nuevos** en `js/` o `vendor/`: añádelos a `ARCHIVOS` de `sw.js`.
 6. `python3 version.py 1.0.44` y `pnpm build`.
 7. **Pruebas**: usa la skill **probar-atril**. Si algo falla, arréglalo antes de seguir.

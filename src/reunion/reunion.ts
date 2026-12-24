@@ -6,20 +6,22 @@ import * as S from "../datos/store.js";
 import * as PDF from "../comun/pdfs.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { pantallaInicio } from "../comun/ui.js";
-import { conComprobacion, comprobarPrograma } from "../comun/comprobar.js";
+import { comprobarPrograma } from "../comun/comprobar.js";
 import { el, esc, ico, $, $$, dialogo, confirmar, mensaje, menuOpciones, toast, elegirArchivo, leerBytes, descargar,
-  compartir, cargando, esMovil, conBarraAbajo, esTactil, b64, imprimirPdf, plegarAvisos } from "../comun/ui.js";
+  cargando, esMovil, conBarraAbajo, esTactil, b64, plegarAvisos } from "../comun/ui.js";
 import { refrescar, enMenu, ir, veo } from "../app.js";
 import { importarHecho } from "./hecho.js";
+import { nombreCancion } from "./canciones-jw.js";
 import { PROXY_JW } from "../config.js";
 import * as Sem from "./semanas.js";
 import { chipsEventos } from "../aplicacion/eventos.js";
 import { horario, textoRango } from "../comun/horario.js";
-import { dialogoHoras, horaDeInicio, ponerHoras } from "./horas-partes.js";
+import { dialogoHoras, horaPdf, horaReunion } from "./horas-partes.js";
+import { acortador, ventanaPdf } from "./ventana-pdf.js";
 import { avisoPlantilla } from "../comun/editor-plantilla.js";
 import { mesAnteriorTxt } from "./coordinar.js";
 import { alEscribir, contarHuecos, lateral, ponerHojaAlDia, programaSemana, soltarParte } from "./reunion-lateral.js";
-import type { Opcion, OpcionesLateral } from "../comun/lateral.js";
+import { ordenarOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 
 const estado: { a: number | null; m: number | null; i: number; deshacer: any } = { a: null, m: null, i: 0, deshacer: null };
 
@@ -55,6 +57,14 @@ export function cambioReunion(cont: HTMLElement, actual: "reunion" | "finde") {
   });
   cont.appendChild(seg);
 }
+/** 1.0.178 Sustituciones está en Reunión y en Hojitas: las dos pestañas, iguales en los dos sitios. */
+export function pestanasSustituciones(pagina: "reunion" | "hojitas", enSustituciones: boolean) {
+  const primera = pagina === "reunion" ? t("Programa") : t("Hojitas");
+  const seg = el(`<div class="segmento seg-hojitas"><button data-s="" class="${enSustituciones ? "" : "activa"}" aria-pressed="${!enSustituciones}">${ico(pagina)}<span>${esc(primera)}</span></button>
+    <button data-s="sustituciones" class="${enSustituciones ? "activa" : ""}" aria-pressed="${enSustituciones}">${ico("persona")}<span>${esc(t("Sustituciones"))}</span></button></div>`);
+  $$("button", seg).forEach((b) => b.onclick = () => ir(pagina, b.dataset.s || ""));
+  return seg;
+}
 type SemanaNav = { valor: string; texto: string; grupo: string };
 /** 1.0.172 En el móvil, la semana en una línea: flechas a los lados y, al tocarla, la lista de todas. */
 export function navSemana(semanas: SemanaNav[], actual: string, titulo: string, sub: string, elegir: (valor: string) => void, anadir?: { texto: string; fn: () => void }) {
@@ -75,7 +85,7 @@ export function navSemana(semanas: SemanaNav[], actual: string, titulo: string, 
 }
 /** 1.0.163 El Modo reunión, a la vista encima del programa de las dos reuniones. */
 export function botonModo(mier: string, cual: "entre" | "finde") {
-  const b = el(`<button type="button" class="abre-modo" data-a="abrir-modo">${ico("reloj")}<span><b>${esc(t("Modo reunión"))}</b>
+  const b = el(`<button type="button" class="abre-modo" data-a="abrir-modo">${ico("modo")}<span><b>${esc(t("Modo reunión"))}</b>
     <small>${esc(t("Cada parte en grande, con su tiempo."))}</small></span>${ico("der")}</button>`);
   b.onclick = () => import("./modo-reunion.js").then((M) => M.abrirModoReunion(mier, cual));
   return b;
@@ -97,8 +107,18 @@ async function desbloquear(p: any) {
   refrescar();
   return true;
 }
-export function paginaReunion(cont: any) {
+/** Antes de cambiar un mes con el visto bueno, pide confirmarlo. */
+export const puedoCambiarMes = async (p: any): Promise<boolean> => !bloqueado(p) || (await desbloquear(p));
+async function paginaSustituciones(cont: HTMLElement, semana: string) {
+  cont.append(barraVacia(), pestanasSustituciones("reunion", true));
+  const caja = el(`<div></div>`);
+  cont.appendChild(caja);
+  (await import("./sustituciones.js")).paginaSustituciones(caja, semana);
+}
+let diaSustituciones = "";
+export function paginaReunion(cont: any, sub: string = "") {
   cambioReunion(cont, "reunion");
+  if (sub === "sustituciones") { void paginaSustituciones(cont, diaSustituciones); diaSustituciones = ""; return; }
   const p = progActual();
   if (!p) {
     cont.appendChild(barraVacia());
@@ -135,10 +155,12 @@ export function paginaReunion(cont: any) {
       { texto: falta ? t("Añadir {m}", { m: nombreMeses(falta.meses) }) : t("Añadir otro mes"), fn: elegirGuias }));
     $(".meses-nav", barra).remove(); $(".semana-nav", barra).remove();
   }
-  cont.appendChild(barra);
+  cont.append(barra, pestanasSustituciones("reunion", false));
+  // la pestaña abre el día de la semana que se está viendo
+  $("[data-s=sustituciones]", cont).onclick = () => verSustituciones(s);
 
   const sinR = Sem.sinReunion(s.fecha, "entre");
-  const contexto = { p, s, opciones: opcionesSemana(p, s), puedoCambiar: async () => !bloqueado(p) || (await desbloquear(p)) };
+  const contexto = { p, s, opciones: opcionesSemana(p, s), puedoCambiar: () => puedoCambiarMes(p) };
   const { aside, boton } = lateral(contexto, !sinR && !bloqueado(p));
   const izq = el(`<div class="reunion-prog"></div>`);
   const dos = el(`<div class="con-lateral reunion-dos"></div>`);
@@ -173,6 +195,10 @@ export function paginaReunion(cont: any) {
   izq.append(botonModo(s.fecha, "entre"), revisa(p, s), programa);
   alEscribir(() => { const n = pintarPrograma(); programa.replaceWith(n); programa = n; });
   ponerHojaAlDia();
+}
+function verSustituciones(s: SemanaPrograma) {
+  diaSustituciones = s.fecha;
+  ir("reunion", "sustituciones");
 }
 function irASemana(a: number, m: number, i: number) {
   estado.a = a; estado.m = m; estado.i = i;
@@ -229,32 +255,35 @@ function botonesMeses(caja: HTMLElement) {
 
 // ---- lo que se puede hacer, en el orden que sirve ahora (sale en el lateral)
 function opcionesSemana(p: any, s: any): OpcionesLateral {
-  const siPuedo = (fn: (p: any) => unknown) => async () => { if (!bloqueado(p) || (await desbloquear(p))) fn(p); };
+  const siPuedo = (fn: (p: any) => unknown) => async () => { if (await puedoCambiarMes(p)) fn(p); };
   const azul = "#2c5aa0", verde = "#2c7a4b", turquesa = "#0f766e", rojo = "#8b2824";
   const O: Record<string, Opcion> = {
     deshacer: { a: "deshacer", icono: "deshacer", color: turquesa, titulo: t("Deshacer el último cambio"), fn: deshacer },
-    rellenar: { a: "rellenar", icono: "varita", color: azul, titulo: t("Rellenar los huecos"), fn: siPuedo(rellenar) },
-    pdf: { a: "pdf", icono: "pdf", color: verde, titulo: t("PDF del programa"), fn: () => menuPdf(p) },
+    rellenar: { a: "rellenar", icono: "varita", color: azul, titulo: t("Rellenar los huecos"), texto: t("Atril propone a quien lleva más tiempo sin parte."), fn: siPuedo(rellenar) },
+    pdf: { a: "pdf", icono: "pdf", color: verde, titulo: t("PDF del programa"), texto: t("Para verlo, imprimirlo o mandarlo."), fn: () => menuPdf(p) },
     whatsapp: { a: "whatsapp", icono: "whatsapp", color: verde, titulo: t("Mandar la semana por WhatsApp"), texto: t("El programa de esta semana por WhatsApp."), fn: () => compartirSemana(p, s) },
-    modo: { a: "modo-reunion", icono: "reloj", color: verde, titulo: t("Modo reunión"), texto: t("Para el presidente: cada parte en grande, con su tiempo y los anuncios."), fn: () => import("./modo-reunion.js").then((M) => M.abrirModoReunion(s.fecha)) },
-    nopuede: { a: "no-puede", icono: "error", color: rojo, titulo: t("Alguien no puede"), texto: t("Eliges quién es y te propongo a otro."), fn: siPuedo(() => import("./sustituciones.js").then((X) => X.alguienNoPuede(s.fecha))) },
-    suplentes: { a: "suplentes", icono: "hermanos", color: azul, titulo: t("Suplentes de reserva"), texto: t("Un hermano libre para cada parte, por si alguien no puede."), fn: () => import("./sustituciones.js").then((X) => X.verSuplentes(p)) },
+    modo: { a: "modo-reunion", icono: "modo", color: verde, titulo: t("Modo reunión"), texto: t("Para el presidente: cada parte en grande, con su tiempo y los anuncios."), fn: () => import("./modo-reunion.js").then((M) => M.abrirModoReunion(s.fecha)) },
+    nopuede: { a: "no-puede", icono: "error", color: rojo, titulo: t("Alguien no puede"), texto: t("Eliges quién es y te propongo a otro."), fn: () => verSustituciones(s) },
     mover: { a: "mover", icono: "calendario", color: turquesa, titulo: t("Pasar a otra semana"), texto: t("Los nombres de esta semana pasan a otra (o se cambian entre las dos)."), fn: () => import("./coordinar.js").then((X) => X.moverSemana(p, s)) },
     plantillas: { a: "plantillas", icono: "lista", color: turquesa, titulo: t("Plantillas de semana"), texto: t("Guarda una semana especial y ponla en otra con un toque."), fn: () => import("./coordinar.js").then((X) => X.plantillasSemana(p, s)) },
     importar: { a: "importar", icono: "subir", color: azul, titulo: t("Añadir programa"), texto: t("La Guía de jw.org o un programa ya hecho."), fn: menuImportar },
-    horas: { a: "horas-partes", icono: "reloj", color: azul, titulo: t("Horas de cada parte"), texto: horaDeInicio() ? t("Puestas: empieza a las {h}.", { h: horaDeInicio() }) : t("A qué hora empieza y termina cada una. Ahora no salen."), fn: () => dialogoHoras({ terminaA: (h) => horario(s, h).cancion3.fin }).then(() => refrescar()) },
+    horas: { a: "horas-partes", icono: "reloj", color: azul, titulo: t("Hora de la reunión"), texto: horaReunion() ? t("Empieza a las {h}.", { h: horaReunion() }) : t("Para ver a qué hora empieza y termina cada parte."), fn: () => dialogoHoras({ terminaA: (h) => horario(s, h).cancion3.fin }).then(() => refrescar()) },
     diseno: { a: "diseno-pdf", icono: "ajustes", color: turquesa, titulo: t("Diseño del PDF"), texto: t("La de ejemplo o la vuestra."), fn: () => import("../comun/editor-plantilla.js").then((E) => E.elegirPlantilla("reunion", { datos: () => datosPrograma(p) })) },
     limpiar: { a: "limpiar", icono: "escoba", color: rojo, titulo: t("Quitar los nombres del mes"), texto: t("Quita los nombres del mes y deja el programa."), fn: siPuedo(limpiarMes) },
     borrar: { a: "borrar-meses", icono: "papelera", color: rojo, titulo: t("Borrar meses…"), texto: t("Borra meses enteros que ya no necesites."), fn: borrarMeses },
   };
-  const { ahora, tambien } = loQueToca(p, s, O);
-  const primero = S.puedeDeshacer() ? [O.deshacer] : [];
-  const cerca = [...primero, ...tambien.map((k) => O[k])].filter((o) => o.a !== ahora?.opcion.a);
-  const resto = Object.values(O).filter((o) => o !== O.deshacer && o.a !== ahora?.opcion.a && !cerca.includes(o));
-  return { ahora, cerca, resto };
+  // 1.0.178 siempre en el mismo orden: lo de cada semana a la vista y lo demás, por grupos, en «Más opciones»
+  const pasada = L.diaReunion(s.fecha, s.visita, dia()) < L.hoyIso();
+  const principales = Sem.sinReunion(s.fecha, "entre") ? [O.mover, O.pdf] : pasada ? [O.pdf, O.whatsapp] : [O.rellenar, O.nopuede, O.pdf, O.whatsapp];
+  const otras = (...l: Opcion[]) => l.filter((o) => !principales.includes(o));
+  return ordenarOpciones(loQueToca(p, s, O), [...principales, ...(S.puedeDeshacer() ? [O.deshacer] : [])], [
+    { titulo: t("Preparar el mes"), opciones: otras(O.importar, O.rellenar, O.nopuede, O.whatsapp, O.mover, O.plantillas) },
+    { titulo: t("Cómo sale el programa"), opciones: [O.horas, O.diseno] },
+    { titulo: t("Borrar"), opciones: [O.limpiar, O.borrar] },
+  ]);
 }
-/** «Ahora toca»: el paso que sigue según cómo está la semana, y lo que suele hacerse en ese momento. */
-function loQueToca(p: any, s: any, O: Record<string, Opcion>): { ahora: OpcionesLateral["ahora"]; tambien: string[] } {
+/** «Ahora toca»: el paso que sigue según cómo está la semana. */
+function loQueToca(p: any, s: any, O: Record<string, Opcion>): OpcionesLateral["ahora"] {
   const hoy = L.hoyIso();
   const diaDe = (x: any) => L.diaReunion(x.fecha, x.visita, dia());
   const porHacer = (x: any) => diaDe(x) >= hoy && !Sem.sinReunion(x.fecha, "entre") && contarHuecos(x).vacios > 0;
@@ -268,26 +297,25 @@ function loQueToca(p: any, s: any, O: Record<string, Opcion>): { ahora: Opciones
   const anadir = falta && { titulo: t("Falta añadir {m}", { m: nombreMeses(falta.meses).toLowerCase() }), texto: t("Atril busca la Guía en jw.org y pone todas las partes."),
     opcion: { a: "anadir-siguiente", icono: "mas1", color: "#2c5aa0", titulo: t("Añadir {m}", { m: nombreMeses(falta.meses).toLowerCase() }), fn: elegirGuias } };
 
-  if (Sem.sinReunion(s.fecha, "entre")) return { ahora: otra === undefined ? null
-    : { titulo: t("Esta semana no hay reunión"), texto: t("En otra semana del mes faltan nombres."), opcion: irA(p.anio, p.mes, otra) }, tambien: ["mover", "pdf"] };
+  if (Sem.sinReunion(s.fecha, "entre")) return otra === undefined ? null
+    : { titulo: t("Esta semana no hay reunión"), texto: t("En otra semana del mes faltan nombres."), opcion: irA(p.anio, p.mes, otra) };
   if (diaDe(s) < hoy) {
     for (const [a, m] of S.meses()) {
       const k = S.programa(a, m).semanas.findIndex((x: any) => diaDe(x) >= hoy);
-      if (k >= 0) return { ahora: { titulo: t("Esta semana ya ha pasado"), texto: t("La próxima reunión está en otra semana."), opcion: irA(a, m, k) }, tambien: ["pdf", "whatsapp"] };
+      if (k >= 0) return { titulo: t("Esta semana ya ha pasado"), texto: t("La próxima reunión está en otra semana."), opcion: irA(a, m, k) };
     }
-    return { ahora: anadir, tambien: ["pdf", "whatsapp"] };
+    return anadir;
   }
   const { vacios, total } = contarHuecos(s);
   const esHoy = diaDe(s) === hoy;
   if (vacios) {
     const todo = vacios === total;
-    return { ahora: { titulo: todo ? t("Aún no hay nombres") : vacios === 1 ? t("Falta 1 nombre") : t("Faltan {n} nombres", { n: vacios }), texto: t("Atril propone a quien lleva más tiempo sin parte."),
-      opcion: { ...O.rellenar, titulo: todo ? t("Rellenar la semana") : vacios === 1 ? t("Rellenar el hueco") : t("Rellenar los {n} huecos", { n: vacios }) } },
-    tambien: esHoy ? ["modo", "nopuede", "whatsapp"] : todo ? ["plantillas", "mover"] : ["nopuede", "pdf"] };
+    return { titulo: todo ? t("Aún no hay nombres") : vacios === 1 ? t("Falta 1 nombre") : t("Faltan {n} nombres", { n: vacios }), texto: t("Atril propone a quien lleva más tiempo sin parte."),
+      opcion: { ...O.rellenar, titulo: todo ? t("Rellenar la semana") : vacios === 1 ? t("Rellenar el hueco") : t("Rellenar los {n} huecos", { n: vacios }) } };
   }
-  if (esHoy) return { ahora: { titulo: t("Hoy es la reunión"), texto: t("Cada parte en grande, con su tiempo y los anuncios."), opcion: { ...O.modo, titulo: t("Abrir el Modo reunión") } }, tambien: ["nopuede", "whatsapp", "pdf"] };
-  if (otra !== undefined) return { ahora: { titulo: t("Esta semana está completa"), texto: t("En otra semana del mes faltan nombres."), opcion: irA(p.anio, p.mes, otra) }, tambien: ["whatsapp", "nopuede", "suplentes"] };
-  return { ahora: { titulo: t("El mes está completo"), texto: t("Ya lo puedes mandar o imprimir."), opcion: O.pdf }, tambien: ["whatsapp", "nopuede", "suplentes"] };
+  if (esHoy) return { titulo: t("Hoy es la reunión"), texto: t("Cada parte en grande, con su tiempo y los anuncios."), opcion: { ...O.modo, titulo: t("Abrir el Modo reunión") } };
+  if (otra !== undefined) return { titulo: t("Esta semana está completa"), texto: t("En otra semana del mes faltan nombres."), opcion: irA(p.anio, p.mes, otra) };
+  return { titulo: t("El mes está completo"), texto: t("Ya lo puedes mandar o imprimir."), opcion: O.pdf };
 }
 const dia = () => Number(S.datos.cfg.dia_reunion ?? 2);
 
@@ -304,8 +332,8 @@ export function textoSemana(p: any, s: any) {
   let num = 0;
   const parte = (pt: any, conSala: boolean = false) => {
     num++;
-    const quien = [pt.p, pt.p2].filter(Boolean).join(" / ");
-    const aux = conSala ? [pt.a, pt.a2].filter(Boolean).join(" / ") : "";
+    const quien = L.nombresParte(pt).join(" / ");
+    const aux = conSala ? L.nombresParte(pt, "A").join(" / ") : "";
     L1.push(`${num}. ${pt.titulo}${quien ? ` — ${quien}` : ""}${aux ? ` (${t("aux.")}: ${aux})` : ""}`);
   };
   L1.push(`\n_${t("Tesoros de la Biblia")}_`);
@@ -453,10 +481,23 @@ export function elegirPersona(p: any, s: any, dic: any, k: any, rol: any, sala: 
   let antes = "";
   try { antes = mesAnteriorTxt(s, rol) || ""; } catch { /* sin mes anterior */ }
   return elegirDeLista(rankingPersonas(s, dic, k, rol, sala, sexo), String(dic[k] || ""),
-    L.rolTxt(rol, idiomaActual()) + (sala === "A" ? ` · ${t("Sala auxiliar")}` : ""), antes);
+    L.rolTxt(rol, idiomaActual()) + (sala === "A" ? ` · ${t("Sala auxiliar")}` : ""), antes, (elegir) => opcionHermanas(s, dic, k, rol, sala, elegir));
+}
+/** 1.0.178 «Explique sus creencias» cuando es discurso lo da un varón. La opción de las hermanas se ve, pero apagada; solo se
+ *  enciende si esa semana no hay ningún varón que pueda. */
+export function opcionHermanas(s: any, dic: any, k: any, rol: any, sala: any, elegir: (nombre: string) => void): HTMLElement | null {
+  if (rol !== "discurso" || !L.esDiscursoCreencias(dic)) return null;
+  const hay = L.hayVaronParaDiscurso(S.datos.hermanos.lista, sala || "P", s.fecha);
+  const b = el(`<button type="button" class="lat-persona solo-varones" data-a="hermanas" ${hay ? "disabled" : ""}>${ico("persona")}
+    <span><b>${esc(t("Elegir a una hermana"))}</b><small>${esc(hay ? t("Es un discurso: lo da un varón. Se activa si no hay ninguno que pueda.") : t("No hay ningún varón que pueda esta semana."))}</small></span></button>`);
+  b.onclick = () => {
+    const lista = rankingPersonas(s, dic, k, "demostracion", sala, "M");
+    void elegirDeLista(lista, String(dic[k] || ""), t("Elegir a una hermana")).then((v) => { if (typeof v === "string") elegir(v); });
+  };
+  return b;
 }
 /** La lista entera, con buscador: devuelve el nombre, "" para dejarlo vacío o undefined si se cierra. */
-export function elegirDeLista(lista: Candidato[], actual: string, titulo: string, antes = "") {
+export function elegirDeLista(lista: Candidato[], actual: string, titulo: string, antes = "", alFinal?: (elegir: (nombre: string) => void) => HTMLElement | null) {
   return new Promise((ok: (value: any) => void) => {
     const cuerpo = el(`<div>
       <input type="search" placeholder="${esc(t("Buscar o escribir un nombre"))}" style="margin-bottom:8px">
@@ -485,6 +526,8 @@ export function elegirDeLista(lista: Candidato[], actual: string, titulo: string
     q.oninput = pintar;
     q.onkeydown = (e: KeyboardEvent) => { if (e.key === "Enter") { const pr = $(".persona", res); if (pr) pr.click(); } };
     pintar();
+    const extra = alFinal?.((nombre) => d.cerrar(nombre));
+    if (extra) cuerpo.appendChild(extra);
     const pie = [];
     if (actual) pie.push({ texto: t("Dejar vacío"), clase: "peligro", accion: (dd: any) => dd.cerrar("") });
     const d = dialogo({ titulo, cuerpo, pie, alCerrar: (v: unknown) => ok(v === null ? undefined : v) });
@@ -822,17 +865,18 @@ export function datosPrograma(p: any) {
   const bloques = p.semanas.map((s: any) => {
     const d = { fecha: L.rangoSemana(s.fecha, id), lectura: s.lectura_semanal || "", presidente: s.presidente || "", consejero: s.consejero || "",
       cancion1: s.canciones?.[0] || "", cancion2: s.canciones?.[1] || "", cancion3: s.canciones?.[2] || "",
+      cancion1_nom: nombreCancion(s.canciones?.[0], id), cancion2_nom: nombreCancion(s.canciones?.[1], id), cancion3_nom: nombreCancion(s.canciones?.[2], id),
       oracion1: s.oracion_inicial || "", oracion2: s.oracion_final || "", limpieza: s.limpieza || "",
       nota: s.asamblea || (s.visita ? t("Visita del superintendente") : "") };
     if (s.asamblea) return d;
     let n = 0;
-    const horas = horario(s, horaDeInicio());
+    const horas = horario(s, horaPdf());
     const pon = (pre: any, lista: any, aux: any) => lista.forEach((x: any, i: any) => {
       n += 1;
       (d as Record<string, any>)[`${pre}${i + 1}_tit`] = `${n}. ${x.titulo || ""}`;
       (d as Record<string, any>)[`${pre}${i + 1}_hora`] = textoRango(horas[`${({ t: "tesoros", m: "maestros", v: "vida" } as Record<string, string>)[pre]}:${i}`]);
-      (d as Record<string, any>)[`${pre}${i + 1}_nom`] = [x.p, x.p2].filter(Boolean).join(" / ");
-      if (aux) (d as Record<string, any>)[`${pre}${i + 1}_aux`] = [x.a, x.a2].filter(Boolean).join(" / ");
+      (d as Record<string, any>)[`${pre}${i + 1}_nom`] = L.nombresParte(x).join(" / ");
+      if (aux) (d as Record<string, any>)[`${pre}${i + 1}_aux`] = L.nombresParte(x, "A").join(" / ");
     });
     pon("t", s.tesoros || [], true);
     pon("m", s.maestros || [], true);
@@ -846,12 +890,7 @@ export function datosPrograma(p: any) {
 }
 /** 1.0.84 Copia del programa con los nombres cortos (solo para el PDF). */
 function conNombresCortos(p: any) {
-  const q = JSON.parse(JSON.stringify(p));
-  // si dos hermanos quedarían igual, esos van completos
-  const cuantos = new Map();
-  for (const h of S.datos.hermanos.lista) { const c = L.clave(L.nombreCorto(h.nombre)); cuantos.set(c, (cuantos.get(c) || 0) + 1); }
-  const uno = (n: any) => { const c = L.nombreCorto(n); return (cuantos.get(L.clave(c)) || 0) > 1 ? n : c; };
-  const corto = (v: any) => String(v || "").split(" / ").map(uno).join(" / ");
+  const q = JSON.parse(JSON.stringify(p)), corto = acortador();
   for (const s of q.semanas) for (const [dic, k] of L.huecos(s, true)) if (dic[k]) dic[k] = corto(dic[k]);
   return q;
 }
@@ -860,7 +899,7 @@ async function hacerPdf(p: any, porHoja: any) {
   const P = await import("../comun/plantillas.js");
   if (P.propia("reunion")) return await P.generar("reunion", datosPrograma(p), P.propia("reunion"), nombrePdf(p).replace(/\.pdf$/, ""));
   const logo = S.datos.archivos.logo ? { bytes: b64.a(S.datos.archivos.logo.b64), tipo: S.datos.archivos.logo.tipo } : null;
-  return await PDF.generarPrograma(p, { congregacion: S.datos.cfg.congregacion || "", porHoja, logo, diaNormal: dia(), hora: horaDeInicio() });
+  return await PDF.generarPrograma(p, { congregacion: S.datos.cfg.congregacion || "", porHoja, logo, diaNormal: dia(), hora: horaPdf() });
 }
 /** El PDF del programa de un mes, tal cual (para verlo desde otras pantallas, sin editar). */
 export const pdfPrograma = (p: any) => hacerPdf(p, Number(S.datos.cfg.por_hoja || 2));
@@ -869,50 +908,17 @@ export function nombrePdf(p: any) {
   return `${va ? "vida i ministeri" : "vida y ministerio"} ${L.may(L.mesTxt(p.mes, idiomaProg(p)))} ${p.anio}.pdf`;
 }
 function menuPdf(p: any) {
-  let porHoja = Number(S.datos.cfg.por_hoja || 2);
-  let bytes: any = null;
-  const cuerpo = el(`<div>
-    <div class="barra"><span class="suave">${esc(t("Semanas por hoja:"))}</span>
-      <div class="segmento"><button data-h="1">${esc(t("1 semana"))}</button><button data-h="2">${esc(t("2 semanas"))}</button></div>
-      <label class="check peq pdf-corto"><input type="checkbox" ${S.datos.cfg.pdf_corto ? "checked" : ""}> ${esc(t("Nombres cortos (sin el segundo apellido)"))}</label>
-      <label class="check peq pdf-horas"><input type="checkbox" ${horaDeInicio() ? "checked" : ""}> ${esc(t("Horas de cada parte"))}</label></div>
-    <div class="vista-pdf"><p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p></div></div>`);
-  const vista = $(".vista-pdf", cuerpo);
-  // a la izquierda, lo comprobado; a la derecha, el PDF
-  const zonaPdf = el(`<div></div>`);
-  while (cuerpo.firstChild) zonaPdf.appendChild(cuerpo.firstChild);
-  cuerpo.appendChild(conComprobacion(zonaPdf, comprobarPrograma(p)));
-  const pintar = async () => {
-    $$("[data-h]", cuerpo).forEach((b) => b.classList.toggle("activa", Number(b.dataset.h!) === porHoja));
-    vista.innerHTML = `<p class="suave" style="margin:0">${esc(t("Preparando la vista previa…"))}</p>`;
-    try {
-      bytes = await hacerPdf(p, porHoja);
-      const lienzos = await PDF.renderizar(bytes, Math.min(1400, vista.clientWidth * (window.devicePixelRatio || 1)));
-      vista.innerHTML = "";
-      lienzos.forEach((c) => vista.appendChild(c));
-    } catch (e) {
-      S.registrarError(e, "pdf programa");
-      vista.innerHTML = `<p class="suave">${esc(t("No he podido preparar el PDF."))}</p>`;
-      throw e;
-    }
-  };
-  $$("[data-h]", cuerpo).forEach((b) => b.onclick = () => { porHoja = Number(b.dataset.h!); S.datos.cfg.por_hoja = porHoja; S.guardar("cfg"); pintar(); });
-  $(".pdf-corto input", cuerpo).onchange = (e: Event) => { S.datos.cfg.pdf_corto = /** @type {HTMLInputElement} */ (e.target as HTMLInputElement).checked; S.guardar("cfg"); pintar(); };
-  const conHoras = $(".pdf-horas input", cuerpo) as HTMLInputElement;
-  conHoras.onchange = async () => { await ponerHoras(conHoras.checked); conHoras.checked = !!horaDeInicio(); refrescar(); pintar(); };
-  dialogo({ titulo: t("PDF del programa"), cuerpo, ancho: true, clase: "dialogo-ancho-pdf", pie: [
-    { texto: t("Imprimir"), icono: "imprimir", clase: "solo-escritorio", accion: () => bytes && imprimirPdf(bytes) },
-    { texto: t("Descargar"), icono: "descargar", accion: () => bytes && descargar(bytes, nombrePdf(p)) },
-    { texto: t("Compartir"), icono: "compartir", clase: "acento", accion: () => bytes && compartir(bytes, nombrePdf(p)) },
-  ] });
-  setTimeout(pintar, 30);
-}
-function imprimir(bytes: any) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-  const f = el(`<iframe style="position:fixed;right:0;bottom:0;width:0;height:0;border:0" src="${url}"></iframe>`);
-  f.onload = () => { try { f!.contentWindow!.focus(); f!.contentWindow!.print(); } catch { window.open(url, "_blank"); } };
-  document.body.appendChild(f);
-  setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 120000);
+  const porHoja = () => Number(S.datos.cfg.por_hoja || 2);
+  // si se pone o se cambia la hora de inicio, la planificación también la enseña
+  void ventanaPdf({ titulo: t("PDF del programa"), nombre: nombrePdf(p), cual: "entre", crear: () => hacerPdf(p, porHoja()), avisos: comprobarPrograma(p),
+    controles: (pintar) => {
+      const caja = el(`<div class="pdf-porhoja"><span class="suave">${esc(t("Semanas por hoja:"))}</span>
+        <div class="segmento"><button data-h="1">${esc(t("1 semana"))}</button><button data-h="2">${esc(t("2 semanas"))}</button></div></div>`);
+      const marcar = () => $$("[data-h]", caja).forEach((b) => b.classList.toggle("activa", Number(b.dataset.h!) === porHoja()));
+      $$("[data-h]", caja).forEach((b) => b.onclick = () => { S.datos.cfg.por_hoja = Number(b.dataset.h!); S.guardar("cfg"); marcar(); pintar(); });
+      marcar();
+      return [caja];
+    } }).then(() => refrescar());
 }
 export function mesReunion() {
   const p = progActual();

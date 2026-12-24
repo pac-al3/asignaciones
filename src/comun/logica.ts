@@ -38,6 +38,8 @@ export {
   esPerlas,
   esNecesidades,
   conAyudante,
+  esDiscursoCreencias,
+  nombresParte,
 } from "./modelo.js";
 export {
   CAMPOS_HERMANO,
@@ -71,6 +73,7 @@ export {
   ponerJuntos,
   etiquetas,
   cumplePerfil,
+  hayVaronParaDiscurso,
   perfilDeParte,
   ponerRol,
   cambiarPrivilegio,
