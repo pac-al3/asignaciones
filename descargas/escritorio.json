@@ -1,10 +1,9 @@
 {
-  "version": "4.14.0",
+  "version": "4.14.1",
   "fecha": "2026-12-24",
   "novedades": [
-    "Atril se abre ya en la web nueva, mi-atril.github.io, y se actualiza desde ella",
-    "Si ya usabas Atril, la primera vez te ayuda a no dejarte los datos en la web antigua"
+    "Cada ordenador usa sus propias carpetas de Documentos, y el nombre de la congregación se escribe en Ajustes"
   ],
-  "zip": "Atril-4.14.0.zip",
-  "sha256": "1708d1257b51e85a972c2ae1f5ed4a70443a33ce706b3dafe98ca0d9f588fa6e"
+  "zip": "Atril-4.14.1.zip",
+  "sha256": "03f0702cc7eed4c6776c86d297cf60c1bec46883336dc93e3c9b6b1cfe851da3"
 }
