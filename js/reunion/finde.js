@@ -14,7 +14,8 @@ import { chipsEventos } from "../aplicacion/eventos.js";
 import { candidatos } from "../servicios/servicios.js";
 import { diaF, nombres, poner as ponerServicio } from "../servicios/servicios-base.js";
 import { datos as datosDiscursos, programar } from "../discursos/discursos.js";
-import { tituloDe } from "../discursos/discursos-datos.js";
+import { tituloDe, vecesDe } from "../discursos/discursos-datos.js";
+import { congDeOrador, cuandoTxt, filaElegir, oradoresPara, soloIdioma } from "../discursos/congregaciones.js";
 import { botonModo, cambioReunion, compartirTexto, elegirDeLista, navSemana } from "./reunion.js";
 import { horarioSeguido, textoRango } from "../comun/horario.js";
 import { generarFinde } from "../comun/pdfs.js";
@@ -79,7 +80,9 @@ const superintendente = () => t("Superintendente de circuito");
 function discursoDe(mier) {
     const d = F.discursoFinde(cfg(), mier), D = datosDiscursos();
     const orador = d ? D.oradores.find((o) => L.clave(o.nombre) === L.clave(d.o)) : null;
-    return { d, tema: d ? tituloDe(D, d.n) : "", orador: d?.o || (esVisita(mier) ? superintendente() : ""), cong: (orador?.cong || "") };
+    return { d, tema: d ? tituloDe(D, d.n) : "", orador: d?.o || (esVisita(mier) ? superintendente() : ""), cong: (orador?.cong || ""),
+        /** 1.0.189 La congregación, también si es la propia (para verla en la pantalla). */
+        deCong: d?.o ? congDeOrador(D, d.o) : "" };
 }
 function falta(mier, k) {
     if (k === "discurso")
@@ -348,7 +351,7 @@ function avisos(mier) {
 }
 function programa(mier) {
     const id = idiomaActual(), visita = esVisita(mier);
-    const { d, tema, orador, cong } = discursoDe(mier), at = temaDe(mier), cancion = F.datosFinde(cfg(), mier).cancion;
+    const { d, tema, orador, deCong } = discursoDe(mier), at = temaDe(mier), cancion = F.datosFinde(cfg(), mier).cancion;
     const sinPoner = `<span class="falta">${esc(t("Falta elegir"))}</span>`;
     const nombre = (rol, nota = "") => { const n = quienEs(mier, rol); return n ? `${esc(n)}${nota ? `<small>${esc(nota)}</small>` : ""}` : sinPoner; };
     const fila = (k, titulo, sub, quien) => {
@@ -365,7 +368,7 @@ function programa(mier) {
     const f = fechaDe(mier), dias = id === "va" ? L.DIAS_VA : L.DIAS;
     const caja = el(`<section class="carta prog-semana"><h2>${esc(`${L.may(dias[L.diaSemana(f)])}, ${L.fechaCorta(f, id)}`)}</h2></section>`);
     const fijo = quienEs(mier, "conductor") && !F.datosFinde(cfg(), mier).conductor;
-    caja.append(fila("presidente", esc(t("Presidente")), "", nombre("presidente")), el(`<h3 class="prog-sec" style="--c:#6d2e5b">${esc(t("Discurso público"))}</h3>`), fila("discurso", esc(d ? tema || t("Bosquejo {n}", { n: d.n }) : t("Discurso público")), con(hora("discurso"), d ? esc(t("Bosquejo {n}", { n: d.n })) : ""), orador ? `${esc(orador)}${cong ? `<small>${esc(cong)}</small>` : ""}` : sinPoner), fila("cancion", esc(t("Canción del discurso")), con(hora("cancion1"), esc(nombreCancion(cancion))), cancion ? esc(t("Canción {n}", { n: cancion })) : `<span class="falta">${esc(t("Falta"))}</span>`), el(`<h3 class="prog-sec" style="--c:${COLOR}">${esc(t("Estudio de La Atalaya"))}</h3>`), fila("conductor", at.t ? esc(at.t) : `<span class="suave">${esc(textoSinTema())}</span>`, con(hora("atalaya"), esc(t("Conductor"))), nombre("conductor", fijo ? t("Siempre") : "")));
+    caja.append(fila("presidente", esc(t("Presidente")), "", nombre("presidente")), el(`<h3 class="prog-sec" style="--c:#6d2e5b">${esc(t("Discurso público"))}</h3>`), fila("discurso", esc(d ? tema || t("Bosquejo {n}", { n: d.n }) : t("Discurso público")), con(hora("discurso"), d ? esc(t("Bosquejo {n}", { n: d.n })) : ""), orador ? `${esc(orador)}${deCong ? `<small>${esc(deCong)}</small>` : ""}` : sinPoner), fila("cancion", esc(t("Canción del discurso")), con(hora("cancion1"), esc(nombreCancion(cancion))), cancion ? esc(t("Canción {n}", { n: cancion })) : `<span class="falta">${esc(t("Falta"))}</span>`), el(`<h3 class="prog-sec" style="--c:${COLOR}">${esc(t("Estudio de La Atalaya"))}</h3>`), fila("conductor", at.t ? esc(at.t) : `<span class="suave">${esc(textoSinTema())}</span>`, con(hora("atalaya"), esc(t("Conductor"))), nombre("conductor", fijo ? t("Siempre") : "")));
     if (!horaReunion("finde")) {
         const h = el(`<button type="button" class="btn peq enlace pf-poner-hora" data-a="poner-hora">${ico("reloj")}<span>${esc(t("Poner a qué hora empieza"))}</span></button>`);
         h.onclick = () => ponerHora(mier);
@@ -482,18 +485,30 @@ function abrirDiscurso(mier) {
     programar(d || { f: fechaDe(mier) });
 }
 function panelDiscurso(mier) {
-    const { d, tema, orador, cong } = discursoDe(mier);
-    const caja = el(`<div>${orador ? `<div class="lat-actual"><div><small>${esc(t("Orador"))}</small><b>${esc(orador)}</b>${cong ? `<small>${esc(cong)}</small>` : ""}</div></div>` : ""}
+    const { d, tema, orador, deCong } = discursoDe(mier), D = datosDiscursos(), f = d?.f || fechaDe(mier);
+    const abrir = (o) => {
+        const fn = () => (o ? programar({ ...(d || { f }), o }) : abrirDiscurso(mier));
+        if (!hojaAbierta())
+            return fn();
+        hojaAbierta()?.d.cerrar(null);
+        setTimeout(fn, 30);
+    };
+    const caja = el(`<div>${orador ? `<div class="lat-actual"><div><small>${esc(t("Orador"))}</small><b>${esc(orador)}</b>${deCong ? `<small class="cong-de">${esc(deCong)}</small>` : ""}
+      ${d?.o ? `<small>${esc(cuandoTxt(vecesDe(D, d.o, { antesDe: f, menos: d.id })))}</small>` : ""}</div></div>` : ""}
     ${d ? `<p class="finde-tema">${esc(`${d.n}. ${tema || t("Bosquejo {n}", { n: d.n })}`)}</p>` : ""}
     <p class="suave peq">${esc(t("El orador y el bosquejo son los de Discursos: si los cambias aquí, cambian también allí."))}</p>
     <button type="button" class="btn acento" data-a="poner-discurso">${ico("discurso")}<span>${esc(d ? t("Cambiar orador o bosquejo") : t("Poner discurso"))}</span></button></div>`);
-    $("button", caja).onclick = () => {
-        if (!hojaAbierta())
-            return abrirDiscurso(mier);
-        hojaAbierta()?.d.cerrar(null);
-        setTimeout(() => abrirDiscurso(mier), 30);
-    };
-    return [cabeceraLateral(t("Discurso público"), "", volver), caja];
+    $("button", caja).onclick = () => abrir();
+    const res = [cabeceraLateral(t("Discurso público"), L.fechaCorta(f, idiomaActual()), volver), caja];
+    // 1.0.189 los que más tiempo llevan sin dar un discurso aquí, con su congregación
+    const l = orador ? [] : soloIdioma(oradoresPara(D, f, d?.id)).filter((x) => !x.motivo);
+    if (l.length) {
+        res.push(el(`<h3 class="lat-grupo">${esc(t("Más tiempo sin dar un discurso aquí"))}</h3>`), ...l.slice(0, 4).map((x) => filaElegir(x, () => abrir(x.nombre))));
+        const todos = el(`<button type="button" class="btn enlace peq" data-a="ver-todos">${ico("buscar")}<span>${esc(t("Ver todos por congregaciones"))}</span></button>`);
+        todos.onclick = () => abrir();
+        res.push(todos);
+    }
+    return res;
 }
 const campo = (etq, nodo) => { const c = el(`<label class="campo"><span>${esc(etq)}</span></label>`); c.appendChild(nodo); return c; };
 /** Guarda lo escrito y pone al día el programa sin tocar el lateral (para no perder el cursor). */

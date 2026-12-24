@@ -54,3 +54,22 @@ test("discursos: oradores pegados o de un PDF/Word", () => {
   D.sumarHermanos(d, [{ nombre: "Juan Prueba", discursos: "fuera" }, { nombre: "Otro Prueba", discursos: "" }]);
   assert.deepEqual(d.oradores.map((o) => o.nombre), ["Juan Prueba"]);
 });
+test("discursos: los oradores, por congregaciones (1.0.189)", () => {
+  const d = D.normalizar({ oradores: [{ id: "1", nombre: "Uno Prueba", cong: "" }, { id: "2", nombre: "Dos Prueba", cong: "norte" }, { id: "3", nombre: "Tres Prueba", cong: "Sur" }],
+    dados: [{ id: "a", f: "2026-01-10", n: 1, o: "Dos Prueba" }, { id: "b", f: "2025-01-10", n: 2, o: "Uno Prueba" }, { id: "c", f: "2027-02-06", n: 3, o: "Tres Prueba" }] });
+  assert.deepEqual(d.congs, []);                                  // los datos de antes no las tienen
+  assert.equal(D.anadirCong(d, { nombre: "Norte", idioma: "es" }), true);
+  assert.equal(D.anadirCong(d, { nombre: "norte", lugar: "Villa" }), false);
+  D.anadirCong(d, { nombre: "Alba", idioma: "va" });
+  assert.deepEqual(D.congregaciones(d, "es").map((c) => [c.nombre, c.lugar, c.oradores.length]), [["Norte", "Villa", 1], ["Sur", "", 1], ["Alba", "", 0]]);
+  assert.equal(D.congregaciones(d, "va")[0].nombre, "Alba");
+  const op = { hoy: "2026-12-24" };
+  assert.deepEqual(D.paraElegir(d, op).map((x) => x.o.nombre), ["Uno Prueba", "Dos Prueba", "Tres Prueba"]);   // quien ya tiene uno puesto, al final
+  assert.equal(D.vecesDe(d, "Dos Prueba", { ...op, antesDe: "2026-01-10" }).ultimo, null);
+  D.cambiarCong(d, "Norte", { nombre: "Norte Dos", idioma: "es", lugar: "" });
+  assert.equal(d.oradores[1].cong, "Norte Dos");
+  D.cambiarCong(d, "Sur", { nombre: "Sur Uno", idioma: "es", lugar: "" });       // la que solo salía en un orador
+  assert.equal(d.oradores[2].cong, "Sur Uno");
+  D.quitarCong(d, "Norte Dos");
+  assert.deepEqual([d.oradores.length, d.dados.length, d.congs.map((c) => c.nombre)], [2, 3, ["Alba", "Sur Uno"]]);
+});

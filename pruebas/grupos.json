@@ -4,7 +4,7 @@
   "navegador-3": ["tareas", "trata", "preparar", "quitar_columnas", "permisos_hermanos", "ppoc_solo", "salidas_veces", "salidas_extras", "salidas_reparto", "lugares_distintos", "quien_sale_tabla"],
   "navegador-4": ["visita", "ahora", "coordinacion", "seguridad", "oracion_final_reunion", "bloques", "cada", "importar", "turnos_linea"],
   "navegador-5": ["revision", "semana", "modo", "modo_menu", "superintendente", "flujos_servicios", "pwa", "coordinar", "comodidad", "discursos", "plano"],
-  "navegador-6": ["iconos_deshacer", "equilibrio", "laterales", "reunion_orden", "finde", "reparto", "oradores", "plantillas", "iconos_reunion", "horas_partes", "opiniones", "mas_segun_tarea", "ppoc", "matrimonios"],
-  "enlinea-1": ["cuentas", "cero", "horas_linea", "buscar_congregacion"],
+  "navegador-6": ["iconos_deshacer", "equilibrio", "laterales", "reunion_orden", "finde", "reparto", "oradores", "congregaciones", "plantillas", "iconos_reunion", "horas_partes", "opiniones", "mas_segun_tarea", "ppoc", "matrimonios"],
+  "enlinea-1": ["cuentas", "cero", "horas_linea"],
   "enlinea-2": ["enlinea", "permisos", "trozos", "admin"]
 }

@@ -3,13 +3,15 @@
 // Datos (en cfg.discursos, se comparten En línea):
 //   lista:    [{ n, t }]                          número y título de cada bosquejo
 //   oradores: [{ id, nombre, cong, nums: [n] }]   quién tiene preparado cada bosquejo
+//   congs:    [{ id, nombre, idioma, lugar, pais }]   las congregaciones de alrededor (1.0.189); la propia no está
 //   dados:    [{ id, f, n, o }]                   fecha (AAAA-MM-DD), bosquejo y orador (dados y programados)
 import { clave, diasEntre, hoyIso } from "../comun/logica.js";
 import { filaCabecera, rolCab, limpiarNombre, pareceNombre } from "../comun/tablas.js";
 export const MESES_AVISO = 12; // si se dio hace menos de un año, se avisa
-export const vacio = () => ({ lista: [], oradores: [], dados: [] });
+export const vacio = () => ({ lista: [], oradores: [], dados: [], congs: [] });
 export function normalizar(D) {
     const r = { ...vacio(), ...(D || {}) };
+    r.congs = (r.congs || []).filter((c) => c && c.nombre).map((c) => ({ ...c, idioma: c.idioma || "", lugar: c.lugar || "", pais: c.pais || "" }));
     r.lista = (r.lista || []).filter((x) => x && Number(x.n) > 0).map((x) => ({ n: Number(x.n), t: String(x.t || "") }));
     r.oradores = (r.oradores || []).filter((o) => o && o.nombre).map((o) => ({ cong: "", ...o, nums: [...new Set((o.nums || []).map(Number).filter((n) => n > 0))].sort((a, b) => a - b) }));
     r.dados = (r.dados || []).filter((d) => d && d.f && Number(d.n) > 0);
@@ -65,6 +67,66 @@ export function anadirDados(D, nuevos) {
         n++;
     }
     return n;
+}
+// ---------------------------------------------------------------- 1.0.189 los oradores, por congregaciones
+export const congDe = (D, nombre) => D.congs.find((c) => clave(c.nombre) === clave(nombre)) || null;
+/** Las otras congregaciones con sus oradores: las guardadas y las que solo salen en un orador. Primero, las del idioma pedido. */
+export function congregaciones(D, idioma = "") {
+    const r = D.congs.map((c) => ({ ...c, oradores: [] }));
+    for (const o of D.oradores) {
+        if (!o.cong)
+            continue;
+        let c = r.find((x) => clave(x.nombre) === clave(o.cong));
+        if (!c) {
+            c = { id: "c-" + clave(o.cong), nombre: o.cong, idioma: "", lugar: "", pais: "", oradores: [] };
+            r.push(c);
+        }
+        c.oradores.push(o);
+    }
+    // sin idioma puesto cuenta como del idioma de aquí
+    const otro = (c) => (idioma && c.idioma && c.idioma !== idioma ? 1 : 0);
+    return r.sort((a, b) => otro(a) - otro(b) || a.nombre.localeCompare(b.nombre));
+}
+/** Añade una congregación, o completa la que ya está. Devuelve si es nueva. */
+export function anadirCong(D, c) {
+    const nombre = c.nombre.trim(), ya = congDe(D, nombre);
+    if (!nombre)
+        return false;
+    if (ya) {
+        for (const k of ["idioma", "lugar", "pais"])
+            if (c[k] && !ya[k])
+                ya[k] = c[k];
+        return false;
+    }
+    D.congs.push({ id: c.id || nuevoId(), nombre, idioma: c.idioma || "", lugar: c.lugar || "", pais: c.pais || "" });
+    return true;
+}
+/** Cambia una congregación; si cambia de nombre, sus oradores van con ella. */
+export function cambiarCong(D, viejo, c) {
+    let x = congDe(D, viejo);
+    if (!x) {
+        anadirCong(D, { nombre: viejo });
+        x = congDe(D, viejo);
+    }
+    Object.assign(x, c);
+    for (const o of D.oradores)
+        if (o.cong && clave(o.cong) === clave(viejo))
+            o.cong = c.nombre;
+}
+/** Quita una congregación y sus oradores. Los discursos que dieron se quedan. */
+export function quitarCong(D, nombre) {
+    D.congs = D.congs.filter((c) => clave(c.nombre) !== clave(nombre));
+    D.oradores = D.oradores.filter((o) => !o.cong || clave(o.cong) !== clave(nombre));
+}
+/** El último discurso que dio aquí antes de una fecha y el próximo que tiene puesto (sin contar el de «menos»). */
+export function vecesDe(D, nombre, { hoy = hoyIso(), antesDe = "", menos = "" } = {}) {
+    const suyos = D.dados.filter((d) => d.id !== menos && clave(d.o) === clave(nombre)).sort((a, b) => (a.f < b.f ? -1 : 1));
+    return { ultimo: suyos.filter((d) => (antesDe ? d.f < antesDe : d.f <= hoy)).at(-1) || null, proximo: suyos.find((d) => d.f > hoy) || null };
+}
+/** Los oradores para elegir: primero quien nunca ha venido y quien más tiempo lleva; al final, quien ya tiene uno puesto. */
+export function paraElegir(D, { hoy = hoyIso(), menos = "" } = {}) {
+    return D.oradores.map((o) => ({ o, ...vecesDe(D, o.nombre, { hoy, menos }) }))
+        .sort((a, b) => (a.proximo ? 1 : 0) - (b.proximo ? 1 : 0) || (a.ultimo?.f || "").localeCompare(b.ultimo?.f || "") || a.o.nombre.localeCompare(b.o.nombre));
 }
 // ---------------------------------------------------------------- cuándo se dio cada uno
 /** Por bosquejo: la última vez que se dio (hasta hoy) y lo que hay programado después. */

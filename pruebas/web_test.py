@@ -2539,7 +2539,7 @@ async def discursos_oradores(b):
         comprobar(n >= 2, f"lista de ancianos y siervos ({n})")
         await pg.locator(".disc-cfila").nth(1).locator("button[data-v=dentro]").click()
         await pg.locator(".velo .pie button").filter(has_text="Guardar").click(); await pg.wait_for_timeout(500)
-        comprobar(await pg.locator(".disc-grupo").filter(has_text="De tu congregación").count() == 1, "grupo «De tu congregación»")
+        comprobar(await pg.locator(".cong[data-cong=''] .disc-ofila").count() >= 1, "salen en la tarjeta de tu congregación")
         # pegar nombres de otra congregación
         await pg.locator("[data-a=orador]").dispatch_event("click"); await pg.wait_for_timeout(300)
         await pg.locator(".velo button").filter(has_text="Pegar nombres").first.click(); await pg.wait_for_timeout(300)
@@ -2558,6 +2558,53 @@ async def discursos_oradores(b):
         await pg.locator(".toast button").filter(has_text="Deshacer").click(); await pg.wait_for_timeout(500)
         l = await ev("return S.datos.cfg.discursos.lista.length")
         comprobar(l == 3, f"y Deshacer lo devuelve ({l})")
+        comprobar(not err, f"sin errores ({err})")
+        await ctx.close()
+
+
+async def discursos_congregaciones(b):
+    print("Discursos por congregaciones (1.0.189)")
+    for ancho, idioma in ((1300, "es"), (820, "va"), (390, "es"), (390, "va")):
+        ctx, pg, err = await pagina(b, ancho)
+        ev = lambda js: pg.evaluate("(async()=>{const S=await import('./js/store.js'),L=await import('./js/logica.js');" + js + "})()")
+        await ctx.route("**/GETPUBMEDIALINKS*", lambda r: r.fulfill(status=200, headers={"access-control-allow-origin": "*"}, content_type="application/json", body="{}"))
+        mier = await ev("""const h=L.hoyIso();let m=L.masDias(h,2-L.diaSemana(h));if(L.diaFinde(m,5)<h)m=L.masDias(m,7);S.datos.cfg.congregacion='Centro Prueba';S.datos.cfg.dia_finde=5;S.datos.cfg.idioma_cong='%s';
+          S.datos.cfg.discursos={lista:[1,2,3].map(n=>({n,t:'Tema '+n})),congs:[{id:'n',nombre:'Norte',idioma:'es',lugar:'Villa',pais:''},{id:'v',nombre:'Alba',idioma:'va',lugar:'',pais:''}],
+          oradores:[{id:'a',nombre:'Andrés Norte',cong:'Norte',nums:[1]},{id:'b',nombre:'Blas Alba',cong:'Alba',nums:[2]},{id:'c',nombre:'Ciro Sur',cong:'Sur',nums:[]}],
+          dados:[{id:'x',f:L.masDias(h,-240),n:1,o:'Andrés Norte'}]};S.guardar('cfg');S.guardarYa();return m""" % idioma)
+        await pg.goto(WEB + "index.html#discursos/oradores"); await pg.wait_for_timeout(700)
+        tit = await pg.locator(".cong h2").all_inner_texts()
+        comprobar(tit == ["Centro Prueba"] + (["Alba", "Sur", "Norte"] if idioma == "va" else ["Norte", "Sur", "Alba"]), f"{ancho}px {idioma}: la propia y luego las de su idioma ({tit})")
+        await pg.click("[data-a=nueva-cong]"); await pg.fill(".velo [data-c=nombre]", "Este"); await pg.locator(".velo .pie .acento").click(); await pg.wait_for_timeout(500)
+        c = await ev("return S.datos.cfg.discursos.congs.find(c=>c.nombre==='Este')")
+        comprobar(c and c["idioma"] == idioma, f"{ancho}px {idioma}: se añade una, con el idioma de aquí")
+        await pg.locator(".cong[data-cong=este] [data-a=anadir-a]").click(); await pg.wait_for_timeout(300)
+        await pg.locator(".velo button").filter(has_text="Pegar nombres").first.click(); await pg.wait_for_timeout(300)
+        await pg.fill(".velo textarea", "Dino Este: 3\nAndrés Norte"); await pg.locator(".velo .pie .acento").click(); await pg.wait_for_timeout(300)
+        comprobar(await pg.locator(".velo [data-c=cong]").input_value() == "c:Este", f"{ancho}px: ya sale elegida su congregación")
+        await pg.locator(".velo .pie .acento").click(); await pg.wait_for_timeout(500)
+        o = await ev("return Object.fromEntries(S.datos.cfg.discursos.oradores.map(o=>[o.nombre,o.cong]))")
+        comprobar(o.get("Dino Este") == "Este" and o["Andrés Norte"] == "Norte", f"{ancho}px: se añade el nuevo y no se cambia al que está en otra ({o})")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: cabe a lo ancho")
+        # poner el discurso desde la reunión del fin de semana
+        await pg.evaluate("m=>import('./js/reunion/finde.js').then(F=>F.abrirFinde(m,'discurso'))", mier); await pg.wait_for_timeout(900)
+        nombres = await pg.locator(".cong-elegir:visible b").all_inner_texts()
+        comprobar("Blas Alba" in nombres and ("Andrés Norte" in nombres) == (idioma == "es"), f"{ancho}px {idioma}: salen los oradores que tocan ({nombres})")
+        txt = await pg.locator(".cong-elegir:visible").filter(has_text="Blas Alba").inner_text()
+        comprobar("Alba" in txt.split("\n")[1:] and "Aún no ha dado ninguno aquí" in txt, f"{ancho}px: con su congregación y cuánto lleva")
+        await pg.locator("[data-a=ver-todos]:visible").click(); await pg.wait_for_timeout(500)
+        await pg.fill(".disc-prog [data-c=o]", "norte"); await pg.wait_for_timeout(200)
+        fila = pg.locator(".disc-prog .cong-elegir").filter(has_text="Andrés Norte")
+        comprobar("hace 8 meses" in await fila.inner_text(), f"{ancho}px: al escribir se busca en todas y dice cuánto hace")
+        await fila.click(); await pg.fill(".disc-prog [data-c=n]", "2"); await pg.locator(".velo .pie .acento").click(); await pg.wait_for_timeout(700)
+        if await pg.locator(".velo.hoja, .velo").count(): await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+        txt = await pg.locator("#pagina .prog-fila[data-sel=discurso]").inner_text()
+        comprobar("Andrés Norte" in txt and "Norte" in txt.replace("Andrés Norte", ""), f"{ancho}px: en la reunión queda quién es y de qué congregación")
+        # alguien nuevo: pregunta de dónde es
+        await pg.evaluate("import('./js/discursos.js').then(D=>D.programar({n:3}))"); await pg.wait_for_timeout(300)
+        await pg.fill(".disc-prog [data-c=o]", "Eloy Nuevo"); await pg.wait_for_timeout(200)
+        await pg.select_option(".disc-prog [data-c=cong]", "c:Norte"); await pg.locator(".velo .pie .acento").click(); await pg.wait_for_timeout(500)
+        comprobar(await ev("return S.datos.cfg.discursos.oradores.find(o=>o.nombre==='Eloy Nuevo')?.cong") == "Norte", f"{ancho}px: el nuevo queda en su congregación")
         comprobar(not err, f"sin errores ({err})")
         await ctx.close()
 
@@ -4498,61 +4545,6 @@ async def opiniones(b):
         await ctx.close()
 
 
-async def buscar_congregacion(b):
-    """Buscar una congregación por país, población, idioma y nombre: al crear la propia y con el buscador que usa Discursos."""
-    if not mock_listo():
-        print("Buscar congregación: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
-        return
-    print("Buscar congregación")
-    marca = os.urandom(3).hex()
-
-    async def nueva(nombre, lugar, idioma, lista=True):
-        ctx, pg, _ = await pagina(b, datos=False, espacio=False, mock=True)
-        await pg.click("[data-e=nueva]")
-        await pg.select_option("[data-c=idioma]", idioma); await pg.fill("[data-c=lugar]", lugar); await pg.fill("[data-c=cong]", nombre)
-        await pg.fill("[data-c=num]", str(int.from_bytes(os.urandom(3), "big"))); await pg.fill("[data-c=yo]", "Persona X")
-        await pg.fill("[data-c=correo]", correo_nuevo("x")); await pg.fill("[data-c=clave]", "clave-de-prueba")
-        if not lista:
-            await pg.uncheck("[data-c=lista]")
-        await pg.click("button[type=submit]"); await pg.wait_for_selector(".velo .codigo-caja code")
-        return ctx, pg
-
-    c1, A = await nueva(f"Núria {marca}", "Alzira", "va")
-    comprobar(await A.evaluate("(async()=>{const c=(await import('./js/store.js')).datos.cfg;return [c.pais_cong,c.lugar_cong,c.idioma_cong]})()") == ["ES", "Alzira", "va"], "se guarda dónde está y su idioma")
-    c2, _ = await nueva(f"Nuria Centro {marca}", "Cullera", "es")
-    c3, _ = await nueva(f"Nuria Oculta {marca}", "Cullera", "es", lista=False)
-    for ancho in (1300, 820, 390):
-        ctx, pg, err = await pagina(b, ancho, datos=False, espacio=False, mock=True)
-        await pg.click("[data-e=nueva]"); await pg.fill("[data-c=cong]", "nuria"); await pg.select_option("[data-c=idioma]", "va")
-        op = pg.locator(".bc-op", has_text=marca)
-        await expect(op).to_have_count(1); comprobar("Alzira" in await op.inner_text(), f"{ancho}px: sin tildes, y en valenciano solo las de habla valenciana")
-        comprobar(await pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{ancho}px: no se sale por los lados")
-        await pg.fill("[data-c=yo]", "Persona Y"); await op.click()
-        comprobar(await pg.input_value("[data-c=yo]") == "Persona Y" and not await pg.locator("[data-c=num]").count(), f"{ancho}px: si ya está, lleva a crear solo la cuenta")
-        # el buscador que usa Discursos
-        abrir = "import('./js/comun/buscar-congregacion.js').then(M=>{window.eleg=undefined;M.elegirCongregacion({idioma:'%s',propias:[{nombre:'Nuria Propia " + marca + "',pais:'ES',lugar:'Sueca',idioma:'es'}]}).then(x=>window.eleg=x)});0"
-        await pg.evaluate(abrir % "es"); await pg.fill(".bc [data-b=texto]", "nuria")
-        await expect(pg.locator(".bc-op", has_text=marca)).to_have_count(2)
-        comprobar("Oculta" not in await pg.inner_text(".bc-lista"), f"{ancho}px: salen las de la lista y las propias, no la que no quiso salir")
-        await pg.select_option(".bc [data-b=idioma]", ""); await expect(pg.locator(".bc-op", has_text=marca)).to_have_count(3)
-        await pg.locator(".bc-op", has_text="Propia").click(); await pg.wait_for_timeout(100)
-        comprobar((await pg.evaluate("window.eleg"))["lugar"] == "Sueca", f"{ancho}px: devuelve la elegida")
-        await pg.evaluate(abrir % "va"); await pg.fill(".bc [data-b=texto]", "zzz " + marca); await expect(pg.locator(".bc-lista")).to_contain_text("No sale ninguna")
-        comprobar((await pg.get_attribute(".bc-pegar a", "href")).startswith("https://hub.jw.org/"), f"{ancho}px: con un botón para buscar en jw.org")
-        await pg.fill(".bc [data-b=pegar]", "Villaprueba - Norte\nValenciano\nC/ Inventada 1, 46000 Villaprueba"); await pg.click(".velo .pie .acento"); await pg.wait_for_timeout(100)
-        comprobar(await pg.evaluate("window.eleg") == {"nombre": "Villaprueba - Norte", "pais": "ES", "lugar": "Villaprueba", "idioma": "va"}, f"{ancho}px: y se añade con lo pegado de «Compartir»")
-        await pg.evaluate(abrir % "va"); await pg.fill(".bc [data-b=texto]", "zzz " + marca)
-        await pg.click(".velo .pie .acento"); await pg.fill(".bc [data-b=lugar]", "Gandia"); await pg.click(".velo .pie .acento"); await pg.wait_for_timeout(100)
-        comprobar(await pg.evaluate("window.eleg") == {"nombre": "zzz " + marca, "pais": "ES", "lugar": "Gandia", "idioma": "va"}, f"{ancho}px: o la escrita a mano")
-        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else "")); await ctx.close()
-    # el responsable la quita de la lista en Ajustes
-    await A.keyboard.press("Escape")
-    r = await A.evaluate("(async()=>{const N=await import('./js/nube.js');const a=await N.enDirectorio();await N.ponerEnDirectorio(false);return [a,await N.enDirectorio(),(await N.buscarEnDirectorio({texto:'%s',idioma:'va'})).length]})()" % marca)
-    comprobar(r == [True, False, 0], f"el responsable la puede quitar ({r})")
-    for c in (c1, c2, c3):
-        await c.close()
-
-
 PRUEBAS = {
     "opiniones": opiniones,
     "horas": horas,
@@ -4589,6 +4581,7 @@ PRUEBAS = {
     "bloques": bloques_y_estadisticas,
     "discursos": discursos,
     "oradores": discursos_oradores,
+    "congregaciones": discursos_congregaciones,
     "enlinea": entrada_y_enlinea,
     "permisos": permisos,
     "trozos": trozos,
@@ -4621,7 +4614,6 @@ PRUEBAS = {
     "ppoc_solo": ppoc_solo,
     "grupos": grupos_congregacion,
     "copia_mapas": copia_mapas,
-    "buscar_congregacion": buscar_congregacion,
 }
 GRUPOS = os.path.join(RAIZ, "pruebas", "grupos.json")
 

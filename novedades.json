@@ -1,12 +1,12 @@
 {
   "versiones": {
   "1.0.189": {
-   "es": ["Para añadir una congregación, búscala en jw.org, toca «Compartir» y pega el texto en Atril: el nombre, la población y el idioma se ponen solos. También puedes escribirla a mano.",
-     "Al crear una congregación pones el país, la población y el idioma, y ves si ya está en Atril para no crearla dos veces.",
-     "En «Más › Ajustes», el responsable decide si otras congregaciones pueden encontrar la suya. Solo se ven el nombre, la población y el idioma."],
-   "va": ["Per a afegir una congregació, busca-la en jw.org, toca «Compartir» i apega el text en Atril: el nom, la població i l'idioma es posen a soles. També pots escriure-la a mà.",
-     "En crear una congregació poses el país, la població i l'idioma, i veus si ja està en Atril per a no crear-la dos vegades.",
-     "En «Més › Ajustos», el responsable decidix si altres congregacions poden trobar la seua. Només es veuen el nom, la població i l'idioma."]
+   "es": ["Discursos, por congregaciones: cada una tiene su tarjeta, como en Grupos, con sus oradores dentro. Añade las de alrededor con su población y su idioma, y pon sus oradores escribiéndolos, pegándolos o desde un archivo.",
+     "Al elegir orador, en Discursos y en la Reunión fin de semana, ves de qué congregación es y cuánto hace que no da un discurso aquí. Salen primero los que más tiempo llevan.",
+     "Si tu congregación es de habla valenciana, primero salen las congregaciones y los oradores de habla valenciana. Las demás también se pueden añadir."],
+   "va": ["Discursos, per congregacions: cada una té la seua targeta, com en Grups, amb els seus oradors dins. Afig les del voltant amb la seua població i el seu idioma, i posa els seus oradors escrivint-los, apegant-los o des d'un arxiu.",
+     "En triar orador, en Discursos i en la Reunió de cap de setmana, veus de quina congregació és i quant fa que no fa un discurs ací. Ixen primer els que més temps fa.",
+     "Si la teua congregació és de parla valenciana, primer ixen les congregacions i els oradors de parla valenciana. Les altres també es poden afegir."]
   },
   "1.0.188": {
    "es": ["Vuelve «Avisar de un error o sugerencia», en «Más»: escribes, tocas «Enviar» y llega por correo, sin abrir ninguna otra app. Si quieres respuesta, pon tu nombre o tu correo."],

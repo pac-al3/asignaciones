@@ -1,9 +1,8 @@
-import { HUB_JW, casillaCompartir, opcionesPais, resultados } from "./comun/buscar-congregacion.js";
 import type { Dialogo, BotonDialogo } from "./ui.js";
 import type { Hermanos } from "../tipos/dominio.js";
 // Arranque de la app: datos, idioma, navegación, actualizaciones y avisos de errores.
 import * as S from "./store.js";
-import { t, ponerIdioma, idiomaActual } from "./i18n.js";
+import { t, ponerIdioma } from "./i18n.js";
 import { el, esc, ico, toast, dialogo, $, $$, ANCHO_MOVIL, ANCHO_BARRA, esMovil, conBarraAbajo, compactarBarra, soltarAcoplado, trasAtras } from "./ui.js";
 import { VERSION, ACCESO, OPINIONES, OPINIONES_LISTO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
@@ -725,6 +724,8 @@ export function abrirFeedback(porError: boolean = false) {
 }
 
 // ---------------------------------------------------------------- acceso (app privada: solo con el código o el enlace)
+// 1.0.97 JW Hub (de jw.org) para buscar el número de la congregación: solo un enlace, Atril no lee sus datos
+const HUB_JW = "https://hub.jw.org/meetings/es?q=%7B%22meetingType%22:%22meetings%22,%22location%22:%22%22%7D";
 const normalizar = (c: any) => String(c || "").toUpperCase().replace(/\s+/g, "");
 async function huella(c: any) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalizar(c)));
@@ -920,30 +921,12 @@ function pantallaAcceso() {
       repintar = crear;
       const c = montar(`${cabeza(t("Crea tu congregación"), t("Entras al momento y serás el responsable: tú decides quién entra y qué hace cada uno."))}
         <form class="acceso-form" novalidate>
-          <div class="bc-dos">${campo(t("País"), `<select data-c="pais">${opcionesPais()}</select>`)}
-            ${campo(t("Idioma de la congregación"), `<select data-c="idioma"><option value="es">${esc(t("Castellano"))}</option><option value="va" ${idiomaActual() === "va" ? "selected" : ""}>${esc(t("Valenciano"))}</option></select>`)}</div>
-          ${campo(t("Dónde está (población)"), `<input data-c="lugar" type="text" autocomplete="off" class="normal">`)}
-          ${campo(t("Nombre de la congregación"), `<input data-c="cong" type="text" autocomplete="off" class="normal">`)}
-          <div class="bc-lista" aria-live="polite"></div>
           ${campo(t("Número de la congregación"), `<input data-c="num" type="text" inputmode="numeric" autocomplete="off" class="normal">`)}
+          ${campo(t("Nombre de la congregación"), `<input data-c="cong" type="text" autocomplete="off" class="normal">`)}
           <a class="enlace peq" href="${HUB_JW}" target="_blank" rel="noopener">${esc(t("¿No sabes el número? Búscala en JW Hub"))}</a>
           ${campoYo()}${campoCorreo()}${campoClave(true)}
-          <label class="check peq"><input type="checkbox" data-c="lista" checked> ${esc(t("Que otras congregaciones la encuentren en Atril (nombre, población e idioma)"))}</label>
           <button class="btn acento" type="submit">${esc(t("Crear mi congregación"))}</button></form>
-        <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "lugar");
-      // si ya está en Atril, no se crea otra: su cuenta y a esperar a que el responsable la acepte
-      const mirar = resultados($(".bc-lista", c), { titulo: t("Ya están en Atril. Si la tuya es una de estas, tócala:"), alElegir: (x) => {
-        const yo = valor(c, "yo"), correo = valor(c, "correo");
-        cuenta();
-        for (const [k, v] of [["yo", yo], ["correo", correo]]) ($(`[data-c=${k}]`, cont!) as HTMLInputElement).value = v!;
-        toast(t("«{c}» ya está en Atril. Crea tu cuenta y el responsable te acepta.", { c: x.nombre }));
-      } });
-      const buscar = () => { const texto = valor(c, "cong") || valor(c, "lugar"); mirar(texto.length < 2 ? null : { texto, pais: valor(c, "pais"), idioma: valor(c, "idioma") }); };
-      for (const k of ["pais", "idioma", "lugar", "cong"]) $(`[data-c=${k}]`, c).addEventListener("input", buscar);
-      $("form", c).prepend(casillaCompartir((x) => {
-        for (const [k, v] of [["cong", x.nombre], ["lugar", x.lugar], ["idioma", x.idioma]]) if (v) ($(`[data-c=${k}]`, c) as HTMLInputElement).value = v;
-        buscar();
-      }));
+        <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "num");
       $("[data-a=volver]", c).onclick = portada;   // el nombre va siempre vacío: el que haya guardado aquí es de otra congregación
       $("form", c).onsubmit = (e: SubmitEvent) => {
         e.preventDefault();
@@ -955,8 +938,7 @@ function pantallaAcceso() {
         if (!N.correoValido(correo)) return error(c, t("Ese correo no está bien escrito."));
         if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
         ocupado(c, async () => {
-          const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo, numero: num,
-            sitio: { pais: valor(c, "pais"), lugar: valor(c, "lugar"), idioma: valor(c, "idioma"), lista: ($("[data-c=lista]", c) as HTMLInputElement).checked } });
+          const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo, numero: num });
           if (r.yaExiste) {
             toast(t("La congregación nº {n} ya está en Atril.", { n: N.limpiarNumero(num) }));
             return esperar(correo, yo, true);

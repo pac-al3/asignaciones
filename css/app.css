@@ -3299,12 +3299,15 @@ body.en-espera .buscar-btn { display: none; }
 .tam-fila button.activa { border-color: transparent; background: var(--acento); color: #fff; }
 html[data-tema="oscuro"] .tam-fila button.activa { color: #0f1620; }
 .tamanos p { margin: 8px 0 0; } .tamanos p b { color: var(--tinta); }
-
-/* buscar una congregación (al crear la propia y en Discursos) */
-.bc { display: grid; gap: 12px; } .bc-pegar { display: grid; gap: 8px; text-align: left; } .bc-pegar .btn { justify-content: center; text-decoration: none; } .bc-pegar p { margin: 0; } .bc-pegar p:empty { display: none; }
-.bc-pegar textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--linea-2); border-radius: 11px; background: var(--carta); color: inherit; font: inherit; box-sizing: border-box; resize: vertical; } .bc-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; } .bc-mano { display: grid; gap: 10px; }
-.bc .campo :is(input, select), .entrada .acceso .ent-campo select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--linea-2); border-radius: 11px; background: var(--carta); color: inherit; font: inherit; box-sizing: border-box; }
-.entrada .acceso .ent-campo select { min-height: 46px; }
-.bc-lista { display: grid; gap: 6px; max-height: 300px; overflow-y: auto; text-align: left; } .bc-lista:empty { display: none; } .bc-lista p { margin: 0; }
-.bc-op { display: grid; gap: 1px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--linea-2); border-radius: 11px; background: var(--carta); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.bc-op:hover { border-color: var(--acento); } .bc-op .suave { font-size: 13.5px; }
+/* ---------------------------------------------------------------- 1.0.189 Discursos por congregaciones */
+.cong-cab input[type=search] { flex: 1 1 240px; max-width: 420px; }
+.cong header { align-items: flex-start; } .cong .gr-id { font-size: 14px; }
+.cong-nom { flex: 1; min-width: 0; } .cong-nom h2 { overflow-wrap: anywhere; } .cong-nom .peq { display: block; margin-top: 1px; }
+.cong header .btn { margin: -4px -8px 0 0; } .cong header .chip { flex: none; margin-top: 4px; }
+.cong .gr-fila { padding: 7px 4px; } .cong .gr-fila .gr-av { flex: none; } .cong .gr-quien small { margin-top: 1px; }
+.cong-idioma { margin: 20px 0 10px; font-size: 16px; } .cong-nada { margin: 14px 2px; }
+.cong-campo { margin-bottom: 10px; font-size: 13.5px; } .cong-campo > b { display: block; margin-bottom: 6px; font-weight: 600; }
+.cong-lista { margin: 0 0 12px; } .cong-lista select { width: 100%; margin-bottom: 6px; }
+.lat-persona .cong-de, .lat-actual .cong-de { font-weight: 600; color: var(--tinta); }
+.disc-orador .lat-actual { margin: 0 0 12px; } .disc-cuando { margin: -4px 0 12px; }
+.disc-seg button.activa i { color: inherit; }
