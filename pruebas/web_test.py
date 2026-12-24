@@ -4393,7 +4393,7 @@ async def mas_segun_tarea(b):
         if cap: await P.screenshot(path=f"{cap}/esperando-{ancho}.png")
         await P.click(f"{bar} [data-pag=mas]"); await P.wait_for_timeout(400)
         r = await P.evaluate(ops)
-        comprobar(r == ["ojo", "copia", "candado", "campana", "movil", "info"], f"{ancho}px: en «Más», solo lo de su dispositivo ({r})")
+        comprobar(r == ["ojo", "copia", "candado", "campana", "movil", "error", "info"], f"{ancho}px: en «Más», solo lo de su dispositivo ({r})")
         comprobar(await P.locator(".todos-apartados").count() == 0, f"{ancho}px: sin apartados que aún no puede abrir")
         if cap: await P.screenshot(path=f"{cap}/mas-esperando-{ancho}.png")
         await P.click(":is(.pagina, #cab-titulo) [data-a=atras]"); await P.wait_for_timeout(400)
@@ -4407,7 +4407,7 @@ async def mas_segun_tarea(b):
         comprobar(await P.locator(".velo .pie .peligro").count() == 1, f"{ancho}px: y puede salir si se equivocó de congregación")
         comprobar(not err, f"{ancho}px: sin errores {err[:2]}")
         await ctx.close()
-    TODO = ["nube", "ojo", "ajustes", "pdf", "copia", "papelera", "candado", "campana", "movil", "libro", "info"]
+    TODO = ["nube", "ojo", "ajustes", "pdf", "copia", "papelera", "candado", "campana", "movil", "libro", "error", "info"]
     sin = lambda *x: [k for k in TODO if k not in x]
     PL = ["plantilla_es", "plantilla_va", "logo"]
     una = (sin("ajustes", "pdf", "copia", "papelera"), None)
