@@ -3299,3 +3299,15 @@ body.en-espera .buscar-btn { display: none; }
 .tam-fila button.activa { border-color: transparent; background: var(--acento); color: #fff; }
 html[data-tema="oscuro"] .tam-fila button.activa { color: #0f1620; }
 .tamanos p { margin: 8px 0 0; } .tamanos p b { color: var(--tinta); }
+/* ---------------------------------------------------------------- 1.0.189 Discursos por congregaciones */
+.cong-cab input[type=search] { flex: 1 1 240px; max-width: 420px; }
+.cong header { align-items: flex-start; } .cong .gr-id { font-size: 14px; }
+.cong-nom { flex: 1; min-width: 0; } .cong-nom h2 { overflow-wrap: anywhere; } .cong-nom .peq { display: block; margin-top: 1px; }
+.cong header .btn { margin: -4px -8px 0 0; } .cong header .chip { flex: none; margin-top: 4px; }
+.cong .gr-fila { padding: 7px 4px; } .cong .gr-fila .gr-av { flex: none; } .cong .gr-quien small { margin-top: 1px; }
+.cong-idioma { margin: 20px 0 10px; font-size: 16px; } .cong-nada { margin: 14px 2px; }
+.cong-campo { margin-bottom: 10px; font-size: 13.5px; } .cong-campo > b { display: block; margin-bottom: 6px; font-weight: 600; }
+.cong-lista { margin: 0 0 12px; } .cong-lista select { width: 100%; margin-bottom: 6px; }
+.lat-persona .cong-de, .lat-actual .cong-de { font-weight: 600; color: var(--tinta); }
+.disc-orador .lat-actual { margin: 0 0 12px; } .disc-cuando { margin: -4px 0 12px; }
+.disc-seg button.activa i { color: inherit; }

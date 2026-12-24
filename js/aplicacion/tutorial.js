@@ -45,6 +45,12 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // para: a quién se le enseña («todo», «responsable» o las tareas; sin él, a todos): ver leToca en lo-mio.ts
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+    { desde: "1.0.189", pagina: "discursos/oradores", sel: [".cong-cab", ".disc-seg", ".barra"],
+        titulo: "Los oradores, por congregaciones", texto: "Cada congregación tiene su tarjeta, como en Grupos, con sus oradores dentro y cuánto hace que cada uno dio un discurso aquí. Con «Añadir congregación» pones las de alrededor: nombre, población e idioma." },
+    { desde: "1.0.189", pagina: "discursos/oradores", sel: [".cong [data-a=anadir-a]", ".disc-seg", ".barra"],
+        titulo: "Añadir sus oradores", texto: "En cada congregación, «Añadir oradores» deja escribir un nombre, pegar varios o leer una lista (Excel, PDF, Word o foto). Toca a un orador para cambiarlo o pasarlo a otra congregación." },
+    { desde: "1.0.189", pagina: "finde", para: "reunion discursos", sel: [".prog-fila[data-sel=discurso]"],
+        titulo: "De qué congregación es el orador", texto: "Toca el discurso: salen los oradores que más tiempo llevan sin dar uno aquí, con su congregación. Al elegirlo, debajo de su nombre queda de dónde es." },
     { desde: "1.0.187", pagina: "inicio", sel: ["#perfil-btn"],
         titulo: "Todo más pequeño o más grande", texto: "Toca tu círculo, arriba a la derecha (en el ordenador, abajo a la izquierda), y luego «Tamaño de todo». Elige entre cinco tamaños: la pantalla cambia al momento y solo en este dispositivo." },
     { desde: "1.0.186", pagina: "inicio", sel: [".ag-dias"], movil: true,

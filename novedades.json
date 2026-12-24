@@ -1,5 +1,13 @@
 {
   "versiones": {
+  "1.0.189": {
+   "es": ["Discursos, por congregaciones: cada una tiene su tarjeta, como en Grupos, con sus oradores dentro. Añade las de alrededor con su población y su idioma, y pon sus oradores escribiéndolos, pegándolos o desde un archivo.",
+     "Al elegir orador, en Discursos y en la Reunión fin de semana, ves de qué congregación es y cuánto hace que no da un discurso aquí. Salen primero los que más tiempo llevan.",
+     "Si tu congregación es de habla valenciana, primero salen las congregaciones y los oradores de habla valenciana. Las demás también se pueden añadir."],
+   "va": ["Discursos, per congregacions: cada una té la seua targeta, com en Grups, amb els seus oradors dins. Afig les del voltant amb la seua població i el seu idioma, i posa els seus oradors escrivint-los, apegant-los o des d'un arxiu.",
+     "En triar orador, en Discursos i en la Reunió de cap de setmana, veus de quina congregació és i quant fa que no fa un discurs ací. Ixen primer els que més temps fa.",
+     "Si la teua congregació és de parla valenciana, primer ixen les congregacions i els oradors de parla valenciana. Les altres també es poden afegir."]
+  },
   "1.0.188": {
    "es": ["Vuelve «Avisar de un error o sugerencia», en «Más»: escribes, tocas «Enviar» y llega por correo, sin abrir ninguna otra app. Si quieres respuesta, pon tu nombre o tu correo."],
    "va": ["Torna «Avisar d'un error o suggeriment», en «Més»: escrius, toques «Enviar» i arriba per correu, sense obrir cap altra app. Si vols resposta, posa el teu nom o el teu correu."]
