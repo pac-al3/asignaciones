@@ -1,9 +1,11 @@
 {
   "versiones": {
   "1.0.189": {
-   "es": ["Al crear una congregación pones el país, la población y el idioma, y ves si ya está en Atril para no crearla dos veces.",
+   "es": ["Para añadir una congregación, búscala en jw.org, toca «Compartir» y pega el texto en Atril: el nombre, la población y el idioma se ponen solos. También puedes escribirla a mano.",
+     "Al crear una congregación pones el país, la población y el idioma, y ves si ya está en Atril para no crearla dos veces.",
      "En «Más › Ajustes», el responsable decide si otras congregaciones pueden encontrar la suya. Solo se ven el nombre, la población y el idioma."],
-   "va": ["En crear una congregació poses el país, la població i l'idioma, i veus si ja està en Atril per a no crear-la dos vegades.",
+   "va": ["Per a afegir una congregació, busca-la en jw.org, toca «Compartir» i apega el text en Atril: el nom, la població i l'idioma es posen a soles. També pots escriure-la a mà.",
+     "En crear una congregació poses el país, la població i l'idioma, i veus si ja està en Atril per a no crear-la dos vegades.",
      "En «Més › Ajustos», el responsable decidix si altres congregacions poden trobar la seua. Només es veuen el nom, la població i l'idioma."]
   },
   "1.0.188": {

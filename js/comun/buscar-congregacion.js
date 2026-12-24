@@ -5,6 +5,8 @@ import { t, idiomaActual } from "../idiomas/i18n.js";
 import * as S from "../datos/store.js";
 import { $, dialogo, el, esc } from "./ui.js";
 import { buscarEnDirectorio } from "../datos/nube.js";
+// JW Hub (de jw.org), para mirar allí el nombre o el número: solo un enlace, Atril no lee sus datos
+export const HUB_JW = "https://hub.jw.org/meetings/es?q=%7B%22meetingType%22:%22meetings%22,%22location%22:%22%22%7D";
 const PAISES = ("AD AE AF AG AI AL AM AO AR AS AT AU AW AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CD CF CG CH CI CK CL CM CN CO CR CU CV CW CY CZ " +
     "DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP " +
     "KE KG KH KI KM KN KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NG NI NL NO NP NR NU NZ " +
@@ -43,6 +45,53 @@ export async function buscarCongregaciones(b, propias = []) {
     return juntar(filtrar(propias, b), await buscarEnDirectorio(b)).sort((x, y) => x.nombre.localeCompare(y.nombre, "es"));
 }
 const linea = (c) => [c.lugar, c.pais && nombrePais(c.pais), c.idioma && nombreIdioma(c.idioma)].filter(Boolean).join(" · ");
+// ---------------------------------------------------------------- pegar lo que da «Compartir» en la búsqueda de reuniones de jw.org
+const DIAS = "lunes|martes|miercoles|jueves|viernes|sabado|domingo|dilluns|dimarts|dimecres|dijous|divendres|dissabte|diumenge|monday|tuesday|wednesday|thursday|friday|saturday|sunday";
+const NO_NOMBRE = new RegExp(`https?:|www\\.|@|\\d{1,2}[:.]\\d{2}|^\\+?[\\d\\s()-]{6,}$|^(${DIAS})\\b|reunion|meeting|jw\\.org|testigos|testimonis|witnesses|salon del reino|sala del regne|kingdom hall`);
+const IDIOMAS = { espanol: "es", castellano: "es", castella: "es", spanish: "es", espanyol: "es", valenciano: "va", valencia: "va", valencian: "va" };
+/** Lee el texto pegado, sin salir del dispositivo ni abrir el enlace. Devuelve null si no trae ningún nombre (p. ej., solo el enlace). */
+export function leerCompartido(texto) {
+    const lineas = String(texto || "").split(/\r?\n/).map((l) => l.replace(/https?:\/\/\S+/g, "").replace(/[*_\u200e\u200f]/g, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+    let nombre = "", lugar = "", idioma = "";
+    for (const bruta of lineas) {
+        const l = bruta.replace(/^(congregaci[oó]n?|congregation)\s*:?\s+/i, "").replace(/^(idioma|llengua|language)\s*:\s*/i, "");
+        const suelta = IDIOMAS[plano(l)];
+        // «València» sola puede ser el idioma o el nombre: es el idioma si el nombre ya ha salido
+        if (suelta && (nombre || plano(l) !== "valencia")) {
+            idioma ||= suelta;
+            continue;
+        }
+        const cp = l.match(/\b\d{5}\s+([\p{L}][\p{L}'’\s-]*)/u);
+        if (cp) {
+            lugar ||= cp[1].trim();
+            if (nombre || /,|\d.*\d{5}/.test(l))
+                continue;
+        }
+        if (!nombre && !NO_NOMBRE.test(plano(l))) {
+            const m = l.match(/^(.*\S)\s*[(|·–-]\s*([\p{L}]+)\)?$/u), i = m && plano(m[2]) !== "valencia" ? IDIOMAS[plano(m[2])] : m && /[()|·]/.test(l) ? IDIOMAS[plano(m[2])] : undefined;
+            nombre = (i ? m[1] : l).trim();
+            if (i)
+                idioma ||= i;
+        }
+    }
+    if (!nombre)
+        return null;
+    return { nombre, lugar: lugar || nombre.split(/\s+[-–]\s+/)[0], idioma };
+}
+/** Botón que abre la búsqueda de jw.org y casilla para pegar lo que da «Compartir». */
+export function casillaCompartir(alLeer) {
+    const z = el(`<div class="bc-pegar"><a class="btn" href="${HUB_JW}" target="_blank" rel="noopener">${esc(t("Buscar en jw.org"))}</a>
+    <label class="campo"><span>${esc(t("Allí toca «Compartir», copia el texto y pégalo aquí"))}</span><textarea data-b="pegar" rows="2"></textarea></label>
+    <p class="suave peq" role="status"></p></div>`);
+    const caja = $("[data-b=pegar]", z), aviso = $("[role=status]", z);
+    caja.addEventListener("input", () => {
+        const c = leerCompartido(caja.value);
+        aviso.textContent = !caja.value.trim() ? "" : c ? t("Leído: {c}. Revísalo antes de seguir.", { c: c.nombre }) : t("Ahí no sale el nombre. Copia el texto entero, no solo el enlace, o escríbela a mano.");
+        if (c)
+            alLeer(c);
+    });
+    return z;
+}
 /** Pinta en `caja` lo que va saliendo. Devuelve `mirar(búsqueda)`: espera a que se deje de escribir y no enseña respuestas viejas. */
 export function resultados(caja, { propias = [], alElegir, titulo = "", vacio = "" }) {
     let turno = 0, reloj = 0;
@@ -89,9 +138,7 @@ export function elegirCongregacion({ titulo = t("Añadir una congregación"), id
                 { texto: t("Escribirla a mano"), clase: "acento", accion: (x) => {
                         const nombre = campo("nombre").value.trim();
                         if (mano.classList.contains("oculto")) {
-                            mano.classList.remove("oculto");
-                            $(".btn.acento", x.pie).textContent = t("Añadir");
-                            campo("nombre").value = campo("texto").value.trim();
+                            aMano(campo("texto").value.trim());
                             campo("nombre").focus();
                             return;
                         }
@@ -100,6 +147,17 @@ export function elegirCongregacion({ titulo = t("Añadir una congregación"), id
                         x.cerrar({ nombre, pais: campo("pais").value, lugar: campo("lugar").value.trim(), idioma: campo("idioma").value || suyo });
                     } }
             ] });
+        function aMano(nombre, lugar = "") {
+            mano.classList.remove("oculto");
+            $(".btn.acento", d.pie).textContent = t("Añadir");
+            campo("nombre").value = nombre;
+            campo("lugar").value = lugar;
+        }
+        mano.before(casillaCompartir((c) => {
+            aMano(c.nombre, c.lugar);
+            if (c.idioma)
+                campo("idioma").value = c.idioma;
+        }));
         const mirar = resultados($(".bc-lista", cuerpo), { propias, alElegir: (c) => d.cerrar(c), vacio: t("No sale ninguna. Puedes escribirla a mano.") });
         const buscar = () => mirar({ texto: campo("texto").value, pais: campo("pais").value, idioma: campo("idioma").value });
         for (const k of ["pais", "idioma", "texto"])

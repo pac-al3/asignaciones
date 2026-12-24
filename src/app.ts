@@ -1,4 +1,4 @@
-import { opcionesPais, resultados } from "./comun/buscar-congregacion.js";
+import { HUB_JW, casillaCompartir, opcionesPais, resultados } from "./comun/buscar-congregacion.js";
 import type { Dialogo, BotonDialogo } from "./ui.js";
 import type { Hermanos } from "../tipos/dominio.js";
 // Arranque de la app: datos, idioma, navegación, actualizaciones y avisos de errores.
@@ -725,8 +725,6 @@ export function abrirFeedback(porError: boolean = false) {
 }
 
 // ---------------------------------------------------------------- acceso (app privada: solo con el código o el enlace)
-// 1.0.97 JW Hub (de jw.org) para buscar el número de la congregación: solo un enlace, Atril no lee sus datos
-const HUB_JW = "https://hub.jw.org/meetings/es?q=%7B%22meetingType%22:%22meetings%22,%22location%22:%22%22%7D";
 const normalizar = (c: any) => String(c || "").toUpperCase().replace(/\s+/g, "");
 async function huella(c: any) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalizar(c)));
@@ -942,6 +940,10 @@ function pantallaAcceso() {
       } });
       const buscar = () => { const texto = valor(c, "cong") || valor(c, "lugar"); mirar(texto.length < 2 ? null : { texto, pais: valor(c, "pais"), idioma: valor(c, "idioma") }); };
       for (const k of ["pais", "idioma", "lugar", "cong"]) $(`[data-c=${k}]`, c).addEventListener("input", buscar);
+      $("form", c).prepend(casillaCompartir((x) => {
+        for (const [k, v] of [["cong", x.nombre], ["lugar", x.lugar], ["idioma", x.idioma]]) if (v) ($(`[data-c=${k}]`, c) as HTMLInputElement).value = v;
+        buscar();
+      }));
       $("[data-a=volver]", c).onclick = portada;   // el nombre va siempre vacío: el que haya guardado aquí es de otra congregación
       $("form", c).onsubmit = (e: SubmitEvent) => {
         e.preventDefault();

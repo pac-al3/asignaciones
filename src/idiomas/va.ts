@@ -4324,4 +4324,8 @@ export const VA = {
   "No sale ninguna. Puedes escribirla a mano.": "No n'ix cap. Pots escriure-la a mà.",
   "Dónde está tu congregación": "On està la teua congregació",
   "Pon el país, la población y el idioma. Si marcas la casilla de debajo, otras congregaciones la encontrarán en Atril. Solo se ven esos datos y el nombre, nunca los hermanos.": "Posa el país, la població i l'idioma. Si marques la casella de baix, altres congregacions la trobaran en Atril. Només es veuen eixes dades i el nom, mai els germans.",
+  "Buscar en jw.org": "Buscar en jw.org",
+  "Allí toca «Compartir», copia el texto y pégalo aquí": "Allí toca «Compartir», copia el text i apega'l ací",
+  "Leído: {c}. Revísalo antes de seguir.": "Llegit: {c}. Revisa-ho abans de continuar.",
+  "Ahí no sale el nombre. Copia el texto entero, no solo el enlace, o escríbela a mano.": "Ací no ix el nom. Copia el text sencer, no només l'enllaç, o escriu-la a mà.",
 };
