@@ -3193,3 +3193,45 @@ body.en-acceso #pagina { padding: 0; align-items: stretch; }
 @keyframes mu-numero { from { fill: var(--suave); } }
 @keyframes mu-ancho { from { transform: scaleX(0); } }
 @keyframes mu-alto { from { transform: scaleY(0); } }
+/* ---------------------------------------------------------------- 1.0.177 Modo reunión en el menú y punto rojo sin números */
+[data-pag=modo] { --pc: #8e3a9d; --pcl: #e3a9ee; }
+@media (min-width: 961px), (min-width: 861px) and (min-height: 501px) {
+  /* el nombre, siempre entero: si con la letra grande no cabe en una línea, pasa a la siguiente */
+  .nav button[data-pag] { white-space: normal; }
+  .nav button[data-pag] > span:not(.nav-ico):not(.nav-n) { overflow: visible; text-overflow: clip; line-height: 1.25; }
+}
+.mo-que { margin: 0 0 14px; }
+.modo-pag .nav-sem { max-width: 520px; margin-bottom: 16px; }
+@media (min-width: 701px) and (min-height: 501px) {
+  .modo-pag .nav-sem { display: flex; align-items: center; gap: 8px; }
+  .modo-pag .nav-sem > .btn { flex: none; min-width: 46px; min-height: 46px; justify-content: center; }
+  .modo-pag .nav-sem label { position: relative; flex: 1; min-width: 0; min-height: 46px; display: flex; flex-direction: column; justify-content: center; border: 1px solid var(--linea-2); border-radius: 10px; background: var(--carta); text-align: center; }
+  .modo-pag .nav-sem label b { font-weight: 600; line-height: 1.25; } .modo-pag .nav-sem label small { color: var(--suave); font-size: 13.5px; }
+  .modo-pag .nav-sem select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .modo-pag .nav-sem label:focus-within { outline: 2px solid var(--pc); outline-offset: 1px; }
+}
+.mo-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: stretch; max-width: 980px; }
+.mo-carta { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+.mo-cab { display: flex; align-items: center; gap: 12px; } .mo-cab > div { min-width: 0; } .mo-cab h2 { font-size: 19px; line-height: 1.25; } .mo-cab p { margin: 2px 0 0; color: var(--suave); }
+.mo-ico { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--c); color: #fff; } .mo-ico svg { width: 28px; height: 28px; }
+.mo-nada { margin: 0; color: var(--suave); }
+.mo-falta { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--linea-2); border-radius: 10px; background: none; color: var(--tinta); font: inherit; text-align: left; }
+button.mo-falta { cursor: pointer; } button.mo-falta:hover { background: var(--hover); } .mo-falta span { flex: 1; } .mo-falta svg { flex: none; width: 18px; height: 18px; color: var(--suave); }
+.mo-punto { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #e2533f; }
+.mo-hora { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mo-abrir { width: 100%; min-height: 52px; margin-top: auto; justify-content: center; font-size: 17px; }
+.mo-abrir.acento { background: var(--pc); border-color: var(--pc); color: #fff; }
+html[data-tema="oscuro"] .mo-abrir.acento { background: var(--pcl); border-color: var(--pcl); color: #0f1620; }
+/* con ratón y una pantalla de portátil, el menú más junto: así «Mis horas», que va abajo, se ve sin bajar */
+@media (min-width: 861px) and (min-height: 501px) and (max-height: 1120px) and (pointer: fine) {
+  html:not([data-modo=sencillo]) .cabecera { gap: 8px; padding-top: 12px; padding-bottom: 8px; }
+  html:not([data-modo=sencillo]) .cabecera .nav { gap: 0; }
+  html:not([data-modo=sencillo]) .nav button[data-pag] { padding: 3px 10px !important; }
+  html:not([data-modo=sencillo]) .nav button[data-pag] svg { width: 26px; height: 26px; padding: 5px; }
+  html:not([data-modo=sencillo]) .nav-grupo { padding: 7px 10px 2px; }
+}
+/* y si aun así no cabe todo, «Mis horas» se queda fija abajo del menú */
+@media (min-width: 961px), (min-width: 861px) and (min-height: 501px) {
+  .nav button[data-pag=mishoras]:not(.activa) { position: sticky; bottom: 0; z-index: 1; background: var(--marino); box-shadow: 0 14px 0 var(--marino); }
+  .nav button[data-pag=mishoras]:not(.activa):hover { background: color-mix(in srgb, var(--pcl) 16%, var(--marino)); }
+}

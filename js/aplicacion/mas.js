@@ -19,6 +19,7 @@ export function apartados() {
     return [
         ["reunion", "reunion", "#2c5aa0", t("Reunión entre semana"), t("El programa de cada semana y el PDF.")],
         ["finde", "atalaya", "#3f6212", t("Reunión fin de semana"), t("Presidente, discurso público y estudio de La Atalaya.")],
+        ["modo", "modo", "#8e3a9d", t("Modo reunión"), t("Durante la reunión: cada parte en grande, con su tiempo.")],
         ["discursos", "discurso", "#6d2e5b", t("Discursos"), t("Bosquejos, quién los tiene preparados y cuándo se dio cada uno.")],
         ["servicios", "servicios", "#a8770f", t("Servicios"), t("Acomodadores, micros, vídeo, sonido y plataforma.")],
         ["hojitas", "hojitas", "#2c7a4b", t("Hojitas"), t("Mandar las hojitas y los recordatorios.")],

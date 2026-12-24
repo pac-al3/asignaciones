@@ -1,5 +1,21 @@
 {
   "versiones": {
+  "1.0.177": {
+   "es": [
+    "«Modo reunión» está en el menú, para la reunión de entre semana y la del fin de semana. Eliges la semana y se abre.",
+    "El Modo reunión tiene su propia casilla para ver a qué hora empieza y acaba cada parte. No cambia el PDF ni el programa.",
+    "Si alguien cambia el programa mientras tienes abierto el Modo reunión, se pone al día solo. Y si sales y vuelves a entrar, sigue por donde iba.",
+    "En el menú, los nombres se leen enteros y ya no hay números: un punto rojo avisa si falta algo, también en Reunión fin de semana.",
+    "«Mis horas» le sale a todo el mundo, también a quien espera el permiso del responsable. En el móvil tiene su cuadro en «Esta semana»."
+   ],
+   "va": [
+    "«Mode reunió» està en el menú, per a la reunió d'entre setmana i la del cap de setmana. Tries la setmana i s'obri.",
+    "El Mode reunió té la seua pròpia casella per a vore a quina hora comença i acaba cada part. No canvia el PDF ni el programa.",
+    "Si algú canvia el programa mentres tens obert el Mode reunió, es posa al dia a soles. I si ixes i tornes a entrar, continua per on anava.",
+    "En el menú, els noms es lligen sencers i ja no hi ha números: un punt roig avisa si falta alguna cosa, també en Reunió cap de setmana.",
+    "«Les meues hores» li ix a tot el món, també a qui espera el permís del responsable. En el mòbil té el seu quadre en «Esta setmana»."
+   ]
+  },
   "1.0.176": {
    "es": ["Programa de Windows 4.14.1: ya no lleva escritos nombres, carpetas ni la congregación de nadie."],
    "va": ["Programa de Windows 4.14.1: ja no porta escrits noms, carpetes ni la congregació de ningú."]
