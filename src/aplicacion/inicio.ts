@@ -156,14 +156,21 @@ export function pendientesSemanas(hoy: any) {
   return r;
 }
 
-/** Para los números del menú: lo que falta en cada apartado (n si se puede contar, si no «•»). */
+/** Para el punto rojo del menú y los cuadros del móvil: lo que falta en cada apartado (n, si se puede contar). */
 export function pendientesPorPagina() {
   const r = {};
   try {
     for (const it of porHacer(L.hoyIso())) {
       if (!it.pag) continue;
       const x = (r as Record<string, any>)[it.pag] || ((r as Record<string, any>)[it.pag] = { n: 0, algo: false });
-      x.algo = true; if (it.paso !== "recordatorios") x.n += it.n || 0;   // los recordatorios van en su paso, no en el número de Hojitas
+      x.algo = true;
+      if (it.paso !== "recordatorios") x.n += it.n || 0;   // los recordatorios van en su paso, no en el número de Hojitas
+    }
+    // 1.0.177: el fin de semana que viene, sin presidente, discurso o lector
+    const hoy = L.hoyIso(), esta = Sem.miercolesDe(hoy), mier = L.diaFinde(esta, diaF()) >= hoy ? esta : L.masDias(esta, 7);
+    if (veo("finde") && S.datos.hermanos.lista.length && !Sem.sinReunion(mier, "finde")) {
+      const f = resumenFinde(mier);
+      if (!f.presidente || !f.discurso || f.lector === "") (r as Record<string, any>).finde = { n: 0, algo: true };
     }
   } catch (e) { S.registrarError(e, "pendientes del menú"); }
   return r;
@@ -194,8 +201,10 @@ function reunionMovil(cual: "entre" | "finde", n: number, dia: string, paso: boo
 }
 /** 1.0.172 En el móvil, los apartados en cuadros grandes, cada uno de su color y con lo que le falta. */
 function cuadros() {
-  const l = apartados().filter(([k]) => veo(k)), orden = ["reunion", "hojitas", "servicios", "territorios", "discursos", "ppoc", "hermanos"];
-  const mios = [...orden.map((k) => l.find((x) => x[0] === k)).filter((x) => !!x), ...l.filter(([k]) => !orden.includes(k) && k !== "finde")].slice(0, 7);
+  const l = apartados().filter(([k]) => veo(k)), orden = ["reunion", "modo", "hojitas", "servicios", "territorios", "discursos", "ppoc", "hermanos"];
+  // 1.0.177: «Mis horas», siempre: es de cada uno
+  const mios = [...orden.map((k) => l.find((x) => x[0] === k)).filter((x) => !!x), ...l.filter(([k]) => !orden.includes(k) && k !== "finde" && k !== "mishoras")].slice(0, 8);
+  mios.push(...l.filter(([k]) => k === "mishoras"));
   const pend = pendientesPorPagina() as Record<string, { n: number }>;
   const c = el(`<div class="cuadros"></div>`);
   for (const [k, icono, color, tit] of mios) {

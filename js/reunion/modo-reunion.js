@@ -3,15 +3,14 @@
 import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
 import { iconoReunion } from "../comun/iconos-reunion.js";
-import { horario, horarioSeguido, textoRango } from "../comun/horario.js";
+import { CAMPOS_HORA, horaValida, horario, horarioSeguido, textoRango } from "../comun/horario.js";
 import { infoDeParte, partirLectura } from "../comun/guia-info.js";
-import { dialogoHoras, horaReunion } from "./horas-partes.js";
 import { htmlInfo } from "./trata.js";
 import { nombreCancion } from "./canciones-jw.js";
 import { agendaFinde } from "./finde.js";
 import * as Sem from "./semanas.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { capaConAtras, el, esc, ico, $, toast } from "../comun/ui.js";
+import { capaConAtras, dialogo, el, esc, ico, $, toast } from "../comun/ui.js";
 const limpio = (x) => String(x || "").replace(/^\d+\.\s*/, "").replace(/\s*\(\d+\s*min\.?\)\s*$/i, "").trim();
 /** El orden de la reunión, parte a parte, con sus minutos. */
 export function agenda(s) {
@@ -59,8 +58,60 @@ const seccion = (x) => ({
     sup: { nombre: t("Superintendente de circuito"), icono: ico("discurso") },
     "": { nombre: "", icono: x.nota ? iconoReunion("cancion") : "" },
 })[x.sec];
+// ---------------------------------------------------------------- 1.0.177 las horas, propias del Modo reunión
+// Verlas o no se decide aquí, en cada dispositivo: no cambia el PDF ni el programa. La hora a la que empieza es de toda la congregación.
+const K_HORAS = "asig.modo.horas";
+function preferencias() {
+    try {
+        const x = JSON.parse(localStorage.getItem(K_HORAS) || "{}");
+        return x && typeof x === "object" ? x : {};
+    }
+    catch {
+        return {};
+    }
+}
+/** La hora a la que empieza esa reunión, o "" si nadie la ha puesto. */
+export const horaInicio = (cual) => { const h = S.datos.cfg[CAMPOS_HORA[cual].hora]; return horaValida(h) ? h : ""; };
+export const verHoras = (cual) => !!horaInicio(cual) && preferencias()[cual] !== false;
+export function ponerVerHoras(cual, si) {
+    try {
+        localStorage.setItem(K_HORAS, JSON.stringify({ ...preferencias(), [cual]: si }));
+    }
+    catch (e) {
+        S.registrarError(e, "horas del Modo reunión");
+    }
+}
+/** Pregunta a qué hora empieza la reunión. Devuelve si se ha guardado. */
+export function pedirHora(cual, terminaA) {
+    const c = CAMPOS_HORA[cual];
+    const cuerpo = el(`<div><label class="campo"><span>${esc(t("La reunión empieza a las"))}</span><input type="time" class="mo-inicio" value="${esc(horaInicio(cual) || c.inicial)}"></label>
+    <p class="mo-fin" style="margin:10px 0 0" aria-live="polite"></p></div>`);
+    const hora = $(".mo-inicio", cuerpo);
+    const pintar = () => { $(".mo-fin", cuerpo).textContent = horaValida(hora.value) ? t("Esta semana termina a las {h}.", { h: terminaA(hora.value) }) : ""; };
+    hora.oninput = pintar;
+    pintar();
+    return new Promise((ok) => {
+        dialogo({ titulo: t("¿A qué hora empieza la reunión?"), cuerpo, alCerrar: (v) => ok(v === true), pie: [{ texto: t("Cancelar"), valor: null },
+                { texto: t("Guardar"), clase: "acento", accion: (d) => {
+                        if (!horaValida(hora.value)) {
+                            toast(t("Escribe a qué hora empieza la reunión."), { error: true });
+                            return;
+                        }
+                        S.datos.cfg[c.hora] = hora.value;
+                        S.guardar("cfg");
+                        d.cerrar(true);
+                    } }] });
+    });
+}
+const sitios = new Map();
+const claveSitio = (mier, cual) => `${mier}:${cual}`;
+/** Solo vale durante la misma reunión: a las tres horas se empieza de nuevo. */
+export function sitioGuardado(mier, cual) {
+    const x = sitios.get(claveSitio(mier, cual));
+    return x && Date.now() - x.visto < 3 * 3600e3 ? x : undefined;
+}
 /** Lo que cambia de una reunión a otra. */
-function datosReunion(mier, cual) {
+export function datosReunion(mier, cual) {
     if (cual === "finde") {
         const items = agendaFinde(mier), f = L.diaFinde(mier, Number(S.datos.cfg.dia_finde ?? 5)), id = idiomaActual();
         return { items, fecha: f, texto: `${L.may((id === "va" ? L.DIAS_VA : L.DIAS)[L.diaSemana(f)])}, ${L.fechaCorta(f, id)}`,
@@ -74,19 +125,20 @@ function datosReunion(mier, cual) {
         horas: (h) => horario(s, h), anuncios: String(s.anuncios || "").split("\n").map((x) => x.trim()).filter(Boolean) };
 }
 const mmss = (seg) => { const a = Math.abs(Math.round(seg)); return `${seg < 0 ? "−" : ""}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`; };
-export function abrirModoReunion(mier, cual = "entre") {
-    const reu = datosReunion(mier, cual);
+export function abrirModoReunion(mier, cual = "entre", alCerrar) {
+    let reu = datosReunion(mier, cual);
     if (!reu) {
         toast(t("Aún no hay programa para esta semana."), { error: true });
         return;
     }
-    const { items } = reu, anuncios = reu.anuncios || [];
-    let horas = reu.horas(horaReunion(cual));
-    let i = 0, inicio = null, pasado = 0, timer = null, trataAbierto = false;
+    let { items } = reu, anuncios = reu.anuncios || [];
+    let horas = {};
+    const antes = sitioGuardado(mier, cual), alli = antes ? items.findIndex((x) => x.id === antes.id) : -1;
+    let i = Math.max(0, alli), inicio = alli < 0 ? null : antes.inicio, pasado = alli < 0 ? 0 : antes.pasado, timer = null, trataAbierto = false;
     const dichos = new Set();
     const capa = el(`<div class="modo-r" role="dialog" aria-modal="true" aria-label="${esc(t("Modo reunión"))}">
     <div class="mr-arr"><div class="mr-tit"><b>${esc(cual === "finde" ? t("Reunión fin de semana") : t("Reunión entre semana"))}</b><span class="mr-fecha">${esc(reu.texto)}</span></div>
-      <div class="mr-arr-bts"><button class="btn mr-horas" aria-label="${esc(t("Horas de cada parte"))}">${ico("reloj")}<span>${esc(t("Horas"))}</span></button>${reu.anuncios ? `<button class="btn mr-an" aria-label="${esc(t("Anuncios"))}">${ico("campana")}<span>${esc(t("Anuncios"))}</span>${anuncios.length ? `<i class="mr-n">${anuncios.length}</i>` : ""}</button>` : ""}
+      <div class="mr-arr-bts"><button class="btn mr-horas" aria-label="${esc(t("Horas de cada parte"))}">${ico("reloj")}<span>${esc(t("Horas"))}</span></button>${reu.anuncios ? `<button class="btn mr-an" aria-label="${esc(t("Anuncios"))}">${ico("campana")}<span>${esc(t("Anuncios"))}</span><i class="mr-n oculto"></i></button>` : ""}
       <button class="btn mr-salir" aria-label="${esc(t("Cerrar"))}">✕</button></div></div>
     <button type="button" class="mr-ver-lista" aria-expanded="false"><span class="mr-cuantas"></span><span>${esc(t("Ver todas las partes"))}</span>${ico("abajo")}</button>
     <div class="mr-cuerpo"><aside class="mr-lista"></aside><main class="mr-parte"></main></div>
@@ -170,20 +222,56 @@ export function abrirModoReunion(mier, cual = "entre") {
         panel.innerHTML = `<div class="mr-panel-cab"><b>${esc(t("Anuncios"))}</b><button class="btn peq mr-cerrar-an">✕</button></div>`;
         if (!anuncios.length)
             panel.appendChild(el(`<p class="suave">${esc(t("No hay anuncios para esta semana. Se escriben en Reunión, debajo de la limpieza."))}</p>`));
-        anuncios.forEach((a, j) => {
-            const c = el(`<label class="check mr-anuncio ${dichos.has(j) ? "dicho" : ""}"><input type="checkbox" ${dichos.has(j) ? "checked" : ""}> <span>${esc(a)}</span></label>`);
-            $("input", c).onchange = (e) => { /** @type {HTMLInputElement} */ e.target.checked ? dichos.add(j) : dichos.delete(j); pintarAnuncios(); };
+        anuncios.forEach((a) => {
+            const c = el(`<label class="check mr-anuncio ${dichos.has(a) ? "dicho" : ""}"><input type="checkbox" ${dichos.has(a) ? "checked" : ""}> <span>${esc(a)}</span></label>`);
+            $("input", c).onchange = (e) => { /** @type {HTMLInputElement} */ e.target.checked ? dichos.add(a) : dichos.delete(a); pintarAnuncios(); };
             panel.appendChild(c);
         });
         $(".mr-cerrar-an", panel).onclick = () => panel.classList.add("oculto");
     };
     if (reu.anuncios)
         $(".mr-an", capa).onclick = () => { pintarAnuncios(); panel.classList.toggle("oculto"); };
-    // un toque las pone o las quita; la primera vez pregunta la hora de inicio
+    // un toque las pone o las quita, solo aquí; la primera vez pregunta la hora de inicio
     const bHoras = $(".mr-horas", capa);
-    const alDiaHoras = () => { const h = horaReunion(cual); horas = reu.horas(h); bHoras.setAttribute("aria-pressed", String(!!h)); };
-    bHoras.onclick = async () => { await dialogoHoras({ cual, terminaA: (h) => reu.horas(h).cancion3.fin }); alDiaHoras(); pintar(); };
+    const alDiaHoras = () => { const si = verHoras(cual); horas = si ? reu.horas(horaInicio(cual)) : {}; bHoras.setAttribute("aria-pressed", String(si)); };
+    bHoras.onclick = async () => {
+        if (horaInicio(cual))
+            ponerVerHoras(cual, !verHoras(cual));
+        else if (await pedirHora(cual, (h) => reu.horas(h).cancion3?.fin || ""))
+            ponerVerHoras(cual, true);
+        alDiaHoras();
+        pintar();
+    };
     alDiaHoras();
+    // 1.0.177 Si alguien cambia el programa mientras está abierto (en este dispositivo o en otro), se pone al día sin perder la parte ni el reloj
+    const numeroAnuncios = () => { const n = capa.querySelector(".mr-n"); if (n) {
+        n.textContent = String(anuncios.length);
+        n.classList.toggle("oculto", !anuncios.length);
+    } };
+    const huella = () => JSON.stringify([reu.items, reu.texto, reu.anuncios, horaInicio(cual)]);
+    let puesto = huella();
+    const alDia = () => {
+        const nuevo = datosReunion(mier, cual);
+        if (!nuevo?.items.length)
+            return; // lo han borrado a mitad: se queda lo que había
+        reu = nuevo;
+        if (huella() === puesto)
+            return;
+        puesto = huella();
+        const id = items[i].id, j = nuevo.items.findIndex((x) => x.id === id);
+        items = nuevo.items;
+        anuncios = nuevo.anuncios || [];
+        i = j >= 0 ? j : Math.min(i, items.length - 1);
+        $(".mr-fecha", capa).textContent = nuevo.texto;
+        numeroAnuncios();
+        alDiaHoras();
+        pintar();
+        if (!panel.classList.contains("oculto"))
+            pintarAnuncios();
+    };
+    numeroAnuncios();
+    for (const ev of ["nube-cambio", "datos-guardados"])
+        window.addEventListener(ev, alDia);
     const teclas = (e) => {
         if (document.querySelector(".velo"))
             return; // hay una ventana encima: las teclas son suyas
@@ -221,12 +309,19 @@ export function abrirModoReunion(mier, cual = "entre") {
         clearInterval(timer);
         document.removeEventListener("keydown", teclas);
         document.removeEventListener("visibilitychange", despierta);
+        for (const ev of ["nube-cambio", "datos-guardados"])
+            window.removeEventListener(ev, alDia);
+        if ((i || segundos()) && i < items.length - 1)
+            sitios.set(claveSitio(mier, cual), { id: items[i].id, pasado, inicio, visto: Date.now() });
+        else
+            sitios.delete(claveSitio(mier, cual));
         capa.remove();
         soltar();
         try {
             wake?.release();
         }
         catch { /* nada */ }
+        alCerrar?.();
     };
     $(".mr-salir", capa).onclick = cerrar;
     document.addEventListener("keydown", teclas);

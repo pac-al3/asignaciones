@@ -41,6 +41,8 @@ const P = {
   ajustes: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   copia: '<path d="M4 7a3 3 0 0 1 3-3h7l6 6v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/><path d="M8 13l3 3 5-6"/>',
   reloj: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+  // 1.0.177 Modo reunión: la pantalla con cada parte
+  modo: '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M10.2 7.6v5.3l4.3-2.65zM12 16.5V20M8 20h8"/>',
   // 1.0.156 Mis horas: el calendario con su reloj
   horas: '<path d="M20.5 10.5V7A2 2 0 0 0 18.5 5h-13a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H11"/><path d="M3.5 10H13M8 3v4M16 3v4"/><circle cx="17" cy="17" r="4.5"/><path d="M17 14.8V17l1.5 1"/>',
   // 1.0.90 Discursos: un bocadillo de diálogo con las líneas del bosquejo

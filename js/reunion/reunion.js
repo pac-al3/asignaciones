@@ -84,7 +84,7 @@ export function navSemana(semanas, actual, titulo, sub, elegir, anadir) {
 }
 /** 1.0.163 El Modo reunión, a la vista encima del programa de las dos reuniones. */
 export function botonModo(mier, cual) {
-    const b = el(`<button type="button" class="abre-modo" data-a="abrir-modo">${ico("reloj")}<span><b>${esc(t("Modo reunión"))}</b>
+    const b = el(`<button type="button" class="abre-modo" data-a="abrir-modo">${ico("modo")}<span><b>${esc(t("Modo reunión"))}</b>
     <small>${esc(t("Cada parte en grande, con su tiempo."))}</small></span>${ico("der")}</button>`);
     b.onclick = () => import("./modo-reunion.js").then((M) => M.abrirModoReunion(mier, cual));
     return b;
@@ -277,7 +277,7 @@ function opcionesSemana(p, s) {
         rellenar: { a: "rellenar", icono: "varita", color: azul, titulo: t("Rellenar los huecos"), texto: t("Atril propone a quien lleva más tiempo sin parte."), fn: siPuedo(rellenar) },
         pdf: { a: "pdf", icono: "pdf", color: verde, titulo: t("PDF del programa"), texto: t("Para verlo, imprimirlo o mandarlo."), fn: () => menuPdf(p) },
         whatsapp: { a: "whatsapp", icono: "whatsapp", color: verde, titulo: t("Mandar la semana por WhatsApp"), texto: t("El programa de esta semana por WhatsApp."), fn: () => compartirSemana(p, s) },
-        modo: { a: "modo-reunion", icono: "reloj", color: verde, titulo: t("Modo reunión"), texto: t("Para el presidente: cada parte en grande, con su tiempo y los anuncios."), fn: () => import("./modo-reunion.js").then((M) => M.abrirModoReunion(s.fecha)) },
+        modo: { a: "modo-reunion", icono: "modo", color: verde, titulo: t("Modo reunión"), texto: t("Para el presidente: cada parte en grande, con su tiempo y los anuncios."), fn: () => import("./modo-reunion.js").then((M) => M.abrirModoReunion(s.fecha)) },
         nopuede: { a: "no-puede", icono: "error", color: rojo, titulo: t("Alguien no puede"), texto: t("Eliges quién es y te propongo a otro."), fn: () => verSustituciones(s) },
         mover: { a: "mover", icono: "calendario", color: turquesa, titulo: t("Pasar a otra semana"), texto: t("Los nombres de esta semana pasan a otra (o se cambian entre las dos)."), fn: () => import("./coordinar.js").then((X) => X.moverSemana(p, s)) },
         plantillas: { a: "plantillas", icono: "lista", color: turquesa, titulo: t("Plantillas de semana"), texto: t("Guarda una semana especial y ponla en otra con un toque."), fn: () => import("./coordinar.js").then((X) => X.plantillasSemana(p, s)) },

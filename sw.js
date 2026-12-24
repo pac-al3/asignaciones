@@ -17,7 +17,7 @@ const ARCHIVOS = [
   "js/datos/nube.js", "js/datos/papelera.js", "js/datos/pin-hash.js", "js/datos/pin.js", "js/datos/store.js",
   "js/discursos/discursos-datos.js", "js/discursos/discursos.js", "js/hermanos/equilibrio.js", "js/hermanos/estadisticas.js", "js/hermanos/hermanos.js", "js/hermanos/permisos-hermanos.js", "js/hermanos/grupos.js", "js/comun/grupos-logica.js",
   "js/hermanos/revisar-datos.js", "js/hermanos/cambiar-nombre.js", "js/idiomas/i18n.js", "js/idiomas/va.js", "js/reunion/asistencia.js", "js/reunion/coordinacion.js", "js/reunion/superintendente.js",
-  "js/reunion/coordinar.js", "js/reunion/hecho.js", "js/reunion/hojitas.js", "js/reunion/modo-reunion.js", "js/reunion/recordatorios.js",
+  "js/reunion/coordinar.js", "js/reunion/hecho.js", "js/reunion/hojitas.js", "js/reunion/modo-reunion.js", "js/reunion/pagina-modo.js", "js/reunion/recordatorios.js",
   "js/reunion/reparto.js", "js/reunion/reunion.js", "js/reunion/finde.js", "js/comun/finde.js", "js/reunion/reunion-lateral.js", "js/reunion/semanas.js", "js/reunion/sustituciones.js", "js/servicios/reparto-servicios.js",
   "js/servicios/servicios.js", "js/servicios/turnos-servicios.js", "js/territorios/editor-mapa.js", "js/territorios/mapas.js", "js/territorios/s13-cambios.js", "js/territorios/s13word.js",
   "js/territorios/terr-deshacer.js", "js/territorios/terr-plano.js", "js/territorios/terr-zona.js", "js/territorios/terr.js", "js/territorios/territorios.js",
