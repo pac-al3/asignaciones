@@ -1124,7 +1124,7 @@ function pantallaAcceso() {
           ${campo(t("Número de la congregación"), `<input data-c="num" type="text" inputmode="numeric" autocomplete="off" class="normal">`)}
           <a class="enlace peq" href="${HUB_JW}" target="_blank" rel="noopener">${esc(t("¿No sabes el número? Búscala en JW Hub"))}</a>
           ${campoYo()}${campoCorreo()}${campoClave(true)}
-          <label class="check peq"><input type="checkbox" data-c="lista" checked> ${esc(t("Que las demás congregaciones de Atril la vean en su lista (solo el nombre, el municipio y el idioma)"))}</label>
+          <label class="check peq"><input type="checkbox" data-c="lista" checked> ${esc(t("Que salga en la lista de congregaciones de Atril (la puede ver cualquiera: solo el nombre, el municipio, el país y el idioma)"))}</label>
           <button class="btn acento" type="submit">${esc(t("Crear mi congregación"))}</button></form>
         <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`);
             // 1.0.190: las congregaciones del idioma elegido, para tocar la suya

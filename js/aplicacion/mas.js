@@ -259,7 +259,7 @@ function ajustes(cont) {
     $("[data-a=atras]", cont).onclick = () => ir("mas");
     const f = el(`<div class="carta pad ajustes">
     <div class="fila"><span>${esc(t("Congregación"))}</span><button type="button" class="aj-cong" data-k="congregacion"></button></div>
-    <div class="fila oculto" data-lista><span>${esc(t("Que las demás congregaciones de Atril la vean en su lista"))}</span><input type="checkbox"></div>
+    <div class="fila oculto" data-lista><span>${esc(t("Que salga en la lista de congregaciones de Atril (la puede ver cualquiera)"))}</span><input type="checkbox"></div>
     <div class="fila"><span>${esc(t("Reunión entre semana el"))}</span><select data-k="dia_reunion"></select></div>
     <div class="fila"><span>${esc(t("Reunión del fin de semana el"))}</span><select data-k="dia_finde"></select></div>
     <div class="fila"><span>${esc(t("Conduce siempre La Atalaya"))}</span><select data-k="conductor_atalaya"></select></div>
