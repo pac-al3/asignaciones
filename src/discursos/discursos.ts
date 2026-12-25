@@ -13,6 +13,8 @@ import { el, esc, ico, $, $$, toast, dialogo, confirmar, mensaje, menuOpciones, 
 import { conLateral, repartirOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import { refrescar, ir } from "../app.js";
 import { apuntarCong, chocaCong, comoAnadir, congDeOrador, cuandoTxt, listaElegir, nombrePropio, selectorCong, todasLasCong, vistaCongregaciones } from "./congregaciones.js";
+import { invitar } from "./invitar.js";
+import { apuntarSalida, marcarFuera, vistaSalidas } from "./salidas.js";
 
 const estado = { pest: "programa", q: "", orden: "numero", todos: false };
 const COLOR = "#6d2e5b";
@@ -32,7 +34,7 @@ export function haceTxt(f: any, hoy: string = L.hoyIso()) {
   return m < 24 ? t("hace {n} meses", { n: m }) : t("hace {n} años", { n: Math.floor(m / 12) });
 }
 /** El día por defecto: el mismo día de la semana que el último discurso apuntado (o el domingo). */
-function diaPorDefecto(D: any) {
+export function diaPorDefecto(D: any) {
   const hoy = L.hoyIso();
   const ult = [...D.dados].sort((a, b) => (a.f < b.f ? 1 : -1))[0];
   const dia = ult ? L.diaSemana(ult.f) : 6;
@@ -58,7 +60,7 @@ export function paginaDiscursos(cont: any, sub: string = "") {
     <button data-p="oradores">${esc(t("Congregaciones"))} <i>${todasLasCong(D).length + 1}</i></button></div>`);
   $$("button", seg).forEach((b) => { b.classList.toggle("activa", b.dataset.p === estado.pest); b.onclick = () => { estado.pest = b.dataset.p!; estado.q = ""; ir("discursos", b.dataset.p!); }; });
   cont.appendChild(seg);
-  if (!D.lista.length && !D.oradores.length && !D.dados.length && !D.congs.length && estado.pest !== "oradores") {
+  if (!D.lista.length && !D.oradores.length && !D.dados.length && !D.congs.length && !D.salidas?.length && estado.pest !== "oradores") {
     const v = el(`<div class="carta vacio disc-vacio"><div class="disc-ico">${ico("discurso")}</div><h2>${esc(t("Aún no hay bosquejos"))}</h2>
       <p>${esc(t("Añade los bosquejos (jwpub, PDF, Word, RTF o braille) y Atril saca el número y el título de cada uno. Luego importa el Excel con los hermanos que tienen cada bosquejo preparado."))}</p>
       <div class="disc-botones"><button class="btn acento" data-a="b">${ico("subir")}<span>${esc(t("Añadir bosquejos"))}</span></button>
@@ -81,6 +83,7 @@ function opcionesDiscursos(D: any): OpcionesLateral {
     programar: { a: "programar", icono: "mas1", color: COLOR, titulo: t("Poner discurso"), texto: t("La fecha, el orador y el bosquejo."), fn: () => programar({}) },
     congregacion: { a: "congregacion", icono: "grupos", color: "#4a54a8", titulo: t("Añadir congregación"), texto: t("Las de alrededor, con sus oradores."), fn: () => comoAnadir() },
     mapa: { a: "mapa", icono: "mapa", color: "#0f766e", titulo: t("Mapa de congregaciones"), texto: t("Dónde está cada una, por idioma y municipio."), fn: () => { void import("./mapa-congregaciones.js").then((M) => M.abrirMapa()); } },
+    salida: { a: "salida", icono: "salir", color: "#a2502a", titulo: t("Apuntar discurso fuera"), texto: t("Uno de los vuestros va a otra congregación."), fn: () => apuntarSalida() },
     orador: { a: "orador", icono: "persona", color: "#2e6b78", titulo: t("Añadir oradores"), fn: anadirOradores },
     bosquejos: { a: "bosquejos", icono: "subir", color: "#2c5aa0", titulo: t("Añadir bosquejos"), texto: t("jwpub, PDF, Word, RTF o braille"), fn: anadirBosquejos },
     excel: { a: "excel", icono: "tabla", color: "#2c7a4b", titulo: t("Importar Excel"), texto: t("La lista de la congregación con quién tiene cada bosquejo"), fn: () => importarExcel(null) },
@@ -88,8 +91,8 @@ function opcionesDiscursos(D: any): OpcionesLateral {
     borrar: { a: "borrar", icono: "papelera", color: "#8b2824", titulo: t("Borrar bosquejos"), texto: t("Quitar los bosquejos y volver a empezar"), fn: borrarTodo },
   };
   // sin nada aún: los tres primeros pasos ya están en el centro de la pantalla
-  if (!D.lista.length && !D.oradores.length && !D.dados.length && !D.congs.length) return { ahora: null, cerca: [O.mapa, O.congregacion, O.orador, O.programar], resto: [] };
-  const hoy = L.hoyIso(), tambien = ["programar", "mapa", "congregacion", "orador", "bosquejos"];
+  if (!D.lista.length && !D.oradores.length && !D.dados.length && !D.congs.length && !D.salidas?.length) return { ahora: null, cerca: [O.mapa, O.congregacion, O.orador, O.programar, O.salida], resto: [] };
+  const hoy = L.hoyIso(), tambien = ["programar", "salida", "mapa", "congregacion", "orador", "bosquejos"];
   const paso = (titulo: string, texto: string, opcion: Opcion) => repartirOpciones(O, { titulo, texto, opcion }, tambien);
   if (!D.lista.length) return paso(t("Faltan los bosquejos"), t("Atril saca el número y el título de cada uno."), O.bosquejos);
   if (!D.oradores.length) return paso(t("Faltan los oradores"), t("Marca quién da discursos y qué bosquejos tiene."), O.orador);
@@ -120,6 +123,7 @@ function vistaPrograma(cont: any, D: any) {
   for (const d of fut) l1.appendChild(filaDado(d, D, hoy));
   if (!fut.length) l1.appendChild(el(`<p class="suave">${esc(t("No hay ningún discurso puesto. Toca «Poner discurso»."))}</p>`));
   cont.appendChild(c1);
+  vistaSalidas(cont, D);
   // lo que conviene dar pronto: los que hace más tiempo que no se dan
   const est = X.estadoBosquejos(D, hoy);
   const prog = new Set(fut.map((d: any) => d.n));
@@ -238,6 +242,7 @@ export function editarOrador(o: any, cong = "") {
   if (nuevo && !cong) sc.pedirOtra();
   $(".disc-cong", cuerpo).appendChild(sc.nodo);
   if (!nuevo) $(".disc-cong", cuerpo).appendChild(el(`<p class="suave peq disc-cuando">${esc(cuandoTxt(X.vecesDe(D, o.nombre)))}</p>`));
+  if (!nuevo && o.cong) $(".disc-cong", cuerpo).appendChild(botonInvitar(() => { d.cerrar(); invitar({ nombre: o.nombre, f: diaPorDefecto(datos()) }); }));
   // 1.0.92 si es un hermano de la congregación: si da discursos solo aquí o también fuera (lo mismo que en su ficha)
   const h0 = !o.cong && o.nombre && hermanoDe(o.nombre);
   if (h0) {
@@ -301,6 +306,13 @@ export function editarOrador(o: any, cong = "") {
   pintaRec();
 }
 
+/** 1.0.196 Para un orador de otra congregación: el texto de la invitación, listo para mandar. */
+function botonInvitar(fn: () => void) {
+  const b = el(`<button type="button" class="btn disc-invitar" data-a="invitar">${ico("whatsapp")}<span>${esc(t("Invitarle a dar un discurso"))}</span></button>`);
+  b.onclick = fn;
+  return b;
+}
+
 // ---------------------------------------------------------------- poner un discurso
 export function programar(d0: {} = {}) {
   const D = datos(), hoy = L.hoyIso();
@@ -326,6 +338,7 @@ export function programar(d0: {} = {}) {
         <button type="button" class="btn peq" data-a="otro-orador">${esc(t("Elegir a otro"))}</button></div>`);
       $("button", c).onclick = () => ponerOrador("");
       z.appendChild(c);
+      if (X.oradorDe(E, nombre)?.cong) z.appendChild(botonInvitar(() => { pinta(); invitar({ nombre, f: g.f, n: Number(g.n) || 0 }); }));
       return;
     }
     const { caja, cuantos } = listaElegir(E, { f: ($c("f") as ControlFormulario).value, menos: g.id || "", texto: nombre, todos, elegir: ponerOrador, repintar: pintaOrador });
@@ -340,8 +353,8 @@ export function programar(d0: {} = {}) {
     // avisos
     const za = $(".disc-avisos", cuerpo);
     za.innerHTML = "";
-    if (g.n) {
-      const av = X.avisos(E, { ...g }, hoy);
+    const av = X.avisos(E, { ...g }, hoy);
+    if (g.n || av.length) {
       for (const a of av) za.appendChild(el(`<div class="disc-aviso ${a.nivel}">${ico("error")}<span>${esc(tx(a))}</span></div>`));
       if (!av.length) za.appendChild(el(`<div class="disc-aviso bien">${ico("hecho")}<span>${esc(t("Bien: no se ha dado en el último año y nadie más lo tiene puesto."))}</span></div>`));
     }
@@ -393,7 +406,8 @@ export function programar(d0: {} = {}) {
     if (g.o && !X.oradorDe(E, g.o)) X.anadirOradores(E, [{ nombre: g.o, nums: [g.n], cong: apuntarCong(E, nueva?.valor() || "") }]);
     guardar(E);
     dd.cerrar();
-    toast(t("Discurso puesto: {f}.", { f: fecha(g.f) }));
+    const deFuera = g.f > hoy && !!X.oradorDe(E, g.o)?.cong;
+    toast(t("Discurso puesto: {f}.", { f: fecha(g.f) }), deFuera ? { accion: { texto: t("Invitar"), fn: () => invitar({ nombre: g.o, f: g.f, n: Number(g.n) || 0 }) } } : {});
     refrescar();
   } }];
   if (g.id) pie.unshift({ texto: t("Borrar"), clase: "peligro", accion: (dd: any) => {
@@ -581,7 +595,9 @@ async function borrarTodo() {
   if (!(await confirmar(v === "todo" ? t("¿Empezar de cero?") : t("¿Quitar todos los bosquejos?"),
     v === "todo" ? t("Se borra todo lo de Discursos. Puedes deshacerlo justo después.") : t("Se quitan los {n} bosquejos. Puedes deshacerlo justo después.", { n: datos().lista.length }),
     { si: t("Borrar"), peligro: true }))) return;
+  const fueraEsosDias = (si: boolean) => { for (const x of JSON.parse(antes).salidas || []) marcarFuera(x.o, x.f, si); };
   if (v === "todo") {
+    fueraEsosDias(false);
     S.datos.cfg.discursos = X.vacio();
     for (const [h] of hAntes) h.discursos = "";
     S.guardar("hermanos");
@@ -596,6 +612,7 @@ async function borrarTodo() {
   toast(v === "todo" ? t("Discursos está vacío.") : t("Bosquejos quitados."), { ms: 9000, accion: { texto: t("Deshacer"), fn: () => {
     S.datos.cfg.discursos = JSON.parse(antes);
     for (const [h, x] of hAntes) h.discursos = x;
+    fueraEsosDias(true);
     S.guardar("hermanos"); S.guardar("cfg"); refrescar();
   } } });
 }

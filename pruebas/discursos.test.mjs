@@ -1,6 +1,7 @@
 // @ts-check
 // 1.0.90 Discursos: leer bosquejos y oradores, y qué bosquejo conviene. node --test pruebas/
 import "./entorno.mjs";
+import * as X from "../js/discursos/discursos-datos.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 const D = await import("../js/discursos-datos.js");
@@ -72,4 +73,24 @@ test("discursos: los oradores, por congregaciones (1.0.189)", () => {
   assert.equal(d.oradores[2].cong, "Sur Uno");
   D.quitarCong(d, "Norte Dos");
   assert.deepEqual([d.oradores.length, d.dados.length, d.congs.map((c) => c.nombre)], [2, 3, ["Alba", "Sur Uno"]]);
+});
+
+test("1.0.196: el texto de la invitación lleva solo lo que se sabe, en castellano y en valenciano", () => {
+  const x = { nombre: "Orador Prueba", cong: "Ejemplo", f: "2027-01-17" };
+  const corto = X.textoInvitacion(x);
+  assert.match(corto, /^Querido hermano Orador Prueba:/);
+  assert.match(corto, /Día: domingo 17 de enero/);
+  assert.match(corto, /qué discurso prefieres/);
+  assert.doesNotMatch(corto, /Hora:|Lugar:|Bosquejo:|undefined|\n\n\n/);
+  const largo = X.textoInvitacion({ ...x, hora: "18:00", lugar: "Calle Inventada, 1", n: 12, titulo: "Tema 12" });
+  assert.match(largo, /Hora: 18:00\nLugar: Calle Inventada, 1\nBosquejo: 12, «Tema 12»/);
+  assert.doesNotMatch(largo, /prefieres/);
+  assert.match(X.textoInvitacion({ ...x, idioma: "va" }), /^Benvolgut germà Orador Prueba:[\s\S]*Dia: diumenge 17 de gener/);
+});
+test("1.0.196: avisa si ese día el orador da un discurso en otra congregación", () => {
+  const D = X.normalizar({ salidas: [{ id: "s", f: "2027-01-17", o: "Orador Prueba", cong: "Vecina", n: 0 }] });
+  assert.equal(X.salidaDe(D, "orador prueba", "2027-01-17").cong, "Vecina");
+  assert.equal(X.salidaDe(D, "Orador Prueba", "2027-01-24"), null);
+  assert.equal(X.avisos(D, { n: 0, o: "Orador Prueba", f: "2027-01-17" }, "2026-12-25")[0].nivel, "rojo");
+  assert.deepEqual(X.avisos(D, { n: 0, o: "Orador Prueba", f: "2027-01-24" }, "2026-12-25"), []);
 });

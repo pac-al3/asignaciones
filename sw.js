@@ -1,5 +1,5 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
-const VERSION = "1.0.195";
+const VERSION = "1.0.196";
 const CACHE = "asignaciones-" + VERSION;
 const ARCHIVOS = [
   "js/servicios/servicios-base.js", "js/servicios/servicios-ajustes.js", "js/servicios/servicios-pdf.js",
@@ -7,7 +7,7 @@ const ARCHIVOS = [
   "js/comun/texto-fechas.js", "js/comun/modelo.js", "js/comun/hermanos-reglas.js", "js/comun/nombres.js",
   "js/comun/guia.js", "js/comun/guia-info.js", "js/comun/iconos-reunion.js", "js/comun/horario.js", "js/comun/canciones.js", "js/comun/canciones-lista.js", "js/reunion/canciones-jw.js", "js/reunion/horas-partes.js", "js/reunion/ventana-pdf.js", "js/reunion/trata.js", "js/comun/reparto.js", "js/comun/asignaciones.js", "js/comun/planificacion.js", "js/comun/avisos-logica.js",
   "js/comun/reglas-servicios.js", "js/comun/reparto-reunion.js",
-  "js/datos/nube-cripto.js", "js/predicacion/modelo.js", "js/predicacion/ppoc.js", "js/predicacion/ppoc-logica.js", "js/ppoc.js", "js/datos/nube-horas.js", "js/horas/horas-logica.js", "js/horas/piezas.js", "js/horas/mis-datos.js", "js/horas/mis-horas.js", "js/horas/horas-congregacion.js", "js/ppoc-logica.js",
+  "js/datos/nube-cripto.js", "js/datos/contrasena.js", "js/predicacion/modelo.js", "js/predicacion/ppoc.js", "js/predicacion/ppoc-logica.js", "js/ppoc.js", "js/datos/nube-horas.js", "js/horas/horas-logica.js", "js/horas/piezas.js", "js/horas/mis-datos.js", "js/horas/mis-horas.js", "js/horas/horas-congregacion.js", "js/ppoc-logica.js",
   // Módulos organizados por función; las rutas antiguas siguen disponibles.
   "js/aplicacion/atajos.js", "js/aplicacion/buscar.js", "js/aplicacion/calendario.js", "js/aplicacion/ejemplo.js", "js/aplicacion/eventos.js",
   "js/aplicacion/agenda.js", "js/aplicacion/inicio.js", "js/aplicacion/lo-mio.js", "js/aplicacion/mas.js", "js/aplicacion/perfil.js", "js/aplicacion/preparar.js", "js/aplicacion/tema.js",
@@ -15,7 +15,7 @@ const ARCHIVOS = [
   "js/comun/logica.js", "js/comun/ocr.js", "js/comun/pdfs.js", "js/comun/plantillas.js", "js/comun/plantillas-columnas.js", "js/comun/tablas.js", "js/comun/elegir-cong.js", "js/comun/congregaciones-lista.js", "js/comun/catalogo-cong.js",
   "js/comun/lateral.js", "js/comun/ui.js", "js/datos/admin.js", "js/datos/avisos.js", "js/datos/enlinea.js", "js/datos/nube-fusion.js", "js/datos/nube-trozos.js",
   "js/datos/nube.js", "js/datos/papelera.js", "js/datos/pin-hash.js", "js/datos/pin.js", "js/datos/store.js",
-  "js/discursos/discursos-datos.js", "js/discursos/jw-hub.js", "js/discursos/mapa-congregaciones.js", "js/discursos/discursos.js", "js/discursos/congregaciones.js", "js/hermanos/equilibrio.js", "js/hermanos/estadisticas.js", "js/hermanos/hermanos.js", "js/hermanos/permisos-hermanos.js", "js/hermanos/grupos.js", "js/comun/grupos-logica.js",
+  "js/discursos/discursos-datos.js", "js/discursos/jw-hub.js", "js/discursos/mapa-congregaciones.js", "js/discursos/discursos.js", "js/discursos/congregaciones.js", "js/discursos/invitar.js", "js/discursos/salidas.js", "js/hermanos/equilibrio.js", "js/hermanos/estadisticas.js", "js/hermanos/hermanos.js", "js/hermanos/permisos-hermanos.js", "js/hermanos/grupos.js", "js/comun/grupos-logica.js",
   "js/hermanos/revisar-datos.js", "js/hermanos/cambiar-nombre.js", "js/idiomas/i18n.js", "js/idiomas/va.js", "js/reunion/asistencia.js", "js/reunion/coordinacion.js", "js/reunion/superintendente.js",
   "js/reunion/coordinar.js", "js/reunion/hecho.js", "js/reunion/hojitas.js", "js/reunion/modo-reunion.js", "js/reunion/semana-movil.js", "js/reunion/ver-reunion.js", "js/reunion/pagina-modo.js", "js/reunion/recordatorios.js",
   "js/reunion/reparto.js", "js/reunion/reunion.js", "js/reunion/finde.js", "js/comun/finde.js", "js/reunion/reunion-lateral.js", "js/reunion/semanas.js", "js/reunion/sustituciones.js", "js/servicios/reparto-servicios.js",

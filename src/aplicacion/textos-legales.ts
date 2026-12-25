@@ -26,7 +26,7 @@ const ES: Record<Texto, Bloque[]> = {
     { l: [
       "Tu cuenta: el correo, la contraseña (el servidor solo guarda una huella), tu nombre cifrado, tus permisos, tu última visita y qué textos aceptaste. Sirven para que puedas entrar y ver lo que te toca. Se usan porque aceptas las condiciones y das tu permiso.",
       "La ficha de cada hermano: nombre, sexo, privilegio, grupo, cónyuge, teléfono, disponibilidad, qué puede hacer, lecciones, notas y si se ha ido de la congregación. Sirven para preparar los programas, avisar y repartir las tareas.",
-      "Programas, servicios, discursos, turnos, territorios y horas: sirven para organizar la congregación y llevar sus registros.",
+      "Programas, servicios, discursos (también los que se dan en otras congregaciones), turnos, territorios y horas: sirven para organizar la congregación y llevar sus registros.",
       "«Mis horas»: sirve para que organices tu predicación. Va cifrado con tu llave y nadie más puede leerlo.",
       "Los avisos de error y las sugerencias: lo que escribes y, si lo pones, tu nombre o tu correo. Sirven para arreglar el fallo y contestarte. Se usan con tu permiso, al enviarlos.",
       "Las notificaciones, solo si las activas: la dirección de aviso que da tu navegador y la fecha, sin tu nombre ni tu congregación. Sirven para avisarte de que hay una versión nueva.",
@@ -42,7 +42,7 @@ const ES: Record<Texto, Bloque[]> = {
     { l: [
       "Supabase: guarda las cuentas y los datos cifrados.",
       "Resend (Estados Unidos): entrega por correo los avisos de error y las sugerencias.",
-      "Google (Gmail): recibe esos avisos.",
+      "Google (Gmail): recibe esos avisos y entrega los correos con los códigos de tu cuenta.",
       "GitHub: sirve la web de Atril.",
       "Google, Apple, Mozilla o Microsoft: según tu navegador, entregan las notificaciones si las activas.",
     ] },
@@ -80,7 +80,7 @@ const ES: Record<Texto, Bloque[]> = {
     { p: `Atril es una app gratuita para preparar las reuniones y las tareas de una congregación. Para cualquier cosa, escribe a ${CORREO_ATRIL}.` },
     { p: "Es independiente. No es una app oficial de los Testigos de Jehová ni de jw.org, ni tiene su aprobación." },
     { h: "2. Quién puede usarla" },
-    { p: "Para crear una cuenta hay que tener 14 años o más y dar datos verdaderos. Tu cuenta es personal: no compartas la contraseña, y da el código de la congregación solo a quien deba entrar. Atril no puede recuperar una contraseña olvidada." },
+    { p: "Para crear una cuenta hay que tener 14 años o más y dar datos verdaderos. Tu cuenta es personal: no compartas la contraseña, y da el código de la congregación solo a quien deba entrar. Si olvidas la contraseña, puedes poner otra con un código que llega a tu correo; Atril nunca puede ver la tuya." },
     { h: "3. Qué puedes hacer y qué no" },
     { p: "Usa Atril solo para las tareas de tu congregación. No está permitido:" },
     { l: [
@@ -139,7 +139,7 @@ const VA: Record<Texto, Bloque[]> = {
     { l: [
       "El teu compte: el correu, la contrasenya (el servidor només guarda una empremta), el teu nom xifrat, els teus permisos, la teua última visita i quins textos vas acceptar. Servixen perquè pugues entrar i veure el que et toca. S'usen perquè acceptes les condicions i dones el teu permís.",
       "La fitxa de cada germà: nom, sexe, privilegi, grup, cònjuge, telèfon, disponibilitat, què pot fer, lliçons, notes i si se n'ha anat de la congregació. Servixen per a preparar els programes, avisar i repartir les tasques.",
-      "Programes, servicis, discursos, torns, territoris i hores: servixen per a organitzar la congregació i portar els seus registres.",
+      "Programes, servicis, discursos (també els que es fan en altres congregacions), torns, territoris i hores: servixen per a organitzar la congregació i portar els seus registres.",
       "«Les meues hores»: servix perquè organitzes la teua predicació. Va xifrat amb la teua clau i ningú més pot llegir-ho.",
       "Els avisos d'error i els suggeriments: el que escrius i, si ho poses, el teu nom o el teu correu. Servixen per a arreglar la fallada i contestar-te. S'usen amb el teu permís, en enviar-los.",
       "Les notificacions, només si les actives: l'adreça d'avís que dona el teu navegador i la data, sense el teu nom ni la teua congregació. Servixen per a avisar-te que hi ha una versió nova.",
@@ -155,7 +155,7 @@ const VA: Record<Texto, Bloque[]> = {
     { l: [
       "Supabase: guarda els comptes i les dades xifrades.",
       "Resend (Estats Units): entrega per correu els avisos d'error i els suggeriments.",
-      "Google (Gmail): rep eixos avisos.",
+      "Google (Gmail): rep eixos avisos i entrega els correus amb els codis del teu compte.",
       "GitHub: servix la web d'Atril.",
       "Google, Apple, Mozilla o Microsoft: segons el teu navegador, entreguen les notificacions si les actives.",
     ] },
@@ -193,7 +193,7 @@ const VA: Record<Texto, Bloque[]> = {
     { p: `Atril és una app gratuïta per a preparar les reunions i les tasques d'una congregació. Per a qualsevol cosa, escriu a ${CORREO_ATRIL}.` },
     { p: "És independent. No és una app oficial dels Testimonis de Jehovà ni de jw.org, ni té la seua aprovació." },
     { h: "2. Qui pot usar-la" },
-    { p: "Per a crear un compte cal tindre 14 anys o més i donar dades verdaderes. El teu compte és personal: no compartisques la contrasenya, i dona el codi de la congregació només a qui haja d'entrar. Atril no pot recuperar una contrasenya oblidada." },
+    { p: "Per a crear un compte cal tindre 14 anys o més i donar dades verdaderes. El teu compte és personal: no compartisques la contrasenya, i dona el codi de la congregació només a qui haja d'entrar. Si oblides la contrasenya, pots posar-ne una altra amb un codi que arriba al teu correu; Atril mai no pot vore la teua." },
     { h: "3. Què pots fer i què no" },
     { p: "Usa Atril només per a les tasques de la teua congregació. No està permés:" },
     { l: [

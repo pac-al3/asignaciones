@@ -49,7 +49,9 @@ async function juntar(doc, base) {
                 remoto = await doc.descifrar(fila.datos);
             }
             catch {
-                return;
+                if (!doc.empezar)
+                    return;
+                remoto = null;
             } // de otro código o de otra llave: no se toca
             const antes = doc.local(), junto = fusion(b ? JSON.parse(b.j) : null, antes, remoto);
             if (doc.poner && !igual(junto, antes))
@@ -162,7 +164,7 @@ async function sincMias(x) {
         throw error;
     }
     const key = await claveMia(x.priv), de = cuentaMias(), base = leerBase(K_MIAS, de);
-    await juntar({ clave: "mias", version: Number(data[0]?.version || 0),
+    await juntar({ clave: "mias", empezar: x.recuperada, version: Number(data[0]?.version || 0),
         leer: async () => {
             const { data: f, error: e } = await x.c.from("personales").select("version,datos").eq("usuario", x.uid);
             if (e)

@@ -266,11 +266,14 @@ function intercambio(p: any, s: any, dic: any, k: any, rol: any, sala: any, nomb
 }
 
 /** 1.0.76: «Alguien no puede» desde Esta semana: eliges quién y luego a quién pones (sin salir de la pantalla). */
-export function alguienNoPuede(mier: any) {
+export function alguienNoPuede(mier: any, quien: string = "") {
   const par = semanasProximas().find(([, s]) => s.fecha === mier) || semanasProximas()[0];
   if (!par) { toast(t("Aún no hay programa para esta semana."), { error: true }); return; }
   const [p, s] = par;
-  const salas = porSalas(conNombre(s));
+  // 1.0.196: desde Recordatorios ya se sabe quién es; si tiene una sola cosa, se va derecho a buscar a otro
+  const suyos = quien ? conNombre(s).filter(([dic, k]: any) => L.clave(dic[k]) === L.clave(quien)) : [];
+  if (suyos.length === 1) { const [dic, k, rol, sala] = suyos[0]; noPuede(p, s, dic, k, rol, sala, dic[k].trim()); return; }
+  const salas = porSalas(suyos.length ? suyos : conNombre(s));
   const cuerpo = el(`<div class="anp"><p class="suave" style="margin-top:0">${esc(t("¿Quién ha avisado de que no puede?"))}</p><div class="anp-lista"></div></div>`);
   let d: any;
   for (const { titulo, clase, huecos } of salas) {

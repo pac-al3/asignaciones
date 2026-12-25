@@ -80,6 +80,7 @@ function abrirMenu(b: any) {
   op("persona", t("Editar perfil"), editarPerfil);
   op("ojo", t("Tamaño de todo"), async () => { const M = await import("./mas.js"); M.elegirTamano(); });
   if (N.conCuenta()) {
+    op("candado", t("Cambiar la contraseña"), async () => { const M = await import("../datos/contrasena.js"); M.pedirCambiarContrasena(); });
     op("hermanos", t("Cambiar de cuenta"), async () => { const E = await import("../datos/enlinea.js"); E.pedirCerrarSesion({ cambiar: true }); });
     op("salir", t("Cerrar sesión"), async () => { const E = await import("../datos/enlinea.js"); E.pedirCerrarSesion(); }, "peligro");
     op("papelera", t("Eliminar mi cuenta"), async () => { const E = await import("../datos/enlinea.js"); E.pedirEliminarCuenta(); }, "peligro");

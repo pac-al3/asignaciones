@@ -3340,3 +3340,11 @@ html[data-tema="oscuro"] :is(.mun header, .mun-mas) { color: var(--pcl); } html[
 .legal-enlaces { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--suave); } .legal-enlaces button.enlace { width: auto; min-height: 36px; margin: 0; padding: 0; border: 0; background: none; color: var(--acento); text-decoration: underline; cursor: pointer; } .legal-enlaces span { line-height: 1; }
 .legal-casillas { display: grid; gap: 10px; margin: 6px 0 4px; text-align: left; } .legal-casillas p { margin: 0; } .legal-casillas .check { align-items: flex-start; } .legal-casillas .check input { flex: none; } .legal-casillas p.legal-enlaces { margin: 0; }
 .legal-texto { max-width: 68ch; line-height: 1.55; } .legal-texto h3 { margin: 22px 0 6px; font-size: 17px; } .legal-texto p { margin: 0 0 10px; } .legal-texto ul { margin: 0 0 10px; padding-left: 20px; } .legal-texto li { margin-bottom: 6px; } .legal-texto a { overflow-wrap: anywhere; }
+/* 1.0.196 invitación a un orador, discursos fuera y quién ha dicho que sí */
+.disc-invitar { width: 100%; justify-content: center; margin: 0 0 12px; }
+.disc-ver input[type=time] { width: 100%; min-height: 40px; padding: 8px 11px; border: 1px solid var(--linea-2); border-radius: 11px; background: var(--carta); color: inherit; font: inherit; }
+.disc-inv textarea { display: block; margin-top: 4px; font-weight: 400; line-height: 1.45; resize: vertical; }
+.disc-inv .disc-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.disc-inv .rec-acc { flex-wrap: wrap; } .disc-inv .rec-acc .btn { flex: 1; justify-content: center; min-height: 44px; }
+.rec-fila.hecho .rec-txt { opacity: 1; } .rec-fila.hecho .rec-acc { margin-top: 8px; } .rec-si.puesto { background: #e7f6ec; border-color: #2c9a5a; color: #1d5c36; }
+html[data-tema="oscuro"] .rec-si.puesto { background: #1d3326; color: #d7efe0; }

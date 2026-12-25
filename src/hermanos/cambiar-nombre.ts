@@ -61,9 +61,9 @@ export function cambiarNombreEnTodo(viejo: string, nuevo: string) {
     if (s.hs?.some(es)) s.hs = sinRepetir(s.hs);
     for (const x of s.sitios || []) if (es(x.enc)) x.enc = nuevo;
   }
-  const D = cfg.discursos as { oradores?: Orador[]; dados?: Array<{ o?: string }> } | undefined;
+  const D = cfg.discursos as { oradores?: Orador[]; dados?: Array<{ o?: string }>; salidas?: Array<{ o?: string }> } | undefined;
   if (D) {
-    for (const x of D.dados || []) if (es(x.o)) x.o = nuevo;
+    for (const x of [...(D.dados || []), ...(D.salidas || [])]) if (es(x.o)) x.o = nuevo;
     const suyo = (D.oradores || []).find((o) => !o.cong && es(o.nombre));
     if (suyo) {
       const otro = D.oradores!.find((o) => o !== suyo && L.clave(o.nombre) === L.clave(nuevo));
@@ -77,6 +77,7 @@ export function cambiarNombreEnTodo(viejo: string, nuevo: string) {
   const marca = (x: string) => (x.endsWith("|" + k) ? x.slice(0, -k.length) + L.clave(nuevo) : x);
   if (cfg.hojitas_hechas) cfg.hojitas_hechas = Object.fromEntries(Object.entries(cfg.hojitas_hechas).map(([x, f]) => [marca(x), f]));
   for (const [f, l] of Object.entries(cfg.recordados || {}) as Array<[string, string[]]>) cfg.recordados[f] = l.map(marca);
+  for (const [f, l] of Object.entries(cfg.rec_si || {}) as Array<[string, string[]]>) cfg.rec_si[f] = l.map(marca);
 
   S.guardar("programas", "historial", "servicios", "territorios", "hermanos", "cfg", "horas");
 }

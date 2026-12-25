@@ -5,6 +5,7 @@ import * as S from "../datos/store.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, dialogo, toast } from "../comun/ui.js";
 import { refrescar } from "../app.js";
+import { alguienNoPuede } from "./sustituciones.js";
 
 const cfg = () => S.datos.cfg;
 const diaE = () => Number(cfg().dia_reunion ?? 2);
@@ -115,6 +116,20 @@ function marcar(mier: any, x: { id: string; nombre: string }, si: boolean = true
   const id = marca(x);
   r[mier] = si ? [...new Set([...(r[mier] || []), id])] : (r[mier] || []).filter((y: any) => y !== id && y !== x.id);
   cfg().recordados = r;
+  if (!si) quitarSi(mier, id);
+  S.guardar("cfg");
+}
+/** 1.0.196 Quién ha contestado que sí. La marca lleva el nombre: si se pone a otro, él aún no ha contestado. */
+const dichoSi = (mier: string) => new Set<string>(cfg().rec_si?.[mier] || []);
+function quitarSi(mier: string, id: string) {
+  const l = cfg().rec_si?.[mier];
+  if (l) cfg().rec_si[mier] = l.filter((y: string) => y !== id);
+}
+function marcarSi(mier: string, x: { id: string; nombre: string }, si: boolean) {
+  const r = (cfg().rec_si ||= {}), limite = L.masDias(L.hoyIso(), -60), id = marca(x);
+  for (const k of Object.keys(r)) if (k < limite) delete r[k];
+  if (si) r[mier] = [...new Set([...(r[mier] || []), id])];
+  else quitarSi(mier, id);
   S.guardar("cfg");
 }
 export function pendientes(mier: any = semanaQueViene()) {
@@ -152,15 +167,17 @@ export function abrirRecordatorios(mierInicial: any = semanaQueViene()) {
     const personas = personasSemana(mier);
     const hechos = enviados(mier);
     const n = personas.filter((x) => enviado(hechos, x)).length;
+    const siDicho = dichoSi(mier), esperan = personas.filter((x) => enviado(hechos, x) && !siDicho.has(marca(x))).length;
     $(".rec-progreso", cuerpo).innerHTML = personas.length
-      ? `<div class="barra-prog"><i style="width:${Math.round((100 * n) / personas.length)}%"></i></div><div class="peq suave">${esc(t("{n} de {t} enviados", { n, t: personas.length }))}</div>` : "";
+      ? `<div class="barra-prog"><i style="width:${Math.round((100 * n) / personas.length)}%"></i></div><div class="peq suave">${esc(t("{n} de {t} enviados", { n, t: personas.length }))}${n ? ` · ${esc(esperan ? t("{n} sin contestar", { n: esperan }) : t("todos han dicho que sí"))}` : ""}</div>` : "";
     lista.innerHTML = "";
     if (!personas.length) {
       lista.appendChild(el(`<p class="suave">${esc(t("No hay nadie a quien recordar esa semana. Pon los nombres en «Reunión»."))}</p>`));
       return;
     }
-    // primero los que faltan; los enviados, abajo
-    const orden = [...personas.filter((x) => !enviado(hechos, x)), ...personas.filter((x) => enviado(hechos, x))];
+    // primero los que faltan; luego los enviados que aún no han contestado; abajo, los que han dicho que sí
+    const paso = (x: { id: string; nombre: string }) => (!enviado(hechos, x) ? 0 : siDicho.has(marca(x)) ? 2 : 1);
+    const orden = [0, 1, 2].flatMap((k) => personas.filter((x) => paso(x) === k));
     for (const x of orden) {
       const h = L.buscarHermano(S.datos.hermanos, x.nombre);
       const tel = h && h.telefono ? normalizarTelefono(h.telefono) : "";
@@ -172,6 +189,17 @@ export function abrirRecordatorios(mierInicial: any = semanaQueViene()) {
         <div class="rec-acc"></div></div></div>`);
       $(".check-hoj", fila).onclick = () => { marcar(mier, x, !hecho); pintar(); };
       const acc = $(".rec-acc", fila);
+      if (hecho) {
+        const si = siDicho.has(marca(x));
+        const b = el(`<button class="btn peq rec-si ${si ? "puesto" : ""}" aria-pressed="${si}">${ico("check")}<span>${esc(t("Ha dicho que sí"))}</span></button>`);
+        b.onclick = () => { marcarSi(mier, x, !si); pintar(); };
+        acc.appendChild(b);
+        if (!si && !("servicio" in x)) {
+          const no = el(`<button class="btn peq rec-no">${esc(t("No puede"))}</button>`);
+          no.onclick = () => { d.cerrar(); alguienNoPuede(mier, x.nombre); };
+          acc.appendChild(no);
+        }
+      }
       if (!hecho) {
         const copiar = el(`<button class="btn peq acento">${ico("copia")}<span>${esc(t("Copiar mensaje"))}</span></button>`);
         copiar.onclick = async () => {
@@ -202,7 +230,7 @@ export function abrirRecordatorios(mierInicial: any = semanaQueViene()) {
     }
   }
   pintar();
-  dialogo({ titulo: t("Recordatorios"), cuerpo, pie: [{ texto: t("Cerrar"), clase: "acento" }], alCerrar: () => refrescar() });
+  const d = dialogo({ titulo: t("Recordatorios"), cuerpo, pie: [{ texto: t("Cerrar"), clase: "acento" }], alCerrar: () => refrescar() });
 }
 
 // ---------------------------------------------------------------- aviso el día elegido

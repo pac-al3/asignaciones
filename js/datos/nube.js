@@ -1,5 +1,5 @@
 import { partes } from "../comun/catalogo-cong.js";
-import { nuevoCodigo, limpiarCodigo, codigoValido, huella, claveDe, b64, deB64, cifrarConClave, descifrarConClave, claveDeContrasena, nuevasLlaves, cerrarPara, abrirCon } from "./nube-cripto.js";
+import { nuevoCodigo, limpiarCodigo, codigoValido, huella, claveDe, b64, deB64, cifrarConClave, descifrarConClave, claveDeContrasena, nuevasLlaves, publicaDe, cerrarPara, abrirCon } from "./nube-cripto.js";
 export { nuevoCodigo, limpiarCodigo, codigoValido } from "./nube-cripto.js";
 // En línea: los datos de la congregación compartidos entre varios (Supabase), CIFRADOS en el dispositivo.
 // El servidor solo guarda texto ilegible; la clave sale del código de invitación, que nunca se sube.
@@ -86,7 +86,7 @@ export async function conexionHoras() {
     if (!conf || !cifra || codigoViejo || S.enEjemplo() || esperando())
         return null;
     const c = await sesion(), key = cifra;
-    return { c, cong: conf.cong, ver: Number(conf.clave_ver || 1), uid: sesionId, yo: (conf.yo || ""), priv: (conf.cuenta && conf.priv || ""),
+    return { c, cong: conf.cong, ver: Number(conf.clave_ver || 1), uid: sesionId, yo: (conf.yo || ""), priv: (conf.cuenta && conf.priv || ""), recuperada: !!conf.recuperada,
         cifrar: (v) => cifrar(v, key), descifrar: (x) => descifrar(x, key) };
 }
 /** Lo mismo que comprueba el servidor (puedo_guardar): qué documentos puedo cambiar. */
@@ -271,6 +271,7 @@ async function sesion() {
     if (!data.session) {
         if (conf && conf.cuenta) {
             // entró con su cuenta y la sesión se ha cerrado: vuelve a la pantalla de entrar (no se crea un usuario nuevo)
+            guardarParaVolver();
             salirLocal();
             localStorage.removeItem("asig.acceso");
             setTimeout(() => location.reload(), 2500);
@@ -323,7 +324,13 @@ const textoError = (e) => {
     if (/invalid format|valid email|email address .* invalid/i.test(m))
         return "Ese correo no está bien escrito.";
     if (/Email not confirmed/i.test(m))
-        return "Esa cuenta aún no está confirmada. Avisa al responsable de Atril.";
+        return "Falta confirmar tu correo con el código que te hemos mandado.";
+    if (/expired or is invalid|otp.?expired|invalid.*(otp|token)/i.test(m))
+        return "Ese código no es correcto o ha caducado.";
+    if (/error sending|not authorized/i.test(m))
+        return "Ahora mismo Atril no puede mandar correos. Prueba más tarde.";
+    if (/different from the old password/i.test(m))
+        return "Esa ya es tu contraseña. Escribe otra.";
     if (/Signups not allowed|signup.*disabled/i.test(m))
         return "Ahora mismo no se pueden crear cuentas. Avisa al responsable de Atril.";
     if (/sin invitación/.test(m))
@@ -334,7 +341,7 @@ const textoError = (e) => {
         return "Hay demasiadas personas esperando a entrar. Quita alguna.";
     if (/sin cuenta/.test(m))
         return "Para esto hace falta entrar con tu correo y tu contraseña.";
-    if (/rate limit|too many/i.test(m))
+    if (/rate limit|too many|for security purposes/i.test(m))
         return "Demasiados intentos seguidos. Espera un minuto y prueba otra vez.";
     return m;
 };
@@ -787,7 +794,7 @@ export async function nombreCongregacion() {
 // Dentro van el código de su congregación y su llave privada. La llave pública queda en su «buzón»: con ella, el dispositivo
 // del responsable le manda el código cerrado cuando la acepta por su correo (y otra vez si cambia el código).
 // La contraseña no se guarda en ningún sitio.
-/** @typedef {{ cong?: string, codigo?: string, yo?: string, priv?: string, pub?: string, pide?: string, pideNum?: string }} DatosCuenta */
+/** @typedef {{ cong?: string, codigo?: string, yo?: string, priv?: string, pub?: string, pide?: string, pideNum?: string, recuperada?: boolean }} DatosCuenta */
 /** @type {{ sal: Uint8Array<ArrayBuffer>, key: CryptoKey, correo?: string, d?: DatosCuenta } | null} */
 let llaveCuenta = null;
 export const conCuenta = () => !!(conf && conf.cuenta);
@@ -800,6 +807,10 @@ async function guardarLlavero(contrasena) {
     if (!llaveCuenta || !llaveCuenta.key)
         return;
     const d = llaveCuenta.d = { ...(llaveCuenta.d || {}) };
+    if (conf && d.recuperada && !conf.recuperada) {
+        conf.recuperada = true;
+        guardarConf();
+    }
     if (conf)
         Object.assign(d, { cong: conf.cong, codigo: conf.codigo, yo: conf.yo });
     const c = await sesion();
@@ -829,6 +840,8 @@ async function leerLlavero(contrasena) {
 async function prepararBuzon() {
     /** @type {DatosCuenta} */
     const d = llaveCuenta.d = llaveCuenta.d || {};
+    if (d.priv && !d.pub)
+        d.pub = await publicaDe(d.priv).catch(() => "");
     if (!d.priv || !d.pub)
         Object.assign(d, await nuevasLlaves());
     const c = await sesion();
@@ -865,12 +878,97 @@ function comprobarCuenta(correo, contrasena) {
     if (String(contrasena || "").length < 8)
         throw new Error("La contraseña tiene que tener al menos 8 letras o números.");
 }
+let pedirCodigoCorreo = null;
+export const alPedirCodigoCorreo = (f) => { pedirCodigoCorreo = f; };
+async function confirmarCorreo(c, correo, type) {
+    const reenviar = async () => { const { error: e } = await c.auth.resend({ type, email: correo }); if (e)
+        throw new Error(textoError(e)); };
+    for (let fallo = "";;) {
+        const token = pedirCodigoCorreo && await pedirCodigoCorreo({ correo, fallo, reenviar });
+        if (!token)
+            throw new Error("Falta confirmar tu correo con el código que te hemos mandado.");
+        const { data, error: e } = await c.auth.verifyOtp({ type, email: correo, token });
+        if (!e && data.session)
+            return data;
+        fallo = textoError(e || "otp expired");
+    }
+}
+/** Pone la contraseña. Si ya era esa, no pasa nada. */
+async function ponerContrasena(c, contrasena) {
+    const { error: e } = await c.auth.updateUser({ password: contrasena });
+    if (e && !/different from the old password/i.test(e.message || ""))
+        throw new Error(textoError(e));
+}
+// Si la sesión se cierra sola (al cambiar la contraseña en otro dispositivo), lo justo para volver a entrar con el mismo
+// correo sin esperar al responsable. Se borra al entrar, al cerrar sesión y al eliminar la cuenta.
+const K_VOLVER = "asig.nube.volver";
+function guardarParaVolver() {
+    if (conf?.cuenta)
+        localStorage.setItem(K_VOLVER, JSON.stringify({ cuenta: conf.cuenta, d: { cong: conf.cong, codigo: conf.codigo, yo: conf.yo, priv: conf.priv } }));
+}
+function loGuardado(correo) {
+    try {
+        const x = JSON.parse(localStorage.getItem(K_VOLVER) || "null");
+        return x && x.cuenta === correo ? x.d : {};
+    }
+    catch {
+        return {};
+    }
+}
+/** Manda a su correo el código para poner una contraseña nueva (si no hay cuenta con ese correo, no se dice). */
+export async function pedirRecuperar(correo) {
+    if (!correoValido(correo))
+        throw new Error("Ese correo no está bien escrito.");
+    const { error: e } = await (await cliente()).auth.resetPasswordForEmail(limpiarCorreo(correo));
+    if (e)
+        throw new Error(textoError(e));
+}
+/** El código del correo solo vale una vez: con él queda la sesión abierta y ya se puede poner la contraseña. */
+export async function comprobarRecuperar(correo, token) {
+    const c = await cliente();
+    await c.auth.signOut({ scope: "local" }).catch(() => { });
+    const { error: e } = await c.auth.verifyOtp({ type: "recovery", email: limpiarCorreo(correo), token });
+    if (e)
+        throw new Error(textoError(e));
+}
+/** Ya comprobado el código: contraseña nueva y entrar. El llavero de antes ya no se puede abrir (iba cerrado con la
+ *  contraseña olvidada): se hace otro, y el dispositivo del responsable le vuelve a mandar el código de la congregación. */
+export async function recuperarCuenta({ correo, contrasena }) {
+    comprobarCuenta(correo, contrasena);
+    await ponerContrasena(await cliente(), contrasena);
+    return iniciarSesion({ correo, contrasena });
+}
+/** Cambiar la contraseña sabiendo la de ahora: el llavero se vuelve a cerrar con la nueva y no se pierde nada. */
+export async function cambiarContrasena(actual, nueva) {
+    if (!conf?.cuenta)
+        throw new Error("Para esto hace falta entrar con tu correo y tu contraseña.");
+    comprobarCuenta(conf.cuenta, nueva);
+    const c = await cliente();
+    const { data, error: e } = await c.auth.signInWithPassword({ email: conf.cuenta, password: actual });
+    if (e)
+        throw new Error(/Invalid login credentials/i.test(e.message || "") ? "La contraseña de ahora no es correcta." : textoError(e));
+    sesionId = data.session.user.id;
+    await leerLlavero(actual);
+    llaveCuenta = { ...(llaveCuenta || {}), correo: conf.cuenta, d: { priv: conf.priv, ...(llaveCuenta?.d || {}) } };
+    await guardarLlavero(nueva);
+    try {
+        await ponerContrasena(c, nueva);
+    }
+    catch (err) {
+        await guardarLlavero(actual).catch(() => { });
+        throw err;
+    }
+}
 /** Crea la cuenta (o, si ya existe con esa contraseña, entra en ella: por si el primer intento se quedó a medias). */
 async function abrirCuentaNueva(correo, contrasena) {
     comprobarCuenta(correo, contrasena);
     const c = await cliente();
     await c.auth.signOut({ scope: "local" }).catch(() => { });
     let { data, error: e } = await c.auth.signUp({ email: limpiarCorreo(correo), password: contrasena });
+    // con «Confirm email», Supabase no dice que ya existe: devuelve un usuario sin identidades
+    const repetida = !e && !data.session && data.user?.identities?.length === 0;
+    if (repetida)
+        e = new Error("User already registered");
     if (e && /already (been )?registered|already exists/i.test(e.message || "")) {
         const r = await c.auth.signInWithPassword({ email: limpiarCorreo(correo), password: contrasena });
         if (r.error)
@@ -883,8 +981,10 @@ async function abrirCuentaNueva(correo, contrasena) {
         llaveCuenta = null;
     if (e)
         throw new Error(textoError(e));
-    if (!data.session)
-        throw new Error("La cuenta se ha creado, pero hay que confirmarla por correo antes de entrar. Avisa al responsable de Atril.");
+    if (!data.session) {
+        data = await confirmarCorreo(c, limpiarCorreo(correo), "signup");
+        await ponerContrasena(c, contrasena); // si lo intentó antes con otra contraseña, vale la de ahora
+    }
     sesionId = data.session.user.id;
     const sal = crypto.getRandomValues(new Uint8Array(16));
     llaveCuenta = { ...(llaveCuenta || {}), sal, key: await claveDeContrasena(contrasena, sal), correo: limpiarCorreo(correo) };
@@ -912,6 +1012,7 @@ async function entrarConLoQueTengo(correo, yo) {
             if (quiero && (!conf.yo || conf.yo === limpiarCorreo(correo).split("@")[0]) && quiero !== conf.yo)
                 await cambiarMiNombre(quiero).catch(() => { });
             await guardarLlavero();
+            localStorage.removeItem(K_VOLVER);
             return nombre;
         }
         catch (err) {
@@ -1182,17 +1283,27 @@ export async function iniciarSesion({ correo, contrasena }) {
         throw new Error("Escribe tu correo y tu contraseña.");
     const c = await cliente();
     await c.auth.signOut({ scope: "local" }).catch(() => { });
-    const { data, error: e } = await c.auth.signInWithPassword({ email: limpiarCorreo(correo), password: contrasena });
+    let { data, error: e } = await c.auth.signInWithPassword({ email: limpiarCorreo(correo), password: contrasena });
+    if (e && /Email not confirmed/i.test(e.message || "")) {
+        await c.auth.resend({ type: "signup", email: limpiarCorreo(correo) }).catch(() => { });
+        data = await confirmarCorreo(c, limpiarCorreo(correo), "signup");
+        e = null;
+    }
     if (e)
         throw new Error(textoError(e));
     sesionId = data.session.user.id;
-    const ll = await leerLlavero(contrasena);
+    llaveCuenta = null;
+    const ll = await leerLlavero(contrasena), cerrado = !!llaveCuenta && !ll; // 1.0.196: cerrado con una contraseña olvidada
     if (!llaveCuenta || !ll) {
         const sal = crypto.getRandomValues(new Uint8Array(16));
         llaveCuenta = { sal, key: await claveDeContrasena(contrasena, sal), d: {} };
     }
-    llaveCuenta.correo = limpiarCorreo(correo);
-    const nuevas = !llaveCuenta.d.priv;
+    const suya = llaveCuenta, aqui = loGuardado(limpiarCorreo(correo));
+    suya.correo = limpiarCorreo(correo);
+    suya.d = { ...aqui, ...(suya.d || {}) };
+    if (cerrado && !aqui.priv)
+        suya.d.recuperada = true;
+    const nuevas = cerrado || !ll?.priv;
     await prepararBuzon();
     if (nuevas)
         await guardarLlavero();
@@ -1203,7 +1314,7 @@ export async function iniciarSesion({ correo, contrasena }) {
         const codigo = await crearPedida();
         return { nombre: conf.nombre, codigo };
     }
-    return { falta: "aceptar", yo: llaveCuenta.d.yo || "" };
+    return { falta: "aceptar", yo: llaveCuenta.d.yo || "", recuperada: !!llaveCuenta.d.recuperada };
 }
 /** El nombre de quien ha entrado (el de la congregación, o el de su cuenta si aún espera). */
 export const nombreCuenta = () => (conf && conf.yo) || (llaveCuenta && llaveCuenta.d && llaveCuenta.d.yo) || "";
@@ -1251,7 +1362,7 @@ export async function pasarACuenta({ correo, contrasena }) {
     if (r.error)
         throw new Error(textoError(r.error));
     if (limpiarCorreo(r.data.user && r.data.user.email) !== limpiarCorreo(correo))
-        throw new Error("Supabase pide confirmar el correo antes de usarlo. Avisa al responsable de Atril.");
+        await confirmarCorreo(c, limpiarCorreo(correo), "email_change");
     r = await c.auth.updateUser({ password: contrasena });
     if (r.error)
         throw new Error(textoError(r.error));
@@ -1277,6 +1388,7 @@ export async function eliminarCuenta() {
     }
     catch { }
     llaveCuenta = null;
+    localStorage.removeItem(K_VOLVER);
     salirLocal();
     localStorage.removeItem("asig.acceso");
     await vaciarDispositivo({ desactivarAvisos: true });
@@ -1290,6 +1402,7 @@ export async function cerrarSesion({ borrarDatos = false } = {}) {
     }
     catch { }
     llaveCuenta = null;
+    localStorage.removeItem(K_VOLVER);
     salirLocal();
     localStorage.removeItem("asig.acceso");
     if (borrarDatos)
@@ -1552,6 +1665,7 @@ export async function salir() {
     }
     catch { }
     llaveCuenta = null;
+    localStorage.removeItem(K_VOLVER);
     salirLocal();
     if (cuenta)
         localStorage.removeItem("asig.acceso");

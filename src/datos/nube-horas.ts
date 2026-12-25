@@ -33,6 +33,8 @@ interface Doc {
   descifrar: (x: string) => Promise<unknown>;
   local: () => unknown;
   poner?: (v: unknown) => void;
+  /** Lo del servidor iba cerrado con una llave que ya no existe (contraseña olvidada): se empieza otra vez con lo de aquí. */
+  empezar?: boolean;
 }
 /** Junta un documento con el del servidor (tres bandas) y sube lo que falte. */
 async function juntar(doc: Doc, base: Base) {
@@ -44,7 +46,7 @@ async function juntar(doc: Doc, base: Base) {
       const fila = await doc.leer();
       if (!fila) { v = 0; continue; }
       let remoto: unknown;
-      try { remoto = await doc.descifrar(fila.datos); } catch { return; }       // de otro código o de otra llave: no se toca
+      try { remoto = await doc.descifrar(fila.datos); } catch { if (!doc.empezar) return; remoto = null; }       // de otro código o de otra llave: no se toca
       const antes = doc.local(), junto = fusion(b ? JSON.parse(b.j) : null, antes, remoto);
       if (doc.poner && !igual(junto, antes)) doc.poner(junto);
       b = base[doc.clave] = { v: fila.version, j: JSON.stringify(remoto) };
@@ -116,7 +118,7 @@ async function sincMias(x: Conexion) {
   const { data, error } = await x.c.from("personales").select("version").eq("usuario", x.uid);
   if (error) { if (falta(error)) { servidor = "falta"; return; } throw error; }
   const key = await claveMia(x.priv), de = cuentaMias(), base = leerBase(K_MIAS, de);
-  await juntar({ clave: "mias", version: Number(data[0]?.version || 0),
+  await juntar({ clave: "mias", empezar: x.recuperada, version: Number(data[0]?.version || 0),
     leer: async () => {
       const { data: f, error: e } = await x.c.from("personales").select("version,datos").eq("usuario", x.uid);
       if (e) throw e;

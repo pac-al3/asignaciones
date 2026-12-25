@@ -79,7 +79,7 @@ export function cambiarNombreEnTodo(viejo, nuevo) {
         }
     const D = cfg.discursos;
     if (D) {
-        for (const x of D.dados || [])
+        for (const x of [...(D.dados || []), ...(D.salidas || [])])
             if (es(x.o))
                 x.o = nuevo;
         const suyo = (D.oradores || []).find((o) => !o.cong && es(o.nombre));
@@ -105,5 +105,7 @@ export function cambiarNombreEnTodo(viejo, nuevo) {
         cfg.hojitas_hechas = Object.fromEntries(Object.entries(cfg.hojitas_hechas).map(([x, f]) => [marca(x), f]));
     for (const [f, l] of Object.entries(cfg.recordados || {}))
         cfg.recordados[f] = l.map(marca);
+    for (const [f, l] of Object.entries(cfg.rec_si || {}))
+        cfg.rec_si[f] = l.map(marca);
     S.guardar("programas", "historial", "servicios", "territorios", "hermanos", "cfg", "horas");
 }

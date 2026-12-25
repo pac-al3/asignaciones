@@ -5,7 +5,8 @@
 //   oradores: [{ id, nombre, cong, nums: [n] }]   quién tiene preparado cada bosquejo
 //   congs:    [{ id, nombre, idioma, lugar, pais }]   las congregaciones de alrededor (1.0.189); la propia no está
 //   dados:    [{ id, f, n, o }]                   fecha (AAAA-MM-DD), bosquejo y orador (dados y programados)
-import { clave, diasEntre, hoyIso } from "../comun/logica.js";
+//   salidas:  [{ id, f, o, cong, n }]             1.0.196: los de la propia que van a otra congregación (n: 0 si no se sabe)
+import { clave, deMes, DIAS, DIAS_VA, diasEntre, diaSemana, hoyIso, MESES, nombreCorto, partes } from "../comun/logica.js";
 import { filaCabecera, rolCab, limpiarNombre, pareceNombre } from "../comun/tablas.js";
 export const MESES_AVISO = 12; // si se dio hace menos de un año, se avisa
 export const vacio = () => ({ lista: [], oradores: [], dados: [], congs: [] });
@@ -142,6 +143,22 @@ export function quitarCong(D, nombre) {
     D.congs = D.congs.filter((c) => clave(c.nombre) !== clave(nombre));
     D.oradores = D.oradores.filter((o) => !o.cong || clave(o.cong) !== clave(nombre));
 }
+// ---------------------------------------------------------------- 1.0.196 discursos en otras congregaciones e invitaciones
+/** Adónde va ese hermano a dar un discurso ese día (null si no sale). */
+export const salidaDe = (D, nombre, f) => (D.salidas || []).find((x) => x.f === f && !!nombre && clave(x.o) === clave(nombre)) || null;
+/** El texto para invitar a un orador de otra congregación. Lo que no se sabe (hora, lugar, bosquejo) no sale. */
+export function textoInvitacion(x) {
+    const va = x.idioma === "va", d = partes(x.f), dia = `${(va ? DIAS_VA : DIAS)[diaSemana(x.f)]} ${d.d} ${va ? deMes(d.m, "va") : "de " + MESES[d.m - 1]}`;
+    const bosquejo = x.n ? `${x.n}${x.titulo ? `, «${x.titulo}»` : ""}` : "";
+    const datos = [`${va ? "Dia" : "Día"}: ${dia}`, x.hora ? `Hora: ${x.hora}` : "", x.lugar ? `${va ? "Lloc" : "Lugar"}: ${x.lugar}` : "",
+        bosquejo ? `${va ? "Esquema" : "Bosquejo"}: ${bosquejo}` : ""].filter(Boolean).join("\n");
+    const nombre = nombreCorto(x.nombre);
+    return va
+        ? [`Benvolgut germà ${nombre}:`, `Ens agradaria convidar-te a fer un discurs públic en la nostra congregació${x.cong ? `, ${x.cong}` : ""}.`, datos,
+            `${bosquejo ? "Podries vindre eixe dia?" : "Podries vindre eixe dia? Si pots, digues-nos quin discurs prefereixes fer."} Quan ho sàpies, contesta'ns i ho organitzem.`, "Moltes gràcies i una abraçada."].join("\n\n")
+        : [`Querido hermano ${nombre}:`, `Nos gustaría invitarte a dar un discurso público en nuestra congregación${x.cong ? `, ${x.cong}` : ""}.`, datos,
+            `${bosquejo ? "¿Podrías venir ese día?" : "¿Podrías venir ese día? Si puedes, dinos qué discurso prefieres dar."} Cuando lo sepas, contéstanos y lo organizamos.`, "Muchas gracias y un abrazo."].join("\n\n");
+}
 /** El último discurso que dio aquí antes de una fecha y el próximo que tiene puesto (sin contar el de «menos»). */
 export function vecesDe(D, nombre, { hoy = hoyIso(), antesDe = "", menos = "" } = {}) {
     const suyos = D.dados.filter((d) => d.id !== menos && clave(d.o) === clave(nombre)).sort((a, b) => (a.f < b.f ? -1 : 1));
@@ -198,7 +215,9 @@ export function recomendar(D, nombre, { hoy = hoyIso(), fecha = hoy, max = 5 } =
  */
 export function avisos(D, { n, o = "", f, id = null }, hoy = hoyIso()) {
     n = Number(n);
-    const r = [];
+    const r = [], sale = salidaDe(D, o, f);
+    if (sale)
+        r.push({ nivel: "rojo", k: "Ese día {o} da un discurso en {c}.", p: { o, c: sale.cong } });
     if (!(n > 0))
         return r;
     const otros = D.dados.filter((d) => d.n === n && d.id !== id);

@@ -53,6 +53,13 @@ export async function nuevasLlaves() {
     return { pub: b64(new Uint8Array(await crypto.subtle.exportKey("spki", k.publicKey))),
         priv: b64(new Uint8Array(await crypto.subtle.exportKey("pkcs8", k.privateKey))) };
 }
+/** La llave pública que corresponde a una privada (1.0.196: al recuperar la cuenta en un dispositivo que aún tiene la suya). */
+export async function publicaDe(priv) {
+    const k = await crypto.subtle.importKey("pkcs8", deB64(priv), RSA, true, ["decrypt"]);
+    const { kty, n, e } = await crypto.subtle.exportKey("jwk", k);
+    const p = await crypto.subtle.importKey("jwk", { kty, n, e }, RSA, true, ["encrypt"]);
+    return b64(new Uint8Array(await crypto.subtle.exportKey("spki", p)));
+}
 /** Cierra un texto para quien tiene esa llave pública (solo lo abre su llave privada). */
 export async function cerrarPara(pub, texto) {
     const k = await crypto.subtle.importKey("spki", deB64(pub), RSA, false, ["encrypt"]);

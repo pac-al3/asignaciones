@@ -4809,6 +4809,138 @@ async def opiniones(b):
         await ctx.close()
 
 
+async def invitar_y_salidas(b):
+    print("1.0.196 Invitar a un orador, discursos fuera y quién ha dicho que sí")
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        d = await pg.evaluate("""(async()=>{const S=await import('./js/store.js'),L=await import('./js/logica.js'),Sem=await import('./js/semanas.js'),Y=await import('./js/yo.js');
+          const f=L.diaFinde(L.masDias(Sem.miercolesDe(L.hoyIso()),7),5),h=S.datos.hermanos.lista.find(h=>h.privilegio==='anciano');
+          S.datos.cfg.discursos={lista:[{n:12,t:'Tema 12'}],congs:[{id:'c',nombre:'Vecina'}],oradores:[{id:'a',nombre:'Orador Fuera',cong:'Vecina',nums:[12]}],dados:[],propia:{dir:'Calle Inventada, 1'}};
+          S.datos.cfg.hora_finde='18:00';S.datos.cfg.dia_finde=5;const m=L.masDias(Sem.miercolesDe(L.hoyIso()),7);S.datos.servicios[m]={...(S.datos.servicios[m]||{}),atalaya:[h.nombre]};
+          S.guardar('cfg','servicios');S.guardarYa();return {f,o:h.nombre,m}})()""")
+        await pg.goto(WEB + "index.html#discursos/programa"); await pg.wait_for_timeout(600)
+        await abrir_lateral(pg); await pg.locator(".lateral [data-a=programar]:visible").first.click(); await pg.wait_for_timeout(300)
+        await pg.fill(".disc-prog [data-c=f]", d["f"]); await pg.fill(".disc-prog [data-c=o]", "Orador Fuera"); await pg.dispatch_event(".disc-prog [data-c=o]", "change"); await pg.wait_for_timeout(300)
+        await pg.fill(".disc-prog [data-c=n]", "12"); await pg.wait_for_timeout(200)
+        await pg.click(".disc-prog [data-a=invitar]"); await pg.wait_for_timeout(300)
+        txt = await pg.input_value(".disc-inv [data-c=txt]")
+        comprobar(txt.startswith("Querido hermano Orador Fuera:") and "Hora: 18:00" in txt and "Calle Inventada, 1" in txt and "12, «Tema 12»" in txt, f"{ancho}px: la invitación sale escrita ({txt[:60]!r})")
+        await pg.fill(".disc-inv [data-c=txt]", "Cambiado a mano")
+        comprobar("Cambiado%20a%20mano" in await pg.get_attribute(".disc-inv [data-a=wa]", "href"), f"{ancho}px: WhatsApp lleva lo que se ha cambiado")
+        await foto_si(pg, f"invitar-{ancho}")
+        await pg.locator(".velo .pie button").filter(has_text="Cerrar").last.click(); await pg.wait_for_timeout(300)
+        await pg.reload(); await pg.wait_for_timeout(1000)
+        await abrir_lateral(pg); await pg.locator(".lateral [data-a=salida]:visible").first.click(); await pg.wait_for_timeout(300)
+        await pg.select_option(".disc-salida [data-c=o]", d["o"]); await pg.fill(".disc-salida [data-c=f]", d["f"]); await pg.dispatch_event(".disc-salida [data-c=f]", "change")
+        comprobar("Lector de La Atalaya" in await pg.inner_text(".disc-salida .disc-avisos"), f"{ancho}px: avisa de lo que ya tiene aquí ese día")
+        await pg.fill(".disc-salida [data-c=cong]", "Vecina"); await foto_si(pg, f"salida-{ancho}")
+        await pg.locator(".velo .pie button").filter(has_text="Guardar").click(); await pg.wait_for_timeout(500)
+        comprobar("Lector de La Atalaya" in await pg.inner_text(".disc-salidas"), f"{ancho}px: sale en la lista, con su aviso")
+        fuera = "(async()=>{const S=await import('./js/store.js');return (S.datos.hermanos.lista.find(h=>h.nombre===%r).fuera||[])})()" % d["o"]
+        comprobar([d["f"], d["f"]] in await pg.evaluate(fuera), f"{ancho}px: ese día queda como que estará fuera")
+        await foto_si(pg, f"salidas-{ancho}")
+        await pg.click(".disc-salidas .disc-fila"); await pg.wait_for_timeout(300)
+        await pg.locator(".velo .pie button").filter(has_text="Borrar").click(); await pg.wait_for_timeout(400)
+        comprobar(await pg.locator(".disc-salidas").count() == 0 and [d["f"], d["f"]] not in await pg.evaluate(fuera), f"{ancho}px: al borrarlo vuelve a estar disponible")
+        # recordatorios
+        m = await pg.evaluate("""async()=>{const R=await import('./js/reunion/recordatorios.js'),L=await import('./js/logica.js'),S=await import('./js/store.js');
+          const m=S.todosLosProgramas().flatMap(p=>p.semanas).find(s=>!s.asamblea&&s.fecha>L.hoyIso())?.fecha||S.todosLosProgramas()[0].semanas[0].fecha;R.abrirRecordatorios(m);return m}"""); await pg.wait_for_timeout(300)
+        n = await pg.locator(".rec-fila").count()
+        for _ in range(3): await pg.locator(".rec-fila:not(.hecho) .check-hoj").first.click()
+        comprobar("3 sin contestar" in await pg.inner_text(".rec-progreso"), f"{ancho}px: dice cuántos faltan por contestar ({n} en la lista)")
+        await pg.locator(".rec-si").first.click(); await pg.wait_for_timeout(100)
+        si = await pg.evaluate("async(m)=>(await import('./js/store.js')).datos.cfg.rec_si[m].length", m)
+        comprobar(si == 1 and "2 sin contestar" in await pg.inner_text(".rec-progreso") and await pg.locator(".rec-si.puesto").count() == 1, f"{ancho}px: «Ha dicho que sí» queda marcado")
+        await pg.locator(".rec-fila.hecho").first.scroll_into_view_if_needed(); await foto_si(pg, f"recordatorios-{ancho}")
+        comprobar(await pg.locator(".rec-fila.hecho .rec-no").count() >= 1, f"{ancho}px: hay «No puede»")
+        await pg.locator(".rec-no").first.click(); await pg.wait_for_timeout(400)
+        comprobar(await pg.locator(".rec-lista").count() == 0 and await pg.locator(".velo").count() == 1, f"{ancho}px: «No puede» lleva a buscar a otro")
+        comprobar(not err, f"{ancho}px: sin errores ({err})")
+        await ctx.close()
+
+
+async def foto_si(pg, nombre):
+    if os.environ.get("ATRIL_CAP"): await pg.screenshot(path=f"{os.environ['ATRIL_CAP']}/{nombre}.png")
+
+
+async def contrasena(b):
+    if not mock_listo():
+        print("Contraseña: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
+        return
+    print("1.0.196 Cambiar o recuperar la contraseña, y confirmar el correo")
+    nube = "(async()=>{const N=await import('./js/nube.js');%s})()"
+    sin_tuto = "(async()=>{const S=await import('./js/store.js');S.datos.cfg.tutorial_visto='9.9.9';S.guardar('cfg');S.guardarYa()})()"
+    mias = "(async()=>{const M=await import('./js/horas/mis-datos.js');return M.mias().registros.map(r=>r.nota)})()"
+    sinc = "(async()=>{const N=await import('./js/nube.js');await N.ahora();await (await import('./js/datos/nube-horas.js')).sincronizarHoras()})()"
+    errores = []
+    async def entrar(P, correo, clave):
+        await a_iniciar_sesion(P); await P.fill("[data-c=correo]", correo); await P.fill("[data-c=clave]", clave); await P.click("button[type=submit]"); await P.wait_for_timeout(3500)
+    async def olvido(P, correo, clave):
+        await a_iniciar_sesion(P); await P.fill("[data-c=correo]", correo); await P.click("[data-a=olvido]")
+        comprobar(await P.input_value("[data-c=correo]") == correo, "«He olvidado la contraseña» ya lleva el correo escrito")
+        await P.click("button[type=submit]"); await P.wait_for_selector("[data-c=otp]")
+        await P.fill("[data-c=otp]", "999999"); await P.fill("[data-c=clave]", clave); await P.click("button[type=submit]"); await P.wait_for_timeout(1200)
+        comprobar("no es correcto" in await P.inner_text(".error-acceso"), "con un código equivocado, lo dice")
+        await P.fill("[data-c=otp]", "123456"); await foto_si(P, "clave-nueva"); await P.click("button[type=submit]"); await P.wait_for_timeout(3500)
+    dentro = lambda P: P.evaluate(nube % "return N.activo()")
+    ctxa, A, e = await pagina(b, espacio=False, mock=True); errores.append(e)
+    correo_a = correo_nuevo("a")
+    codigo = await A.evaluate(nube % f"return await N.crearCuentaYCongregacion({{correo:'{correo_a}',contrasena:'clave-de-a-1',congregacion:'Ejemplo',yo:'Persona A',acceso:'prueba-acceso'}})")
+    await A.evaluate(sin_tuto); await A.reload(); await A.wait_for_timeout(2000)
+    # B confirma su correo al crear la cuenta
+    ctxb, B, e = await pagina(b, datos=False, espacio=False, mock=True); errores.append(e)
+    await B.evaluate(sin_tuto)
+    correo_b = await crear_cuenta(B, codigo, "Persona Be", correo=correo_nuevo("conf-b"), clave="clave-de-b-1"); await B.wait_for_selector(".velo [data-c=otp]")
+    await foto_si(B, "confirmar-correo")
+    await B.fill(".velo [data-c=otp]", "111111"); await B.locator(".velo .pie .acento").click(); await B.wait_for_timeout(1200)
+    comprobar("no es correcto" in await B.inner_text(".velo .error-acceso"), "al crear la cuenta hay que poner el código del correo; si no es, lo dice")
+    await B.fill(".velo [data-c=otp]", "123456"); await B.locator(".velo .pie .acento").click(); await B.wait_for_timeout(4000)
+    comprobar(await dentro(B), "con el código, entra")
+    await A.evaluate(nube % "await N.ahora();const m=N.info().miembros.find(x=>!x.admin);await N.ponerPermisos(m.usuario,'servicios+horas',false)")
+    await B.evaluate(sinc)
+    await B.evaluate("(async()=>{const M=await import('./js/horas/mis-datos.js');M.cambiarMias({hecho:true,registros:[{id:'x',f:'2026-11-03',min:60,nota:'PRIMERA'}]})})()"); await B.evaluate(sinc)
+    # cambiarla desde el perfil
+    await B.evaluate(sin_tuto); await B.reload(); await B.wait_for_timeout(2000)
+    await B.click("#perfil-btn"); await B.locator(".perfil-menu .pm-op", has_text="Cambiar la contraseña").click(); await B.wait_for_timeout(300)
+    await B.fill(".velo [data-c=actual]", "no-es-esta"); await B.fill(".velo [data-c=nueva]", "clave-de-b-2"); await B.locator(".velo .pie .acento").click(); await B.wait_for_timeout(1500)
+    comprobar("no es correcta" in await B.inner_text(".velo .error-acceso"), "si la contraseña de ahora no es, no la cambia")
+    await foto_si(B, "cambiar-clave")
+    await B.fill(".velo [data-c=actual]", "clave-de-b-1"); await B.locator(".velo .pie .acento").click(); await B.wait_for_timeout(3000)
+    comprobar(await B.locator(".velo").count() == 0 and await dentro(B), "la cambia y sigue dentro")
+    # con la nueva entra en otro dispositivo, con sus horas; con la vieja, no
+    ctxc, C, e = await pagina(b, datos=False, espacio=False, mock=True); errores.append(e)
+    await C.evaluate(sin_tuto); await entrar(C, correo_b, "clave-de-b-1")
+    comprobar("no son correctos" in await C.inner_text(".error-acceso"), "la contraseña vieja ya no vale")
+    await C.fill("[data-c=clave]", "clave-de-b-2"); await C.click("button[type=submit]"); await C.wait_for_timeout(4000); await C.evaluate(sinc)
+    comprobar(await dentro(C) and await C.evaluate(mias) == ["PRIMERA"], "con la nueva entra solo, y con «Mis horas»")
+    # la olvida, en un dispositivo nuevo: el responsable le vuelve a mandar el código sin hacer nada
+    ctxd, D, e = await pagina(b, datos=False, espacio=False, mock=True); errores.append(e)
+    await D.evaluate(sin_tuto); await olvido(D, correo_b, "clave-de-b-3")
+    comprobar(await D.is_visible(".acceso-espera") and "Contraseña cambiada" in await D.inner_text(".acceso-espera"), "con la contraseña nueva, espera la llave de su congregación")
+    await foto_si(D, "espera-llave")
+    await A.evaluate(nube % "await N.entregarPendientes()")
+    await D.click(".acceso-espera button[type=submit]"); await D.wait_for_timeout(4000)
+    comprobar(await dentro(D), "y entra en cuanto el responsable abre Atril")
+    per = await D.evaluate(nube % "await N.ahora();return [N.soyResponsable(),N.misPermisos()]")
+    comprobar(per == [False, ["servicios", "horas"]], f"con los mismos permisos que tenía ({per})")
+    await D.evaluate("(async()=>{const M=await import('./js/horas/mis-datos.js');M.cambiarMias({hecho:true,registros:[{id:'y',f:'2026-12-03',min:60,nota:'SEGUNDA'}]})})()"); await D.evaluate(sinc)
+    # el dispositivo de antes: su sesión se cierra sola; al entrar con la nueva se juntan las horas de los dos
+    await B.evaluate("localStorage.removeItem('asig.nube.sesion')"); await B.reload(); await B.wait_for_timeout(5500)
+    comprobar(await B.is_visible(".entrada"), "en el otro dispositivo hay que volver a entrar")
+    await entrar(B, correo_b, "clave-de-b-3"); await B.evaluate(sinc)
+    comprobar(await dentro(B) and sorted(await B.evaluate(mias)) == ["PRIMERA", "SEGUNDA"], f"y no se pierden «Mis horas» ({await B.evaluate(mias)})")
+    # el único responsable la olvida en su propio dispositivo, con la sesión cerrada sola: entra sin esperar a nadie
+    await A.evaluate("localStorage.removeItem('asig.nube.sesion')"); await A.reload(); await A.wait_for_timeout(5500)
+    await olvido(A, correo_a, "clave-de-a-2")
+    comprobar(await dentro(A) and await A.evaluate(nube % "await N.ahora();return N.soyResponsable()"), "el responsable recupera la suya en su dispositivo y sigue siendo responsable")
+    comprobar(await A.evaluate("localStorage.getItem('asig.nube.volver')") is None, "y no queda guardado lo que hacía falta para volver")
+    # cerrar sesión a mano no deja nada
+    await A.evaluate(nube % "await N.cerrarSesion()")
+    comprobar(await A.evaluate("Object.keys(localStorage).filter(k=>/nube/.test(k)&&/codigo|priv/.test(localStorage[k])).length") == 0, "al cerrar sesión no queda el código ni la llave")
+    comprobar(not sum(errores, []), f"sin errores ({sum(errores, [])[:3]})")
+    for c in (ctxa, ctxb, ctxc, ctxd): await c.close()
+
+
 PRUEBAS = {
     "opiniones": opiniones,
     "horas": horas,
@@ -4848,6 +4980,8 @@ PRUEBAS = {
     "congregaciones": discursos_congregaciones,
     "mapa_congregaciones": mapa_congregaciones,
     "enlinea": entrada_y_enlinea,
+    "contrasena": contrasena,
+    "invitar": invitar_y_salidas,
     "permisos": permisos,
     "trozos": trozos,
     "cuentas": cuentas,

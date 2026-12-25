@@ -998,7 +998,9 @@ function pantallaAcceso() {
             repintar = entrar;
             const c = montar(`${cabeza(t("Iniciar sesión"), t("Entra con tu correo y tu contraseña."))}
         <form class="acceso-form" novalidate>${campoCorreo()}${campoClave(false)}
-          <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>${volverPortada()}`, "correo");
+          <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>
+        <button class="enlace peq" data-a="olvido">${esc(t("He olvidado la contraseña"))}</button>${volverPortada()}`, "correo");
+            $("[data-a=olvido]", c).onclick = () => olvido(valor(c, "correo"));
             $("form", c).onsubmit = (e) => {
                 e.preventDefault();
                 const correo = valor(c, "correo"), clave = /** @type {ControlFormulario} */ $("[data-c=clave]", c).value;
@@ -1008,6 +1010,61 @@ function pantallaAcceso() {
                     const r = await N.iniciarSesion({ correo, contrasena: clave });
                     if (r.codigo)
                         return creada(r.nombre, r.codigo); // 1.0.93 se quedó a medias al crearla: ya está
+                    if (r.recuperada)
+                        return esperar(correo, N.nombreCuenta(), false, true); // su nombre ya está en la congregación
+                    conNombre(() => (r.falta ? esperar(correo, N.nombreCuenta()) : dentro(r.nombre)));
+                });
+            };
+        }
+        /** 1.0.196 Contraseña olvidada: un código a su correo y, con él, una contraseña nueva. */
+        function olvido(correoAntes = "") {
+            repintar = () => olvido();
+            const c = montar(`${cabeza(t("Contraseña olvidada"), t("Te mandamos un código a tu correo para que pongas una contraseña nueva."))}
+        <form class="acceso-form" novalidate>${campoCorreo()}<button class="btn acento" type="submit">${esc(t("Mandarme el código"))}</button></form>
+        <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "correo");
+            $("[data-c=correo]", c).value = correoAntes;
+            $("[data-a=volver]", c).onclick = entrar;
+            $("form", c).onsubmit = (e) => {
+                e.preventDefault();
+                const correo = valor(c, "correo");
+                if (!correo)
+                    return error(c, t("Escribe tu correo."));
+                ocupado(c, async () => { await N.pedirRecuperar(correo); nuevaClave(correo); });
+            };
+        }
+        function nuevaClave(correo) {
+            const c = montar(`${cabeza(t("Mira tu correo"), t("Si hay una cuenta con {c}, le ha llegado un código. Puede tardar un par de minutos o estar en «Correo no deseado».", { c: correo }))}
+        <form class="acceso-form" novalidate>${campo(t("Código del correo"), `<input data-c="otp" type="text" inputmode="numeric" autocomplete="one-time-code" class="normal">`)}${campoClave(true)}
+          <button class="btn acento" type="submit">${esc(t("Cambiar la contraseña y entrar"))}</button></form>
+        <button class="enlace peq" data-a="otro">${esc(t("Mandarme otro código"))}</button>
+        <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "otp");
+            let valido = false; // el código solo sirve una vez: si algo falla después, no se vuelve a comprobar
+            $("[data-a=volver]", c).onclick = () => olvido(correo);
+            $("[data-a=otro]", c).onclick = async () => { try {
+                await N.pedirRecuperar(correo);
+                valido = false;
+                toast(t("Código mandado. Mira tu correo."));
+            }
+            catch (e) {
+                error(c, t(e.message));
+            } };
+            $("form", c).onsubmit = (e) => {
+                e.preventDefault();
+                const codigo = valor(c, "otp").replace(/\D/g, ""), clave = $("[data-c=clave]", c).value;
+                if (codigo.length < 6)
+                    return error(c, t("Escribe el código que te ha llegado al correo."));
+                if (clave.length < 8)
+                    return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
+                ocupado(c, async () => {
+                    if (!valido) {
+                        await N.comprobarRecuperar(correo, codigo);
+                        valido = true;
+                    }
+                    const r = await N.recuperarCuenta({ correo, contrasena: clave });
+                    if (r.codigo)
+                        return creada(r.nombre, r.codigo);
+                    if (r.recuperada)
+                        return esperar(correo, N.nombreCuenta(), false, true); // su nombre ya está en la congregación
                     conNombre(() => (r.falta ? esperar(correo, N.nombreCuenta()) : dentro(r.nombre)));
                 });
             };
@@ -1063,8 +1120,12 @@ function pantallaAcceso() {
             };
         }
         /** Cuenta hecha, esperando a que el responsable la acepte: se mira sola cada poco. */
-        function esperar(correo, yo, yaExiste = false) {
-            const c = montar(`${cabeza(yaExiste ? t("Tu congregación ya está en Atril") : t("Ya tienes cuenta"), yaExiste
+        function esperar(correo, yo, yaExiste = false, recuperada = false) {
+            const c = montar(recuperada ? `${cabeza(t("Contraseña cambiada"), t("Falta que vuelva a llegarte la llave de tu congregación. Te la manda solo el dispositivo del responsable en cuanto abra Atril."))}
+        <p class="suave peq">${esc(t("Si tienes el código de la congregación, escríbelo y entras ya. Si el responsable eres tú, también te sirve entrar en otro dispositivo donde ya usabas Atril."))}</p>
+        <form class="acceso-form" novalidate><button class="btn acento" type="submit">${esc(t("Comprobar ahora"))}</button></form>
+        <button class="enlace peq" data-a="codigo">${esc(t("Tengo el código de mi congregación"))}</button>
+        <button class="enlace peq" data-a="salir">${esc(t("Cerrar sesión"))}</button>` : `${cabeza(yaExiste ? t("Tu congregación ya está en Atril") : t("Ya tienes cuenta"), yaExiste
                 ? t("Ya la creó otro hermano, así que no hace falta crearla otra vez. Tu cuenta ya está hecha: dile al responsable que te acepte en Atril con este correo:")
                 : t("Ahora dile al responsable de tu congregación que te acepte en Atril con este correo:"))}
         <div class="codigo-caja"><code>${esc(String(correo).trim().toLowerCase())}</code></div>
@@ -1094,18 +1155,18 @@ function pantallaAcceso() {
             $("form", c).onsubmit = (e) => {
                 e.preventDefault();
                 ocupado(c, async () => { if ((await mirar()) === null)
-                    error(c, t("Todavía no te ha aceptado. Avísale con tu correo.")); });
+                    error(c, recuperada ? t("Todavía no ha llegado. Dile al responsable que abra Atril.") : t("Todavía no te ha aceptado. Avísale con tu correo.")); });
             };
-            $("[data-a=codigo]", c).onclick = () => { parar = true; pedirCodigo(correo, yo); };
+            $("[data-a=codigo]", c).onclick = () => { parar = true; pedirCodigo(correo, yo, recuperada); };
             $("[data-a=salir]", c).onclick = async () => { parar = true; await N.cerrarSesion(); portada(); };
         }
-        function pedirCodigo(correo, yoAntes) {
+        function pedirCodigo(correo, yoAntes, recuperada = false) {
             const c = montar(`${cabeza(t("Tu congregación"), t("Escribe el código de tu congregación. Te lo da el responsable."))}
         <form class="acceso-form" novalidate>${campoCodigo()}${campoYo()}${campoJuntar()}
           <button class="btn acento" type="submit">${esc(t("Entrar"))}</button></form>
         <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "codigo");
             /** @type {ControlFormulario} */ $("[data-c=yo]", c).value = yoAntes || "";
-            $("[data-a=volver]", c).onclick = () => esperar(correo, valor(c, "yo") || yoAntes);
+            $("[data-a=volver]", c).onclick = () => esperar(correo, valor(c, "yo") || yoAntes, false, recuperada);
             $("form", c).onsubmit = (e) => {
                 e.preventDefault();
                 const codigo = valor(c, "codigo"), yo = valor(c, "yo");
@@ -1196,6 +1257,7 @@ S.cargar();
 migrarTerritorios();
 migrarTareasNuevas();
 ponerIdioma(S.datos.cfg.idioma);
+N.alPedirCodigoCorreo(async (x) => (await import("./datos/contrasena.js")).ventanaCodigoCorreo(x));
 aplicarTema();
 montarBloqueo(); // 1.0.80: si hay PIN, se pide antes de ver nada
 registrarSW();

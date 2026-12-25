@@ -460,6 +460,10 @@ returns void language plpgsql security definer set search_path = '' as $$
 declare cor text := public.mi_correo();
 begin
   if auth.uid() is null or cor = '' then raise exception 'sin cuenta'; end if;
+  -- 1.0.196: con otra llave (recuperó su contraseña), lo que tenía mandado ya no lo puede abrir: se le vuelve a mandar
+  if exists (select 1 from public.buzones where usuario = auth.uid() and clave_publica <> p_clave) then
+    delete from public.entregas where usuario = auth.uid();
+  end if;
   insert into public.buzones (usuario, correo, clave_publica) values (auth.uid(), cor, p_clave)
     on conflict (usuario) do update set correo = excluded.correo, clave_publica = excluded.clave_publica, actualizado = now();
 end $$;

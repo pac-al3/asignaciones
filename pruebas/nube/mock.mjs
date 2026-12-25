@@ -7,6 +7,9 @@ const b64u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const jwt = (sub, anonimo = true) => `${b64u({ alg: "HS256", typ: "JWT" })}.${b64u({ sub, role: "authenticated", is_anonymous: anonimo, exp: Math.floor(Date.now() / 1000) + 3600, aud: "authenticated" })}.firma`;
 // cuentas con correo y contraseña (como Supabase con «Confirm email» desactivado)
 const cuentas = new Map();   // correo -> {id, clave}
+// 1.0.196: los correos que empiezan por «conf-» hay que confirmarlos. El código es siempre 123456 y vale una vez por envío.
+const mandados = new Map();  // correo -> tipo del último código mandado
+const OTP = "123456", hayQueConfirmar = (correo) => correo.startsWith("conf-");
 const porId = new Map();     // id -> correo
 const usuario = (id) => ({ id, aud: "authenticated", role: "authenticated", email: porId.get(id) || "", is_anonymous: !porId.has(id) });
 const sesionDe = (id) => ({ access_token: jwt(id, !porId.has(id)), refresh_token: "r" + id, expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: "bearer", user: usuario(id) });
@@ -39,6 +42,13 @@ http.createServer(async (req, res) => {
     const datosAuth = (() => { try { return JSON.parse(body || "{}"); } catch { return {}; } })();
     if (u.pathname === "/auth/v1/signup") {
       const id = crypto.randomUUID();
+      if (datosAuth.email && hayQueConfirmar(String(datosAuth.email).toLowerCase())) {
+        const correo = String(datosAuth.email).toLowerCase(), c = cuentas.get(correo);
+        if (c && !c.sinConfirmar) return send(200, { id, email: correo, identities: [] });
+        if (!c) { cuentas.set(correo, { id, clave: datosAuth.password, sinConfirmar: true }); porId.set(id, correo); await ponerCorreo(id, correo); }
+        mandados.set(correo, "signup");
+        return send(200, { ...usuario(cuentas.get(correo).id), identities: [{ id: "x" }], confirmation_sent_at: new Date().toISOString() });
+      }
       if (datosAuth.email) {
         const correo = String(datosAuth.email).toLowerCase();
         if (cuentas.has(correo)) return send(422, { code: 422, error_code: "user_already_exists", msg: "User already registered" });
@@ -50,6 +60,15 @@ http.createServer(async (req, res) => {
     if (u.pathname === "/auth/v1/token" && u.searchParams.get("grant_type") === "password") {
       const c = cuentas.get(String(datosAuth.email || "").toLowerCase());
       if (!c || c.clave !== datosAuth.password) return send(400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
+      if (c.sinConfirmar) return send(400, { code: 400, error_code: "email_not_confirmed", msg: "Email not confirmed" });
+      return send(200, sesionDe(c.id));
+    }
+    if (u.pathname === "/auth/v1/recover") { const correo = String(datosAuth.email).toLowerCase(); if (cuentas.has(correo)) mandados.set(correo, "recovery"); return send(200, {}); }
+    if (u.pathname === "/auth/v1/resend") { mandados.set(String(datosAuth.email).toLowerCase(), datosAuth.type); return send(200, {}); }
+    if (u.pathname === "/auth/v1/verify") {
+      const correo = String(datosAuth.email).toLowerCase(), c = cuentas.get(correo);
+      if (!c || datosAuth.token !== OTP || mandados.get(correo) !== datosAuth.type) return send(403, { code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" });
+      mandados.delete(correo); delete c.sinConfirmar;
       return send(200, sesionDe(c.id));
     }
     if (u.pathname === "/auth/v1/logout") return send(204);
@@ -64,7 +83,7 @@ http.createServer(async (req, res) => {
           if (porId.has(s)) cuentas.delete(porId.get(s));
           cuentas.set(correo, { id: s, clave: antes.clave }); porId.set(s, correo); await ponerCorreo(s, correo);
         }
-        if (datosAuth.password) { const c = cuentas.get(porId.get(s)); if (c) c.clave = datosAuth.password; }
+        if (datosAuth.password) { const c = cuentas.get(porId.get(s)); if (c && c.clave === datosAuth.password) return send(422, { code: 422, error_code: "same_password", msg: "New password should be different from the old password." }); if (c) c.clave = datosAuth.password; }
       }
       return send(200, usuario(s));
     }

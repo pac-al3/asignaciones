@@ -40,6 +40,14 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // para: a quién se le enseña («todo», «responsable» o las tareas; sin él, a todos): ver leToca en lo-mio.ts
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+  { desde: "1.0.196", pagina: "discursos", sel: ["[data-a=programar]", "[data-a=abrir-opciones]", ".disc-seg"],
+    titulo: "Invitar a un orador", texto: "Al poner un discurso con un orador de otra congregación, toca «Invitarle a dar un discurso»: sale el mensaje ya escrito, con el día, la hora, el lugar y el bosquejo. Lo copias o lo abres en WhatsApp." },
+  { desde: "1.0.196", pagina: "discursos", sel: ["[data-a=salida]", "[data-a=abrir-opciones]", ".disc-seg"],
+    titulo: "Cuando un orador vuestro sale fuera", texto: "Con «Apuntar discurso fuera» dices quién va, qué día y a dónde. Atril te avisa si ese día ya tenía algo aquí y no le pondrá nada más." },
+  { desde: "1.0.196", pagina: "hojitas", para: "hojitas", antes: abrirLateral, sel: [".lateral [data-a=recordar]"], despues: cerrarVentanas,
+    titulo: "Quién ha dicho que sí", texto: "En los recordatorios, cuando te contesten, toca «Ha dicho que sí». Arriba ves cuántos faltan por contestar. Si alguien no puede, con «No puede» buscas a otro." },
+  { desde: "1.0.196", pagina: "inicio", sel: ["#perfil-btn"],
+    titulo: "Cambiar tu contraseña", texto: "Aquí, en tu perfil, puedes cambiar la contraseña. Si un día la olvidas, en «Iniciar sesión» toca «He olvidado la contraseña» y te llega un código al correo." },
   { desde: "1.0.195", pagina: "mas", sel: ["[data-op=escudo]"],
     titulo: "Privacidad y condiciones", texto: "Aquí puedes leer qué datos usa Atril, para qué, quién los ve y cómo pedir que se borren. También están las condiciones de uso." },
   { desde: "1.0.194", pagina: "discursos", sel: ["[data-a=mapa]", "[data-a=abrir-opciones]", ".disc-seg"],

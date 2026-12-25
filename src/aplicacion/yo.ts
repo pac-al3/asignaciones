@@ -2,6 +2,7 @@
 // En línea, tu nombre en la congregación ES el del hermano (te sigue a cualquier dispositivo con tu cuenta);
 // sin estar en línea, se guarda solo en este dispositivo (cfg.soy).
 import * as L from "../comun/logica.js";
+import type { Salida } from "../discursos/discursos-datos.js";
 import { conductorAtalaya, discursoFinde } from "../comun/finde.js";
 import { turnosPpoc } from "../horas/horas-logica.js";
 import * as S from "../datos/store.js";
@@ -54,7 +55,7 @@ export async function ponerQuienSoy(nombre: any) {
 export function loQueMeToca(nombre: string = quienSoy(), semanas: number = 8) {
   if (!nombre) return [];
   const hoy = L.hoyIso(), va = idiomaActual() === "va";
-  const res: Array<{ fecha: string; que: string; detalle: string; con?: string; hora?: string }> = [];
+  const res: Array<{ fecha: string; que: string; detalle: string; con?: string; hora?: string; salida?: boolean }> = [];
   const cfg = S.datos.cfg, diaE = Number(cfg.dia_reunion ?? 2), diaF = Number(cfg.dia_finde ?? 5);
   for (let i = 0; i < semanas; i++) {
     const mier = L.masDias(Sem.miercolesDe(hoy), 7 * i);
@@ -108,6 +109,9 @@ export function loQueMeToca(nombre: string = quienSoy(), semanas: number = 8) {
     for (const x of turnosPpoc(cfg.ppoc as Parameters<typeof turnosPpoc>[0], nombre, m)) if (x.f >= hoy && x.f <= hasta)
       res.push({ fecha: x.f, que: x.dirige ? t("Dirigir la salida de predicación") : t("Predicación pública"), hora: x.ini,
         detalle: [x.dirige ? x.ini : `${x.ini}-${x.fin}`, x.zona].filter(Boolean).join(" · ") });
+  // 1.0.196: y los discursos que da en otra congregación
+  for (const x of (cfg.discursos?.salidas || []) as Salida[]) if (x.f >= hoy && x.f <= hasta && igual(x.o, nombre))
+    res.push({ fecha: x.f, que: t("Discurso en {c}", { c: x.cong }), detalle: x.n ? t("Bosquejo {n}", { n: x.n }) : "", salida: true });
   const vistos = new Set();
   return res.filter((x) => { const k = x.fecha + "|" + x.que + (x.hora || ""); if (vistos.has(k)) return false; vistos.add(k); return true; })
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora || "").localeCompare(b.hora || ""));
