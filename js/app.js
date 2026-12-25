@@ -1,6 +1,7 @@
 // Arranque de la app: datos, idioma, navegación, actualizaciones y avisos de errores.
 import * as S from "./store.js";
 import { t, ponerIdioma, idiomaActual } from "./i18n.js";
+import { recordarDeAtril } from "./comun/catalogo-cong.js";
 import { listaCongregaciones, segmentoIdioma } from "./comun/elegir-cong.js";
 import { el, esc, ico, toast, dialogo, $, $$, ANCHO_MOVIL, ANCHO_BARRA, esMovil, conBarraAbajo, compactarBarra, soltarAcoplado, trasAtras } from "./ui.js";
 import { VERSION, ACCESO, OPINIONES, OPINIONES_LISTO } from "./config.js";
@@ -1123,6 +1124,7 @@ function pantallaAcceso() {
           ${campo(t("Número de la congregación"), `<input data-c="num" type="text" inputmode="numeric" autocomplete="off" class="normal">`)}
           <a class="enlace peq" href="${HUB_JW}" target="_blank" rel="noopener">${esc(t("¿No sabes el número? Búscala en JW Hub"))}</a>
           ${campoYo()}${campoCorreo()}${campoClave(true)}
+          <label class="check peq"><input type="checkbox" data-c="lista" checked> ${esc(t("Que las demás congregaciones de Atril la vean en su lista (solo el nombre, el municipio y el idioma)"))}</label>
           <button class="btn acento" type="submit">${esc(t("Crear mi congregación"))}</button></form>
         <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`);
             // 1.0.190: las congregaciones del idioma elegido, para tocar la suya
@@ -1130,6 +1132,8 @@ function pantallaAcceso() {
             const lista = listaCongregaciones($("[data-c=cong]", c), idioma.valor);
             $("[data-z=idioma]", c).appendChild(idioma.nodo);
             $("[data-c=cong]", c).closest(".ent-campo").after(lista.caja);
+            void N.buscarEnDirectorio().then((l) => { if (l.length && recordarDeAtril(l) && lista.caja.isConnected)
+                lista.pintar(); });
             $("[data-a=volver]", c).onclick = portada; // el nombre va siempre vacío: el que haya guardado aquí es de otra congregación
             $("form", c).onsubmit = (e) => {
                 e.preventDefault();
@@ -1147,7 +1151,7 @@ function pantallaAcceso() {
                 if (clave.length < 8)
                     return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
                 ocupado(c, async () => {
-                    const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo, numero: num, idioma: idioma.valor() });
+                    const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo, numero: num, idioma: idioma.valor(), enLista: $("[data-c=lista]", c).checked });
                     if (r.yaExiste) {
                         toast(t("La congregación nº {n} ya está en Atril.", { n: N.limpiarNumero(num) }));
                         return esperar(correo, yo, true);

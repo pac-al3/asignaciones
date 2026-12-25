@@ -6,6 +6,8 @@ import * as X from "./discursos-datos.js";
 import type { Dialogo } from "../comun/ui.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { listaCongregaciones } from "../comun/elegir-cong.js";
+import { catalogo, encaja, esLaPropia, partes, porMunicipio, recordarDeAtril, type CongLista } from "../comun/catalogo-cong.js";
+import * as N from "../datos/nube.js";
 import type { CongHub } from "./jw-hub.js";
 import { el, esc, ico, $, $$, toast, dialogo, confirmar, menuOpciones, conBarraAbajo, elegirArchivo, cargando } from "../comun/ui.js";
 import { refrescar, ir } from "../app.js";
@@ -43,17 +45,35 @@ function recordar() {
 }
 function refrescarQuieto() { const y = window.scrollY; refrescar(); window.scrollTo(0, y); }
 
+/** ¿Es la nuestra, aunque el nombre esté escrito de otra manera? */
+export const esPropia = (c: { nombre: string; idioma?: string }) => esLaPropia(S.datos.cfg.congregacion || "", idiomaPropio(), c);
+export type CongVista = Omit<X.CongDisc, "id"> & { oradores: X.Orador[]; guardada: boolean };
+/** 1.0.191 Todas las de alrededor: las guardadas y las que Atril ya conoce, sin la propia ni las que se han quitado. */
+export function todasLasCong(D: X.DatosDiscursos): CongVista[] {
+  const r: CongVista[] = X.congregaciones(D).filter((c) => !esPropia(c) || c.oradores.length).map((c) => ({ ...c, guardada: true }));
+  const ya = new Set([...r.map((c) => L.clave(c.nombre)), ...(D.ocultas || [])]);
+  if (!D.sin_lista) for (const c of catalogo()) if (!ya.has(L.clave(c.nombre)) && !esPropia(c)) r.push({ ...c, oradores: [], guardada: false });
+  return r;
+}
+let pedidas = false;
+/** Las congregaciones creadas en Atril: se piden una vez por sesión y salen solas. */
+function traerDeAtril() {
+  if (pedidas || !navigator.onLine) return;
+  pedidas = true;
+  void N.buscarEnDirectorio().then((l: CongLista[]) => { if (l.length && recordarDeAtril(l) && location.hash.startsWith("#discursos/oradores") && !document.querySelector(".velo")) refrescarQuieto(); });
+}
+
 // ---------------------------------------------------------------- las tarjetas
 /** Las listas abiertas o cerradas a mano (en el móvil, las largas empiezan cerradas). */
 const abiertas = new Map<string, boolean>();
 export function vistaCongregaciones(cont: HTMLElement, D: X.DatosDiscursos, estado: { q: string }) {
-  const suyo = idiomaPropio(), otras = X.congregaciones(D, suyo);
+  const suyo = idiomaPropio(), otras = X.congregaciones(D, suyo).filter((c) => c.oradores.length), todas = todasLasCong(D);
+  traerDeAtril();
   const cab = el(`<div class="carta gr-cab cong-cab"><input type="search" placeholder="${esc(t("Buscar congregación u orador"))}" aria-label="${esc(t("Buscar congregación u orador"))}" value="${esc(estado.q)}">
-    <div class="cong-botones">${D.congs.length ? `<button type="button" class="btn" data-a="mapa-cong">${ico("mapa")}<span>${esc(t("Mapa"))}</span></button>` : ""}
+    <div class="cong-botones"><button type="button" class="btn" data-a="mapa-cong">${ico("mapa")}<span>${esc(t("Mapa"))}</span></button>
     <button type="button" class="btn acento" data-a="nueva-cong">${ico("mas1")}<span>${esc(t("Añadir congregación"))}</span></button></div></div>`);
   $("[data-a=nueva-cong]", cab).onclick = () => comoAnadir();
-  const bm = $("[data-a=mapa-cong]", cab);
-  if (bm) bm.onclick = () => { void import("./mapa-congregaciones.js").then((M) => M.abrirMapa()); };
+  $("[data-a=mapa-cong]", cab).onclick = () => { void import("./mapa-congregaciones.js").then((M) => M.abrirMapa()); };
   const zona = el(`<div></div>`), q = $("input", cab);
   const pinta = () => {
     const k = L.clave(estado.q);
@@ -72,12 +92,43 @@ export function vistaCongregaciones(cont: HTMLElement, D: X.DatosDiscursos, esta
     bloque("", [propia], true);
     bloque(suyo === "va" ? t("Congregaciones de habla valenciana") : resto.length ? t("Congregaciones de habla castellana") : t("Otras congregaciones"), delMismo);
     bloque(suyo === "va" ? t("De otros idiomas") : resto.every((c) => c.idioma === "va") ? t("Congregaciones de habla valenciana") : t("De otros idiomas"), resto);
+    const mun = seccionMunicipios(D, todas, k ? estado.q : "", pinta);
+    if (mun) zona.appendChild(mun);
     if (!zona.children.length) zona.appendChild(el(`<p class="suave">${esc(t("Nada coincide con la búsqueda."))}</p>`));
-    else if (!otras.length && !k) zona.appendChild(el(`<p class="suave cong-nada">${esc(t("Añade las congregaciones de alrededor y, dentro de cada una, sus oradores."))}</p>`));
   };
   q.oninput = () => { estado.q = q.value; pinta(); };
   pinta();
   cont.append(cab, zona);
+}
+let idiomaMun = "";                                              // idioma que se ve en «Por municipio» ("" = el de aquí)
+/** 1.0.191 Las de alrededor, agrupadas por municipio. */
+function seccionMunicipios(D: X.DatosDiscursos, todas: CongVista[], q: string, repintar: () => void) {
+  const idioma = q ? "todas" : idiomaMun || idiomaPropio(), vis = todas.filter((c) => (idioma === "todas" || (c.idioma || idiomaPropio()) === idioma) && encaja(c, q));
+  if (q && !vis.length) return null;
+  const n = el(`<section class="mun-zona"><div class="mun-cab"><h2>${esc(t("Por municipio"))}</h2><span class="suave peq">${esc(vis.length === 1 ? t("1 congregación") : t("{n} congregaciones", { n: vis.length }))}</span>
+    ${q ? "" : `<div class="segmento">${[["es", "Castellano"], ["va", "Valenciano"], ["todas", "Todas"]].map(([v, x]) => `<button type="button" data-f="${v}" class="${v === idioma ? "activa" : ""}" aria-pressed="${v === idioma}">${esc(t(x!))}</button>`).join("")}</div>`}</div><div class="mun-rejilla"></div></section>`);
+  $$("[data-f]", n).forEach((b) => b.onclick = () => { idiomaMun = b.dataset.f!; repintar(); });
+  const suyo = partes({ nombre: catalogo().find((c) => esPropia(c))?.nombre || nombrePropio() }).municipio, r = $(".mun-rejilla", n);
+  for (const g of porMunicipio(vis, suyo)) {
+    const varias = g.l.length > 1, k = el(`<article class="carta mun">${varias ? `<header>${ico("mapa")}<h3>${esc(g.municipio)}</h3><i>${g.l.length}</i></header>` : ""}</article>`);
+    for (const c of g.l) {
+      const detalle = [!varias ? c.localidad : "", idioma === "todas" ? textoIdioma(c.idioma) : "", c.horario, c.oradores.length ? cuantos(c.oradores.length) : ""].filter(Boolean).join(" · ");
+      const f = el(`<div class="mun-fila" data-cong="${esc(L.clave(c.nombre))}"><button type="button" class="mun-nom" data-a="ver-cong"><span class="mun-ini ${c.idioma === "va" ? "va" : ""}">${esc(iniciales(varias ? c.localidad || c.nombre : g.municipio))}</span>
+        <span><b>${esc(varias ? c.localidad || c.nombre : g.municipio)}</b>${detalle ? `<small>${esc(detalle)}</small>` : ""}</span></button>
+        <button type="button" class="mun-mas" data-a="anadir-a" aria-label="${esc(t("Añadir oradores de {c}", { c: c.nombre }))}">${ico("mas1")}<span>${esc(t("Orador"))}</span></button></div>`);
+      $("[data-a=ver-cong]", f).onclick = () => editarCongregacion(c);
+      $("[data-a=anadir-a]", f).onclick = () => anadirA(c.nombre);
+      k.appendChild(f);
+    }
+    r.appendChild(k);
+  }
+  if (!vis.length) r.replaceWith(el(`<p class="suave cong-nada">${esc(t("Añade las congregaciones de alrededor y, dentro de cada una, sus oradores."))}</p>`));
+  if (!q) {
+    const b = el(`<button type="button" class="btn peq enlace mun-lista">${esc(D.sin_lista ? t("Mostrar las congregaciones que Atril ya conoce") : t("No son de mi zona: ver solo las que yo añada"))}</button>`);
+    b.onclick = () => { const E = datos(); if (E.sin_lista) delete E.sin_lista; else E.sin_lista = true; guardar(E); refrescarQuieto(); };
+    n.appendChild(b);
+  }
+  return n;
 }
 function tarjeta(D: X.DatosDiscursos, c: ConOradores, oradores: X.Orador[], propia: boolean, buscando: boolean) {
   const id = propia ? "" : L.clave(c.nombre), abierta = buscando || (abiertas.get(id) ?? (!conBarraAbajo() || oradores.length <= 4));
@@ -155,8 +206,10 @@ function desdeHub() {
       for (const a of archivos) for (const c of congregacionesDeHub(await textoPdf(new Uint8Array(await a.arrayBuffer())))) if (!l.some((x) => igual(x.nombre, c.nombre))) l.push(c);
     } catch (e) { S.registrarError(e, "pdf de JW Hub"); }
     fin();
-    l = l.filter((c) => !igual(c.nombre, S.datos.cfg.congregacion || ""));
-    if (l.length) revisarHub(l); else toast(t("En ese PDF no encuentro congregaciones. Tiene que ser la lista de reuniones de JW Hub."), { error: true });
+    // la propia ya está puesta: solo se apunta su salón, para el mapa
+    const mia = l.find((c) => esPropia(c));
+    if (mia) { const E = datos(); X.ponerSalon(E.propia ||= {}, mia); guardar(E); l = l.filter((c) => c !== mia); }
+    if (l.length) revisarHub(l); else if (mia) { refrescar(); toast(t("Guardado.")); } else toast(t("En ese PDF no encuentro congregaciones. Tiene que ser la lista de reuniones de JW Hub."), { error: true });
   } }] });
 }
 function revisarHub(l: CongHub[]) {
@@ -192,8 +245,9 @@ export function anadirCongregacion() {
     toast(t("{c}, añadida. Ahora pon sus oradores.", { c: c.nombre }), { accion });
   } }] });
 }
-function editarCongregacion(c: ConOradores) {
+function editarCongregacion(c: { nombre: string; lugar: string; idioma: string; dir?: string; cp?: string; horario?: string; oradores: X.Orador[] }) {
   const { cuerpo, leer } = campos({ ...c, idioma: c.idioma || idiomaPropio() });
+  if (c.dir || c.horario) cuerpo.prepend(el(`<p class="cong-donde">${ico("mapa")}<span>${[c.dir ? [c.dir, [c.cp, c.lugar].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "", c.horario].filter(Boolean).map((x) => esc(x)).join("<br>")}</span></p>`));
   dialogo({ titulo: c.nombre, cuerpo, clase: "disc-dlg", pie: [{ texto: t("Quitar"), clase: "peligro", accion: async (d: Dialogo) => {
     if (c.oradores.length && !(await confirmar(t("¿Quitar {c}?", { c: c.nombre }), t("Se quita con sus oradores ({n}). Los discursos que dieron se quedan.", { n: c.oradores.length }), { si: t("Quitar"), peligro: true }))) return;
     const accion = recordar(), E = datos();
@@ -207,6 +261,7 @@ function editarCongregacion(c: ConOradores) {
     if (!n.nombre) { toast(t("Escribe el nombre.")); return; }
     if (!igual(n.nombre, c.nombre) && (igual(n.nombre, S.datos.cfg.congregacion || "") || X.congregaciones(E).some((x) => igual(x.nombre, n.nombre)))) { toast(t("Esa congregación ya está.")); return; }
     X.cambiarCong(E, c.nombre, n);
+    if (!igual(n.nombre, c.nombre)) E.ocultas = [...new Set([...(E.ocultas || []), L.clave(c.nombre)])];
     guardar(E);
     d.cerrar();
     refrescarQuieto();
@@ -217,7 +272,7 @@ function editarCongregacion(c: ConOradores) {
 // ---------------------------------------------------------------- de qué congregación es (al añadir oradores)
 /** Un desplegable con las congregaciones; «De otra congregación…» deja escribir una nueva. */
 export function selectorCong(D: X.DatosDiscursos, actual: string, etiqueta: string) {
-  const otras = X.congregaciones(D, idiomaPropio()), esta = actual && otras.some((c) => igual(c.nombre, actual));
+  const suyo = idiomaPropio(), otras = todasLasCong(D).sort((a, b) => Number((a.idioma || suyo) !== suyo) - Number((b.idioma || suyo) !== suyo) || a.nombre.localeCompare(b.nombre)), esta = actual && otras.some((c) => igual(c.nombre, actual));
   const nodo = el(`<div class="cong-sel"><label>${esc(etiqueta)}<select data-c="cong"><option value="">${esc(t("De tu congregación"))}</option>
     ${otras.map((c) => `<option value="${esc("c:" + c.nombre)}" ${esta && igual(c.nombre, actual) ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}
     <option value="otra" ${actual && !esta ? "selected" : ""}>${esc(t("De otra congregación…"))}</option></select></label>
@@ -232,7 +287,7 @@ export function selectorCong(D: X.DatosDiscursos, actual: string, etiqueta: stri
 export function apuntarCong(D: X.DatosDiscursos, cong: string) {
   if (!cong || igual(cong, S.datos.cfg.congregacion || "")) return "";
   const ya = X.congregaciones(D).find((c) => igual(c.nombre, cong));
-  if (!ya) X.anadirCong(D, { nombre: cong, idioma: idiomaPropio() });
+  if (!ya) X.anadirCong(D, catalogo().find((c) => igual(c.nombre, cong)) || { nombre: cong, idioma: idiomaPropio() });
   return ya ? ya.nombre : cong;
 }
 /** Si ya hay un orador con ese nombre en otra congregación, cuál es ("" si no). */

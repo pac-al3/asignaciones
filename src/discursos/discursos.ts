@@ -12,7 +12,7 @@ import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, toast, dialogo, confirmar, mensaje, menuOpciones, elegirArchivo, leerBytes, cargando, conBarraAbajo } from "../comun/ui.js";
 import { conLateral, repartirOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import { refrescar, ir } from "../app.js";
-import { apuntarCong, chocaCong, comoAnadir, congDeOrador, cuandoTxt, listaElegir, nombrePropio, selectorCong, vistaCongregaciones } from "./congregaciones.js";
+import { apuntarCong, chocaCong, comoAnadir, congDeOrador, cuandoTxt, listaElegir, nombrePropio, selectorCong, todasLasCong, vistaCongregaciones } from "./congregaciones.js";
 
 const estado = { pest: "programa", q: "", orden: "numero", todos: false };
 const COLOR = "#6d2e5b";
@@ -53,7 +53,12 @@ export function paginaDiscursos(cont: any, sub: string = "") {
   cont.appendChild(barra);
   cont = conLateral(cont, opcionesDiscursos(D), { ayuda: t("Toca un discurso, un bosquejo o un orador para cambiarlo."), ayudaMas: t("Importar Excel, escribir la lista, borrar…") });
 
-  if (!D.lista.length && !D.oradores.length && !D.dados.length && !D.congs.length) {
+  const seg = el(`<div class="segmento disc-seg" role="tablist">
+    <button data-p="programa">${esc(t("Próximos"))}</button><button data-p="bosquejos">${esc(t("Bosquejos"))} <i>${D.lista.length}</i></button>
+    <button data-p="oradores">${esc(t("Congregaciones"))} <i>${todasLasCong(D).length + 1}</i></button></div>`);
+  $$("button", seg).forEach((b) => { b.classList.toggle("activa", b.dataset.p === estado.pest); b.onclick = () => { estado.pest = b.dataset.p!; estado.q = ""; ir("discursos", b.dataset.p!); }; });
+  cont.appendChild(seg);
+  if (!D.lista.length && !D.oradores.length && !D.dados.length && !D.congs.length && estado.pest !== "oradores") {
     const v = el(`<div class="carta vacio disc-vacio"><div class="disc-ico">${ico("discurso")}</div><h2>${esc(t("Aún no hay bosquejos"))}</h2>
       <p>${esc(t("Añade los bosquejos (jwpub, PDF, Word, RTF o braille) y Atril saca el número y el título de cada uno. Luego importa el Excel con los hermanos que tienen cada bosquejo preparado."))}</p>
       <div class="disc-botones"><button class="btn acento" data-a="b">${ico("subir")}<span>${esc(t("Añadir bosquejos"))}</span></button>
@@ -65,11 +70,6 @@ export function paginaDiscursos(cont: any, sub: string = "") {
     cont.appendChild(v);
     return;
   }
-  const seg = el(`<div class="segmento disc-seg" role="tablist">
-    <button data-p="programa">${esc(t("Próximos"))}</button><button data-p="bosquejos">${esc(t("Bosquejos"))} <i>${D.lista.length}</i></button>
-    <button data-p="oradores">${esc(t("Congregaciones"))} <i>${X.congregaciones(D).length + 1}</i></button></div>`);
-  $$("button", seg).forEach((b) => { b.classList.toggle("activa", b.dataset.p === estado.pest); b.onclick = () => { estado.pest = b.dataset.p!; estado.q = ""; ir("discursos", b.dataset.p!); }; });
-  cont.appendChild(seg);
   if (estado.pest === "bosquejos") return vistaBosquejos(cont, D);
   if (estado.pest === "oradores") return vistaCongregaciones(cont, D, estado);
   vistaPrograma(cont, D);

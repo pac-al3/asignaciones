@@ -140,7 +140,7 @@ async def bienvenida(b):
         await pg.fill("[data-c=cong]", "Ejemplo"); await pg.click("[data-i=es]")
         comprobar(await pg.input_value("[data-c=cong]") == "Ejemplo" and "Crea tu congregación" in await pg.inner_text(".acceso"), f"{ancho}px: al cambiar de idioma no se pierde lo escrito")
         await pg.fill("[data-c=cong]", "")
-        es = await pg.locator(".cong-elige button").all_inner_texts(); await pg.click("[data-z=idioma] [data-v=va]"); va = await pg.locator(".cong-elige button").all_inner_texts()
+        lee = "[...document.querySelectorAll('.cong-elige button')].map(b=>b.dataset.n)"; es = await pg.evaluate(lee); await pg.click("[data-z=idioma] [data-v=va]"); va = await pg.evaluate(lee)
         comprobar(len(es) > 1 and len(va) > 1 and not set(es) & set(va), f"{ancho}px: salen solo las congregaciones del idioma elegido ({len(es)} y {len(va)})")
         await pg.locator(".cong-elige button").first.click()
         comprobar(await pg.input_value("[data-c=cong]") == va[0] and await pg.locator(".cong-elige button").count() == 0, f"{ancho}px: y al tocar una se pone su nombre")
@@ -308,6 +308,10 @@ async def entrada_y_enlinea(b):
     codigo = (await A.inner_text(".velo .codigo-caja code")).strip()
     n = await A.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.length})()")
     comprobar(n == 0, f"la congregación nueva empieza de cero ({n})")
+    # 1.0.191: sale en la lista de Atril, solo con nombre, municipio e idioma, y se puede quitar
+    r = await A.evaluate("""(async()=>{const N=await import('./js/nube.js');const l=await N.buscarEnDirectorio(),si=await N.enDirectorio();await N.ponerEnDirectorio(false);const no=await N.enDirectorio();await N.ponerEnDirectorio(true);
+      return {campos:[...new Set(l.flatMap(Object.keys))].sort().join(),esta:l.some(c=>c.nombre==='Ejemplo'),si,no}})()""")
+    comprobar(r == {"campos": "idioma,lugar,nombre,pais", "esta": True, "si": True, "no": False}, f"la nueva sale en la lista de Atril y se puede quitar ({r})")
     # 1.0.97: otra persona intenta crear la misma congregación (mismo número): no se crea otra
     ctxr, R, er = await pagina(b, datos=False, espacio=False, mock=True)
     await R.click("[data-e=nueva]")
@@ -2560,6 +2564,7 @@ async def discursos_oradores(b):
         await pg.locator("[data-a=borrar]").dispatch_event("click"); await pg.wait_for_timeout(300)
         await pg.locator(".velo button").filter(has_text="Empezar de cero").first.click(); await pg.wait_for_timeout(300)
         await pg.locator(".velo .pie button").filter(has_text="Borrar").click(); await pg.wait_for_timeout(500)
+        await pg.click(".disc-seg [data-p=programa]"); await pg.wait_for_timeout(300)   # 1.0.191: en «Congregaciones» siguen las de la lista
         comprobar(await pg.locator(".disc-vacio").count() == 1, "«Empezar de cero» deja Discursos vacío")
         await pg.locator(".toast button").filter(has_text="Deshacer").click(); await pg.wait_for_timeout(500)
         l = await ev("return S.datos.cfg.discursos.lista.length")
@@ -2584,7 +2589,7 @@ async def discursos_congregaciones(b):
         await pg.click("[data-a=nueva-cong]"); await pg.locator(".velo button").filter(has_text="Elegir de la lista").first.click(); await pg.fill(".velo [data-c=nombre]", "Este"); await pg.locator(".velo .pie .acento").click(); await pg.wait_for_timeout(500)
         c = await ev("return S.datos.cfg.discursos.congs.find(c=>c.nombre==='Este')")
         comprobar(c and c["idioma"] == idioma, f"{ancho}px {idioma}: se añade una, con el idioma de aquí")
-        await pg.locator(".cong[data-cong=este] [data-a=anadir-a]").click(); await pg.wait_for_timeout(300)
+        await pg.locator("[data-cong=este] [data-a=anadir-a]").first.click(); await pg.wait_for_timeout(300)
         await pg.locator(".velo button").filter(has_text="Pegar nombres").first.click(); await pg.wait_for_timeout(300)
         await pg.fill(".velo textarea", "Dino Este: 3\nAndrés Norte"); await pg.locator(".velo .pie .acento").click(); await pg.wait_for_timeout(300)
         comprobar(await pg.locator(".velo [data-c=cong]").input_value() == "c:Este", f"{ancho}px: ya sale elegida su congregación")
@@ -2634,7 +2639,7 @@ async def mapa_congregaciones(b):
             await r.fulfill(status=200, headers={"access-control-allow-origin": "*"}, content_type="application/json", body="[]" if "Perdida" in r.request.url else '[{"lat":"39.4%d","lon":"-0.4"}]' % (7 if "Falsa" in r.request.url else 3))
         await ctx.route("https://nominatim.openstreetmap.org/**", busca)
         await pg.evaluate("""async(t)=>{const S=await import('./js/store.js'),J=await import('./js/discursos/jw-hub.js'),X=await import('./js/discursos-datos.js');
-          const D=X.vacio();for(const c of J.congregacionesDeHub(t))X.anadirCong(D,c);S.datos.cfg.discursos=D;S.guardar('cfg');S.guardarYa()}""", texto.replace("\\t", "\t").replace("\\n", "\n"))
+          S.datos.cfg.congregacion='Villa - Uno';const D=X.vacio();D.sin_lista=true;for(const c of J.congregacionesDeHub(t))X.anadirCong(D,c);S.datos.cfg.discursos=D;S.guardar('cfg');S.guardarYa()}""", texto.replace("\\t", "\t").replace("\\n", "\n"))
         # la revisión de lo leído en el PDF: la casilla y el nombre, en la misma fila y sin salirse
         await pg.goto(WEB + "index.html#discursos/oradores"); await pg.wait_for_timeout(500)
         await pg.click("[data-a=nueva-cong]"); await pg.locator(".velo button").filter(has_text="Desde un PDF").first.click()
@@ -2645,14 +2650,28 @@ async def mapa_congregaciones(b):
         await pg.locator(".velo .pie .acento").click(); await pg.wait_for_timeout(400)
         comprobar(await pg.evaluate("import('./js/store.js').then(S=>S.datos.cfg.discursos.congs.some(c=>c.nombre==='Aldea - Sur'&&c.dir==='Calle Falsa, 1'))"), f"{ancho}px: y se añade")
         await pg.click("[data-a=mapa-cong]"); await expect(pg.locator(".cong-mapa [role=status]")).to_contain_text("Toca un punto", timeout=15000)
-        comprobar(await pg.locator(".cong-lienzo path.leaflet-interactive").count() == 2, f"{ancho}px: un punto por salón")
+        comprobar(await pg.locator(".cong-lienzo .cong-pin").count() == 2, f"{ancho}px: un punto por salón")
+        comprobar(await pg.locator(".cong-pin.mia").count() == 1, f"{ancho}px: la propia está puesta y se distingue")
         comprobar(not any("600000000" in u for u in pedidas) and sum("Falsa" in u for u in pedidas) == 1, f"{ancho}px: cada salón se busca una sola vez")
-        await pg.evaluate("[...document.querySelectorAll('.cong-lienzo path.leaflet-interactive')].forEach(p=>p.dataset.p=1)")
-        await pg.locator(".cong-lienzo path.leaflet-interactive").first.click(force=True); txt = await pg.locator(".cong-globo").inner_text()
-        comprobar(("Villa - Uno" in txt and "Villa - Dos" in txt and "Lunes, 19:30" in txt) or "Punto aproximado" in txt, f"{ancho}px: al tocarlo dice quién se reúne y cuándo ({txt!r})")
+        await pg.locator(".cong-lienzo .cong-pin.mia").first.click(force=True); txt = await pg.locator(".cong-globo").inner_text()
+        comprobar(("Villa - Uno" in txt and "Villa - Dos" in txt and "Lunes, 19:30" in txt) and "La tuya" in txt, f"{ancho}px: al tocarlo dice quién se reúne y cuándo ({txt!r})")
         comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: cabe a lo ancho")
+        await pg.select_option(".cong-filtros select", "Lejos"); await pg.wait_for_timeout(200)
+        comprobar(await pg.locator(".cong-pin").count() == 1, f"{ancho}px: se puede ver solo un municipio")
+        await pg.select_option(".cong-filtros select", ""); await pg.click(".cong-filtros [data-i=va]"); await pg.wait_for_timeout(200)
+        comprobar(await pg.locator(".cong-pin").count() == 0, f"{ancho}px: y solo un idioma")
         n = len(pedidas); await pg.click(".velo .cerrar"); await pg.click("[data-a=mapa-cong]"); await pg.wait_for_timeout(900)
         comprobar(len(pedidas) == n, f"{ancho}px: la segunda vez ya no busca nada")
+        # las que Atril ya conoce salen solas, por municipio
+        await pg.click(".velo .cerrar"); await pg.locator(".mun-lista").click(); await pg.wait_for_timeout(400)
+        n = await pg.locator(".mun-fila").count(); await pg.click(".mun-cab [data-f=va]"); m = await pg.locator(".mun-fila").count()
+        comprobar(n > 50 and 10 < m < 20 and await pg.locator(".mun h3").count() == 0, f"{ancho}px: las de alrededor ya están puestas, por idioma ({n} y {m})")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: la lista cabe a lo ancho")
+        # Ajustes: el responsable elige la congregación de la lista
+        await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(400); await pg.click("[data-op=ajustes]"); await pg.wait_for_timeout(300)
+        await pg.click("[data-k=congregacion]"); await pg.click(".velo [data-v=va]"); await pg.click(".velo .cong-elige [data-n='Sueca - Xúquer']"); await pg.locator(".velo .pie .acento").click(); await pg.wait_for_timeout(300)
+        r = await pg.evaluate("import('./js/store.js').then(S=>[S.datos.cfg.congregacion,S.datos.cfg.idioma_cong])")
+        comprobar(r == ["Sueca - Xúquer", "va"] and "Sueca - Xúquer" in await pg.inner_text(".aj-cong"), f"{ancho}px: en Ajustes se elige la congregación de la lista ({r})")
         comprobar(not err, f"sin errores ({err})"); await ctx.close()
 
 
@@ -4506,7 +4525,7 @@ async def mas_segun_tarea(b):
     PL = ["plantilla_es", "plantilla_va", "logo"]
     una = (sin("ajustes", "pdf", "copia", "papelera"), None)
     casos = {"reunion": una, "hojitas": una, "servicios": una, "reunion+hojitas": (sin("pdf", "copia", "papelera"), PL),
-             "todo": (TODO, PL), "responsable": (TODO, 9)}
+             "todo": (TODO, PL), "responsable": (TODO, 8)}
     for ancho in (1300, 390):
         for perfil, (esperado, filas) in casos.items():
             ctx, P, err = await con(ancho, "todo" if perfil == "responsable" else perfil, perfil == "responsable")

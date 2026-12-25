@@ -12,6 +12,7 @@ import * as Tutorial from "./tutorial.js";
 import { temaElegido, ponerTema, letraElegida, ponerLetra, modoElegido } from "./tema.js";
 const RESUMEN_MODO = { sencillo: "letra grande y pocos botones.", normal: "lo de cada día a la vista.", avanzado: "todo a la vista." };
 import * as N from "../datos/nube.js";
+import { elegirCongregacion, type IdiomaCong } from "../comun/elegir-cong.js";
 import * as Mapas from "../territorios/mapas.js";
 import { textoEstado } from "../datos/enlinea.js";
 import { enMas, leToca } from "./lo-mio.js";
@@ -240,8 +241,8 @@ function ajustes(cont: any) {
   cont.appendChild(el(`<div class="barra"><button class="btn icono" data-a="atras" aria-label="${esc(t("Volver"))}">${ico("izq")}</button><h1>${esc(t("Ajustes"))}</h1></div>`));
   $("[data-a=atras]", cont).onclick = () => ir("mas");
   const f = el(`<div class="carta pad ajustes">
-    <div class="fila"><span>${esc(t("Nombre de la congregación"))}</span><input type="text" data-k="congregacion" value="${esc(c.congregacion || "")}"></div>
-    <div class="fila"><span>${esc(t("Idioma de la congregación"))}</span><select data-k="idioma_cong"><option value="es">${esc(t("Castellano"))}</option><option value="va">${esc(t("Valenciano"))}</option></select></div>
+    <div class="fila"><span>${esc(t("Congregación"))}</span><button type="button" class="aj-cong" data-k="congregacion"></button></div>
+    <div class="fila oculto" data-lista><span>${esc(t("Que las demás congregaciones de Atril la vean en su lista"))}</span><input type="checkbox"></div>
     <div class="fila"><span>${esc(t("Reunión entre semana el"))}</span><select data-k="dia_reunion"></select></div>
     <div class="fila"><span>${esc(t("Reunión del fin de semana el"))}</span><select data-k="dia_finde"></select></div>
     <div class="fila"><span>${esc(t("Conduce siempre La Atalaya"))}</span><select data-k="conductor_atalaya"></select></div>
@@ -290,11 +291,24 @@ function ajustes(cont: any) {
     refrescar();
     toast(t("Guardado."));
   };
-  const idi = $("[data-k=idioma_cong]", f) as HTMLSelectElement;
-  idi.value = (c.idioma_cong || c.idioma) === "va" ? "va" : "es";
-  idi.onchange = () => { c.idioma_cong = idi.value; S.guardar("cfg"); toast(t("Guardado.")); };
-  const congre = /** @type {ControlFormulario} */ ($("[data-k=congregacion]", f) as ControlFormulario);
-  congre.onchange = () => { c.congregacion = congre.value.trim(); S.guardar("cfg"); rehacerCabecera(); toast(t("Guardado.")); };
+  // 1.0.191 la lista de congregaciones de Atril: solo el responsable, y solo si el servidor ya la tiene
+  const enLista = $("[data-lista] input", f) as HTMLInputElement;
+  const ponerLista = (avisar: boolean = false) => {
+    if (!avisar && !enLista.checked) return;
+    N.ponerEnDirectorio(enLista.checked).then(() => { if (avisar) toast(t("Guardado.")); })
+      .catch((e: Error) => { if (avisar) enLista.checked = !enLista.checked; toast(e.message, { error: true }); });
+  };
+  enLista.onchange = () => ponerLista(true);
+  if (N.activo() && N.soyResponsable()) N.enDirectorio().then((si) => { if (si !== null) { enLista.checked = si; $("[data-lista]", f).classList.remove("oculto"); } }).catch(() => {});
+  // 1.0.191: la congregación se elige de la lista, por municipio, o se escribe si no sale
+  const congre = $("[data-k=congregacion]", f), suyo = (): IdiomaCong => ((c.idioma_cong || c.idioma) === "va" ? "va" : "es");
+  const pintarCong = () => { congre.innerHTML = `<span><b>${esc(c.congregacion || t("Sin elegir"))}</b><small>${esc(suyo() === "va" ? t("Valenciano") : t("Castellano"))}</small></span>${ico("der")}`; };
+  pintarCong();
+  congre.onclick = () => elegirCongregacion(c.congregacion || "", suyo(), (n) => {
+    if (n.nombre !== c.congregacion && c.discursos) delete c.discursos.propia;   // otro salón en el mapa
+    c.congregacion = n.nombre; c.idioma_cong = n.idioma;
+    S.guardar("cfg"); rehacerCabecera(); pintarCong(); toast(t("Guardado.")); ponerLista();
+  });
   for (const caja of $$("[data-f]", f)) {
     const k = caja.dataset.f!;
     const pintar = () => {

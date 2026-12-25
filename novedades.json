@@ -1,5 +1,15 @@
 {
   "versiones": {
+  "1.0.191": {
+   "es": ["Las congregaciones de alrededor ya están puestas en Discursos, agrupadas por municipio. Toca «Orador» para añadir los suyos.",
+     "En el mapa salen todas desde el principio, también la tuya, y puedes ver solo un idioma o un municipio. Con el PDF de JW Hub, cada salón queda en su sitio exacto.",
+     "Al crear una congregación, la lista también va por municipio. Si quieres, las demás congregaciones de Atril verán la tuya en su lista.",
+     "En «Más › Ajustes», el responsable elige la congregación de la lista, con su idioma. Si no sale, la escribe."],
+   "va": ["Les congregacions del voltant ja estan posades en Discursos, agrupades per municipi. Toca «Orador» per a afegir els seus.",
+     "En el mapa ixen totes des del principi, també la teua, i pots veure només un idioma o un municipi. Amb el PDF de JW Hub, cada sala queda en el seu lloc exacte.",
+     "En crear una congregació, la llista també va per municipi. Si vols, les altres congregacions d'Atril voran la teua en la seua llista.",
+     "En «Més › Ajustos», el responsable tria la congregació de la llista, amb el seu idioma. Si no ix, l'escriu."]
+  },
   "1.0.190": {
    "es": ["Al crear una congregación, eliges castellano o valenciano y salen las congregaciones de ese idioma para tocar la tuya. Si no sale, escribes el nombre.",
      "En Discursos puedes añadir de golpe las congregaciones de tu zona: guarda en PDF la lista de reuniones de JW Hub y elígela en «Añadir congregación». Entran con su idioma, su dirección y su horario.",

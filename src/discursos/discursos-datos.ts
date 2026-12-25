@@ -15,7 +15,9 @@ export interface CongDisc { id: string; nombre: string; idioma: string; lugar: s
   dir?: string; cp?: string; horario?: string; lat?: number; lon?: number; aprox?: boolean }
 export interface Orador { id: string; nombre: string; cong: string; nums: number[] }
 export interface Dado { id: string; f: string; n: number; o: string }
-export interface DatosDiscursos { lista: Array<{ n: number; t: string }>; oradores: Orador[]; dados: Dado[]; congs: CongDisc[] }
+export interface DatosDiscursos { lista: Array<{ n: number; t: string }>; oradores: Orador[]; dados: Dado[]; congs: CongDisc[];
+  /** 1.0.191: el salón de la propia (para el mapa), las de la lista que se han quitado y si la lista no es de su zona. */
+  propia?: Partial<CongDisc>; ocultas?: string[]; sin_lista?: boolean }
 export const vacio = (): DatosDiscursos => ({ lista: [], oradores: [], dados: [], congs: [] });
 export function normalizar(D: any) {
   const r: DatosDiscursos = { ...vacio(), ...(D || {}) };
@@ -79,14 +81,18 @@ export function congregaciones(D: DatosDiscursos, idioma = "") {
   const otro = (c: CongDisc) => (idioma && c.idioma && c.idioma !== idioma ? 1 : 0);
   return r.sort((a, b) => otro(a) - otro(b) || a.nombre.localeCompare(b.nombre));
 }
+/** Pone al día la dirección y el horario; si se han mudado, hay que volver a buscar el punto. */
+export function ponerSalon(ya: Partial<CongDisc>, c: Partial<CongDisc>) {
+  if (c.dir && (c.dir !== ya.dir || c.cp !== ya.cp)) { ya.dir = c.dir; ya.cp = c.cp || ""; if (c.lugar) ya.lugar = c.lugar; delete ya.lat; delete ya.lon; delete ya.aprox; }
+  if (c.horario) ya.horario = c.horario;
+}
 /** Añade una congregación, o completa la que ya está. Devuelve si es nueva. */
 export function anadirCong(D: DatosDiscursos, c: Partial<CongDisc> & { nombre: string }) {
   const nombre = c.nombre.trim(), ya = congDe(D, nombre);
   if (!nombre) return false;
+  if (D.ocultas) D.ocultas = D.ocultas.filter((k) => k !== clave(nombre));
   if (ya) {
-    // la dirección y el horario, siempre los últimos; si se han mudado, hay que volver a buscar el punto
-    if (c.dir && (c.dir !== ya.dir || c.cp !== ya.cp)) { ya.dir = c.dir; ya.cp = c.cp || ""; if (c.lugar) ya.lugar = c.lugar; delete ya.lat; delete ya.lon; delete ya.aprox; }
-    if (c.horario) ya.horario = c.horario;
+    ponerSalon(ya, c);
     for (const k of ["idioma", "lugar", "pais"] as const) if (c[k] && !ya[k]) ya[k] = c[k]!;
     return false;
   }
@@ -102,8 +108,9 @@ export function cambiarCong(D: DatosDiscursos, viejo: string, c: { nombre: strin
   Object.assign(x, c);
   for (const o of D.oradores) if (o.cong && clave(o.cong) === clave(viejo)) o.cong = c.nombre;
 }
-/** Quita una congregación y sus oradores. Los discursos que dieron se quedan. */
+/** Quita una congregación y sus oradores (y ya no sale de la lista de Atril). Los discursos que dieron se quedan. */
 export function quitarCong(D: DatosDiscursos, nombre: string) {
+  D.ocultas = [...new Set([...(D.ocultas || []), clave(nombre)])];
   D.congs = D.congs.filter((c) => clave(c.nombre) !== clave(nombre));
   D.oradores = D.oradores.filter((o) => !o.cong || clave(o.cong) !== clave(nombre));
 }

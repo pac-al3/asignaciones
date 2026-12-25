@@ -87,24 +87,29 @@ export function congregaciones(D, idioma = "") {
     const otro = (c) => (idioma && c.idioma && c.idioma !== idioma ? 1 : 0);
     return r.sort((a, b) => otro(a) - otro(b) || a.nombre.localeCompare(b.nombre));
 }
+/** Pone al día la dirección y el horario; si se han mudado, hay que volver a buscar el punto. */
+export function ponerSalon(ya, c) {
+    if (c.dir && (c.dir !== ya.dir || c.cp !== ya.cp)) {
+        ya.dir = c.dir;
+        ya.cp = c.cp || "";
+        if (c.lugar)
+            ya.lugar = c.lugar;
+        delete ya.lat;
+        delete ya.lon;
+        delete ya.aprox;
+    }
+    if (c.horario)
+        ya.horario = c.horario;
+}
 /** Añade una congregación, o completa la que ya está. Devuelve si es nueva. */
 export function anadirCong(D, c) {
     const nombre = c.nombre.trim(), ya = congDe(D, nombre);
     if (!nombre)
         return false;
+    if (D.ocultas)
+        D.ocultas = D.ocultas.filter((k) => k !== clave(nombre));
     if (ya) {
-        // la dirección y el horario, siempre los últimos; si se han mudado, hay que volver a buscar el punto
-        if (c.dir && (c.dir !== ya.dir || c.cp !== ya.cp)) {
-            ya.dir = c.dir;
-            ya.cp = c.cp || "";
-            if (c.lugar)
-                ya.lugar = c.lugar;
-            delete ya.lat;
-            delete ya.lon;
-            delete ya.aprox;
-        }
-        if (c.horario)
-            ya.horario = c.horario;
+        ponerSalon(ya, c);
         for (const k of ["idioma", "lugar", "pais"])
             if (c[k] && !ya[k])
                 ya[k] = c[k];
@@ -131,8 +136,9 @@ export function cambiarCong(D, viejo, c) {
         if (o.cong && clave(o.cong) === clave(viejo))
             o.cong = c.nombre;
 }
-/** Quita una congregación y sus oradores. Los discursos que dieron se quedan. */
+/** Quita una congregación y sus oradores (y ya no sale de la lista de Atril). Los discursos que dieron se quedan. */
 export function quitarCong(D, nombre) {
+    D.ocultas = [...new Set([...(D.ocultas || []), clave(nombre)])];
     D.congs = D.congs.filter((c) => clave(c.nombre) !== clave(nombre));
     D.oradores = D.oradores.filter((o) => !o.cong || clave(o.cong) !== clave(nombre));
 }

@@ -1,6 +1,7 @@
+import { partes } from "../comun/catalogo-cong.js";
 import { nuevoCodigo, limpiarCodigo, codigoValido, huella, claveDe, b64, deB64, cifrarConClave, descifrarConClave, claveDeContrasena, nuevasLlaves, cerrarPara, abrirCon } from "./nube-cripto.js";
 export { nuevoCodigo, limpiarCodigo, codigoValido } from "./nube-cripto.js";
-type DatosCuenta = { cong?: string; codigo?: string; yo?: string; priv?: string; pub?: string; pide?: string; pideNum?: string; pideIdioma?: string };
+type DatosCuenta = { cong?: string; codigo?: string; yo?: string; priv?: string; pub?: string; pide?: string; pideNum?: string; pideIdioma?: string; pideLista?: boolean };
 // En línea: los datos de la congregación compartidos entre varios (Supabase), CIFRADOS en el dispositivo.
 // El servidor solo guarda texto ilegible; la clave sale del código de invitación, que nunca se sube.
 //
@@ -669,16 +670,16 @@ export async function crearCuentaYCongregacion({ correo, contrasena, congregacio
 // Quien no está en Atril crea su cuenta y su congregación y entra ya como responsable (1.0.93: sin aprobación).
 // El nombre de la congregación se apunta antes en el llavero (cifrado): si algo falla a medias, se termina al iniciar sesión.
 /** Crear cuenta y congregación. Devuelve {codigo} (el de invitación). */
-export async function pedirCongregacion({ correo, contrasena, congregacion, yo, numero = "", llevar = false, idioma = "" }: { correo: any; contrasena: any; congregacion: any; yo: any; numero?: string; llevar?: boolean; idioma?: string; }) {
+export async function pedirCongregacion({ correo, contrasena, congregacion, yo, numero = "", llevar = false, idioma = "", enLista = false }: { correo: any; contrasena: any; congregacion: any; yo: any; numero?: string; llevar?: boolean; idioma?: string; enLista?: boolean; }) {
   congregacion = String(congregacion || "").trim();
   if (!congregacion) throw new Error("Escribe el nombre o el número de tu congregación.");
   numero = limpiarNumero(numero);
   if (numero && !numeroValido(numero)) throw new Error("El número de la congregación son solo cifras.");
   await abrirCuentaNueva(correo, contrasena);
-  llaveCuenta!.d!.yo = yo; llaveCuenta!.d!.pide = congregacion; llaveCuenta!.d!.pideNum = numero; llaveCuenta!.d!.pideIdioma = idioma;
+  llaveCuenta!.d!.yo = yo; llaveCuenta!.d!.pide = congregacion; llaveCuenta!.d!.pideNum = numero; llaveCuenta!.d!.pideIdioma = idioma; llaveCuenta!.d!.pideLista = enLista;
   // 1.0.97: si esa congregación ya está en Atril, no se crea otra: hay que pedir al responsable que te acepte
   if (numero && !(await numeroLibre(numero))) {
-    delete llaveCuenta!.d!.pide; delete llaveCuenta!.d!.pideNum; delete llaveCuenta!.d!.pideIdioma;
+    delete llaveCuenta!.d!.pide; delete llaveCuenta!.d!.pideNum; delete llaveCuenta!.d!.pideIdioma; delete llaveCuenta!.d!.pideLista;
     await guardarLlavero();
     return { yaExiste: true, numero };
   }
@@ -757,9 +758,33 @@ async function crearPedida(llevar: boolean = false) {
       throw err;
     }
   }
-  delete d!.pide; delete d!.pideNum; delete d!.pideIdioma;
+  const enLista = d!.pideLista;
+  delete d!.pide; delete d!.pideNum; delete d!.pideIdioma; delete d!.pideLista;
   await guardarLlavero();
+  if (enLista) await ponerEnDirectorio(true).catch((e) => S.registrarError(e, "lista de congregaciones"));   // si falla, se pone luego en Ajustes
   return codigo;
+}
+// ---------------------------------------------------------------- 1.0.191 lista de congregaciones de Atril (sin cifrar: nombre, municipio e idioma)
+/** Las creadas en Atril que quieren salir. Vacía si no hay conexión o el servidor aún no tiene la lista. */
+export async function buscarEnDirectorio(): Promise<{ nombre: string; pais: string; lugar: string; idioma: string }[]> {
+  try {
+    const c = await cliente();
+    const { data } = await c.rpc("buscar_congregaciones", { p_texto: "", p_pais: "", p_idioma: "" });
+    return Array.isArray(data) ? data : [];
+  } catch { return []; }
+}
+/** ¿Sale mi congregación en la lista? (null si no se sabe) */
+export async function enDirectorio(): Promise<boolean | null> {
+  if (!conf) return null;
+  const c = await sesion();
+  const { data, error: e } = await c.rpc("en_directorio", { p_cong: conf.cong });
+  return e ? null : !!data;
+}
+/** Solo el responsable: poner mi congregación en la lista, o quitarla. */
+export async function ponerEnDirectorio(si: boolean) {
+  const c = await sesion(), g = S.datos.cfg, nombre = String(g.congregacion || "").trim().slice(0, 80);
+  const { error: e } = await c.rpc("poner_en_directorio", { p_cong: conf.cong, p_nombre: si ? nombre : "", p_pais: "ES", p_lugar: partes({ nombre }).municipio, p_idioma: g.idioma_cong || g.idioma || "es" });
+  if (e) throw new Error(textoError(e));
 }
 // ---------------------------------------------------------------- 1.0.96 administración de Atril (creador y quien él autorice)
 let adminApp: any = null;
