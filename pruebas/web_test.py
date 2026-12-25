@@ -6,7 +6,7 @@ Para «entrada» y «enlinea» hace falta la imitación de Supabase: bash prueba
 Necesita: pip install playwright && playwright install chromium"""
 import io
 import asyncio, json, os, socket, subprocess, sys, time, tempfile
-from playwright.async_api import async_playwright, expect
+from playwright.async_api import Error, async_playwright, expect
 from actualizacion_web import actualizacion_pwa
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,8 +40,13 @@ def mock_listo():
 
 
 async def ruta_mock(route):
-    resp = await route.fetch(url=route.request.url.replace(SUPABASE, "http://localhost:8125"))
-    await route.fulfill(response=resp)
+    try:
+        resp = await route.fetch(url=route.request.url.replace(SUPABASE, "http://localhost:8125"))
+        await route.fulfill(response=resp)
+    except Error as e:
+        # la prueba ya ha terminado y se cierra el navegador con una petición a medias: no es un fallo de Atril
+        if "has been disposed" not in str(e) and "has been closed" not in str(e):
+            raise
 
 
 async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False, modo="avanzado", web=WEB, aislada=False, notificaciones=False):
