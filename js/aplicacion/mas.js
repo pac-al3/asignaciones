@@ -155,7 +155,7 @@ export function paginaMas(cont, sub) {
     if (ve.papelera)
         g2.appendChild(opcion("papelera", "#8b2824", t("Papelera"), enPapelera ? (enPapelera === 1 ? t("1 cosa borrada que puedes recuperar.") : t("{n} cosas borradas que puedes recuperar.", { n: enPapelera })) : t("Lo que borres se queda aquí 30 días."), () => import("../datos/papelera.js").then((P) => P.abrirPapelera())));
     g2.appendChild(opcion("candado", "#14294f", t("Bloqueo con PIN"), localStorage.getItem("asig.pin") ? t("Activado en este dispositivo.") : t("Que Atril pida un PIN al abrirla."), () => import("../datos/pin.js").then((P) => P.configurarPin().then(() => setTimeout(() => ir("mas"), 400)))));
-    g2.appendChild(opcion("campana", "#c0392b", t("Avisos en este dispositivo"), localStorage.getItem("asig.notif") === "1" ? t("Activados: te aviso cuando falta algo.") : t("Que Atril te avise cuando falta algo."), () => import("../datos/avisos.js").then((A) => A.configurarAvisos())));
+    g2.appendChild(opcion("campana", "#c0392b", t("Avisos en este dispositivo"), localStorage.getItem("asig.notif") === "1" ? t("Activados: te aviso cuando falta algo o hay una versión nueva.") : t("Que Atril te avise cuando falta algo o hay una versión nueva."), () => import("../datos/avisos.js").then((A) => A.configurarAvisos())));
     // 1.0.87: «Descargar la app» y «Compartir Atril», en una sola opción
     g2.appendChild(opcion("movil", "#2c5aa0", t("Descargar o compartir Atril"), t("La app para Windows, iPhone, iPad, Mac y Android, o el enlace por WhatsApp."), compartirWeb));
     menu.appendChild(g2);

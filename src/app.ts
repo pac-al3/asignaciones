@@ -640,7 +640,7 @@ async function registrarSW() {
     const vigilar = (w: any) => {
       if (!w) return;
       w.addEventListener("statechange", () => {
-        if (w.state === "installed" && navigator.serviceWorker.controller) { swEsperando = w; refrescar(); avisarVersionNueva(); }
+        if (w.state === "installed" && navigator.serviceWorker.controller) { swEsperando = w; refrescar(); avisarVersionNueva(); if (document.hidden) reg.active?.postMessage("avisar-version"); }
       });
     };
     if (reg.waiting && navigator.serviceWorker.controller) { swEsperando = reg.waiting; setTimeout(avisarVersionNueva, 800); }

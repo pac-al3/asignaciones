@@ -1,4 +1,4 @@
-export const VERSION = "1.0.191";
+export const VERSION = "1.0.193";
 // Código de acceso: se guarda solo su huella (SHA-256 del código en mayúsculas y sin espacios).
 // Para cambiarlo: python3 -c "import hashlib;print(hashlib.sha256('NUEVO-CODIGO'.encode()).hexdigest())"
 export const ACCESO = "56a8cf54724387c98a3cde0a87c57d6a32c4930d366cbb65c731d37403a66556";
@@ -13,3 +13,6 @@ export const PROXY_JW = `${NUBE_URL}/functions/v1/guia-jw`;
 export const OPINIONES = `${NUBE_URL}/functions/v1/opiniones`;
 // Encendido el 24 dic 2026. En false, la app no enseña ninguna opción de avisar (por si la función deja de estar en Supabase).
 export const OPINIONES_LISTO = true;
+// Función de Supabase que manda la notificación de versión nueva (código en nube/version-nueva.ts). Si no responde, no pasa
+// nada: el aviso sale igualmente en pantalla al abrir Atril.
+export const VERSION_NUEVA = `${NUBE_URL}/functions/v1/version-nueva`;

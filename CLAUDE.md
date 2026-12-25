@@ -21,7 +21,8 @@ archivos salvo que haga falta. En su congregación la usan varios: uno prepara l
    prueba lo necesita, se pasa con `ATRIL_ACCESO=…` y se lo pides al dueño.
 3. **En línea**: los datos van cifrados en el dispositivo (AES-GCM, clave del código de invitación con PBKDF2). Nunca
    subas nada sin cifrar a Supabase, con una sola excepción pedida por Félix (1.0.191): la lista de congregaciones
-   (tabla `directorio`: nombre, municipio, país e idioma, si el responsable deja la casilla marcada). El código de invitación solo sale del dispositivo cerrado (aprobado por Félix, 1.0.64):
+   (tabla `directorio`: nombre, municipio, país e idioma, si el responsable deja la casilla marcada). La tabla `avisos_version` (1.0.193) guarda solo la dirección de avisos del
+   navegador de quien activa las notificaciones, sin nada que diga de quién es. El código de invitación solo sale del dispositivo cerrado (aprobado por Félix, 1.0.64):
    en el «llavero» de cada cuenta (AES-GCM con clave PBKDF2 de su contraseña) y en «entregas» (RSA-OAEP con la llave
    pública de esa cuenta, lo manda el dispositivo del responsable al aceptarla por correo). Nunca en claro. La clave `sb_publishable_…`
    de `js/config.js` es pública y está bien ahí; la `secret`/`service_role` **jamás**.
@@ -44,6 +45,8 @@ archivos salvo que haga falta. En su congregación la usan varios: uno prepara l
   nuevo va a «cfg:gen», que lo reciben todos y lo cambian reunión, hojitas, servicios y discursos.
 - `src/comun/canciones-lista.ts` (1.0.179): nombre y texto bíblico de cada canción; lo hace `herramientas/canciones.py` con lo de
   jw.org. De las más nuevas, la app busca sola el nombre (`src/reunion/canciones-jw.ts`).
+- `nube/version-nueva.ts` (1.0.193): notificación de versión nueva. Una tarea de Supabase la llama cada hora; avisa una vez al día
+  como mucho, de 10 a 21 h. Publicar la web no actualiza esta función: si cambia, el dueño la pega en Supabase.
 - `nube/esquema.sql`: tablas y reglas (RLS) de Supabase. Si lo cambias, pruébalo con `pruebas/nube/preparar.sh` y
   dile al dueño que lo pegue en Supabase › SQL Editor.
 

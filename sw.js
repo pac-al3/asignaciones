@@ -1,5 +1,5 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
-const VERSION = "1.0.191";
+const VERSION = "1.0.193";
 const CACHE = "asignaciones-" + VERSION;
 const ARCHIVOS = [
   "js/servicios/servicios-base.js", "js/servicios/servicios-ajustes.js", "js/servicios/servicios-pdf.js",
@@ -39,7 +39,9 @@ trabajador.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("asignaciones-") && k !== CACHE).map((k) => caches.delete(k))))
     .then(() => trabajador.clients.claim()));
 });
-trabajador.addEventListener("message", (e) => { if (e.data === "actualizar") trabajador.skipWaiting(); });
+trabajador.addEventListener("message", (e) => { if (e.data === "actualizar") trabajador.skipWaiting();
+  if (e.data === "avisar-version") e.waitUntil(avisarVersion(false).catch(() => {}));      // Atril abierta pero sin estar a la vista
+});
 trabajador.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
@@ -59,9 +61,32 @@ async function avisosDeHoy() {
   d.avisos = (d.avisos || []).filter((x) => x.fecha > hoy);
   await c.put("avisos.json", new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } }));
 }
+// 1.0.193 versión nueva: el aviso llega vacío del servidor (nube/version-nueva.ts) y el texto se pone aquí.
+const numero = (/** @type {string} */ v) => v.split(".").map(Number).reduce((a, n) => a * 1000 + n, 0);
+async function versionPublicada() {
+  try { return (await (await fetch("js/config.js?t=" + Date.now(), { cache: "no-store" })).text()).match(/VERSION = "([\d.]+)"/)?.[1] || ""; } catch { return ""; }
+}
+/** Con «siempre» (ha llegado del servidor) el navegador obliga a enseñar algo; si no, solo si hay versión nueva y no se ha dicho ya. */
+async function avisarVersion(/** @type {boolean} */ siempre) {
+  const c = await caches.open("atril-avisos");
+  const r = await c.match("version.json");
+  const d = r ? await r.json() : {};
+  const v = await versionPublicada();
+  const nueva = !!v && numero(v) > numero(VERSION);
+  if (!siempre && (!d.activo || !nueva || d.avisada === v)) return;
+  const alDia = !!v && !nueva;
+  await trabajador.registration.showNotification(alDia ? d.ya || "Atril está al día" : d.hay || "Hay una versión nueva de Atril", {
+    body: alDia ? (d.tienes || "Ya tienes la versión {v}.").replace("{v}", VERSION) : v ? (d.abre || "Ábrela para tener la {v}.").replace("{v}", v) : "",
+    tag: "atril-version", icon: "iconos/icono-192.png", badge: "iconos/icono-192.png", data: { url: "./#inicio" } });
+  if (nueva) {
+    if (r) await c.put("version.json", new Response(JSON.stringify({ ...d, avisada: v }), { headers: { "Content-Type": "application/json" } }));
+    await trabajador.registration.update().catch(() => {});       // se va descargando, y al abrir ya está
+  }
+}
+trabajador.addEventListener("push", (e) => e.waitUntil(avisarVersion(true)));
 trabajador.addEventListener("periodicsync", (evento) => {
   const e = /** @type {ExtendableEvent & { tag: string }} */ (evento);
-  if (e.tag === "atril-avisos") e.waitUntil(avisosDeHoy());
+  if (e.tag === "atril-avisos") e.waitUntil(Promise.all([avisosDeHoy(), avisarVersion(false)]));
 });
 trabajador.addEventListener("notificationclick", (e) => {
   e.notification.close();

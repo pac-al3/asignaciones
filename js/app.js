@@ -786,6 +786,8 @@ async function registrarSW() {
                     swEsperando = w;
                     refrescar();
                     avisarVersionNueva();
+                    if (document.hidden)
+                        reg.active?.postMessage("avisar-version");
                 }
             });
         };

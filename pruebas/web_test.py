@@ -2052,6 +2052,43 @@ async def preparar(b):
         await ctx.close()
 
 
+async def aviso_version(b):
+    print("Notificación de versión nueva, con Atril cerrada y sin repetirse (1.0.193)")
+    for ancho in (1300, 390):
+        ctx, pg, err = await pagina(b, ancho, notificaciones=True)
+        pedidos = []
+
+        async def funcion(ruta):
+            pedidos.append((ruta.request.method, ruta.request.post_data_json if ruta.request.method == "POST" else None))
+            await ruta.fulfill(json={"clave": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM"})
+        await ctx.route(SUPABASE + "/functions/v1/version-nueva", funcion)
+        # sin internet, el navegador no puede dar una dirección de avisos de verdad
+        await pg.evaluate("""() => { const d = 'https://fcm.googleapis.com/fcm/send/prueba'; let s = null;
+          PushManager.prototype.getSubscription = async () => s;
+          PushManager.prototype.subscribe = async () => s = { endpoint: d, unsubscribe: async () => { s = null; return true; } }; }""")
+        await pg.evaluate("location.hash='#mas'"); await pg.wait_for_timeout(500)
+        await pg.click("[data-op=campana]"); await pg.click(".velo [data-a=activar]"); await pg.wait_for_timeout(1500)
+        comprobar(pedidos == [("GET", None), ("POST", {"direccion": "https://fcm.googleapis.com/fcm/send/prueba"})], f"{ancho}px: al activar los avisos se apunta el dispositivo, solo con su dirección")
+        sw = ctx.service_workers[0]
+        await sw.evaluate("""() => { self.dichos = []; self.publicada = VERSION; const f = self.fetch;
+          self.fetch = (u, o) => String(u).startsWith('js/config.js') ? Promise.resolve(new Response(`export const VERSION = "${self.publicada}";`)) : f(u, o);
+          ServiceWorkerRegistration.prototype.showNotification = async (t, o) => { self.dichos.push([t, o.body]); }; }""")
+        await sw.evaluate("avisarVersion(false)")
+        comprobar(await sw.evaluate("self.dichos.length") == 0, f"{ancho}px: sin versión nueva no avisa")
+        await sw.evaluate("async () => { self.publicada = '9.0.1'; await avisarVersion(false); await avisarVersion(false); }")
+        comprobar(await sw.evaluate("self.dichos") == [["Hay una versión nueva de Atril", "Ábrela para tener la 9.0.1."]], f"{ancho}px: con versión nueva avisa una vez")
+        llegado = await sw.evaluate("async () => { self.dichos = []; let p; const e = new Event('push'); e.waitUntil = (x) => { p = x; }; self.dispatchEvent(e); await p; return self.dichos; }")
+        comprobar(len(llegado) == 1 and "9.0.1" in llegado[0][1], f"{ancho}px: el aviso del servidor se enseña siempre")
+        await pg.click("[data-op=campana]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.is_checked(".velo [data-c=version]"), f"{ancho}px: se ve que está puesto")
+        await pg.uncheck(".velo [data-c=version]"); await pg.wait_for_timeout(600)
+        comprobar(pedidos[-1] == ("POST", {"direccion": "https://fcm.googleapis.com/fcm/send/prueba", "quitar": True}), f"{ancho}px: al quitarlo se borra del servidor")
+        await sw.evaluate("async () => { self.dichos = []; self.publicada = '9.0.2'; await avisarVersion(false); }")
+        comprobar(await sw.evaluate("self.dichos.length") == 0, f"{ancho}px: quitado, ya no avisa")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
 async def flujos_servicios(b):
     print("Preparar y Servicios: completar, deshacer y cambiar los turnos")
     for ancho in (1300, 390):
@@ -4663,6 +4700,7 @@ PRUEBAS = {
     "plano": plano,
     "diseno": diseno_servicios,
     "quitar_columnas": quitar_columnas,
+    "aviso_version": aviso_version,
     "cada": cada_reunion,
     "salidas_reparto": salidas_reparto,
     "importar": importar,

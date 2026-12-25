@@ -1,4 +1,5 @@
 // 1.0.81 Avisos en el móvil y copia de seguridad automática cada semana. Todo se queda en este dispositivo.
+import { VERSION_NUEVA } from "../config.js";
 import * as S from "./store.js";
 import * as L from "../comun/logica.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
@@ -23,9 +24,49 @@ async function avisosFuturos() {
   return lista;
 }
 
+// ---------------------------------------------------------------- 1.0.193 versión nueva
+const quiereVersion = () => avisosActivos() && localStorage.getItem("asig.notif_version") !== "0";
+const apuntar = (cuerpo: { direccion: string; quitar?: boolean }) => fetch(VERSION_NUEVA, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+
+/** Los textos y si se quiere el aviso, donde los lee el service worker (él no ve el localStorage). */
+async function apuntarTextos() {
+  const c = await caches.open("atril-avisos");
+  const antes = await c.match("version.json").then((r) => r?.json()).catch(() => null);
+  await c.put("version.json", new Response(JSON.stringify({ avisada: antes?.avisada || "", activo: quiereVersion(),
+    hay: t("Hay una versión nueva de Atril"), abre: t("Ábrela para tener la {v}."), ya: t("Atril está al día"), tienes: t("Ya tienes la versión {v}.") }), { headers: { "Content-Type": "application/json" } }));
+}
+/** Apunta este dispositivo para que le llegue el aviso con Atril cerrada (o lo borra). Devuelve si ha quedado apuntado. */
+export async function avisosDeVersion(): Promise<boolean> {
+  if (!puedeAvisar()) return false;
+  try {
+    await apuntarTextos();
+    const reg = await navigator.serviceWorker.ready;
+    if (!reg.pushManager) return false;
+    let sus = await reg.pushManager.getSubscription();
+    const guardada = localStorage.getItem("asig.push");
+    if (!quiereVersion()) {
+      if (sus) { await apuntar({ direccion: sus.endpoint, quitar: true }).catch(() => {}); await sus.unsubscribe(); }
+      localStorage.removeItem("asig.push");
+      return false;
+    }
+    if (sus && sus.endpoint === guardada) return true;
+    if (!sus) {
+      const r = await fetch(VERSION_NUEVA);
+      if (!r.ok) return false;
+      const { clave } = await r.json();
+      const bytes = Uint8Array.from(atob(clave.replace(/-/g, "+").replace(/_/g, "/")), (x) => x.charCodeAt(0));
+      sus = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+    }
+    if (!(await apuntar({ direccion: sus.endpoint })).ok) return false;
+    localStorage.setItem("asig.push", sus.endpoint);
+    return true;
+  } catch { return false; }        // sin internet o el navegador no deja: queda el aviso en pantalla al abrir
+}
+
 /** Al abrir Atril (y al volver a ella): un aviso al día con lo que falta, y deja apuntados los de los próximos días. */
 export async function comprobarAvisos() {
   if (!avisosActivos()) return;
+  avisosDeVersion();
   try {
     const { resumenPorHacer } = await import("../aplicacion/inicio.js");
     const h = hoy();
@@ -47,8 +88,9 @@ export async function configurarAvisos() {
   const activo = avisosActivos();
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
   const cuerpo = el(`<div>
-    <p class="suave" style="margin:0 0 10px">${esc(t("Atril te avisa con una notificación cuando falta algo: el programa del mes, partes o servicios sin nadie, hojitas o recordatorios por mandar."))}</p>
-    <p class="suave peq" style="margin:0 0 12px">${esc(ios ? t("En el iPhone el aviso sale cuando abres Atril.") : t("En Android, con Atril instalada, el aviso sale aunque no la abras (una vez al día como mucho)."))}</p>
+    <p class="suave" style="margin:0 0 10px">${esc(t("Atril te avisa con una notificación cuando falta algo: el programa del mes, partes o servicios sin nadie, hojitas o recordatorios por mandar."))} ${esc(t("Y cuando hay una versión nueva, aunque Atril esté cerrada."))}</p>
+    <p class="suave peq" style="margin:0 0 12px">${esc(ios ? t("En el iPhone, lo que falta sale cuando abres Atril.") : t("En Android, con Atril instalada, lo que falta sale aunque no la abras (una vez al día como mucho)."))}</p>
+    ${activo ? `<label class="check" style="margin:0 0 12px"><input type="checkbox" data-c="version" ${quiereVersion() ? "checked" : ""}> ${esc(t("Avisarme también de las versiones nuevas"))}</label>` : ""}
     <div style="display:grid;gap:10px">
       ${activo ? `<button class="btn" data-a="probar">${ico("campana")}${esc(t("Mandarme un aviso de prueba"))}</button>
         <button class="btn" data-a="quitar">${esc(t("Quitar los avisos"))}</button>`
@@ -70,9 +112,19 @@ export async function configurarAvisos() {
     comprobarAvisos();
     rehacerCabecera();
   };
+  const version = cuerpo.querySelector<HTMLInputElement>("[data-c=version]");
+  if (version) version.onchange = async () => {
+    localStorage.setItem("asig.notif_version", version.checked ? "1" : "0");
+    version.disabled = true;
+    const puesto = await avisosDeVersion();
+    version.disabled = false;
+    if (version.checked) toast(puesto ? t("Te avisaré de las versiones nuevas.") : t("Ahora no se puede con Atril cerrada. Lo vuelvo a intentar al abrirla."));
+    else toast(t("Ya no te aviso de las versiones nuevas."));
+  };
   if (b("probar")) b("probar").onclick = () => mostrar(t("Aviso de prueba"), t("Así te llegarán los avisos de Atril."), "atril-prueba");
   if (b("quitar")) b("quitar").onclick = async () => {
     localStorage.removeItem("asig.notif");
+    await avisosDeVersion();         // ya no los quiere: se borra también su dirección del servidor
     try { const reg = await navigator.serviceWorker.ready; if (reg.periodicSync) await reg.periodicSync.unregister("atril-avisos"); } catch {}
     try { await caches.delete("atril-avisos"); } catch {}
     d.cerrar();
@@ -118,7 +170,7 @@ export async function borrarDatosAuxiliares({ desactivarAvisos = false }: { desa
   await (await import("../territorios/mapas.js")).borrarTodos();
   if ("caches" in window) await caches.delete("atril-avisos");
   if (desactivarAvisos) await tx("ajustes", "readwrite", (st: any) => st.clear());
-  if (desactivarAvisos) { localStorage.removeItem("asig.notif"); localStorage.removeItem("asig.notif_dia"); }
+  if (desactivarAvisos) { localStorage.removeItem("asig.notif"); localStorage.removeItem("asig.notif_dia"); await avisosDeVersion(); localStorage.removeItem("asig.notif_version"); await caches.delete("atril-avisos"); }
   if (desactivarAvisos && "serviceWorker" in navigator) {
     try {
       const reg = await navigator.serviceWorker.getRegistration();

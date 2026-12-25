@@ -804,3 +804,26 @@ revoke all on function public.sin_tildes(text), public.buscar_congregaciones(tex
   public.poner_en_directorio(uuid, text, text, text, text) from public, anon;
 grant execute on function public.buscar_congregaciones(text, text, text) to anon, authenticated;
 grant execute on function public.en_directorio(uuid), public.poner_en_directorio(uuid, text, text, text, text) to authenticated;
+
+-- 1.0.193 Notificación de versión nueva. De cada dispositivo que la pide se guarda solo la dirección de avisos que da su
+-- navegador: ni nombre, ni cuenta, ni congregación. Solo la usa la función «version-nueva» (nube/version-nueva.ts).
+create table if not exists public.avisos_version (
+  direccion text primary key check (length(direccion) between 20 and 1000),
+  desde timestamptz not null default now()
+);
+alter table public.avisos_version enable row level security;
+revoke all on public.avisos_version from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant select, insert, update, delete on public.avisos_version, public.ajustes to service_role;
+  end if;
+end $$;
+-- Cada hora mira si hay versión nueva (solo en Supabase; la base de datos de las pruebas no tiene tareas programadas)
+do $$ begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron') and exists (select 1 from pg_available_extensions where name = 'pg_net') then
+    create extension if not exists pg_cron;
+    create extension if not exists pg_net;
+    perform cron.schedule('atril-version-nueva', '7 * * * *',
+      $t$ select net.http_get('https://lgzifyeeexnqrwlcrjzz.supabase.co/functions/v1/version-nueva?revisar=1', timeout_milliseconds := 60000) $t$);
+  end if;
+end $$;

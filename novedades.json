@@ -1,5 +1,11 @@
 {
   "versiones": {
+  "1.0.193": {
+   "es": ["Atril te manda una notificación cuando hay una versión nueva, aunque esté cerrada. Se activa en «Más › Avisos en este dispositivo».",
+     "En el iPhone hace falta tener Atril en la pantalla de inicio. Si ya tenías los avisos activados, no tienes que hacer nada."],
+   "va": ["Atril t'envia una notificació quan hi ha una versió nova, encara que estiga tancada. S'activa en «Més › Avisos en este dispositiu».",
+     "En l'iPhone cal tindre Atril en la pantalla d'inici. Si ja tenies els avisos activats, no has de fer res."]
+  },
   "1.0.191": {
    "es": ["Las congregaciones de alrededor ya están puestas en Discursos, agrupadas por municipio. Toca «Orador» para añadir los suyos.",
      "En el mapa salen todas desde el principio, también la tuya, y puedes ver solo un idioma o un municipio. Con el PDF de JW Hub, cada salón queda en su sitio exacto.",
