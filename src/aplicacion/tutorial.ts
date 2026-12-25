@@ -40,6 +40,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // para: a quién se le enseña («todo», «responsable» o las tareas; sin él, a todos): ver leToca en lo-mio.ts
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+  { desde: "1.0.195", pagina: "mas", sel: ["[data-op=escudo]"],
+    titulo: "Privacidad y condiciones", texto: "Aquí puedes leer qué datos usa Atril, para qué, quién los ve y cómo pedir que se borren. También están las condiciones de uso." },
   { desde: "1.0.194", pagina: "discursos", sel: ["[data-a=mapa]", "[data-a=abrir-opciones]", ".disc-seg"],
     titulo: "El mapa de congregaciones, más a mano", texto: "En Discursos, «Mapa de congregaciones» está siempre en «¿Qué quieres hacer?». También con el botón «Mapa» de la pestaña Congregaciones." },
   { desde: "1.0.193", pagina: "mas", sel: ["[data-op=campana]"],

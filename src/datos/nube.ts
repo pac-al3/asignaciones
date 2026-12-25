@@ -1,7 +1,7 @@
 import { partes } from "../comun/catalogo-cong.js";
 import { nuevoCodigo, limpiarCodigo, codigoValido, huella, claveDe, b64, deB64, cifrarConClave, descifrarConClave, claveDeContrasena, nuevasLlaves, cerrarPara, abrirCon } from "./nube-cripto.js";
 export { nuevoCodigo, limpiarCodigo, codigoValido } from "./nube-cripto.js";
-type DatosCuenta = { cong?: string; codigo?: string; yo?: string; priv?: string; pub?: string; pide?: string; pideNum?: string; pideIdioma?: string; pideLista?: boolean };
+type DatosCuenta = { cong?: string; codigo?: string; yo?: string; priv?: string; pub?: string; pide?: string; pideNum?: string; pideIdioma?: string; pideLista?: boolean; acepta?: string };
 // En línea: los datos de la congregación compartidos entre varios (Supabase), CIFRADOS en el dispositivo.
 // El servidor solo guarda texto ilegible; la clave sale del código de invitación, que nunca se sube.
 //
@@ -9,7 +9,7 @@ type DatosCuenta = { cong?: string; codigo?: string; yo?: string; priv?: string;
 // si dos cambian a la vez, se juntan los cambios de los dos (fusión a tres bandas con la última versión común).
 import * as S from "./store.js";
 import * as L from "../comun/logica.js";
-import { NUBE_URL, NUBE_CLAVE } from "../config.js";
+import { NUBE_URL, NUBE_CLAVE, FECHA_TEXTOS } from "../config.js";
 import * as Mapas from "../territorios/mapas.js";
 import * as T from "./nube-trozos.js";
 
@@ -656,7 +656,7 @@ async function entrarConLoQueTengo(correo: any, yo?: any) {
 export async function crearCuenta({ correo, contrasena, yo, codigo = "", modo = "suyos" }: { correo: any; contrasena: any; yo: any; codigo?: string; modo?: string; }) {
   if (codigo && !codigoValido(codigo)) throw new Error("El código tiene 20 letras y números (con guiones o sin ellos).");
   await abrirCuentaNueva(correo, contrasena);
-  llaveCuenta!.d!.yo = yo;
+  llaveCuenta!.d!.yo = yo; llaveCuenta!.d!.acepta = FECHA_TEXTOS;   // 1.0.195 qué textos aceptó (cifrado, en su llavero)
   if (codigo) {
     const nombre = await unirse({ codigo, yo, modo });
     conf.cuenta = limpiarCorreo(correo); conf.priv = llaveCuenta!.d!.priv; guardarConf();
@@ -687,6 +687,7 @@ export async function pedirCongregacion({ correo, contrasena, congregacion, yo, 
   numero = limpiarNumero(numero);
   if (numero && !numeroValido(numero)) throw new Error("El número de la congregación son solo cifras.");
   await abrirCuentaNueva(correo, contrasena);
+  llaveCuenta!.d!.acepta = FECHA_TEXTOS;
   llaveCuenta!.d!.yo = yo; llaveCuenta!.d!.pide = congregacion; llaveCuenta!.d!.pideNum = numero; llaveCuenta!.d!.pideIdioma = idioma; llaveCuenta!.d!.pideLista = enLista;
   // 1.0.97: si esa congregación ya está en Atril, no se crea otra: hay que pedir al responsable que te acepte
   if (numero && !(await numeroLibre(numero))) {
@@ -900,7 +901,7 @@ export async function pasarACuenta({ correo, contrasena }: { correo: any; contra
   if (r.error) throw new Error(textoError(r.error));
   conf.cuenta = limpiarCorreo(correo); guardarConf();
   const sal = crypto.getRandomValues(new Uint8Array(16));
-  llaveCuenta = { sal, key: await claveDeContrasena(contrasena, sal), correo: conf.cuenta, d: {} };
+  llaveCuenta = { sal, key: await claveDeContrasena(contrasena, sal), correo: conf.cuenta, d: { acepta: FECHA_TEXTOS } };
   await prepararBuzon();
   await guardarLlavero();
   if (conf.admin) entregarPendientes().catch(() => {});

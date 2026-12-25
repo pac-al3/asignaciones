@@ -31,6 +31,8 @@ archivos salvo que haga falta. En su congregación la usan varios: uno prepara l
 5. No mandes WhatsApp ni nada a otras personas sin que el dueño lo pida en ese momento.
 6. Rellenar solo rellena huecos; «Repartir todo de nuevo» borra lo que falta por venir (siempre con Deshacer).
 7. **Situación de un hermano**: solo «En la congregación» o «Se ha ido» (1.0.192, protección de datos). No vuelvas a añadir «Censurado», «Sacado» ni el motivo.
+8. **Privacidad y condiciones** (`src/aplicacion/textos-legales.ts`, 1.0.195): si cambia qué datos guarda Atril o se añade un
+   servicio de fuera, cambia los dos textos (es y va) y `FECHA_TEXTOS`. No pongas quién lleva Atril sin permiso del dueño.
 
 ## Cómo está hecho
 

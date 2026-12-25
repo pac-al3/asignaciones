@@ -8,6 +8,7 @@ import { t, idiomaActual, ponerIdioma } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, conBarraAbajo, toast } from "../comun/ui.js";
 import { modoElegido, hayModo, ponerModo } from "./tema.js";
 import { muestra } from "./muestra.js";
+import { enlacesTextos } from "./textos-legales.js";
 import { guardarTareas, misTareas, textoTareas } from "../app.js";
 // ---------------------------------------------------------------- idioma (antes de entrar no se podía elegir)
 export function botonesIdioma(alCambiar) {
@@ -45,6 +46,7 @@ export function opcionesPortada(elegir) {
     ${op("nueva", "mas1", t("Mi congregación es nueva en Atril"), t("Créala en un minuto y luego invita a los demás."))}
     <div class="ent-ya"><span>${esc(t("¿Ya tienes cuenta?"))}</span><button type="button" class="btn" data-e="entrar">${esc(t("Iniciar sesión"))}</button></div>
     <p class="ent-seguro">${ico("candado")}<span>${esc(t("Los datos se guardan cifrados: solo los ve tu congregación."))}</span></p></div>`);
+    c.appendChild(enlacesTextos());
     $$("[data-e]", c).forEach((b) => { b.onclick = () => elegir(b.dataset.e); });
     return c;
 }

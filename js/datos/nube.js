@@ -8,7 +8,7 @@ export { nuevoCodigo, limpiarCodigo, codigoValido } from "./nube-cripto.js";
 // si dos cambian a la vez, se juntan los cambios de los dos (fusión a tres bandas con la última versión común).
 import * as S from "./store.js";
 import * as L from "../comun/logica.js";
-import { NUBE_URL, NUBE_CLAVE } from "../config.js";
+import { NUBE_URL, NUBE_CLAVE, FECHA_TEXTOS } from "../config.js";
 import * as Mapas from "../territorios/mapas.js";
 import * as T from "./nube-trozos.js";
 const K_CONF = "asig.nube"; // {cong, codigo, yo, nombre, perfil, admin}  (perfil/admin: lo que el responsable me deja hacer)
@@ -928,6 +928,7 @@ export async function crearCuenta({ correo, contrasena, yo, codigo = "", modo = 
         throw new Error("El código tiene 20 letras y números (con guiones o sin ellos).");
     await abrirCuentaNueva(correo, contrasena);
     llaveCuenta.d.yo = yo;
+    llaveCuenta.d.acepta = FECHA_TEXTOS; // 1.0.195 qué textos aceptó (cifrado, en su llavero)
     if (codigo) {
         const nombre = await unirse({ codigo, yo, modo });
         conf.cuenta = limpiarCorreo(correo);
@@ -965,6 +966,7 @@ export async function pedirCongregacion({ correo, contrasena, congregacion, yo, 
     if (numero && !numeroValido(numero))
         throw new Error("El número de la congregación son solo cifras.");
     await abrirCuentaNueva(correo, contrasena);
+    llaveCuenta.d.acepta = FECHA_TEXTOS;
     llaveCuenta.d.yo = yo;
     llaveCuenta.d.pide = congregacion;
     llaveCuenta.d.pideNum = numero;
@@ -1256,7 +1258,7 @@ export async function pasarACuenta({ correo, contrasena }) {
     conf.cuenta = limpiarCorreo(correo);
     guardarConf();
     const sal = crypto.getRandomValues(new Uint8Array(16));
-    llaveCuenta = { sal, key: await claveDeContrasena(contrasena, sal), correo: conf.cuenta, d: {} };
+    llaveCuenta = { sal, key: await claveDeContrasena(contrasena, sal), correo: conf.cuenta, d: { acepta: FECHA_TEXTOS } };
     await prepararBuzon();
     await guardarLlavero();
     if (conf.admin)

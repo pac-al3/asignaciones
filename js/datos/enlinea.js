@@ -1,3 +1,4 @@
+import { casillasCuenta } from "../aplicacion/textos-legales.js";
 // Pantalla «En línea»: crear el espacio de la congregación, unirse con un código, invitar y ver quién está.
 import * as S from "./store.js";
 import * as N from "./nube.js";
@@ -358,6 +359,8 @@ function cajaCrearCuenta() {
     <label>${esc(t("Contraseña (mínimo 8)"))}<input data-c="clave" type="password" autocomplete="new-password"></label>
     <button class="btn acento" data-a="crear">${esc(t("Crear mi cuenta"))}</button></div>`);
     /** @type {ControlFormulario} */ $("[data-c=yo]", c).value = (N.info().conf || {}).yo || "";
+    const casillas = casillasCuenta(); // 1.0.195
+    $("[data-a=crear]", c).before(casillas.nodo);
     $("[data-a=crear]", c).onclick = async (ev) => {
         const correo = /** @type {ControlFormulario} */ $("[data-c=correo]", c).value.trim(), clave = /** @type {ControlFormulario} */ $("[data-c=clave]", c).value, yo = /** @type {ControlFormulario} */ $("[data-c=yo]", c).value.trim();
         if (yo.split(/\s+/).filter(Boolean).length < 2) {
@@ -370,6 +373,10 @@ function cajaCrearCuenta() {
         }
         if (clave.length < 8) {
             toast(t("La contraseña tiene que tener al menos 8 letras o números."));
+            return;
+        }
+        if (casillas.falta()) {
+            toast(casillas.falta());
             return;
         }
         await ocupado(ev.currentTarget, async () => {

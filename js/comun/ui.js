@@ -20,6 +20,7 @@ const P = {
     hojitas: '<rect x="4.5" y="3" width="15" height="18" rx="1.8"/><path d="M8 6.8h8"/><path d="M7.5 10h9M7.5 12.8h9M7.5 15.6h5" stroke-width="1.4"/><rect x="7.5" y="17.6" width="2" height="2" rx=".3" stroke-width="1.3"/><rect x="12.5" y="17.6" width="2" height="2" rx=".3" stroke-width="1.3"/>',
     grupos: '<circle cx="12" cy="7" r="3"/><path d="M7 19c.4-4 2.4-6 5-6s4.6 2 5 6z"/><circle cx="4.8" cy="10" r="2"/><path d="M2 18c.1-2.4 1-4 2.8-4"/><circle cx="19.2" cy="10" r="2"/><path d="M22 18c-.1-2.4-1-4-2.8-4"/>',
     hermanos: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.3 6-5.3s5.4 1.9 6 5.3"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.6.2 4.4 1.9 5 4.9"/>',
+    escudo: '<path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8.2-7.5 9.8-4.4-1.6-7.5-5.2-7.5-9.8V5.8L12 3z"/><path d="M8.8 12l2.3 2.3 4.2-4.4"/>',
     candado: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
     mas: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     descargar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',

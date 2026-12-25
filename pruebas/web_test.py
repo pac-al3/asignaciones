@@ -94,6 +94,12 @@ async def a_iniciar_sesion(P):
         await P.click(".portada [data-e=entrar]")
 
 
+async def aceptar(P, zona=".legal-casillas"):
+    """1.0.195: las casillas de privacidad y condiciones de quien crea su cuenta."""
+    for c in await P.locator(zona + " input").all():
+        await c.check()
+
+
 async def crear_cuenta(P, codigo, yo, correo=None, clave="clave-de-prueba"):
     """En la pantalla de entrada: «Crear cuenta» con el código de la congregación. Devuelve el correo."""
     correo = correo or correo_nuevo(yo.split()[-1].lower())
@@ -104,6 +110,7 @@ async def crear_cuenta(P, codigo, yo, correo=None, clave="clave-de-prueba"):
         if await P.is_visible(".acceso [data-a=codigo]"):
             await P.click(".acceso [data-a=codigo]")
         await P.fill("[data-c=codigo]", codigo)
+    await aceptar(P)
     await P.click("button[type=submit]")
     return correo
 
@@ -308,7 +315,7 @@ async def entrada_y_enlinea(b):
     comprobar(not await A.locator("[data-c=acceso]").count(), "ya no pide código de acceso")
     num_a = str(int.from_bytes(os.urandom(3), "big"))
     await A.fill("[data-c=num]", num_a); await A.fill("[data-c=cong]", "Ejemplo"); await A.fill("[data-c=yo]", "Persona A")
-    await A.fill("[data-c=correo]", correo_nuevo("a")); await A.fill("[data-c=clave]", "clave-de-prueba")
+    await A.fill("[data-c=correo]", correo_nuevo("a")); await A.fill("[data-c=clave]", "clave-de-prueba"); await aceptar(A)
     await A.click("button[type=submit]"); await A.wait_for_timeout(4000)
     codigo = (await A.inner_text(".velo .codigo-caja code")).strip()
     n = await A.evaluate("(async()=>{const S=await import('./js/store.js');return S.datos.hermanos.lista.length})()")
@@ -321,7 +328,7 @@ async def entrada_y_enlinea(b):
     ctxr, R, er = await pagina(b, datos=False, espacio=False, mock=True)
     await R.click("[data-e=nueva]")
     await R.fill("[data-c=num]", "0" + num_a); await R.fill("[data-c=cong]", "Ejemplo bis"); await R.fill("[data-c=yo]", "Persona R")
-    cr = correo_nuevo("r"); await R.fill("[data-c=correo]", cr); await R.fill("[data-c=clave]", "clave-de-prueba")
+    cr = correo_nuevo("r"); await R.fill("[data-c=correo]", cr); await R.fill("[data-c=clave]", "clave-de-prueba"); await aceptar(R)
     await R.click("button[type=submit]"); await R.wait_for_timeout(3500)
     comprobar(await R.is_visible(".acceso-espera") and "ya está en Atril" in await R.inner_text(".acceso-espera"), "misma congregación (mismo número): avisa de que ya está en Atril")
     comprobar(cr in await R.inner_text(".acceso-espera"), "y deja su cuenta hecha para que el responsable le acepte")
@@ -634,7 +641,7 @@ async def desde_cero(b):
     await B.reload(); await B.wait_for_timeout(1500)
     await B.click("[data-e=nueva]")
     await B.fill("[data-c=num]", str(int.from_bytes(os.urandom(3), "big"))); await B.fill("[data-c=cong]", "Segunda"); await B.fill("[data-c=yo]", "Persona B")
-    await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1")
+    await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1"); await aceptar(B)
     await B.click("button[type=submit]"); await B.wait_for_timeout(4000)
     comprobar(await B.is_visible(".velo .codigo-caja code"), "crea la segunda congregación")
     n = await B.evaluate(cuantos)
@@ -717,7 +724,7 @@ async def admin_y_permisos(b):
     await B.evaluate(nube % "await N.cerrarSesion()"); await B.reload(); await B.wait_for_timeout(1500)
     await B.click("[data-e=nueva]")
     await B.fill("[data-c=num]", str(int.from_bytes(os.urandom(3), "big"))); await B.fill("[data-c=cong]", "Segunda"); await B.fill("[data-c=yo]", "Persona B")
-    await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1")
+    await B.fill("[data-c=correo]", cb); await B.fill("[data-c=clave]", "clave-de-b-1"); await aceptar(B)
     await B.click("button[type=submit]"); await B.wait_for_timeout(4000)
     await B.keyboard.press("Escape"); await B.wait_for_timeout(300)
     v = await B.evaluate(nav)
@@ -1289,7 +1296,7 @@ async def cuentas(b):
     await A.evaluate(nube % "await N.ahora();const m=N.info().miembros.find(x=>x.perfil==='pendiente');await N.ponerPermisos(m.usuario,'reunion',false)")
     await F.reload(); await F.wait_for_timeout(2000); await F.goto(F.url.split("#")[0] + "#enlinea"); await F.wait_for_timeout(1500)
     correo_f = correo_nuevo("f")
-    await F.fill(".cuenta [data-c=correo]", correo_f); await F.fill(".cuenta [data-c=clave]", "clave-de-f-1"); await F.click(".cuenta [data-a=crear]"); await F.wait_for_timeout(3000)
+    await F.fill(".cuenta [data-c=correo]", correo_f); await F.fill(".cuenta [data-c=clave]", "clave-de-f-1"); await aceptar(F); await F.click(".cuenta [data-a=crear]"); await F.wait_for_timeout(3000)
     comprobar(await F.evaluate(nube % "return N.conCuenta()") and not await F.is_visible(".cuenta [data-a=crear]"), "desde En línea se crea la cuenta sin salir")
     id_f = await F.evaluate(nube % "return N.info().yoId")
     await ctxf.close()
@@ -3922,6 +3929,51 @@ async def situaciones(b):
         await ctx.close()
 
 
+async def legal(b):
+    print("\n== 1.0.195 Privacidad y condiciones")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 820, 390):
+        ctx, pg, err = await pagina(b, ancho, datos=False, espacio=False, aislada=True)
+        ancho_ok = "document.documentElement.scrollWidth<=innerWidth"
+        comprobar(await pg.locator(".portada .legal-enlaces button").count() == 2, f"{ancho}px: los dos enlaces, en la portada")
+        if cap: await pg.screenshot(path=f"{cap}/portada-{ancho}.png")
+        for k, titulo in (("privacidad", "Quién se encarga de tus datos"), ("condiciones", "2. Quién puede usarla")):
+            await pg.click(f".portada [data-legal={k}]"); await pg.wait_for_timeout(300)
+            txt = await pg.inner_text(".velo .legal")
+            comprobar(titulo in txt and "atril.app.oficial@gmail.com" in txt and "[" not in txt, f"{ancho}px: se lee {k}, con el correo de Atril y sin huecos por rellenar")
+            comprobar(await pg.evaluate(ancho_ok), f"{ancho}px: {k} cabe a lo ancho")
+            if cap: await pg.screenshot(path=f"{cap}/{k}-{ancho}.png")
+            await pg.click(".velo .pie .btn"); await pg.wait_for_timeout(200)
+        for que, n in (("cuenta", 2), ("nueva", 3)):
+            await pg.click(f".portada [data-e={que}]"); await pg.wait_for_timeout(300)
+            v = await pg.evaluate("[...document.querySelectorAll('.legal-casillas input')].map(x=>x.checked)")
+            comprobar(v == [False] * n, f"{ancho}px {que}: {n} casillas, sin marcar ({v})")
+            if que == "nueva":
+                await pg.fill("[data-c=num]", "123"); await pg.fill("[data-c=cong]", "Ejemplo")
+            await pg.fill("[data-c=yo]", "Persona Prueba"); await pg.fill("[data-c=correo]", "prueba@prueba.es"); await pg.fill("[data-c=clave]", "clave-de-prueba")
+            await pg.locator(".legal-casillas input").first.check()
+            await pg.click("button[type=submit]"); await pg.wait_for_timeout(200)
+            comprobar("casillas" in await pg.inner_text(".error-acceso"), f"{ancho}px {que}: sin marcarlas todas no se crea y lo dice")
+            await pg.click(".legal-casillas [data-legal=privacidad]"); await pg.wait_for_timeout(200)
+            await pg.click(".velo .pie .btn"); await pg.wait_for_timeout(200)
+            comprobar(await pg.input_value("[data-c=yo]") == "Persona Prueba", f"{ancho}px {que}: leerlas no borra lo escrito")
+            comprobar(await pg.evaluate(ancho_ok), f"{ancho}px {que}: cabe a lo ancho")
+            if cap:
+                await pg.locator(".legal-casillas").scroll_into_view_if_needed(); await pg.screenshot(path=f"{cap}/{que}-{ancho}.png")
+            await pg.click(".acceso [data-a=portada], .acceso [data-a=volver]"); await pg.wait_for_timeout(200)
+        await pg.evaluate("localStorage.setItem('asig.idioma','va')")
+        r = await pg.evaluate("""(async()=>{const {TEXTOS:T}=await import('./js/aplicacion/textos-legales.js');const forma=l=>l.map(b=>Object.keys(b)[0]+(b.l?b.l.length:'')).join();
+          return ['privacidad','condiciones'].map(k=>forma(T.es[k])===forma(T.va[k]))})()""")
+        comprobar(r == [True, True], "los textos en castellano y valenciano tienen lo mismo")
+        comprobar(not err, f"{ancho}px: sin errores {err[:2]}")
+        await ctx.close()
+        ctx, pg, err = await pagina(b, ancho, perfil="todo", aislada=True)
+        await pg.goto(WEB + "index.html#mas"); await pg.wait_for_timeout(500)
+        await pg.click("[data-op=escudo]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.is_visible(".velo .legal-texto h3") and not err, f"{ancho}px: también en «Más»")
+        await ctx.close()
+
+
 async def situaciones_linea(b):
     if not mock_listo():
         print("Situaciones en línea: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
@@ -4652,7 +4704,7 @@ async def mas_segun_tarea(b):
         if cap: await P.screenshot(path=f"{cap}/esperando-{ancho}.png")
         await P.click(f"{bar} [data-pag=mas]"); await P.wait_for_timeout(400)
         r = await P.evaluate(ops)
-        comprobar(r == ["ojo", "copia", "candado", "campana", "movil", "error", "info"], f"{ancho}px: en «Más», solo lo de su dispositivo ({r})")
+        comprobar(r == ["ojo", "copia", "candado", "campana", "movil", "error", "escudo", "info"], f"{ancho}px: en «Más», solo lo de su dispositivo ({r})")
         comprobar(await P.locator(".todos-apartados").count() == 0, f"{ancho}px: sin apartados que aún no puede abrir")
         if cap: await P.screenshot(path=f"{cap}/mas-esperando-{ancho}.png")
         await P.click(":is(.pagina, #cab-titulo) [data-a=atras]"); await P.wait_for_timeout(400)
@@ -4666,7 +4718,7 @@ async def mas_segun_tarea(b):
         comprobar(await P.locator(".velo .pie .peligro").count() == 1, f"{ancho}px: y puede salir si se equivocó de congregación")
         comprobar(not err, f"{ancho}px: sin errores {err[:2]}")
         await ctx.close()
-    TODO = ["nube", "ojo", "ajustes", "pdf", "copia", "papelera", "candado", "campana", "movil", "libro", "error", "info"]
+    TODO = ["nube", "ojo", "ajustes", "pdf", "copia", "papelera", "candado", "campana", "movil", "libro", "error", "escudo", "info"]
     sin = lambda *x: [k for k in TODO if k not in x]
     PL = ["plantilla_es", "plantilla_va", "logo"]
     una = (sin("ajustes", "pdf", "copia", "papelera"), None)
@@ -4827,6 +4879,7 @@ PRUEBAS = {
     "permisos_hermanos": permisos_hermanos,
     "situaciones": situaciones,
     "situaciones_linea": situaciones_linea,
+    "legal": legal,
     "ppoc_solo": ppoc_solo,
     "grupos": grupos_congregacion,
     "copia_mapas": copia_mapas,

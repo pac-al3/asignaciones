@@ -36,6 +36,7 @@ import { paginaMas, abrirApartados } from "./mas.js";
 import { paginaInicio, pendientesPorPagina } from "./inicio.js";
 import * as Tutorial from "./tutorial.js";
 import { bienvenida, botonesIdioma, ladoMarca, opcionesPortada } from "./aplicacion/bienvenida.js";
+import { casillasCuenta } from "./aplicacion/textos-legales.js";
 import * as N from "./nube.js";
 import { paginaEnLinea, textoEstado, cajaCodigoNuevo, congregacionCreada, pedirSalir } from "./enlinea.js";
 import { montarBloqueo } from "./pin.js";
@@ -840,6 +841,8 @@ function pantallaAcceso() {
           <button class="btn acento" type="submit">${esc(t("Crear cuenta"))}</button></form>
         <button class="enlace peq" data-a="codigo">${esc(t("Tengo el código de mi congregación"))}</button>
         ${volverPortada()}`, "yo");
+      const casillas = casillasCuenta();      // 1.0.195
+      $("button[type=submit]", c).before(casillas.nodo);
       $("[data-a=codigo]", c).onclick = (e: PointerEvent) => { $(".con-codigo", c).classList.remove("oculto"); /** @type {HTMLElement} */ (e.currentTarget as HTMLElement).remove(); $("[data-c=codigo]", c).focus(); };
       $("form", c).onsubmit = (e: SubmitEvent) => {
         e.preventDefault();
@@ -849,6 +852,7 @@ function pantallaAcceso() {
         if (!N.correoValido(correo)) return error(c, t("Ese correo no está bien escrito."));
         if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
         if (codigo && !N.codigoValido(codigo)) return error(c, t("El código tiene 20 letras y números (con guiones o sin ellos)."));
+        if (casillas.falta()) return error(c, casillas.falta());
         ocupado(c, async () => {
           const r = await N.crearCuenta({ correo, contrasena: clave, yo, codigo, modo: quiereJuntar(c) ? "juntar" : "suyos" });
           if (r.falta) return esperar(correo, yo);
@@ -934,6 +938,8 @@ function pantallaAcceso() {
           <button class="btn acento" type="submit">${esc(t("Crear mi congregación"))}</button></form>
         <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`);
       // 1.0.190: las congregaciones del idioma elegido, para tocar la suya
+      const casillas = casillasCuenta(true);   // 1.0.195
+      $("button[type=submit]", c).before(casillas.nodo);
       const idioma = segmentoIdioma(idiomaCrear, () => { idiomaCrear = idioma.valor() as IdiomaCong; lista.pintar(); });
       const lista = listaCongregaciones($("[data-c=cong]", c) as HTMLInputElement, idioma.valor);
       $("[data-z=idioma]", c).appendChild(idioma.nodo);
@@ -949,6 +955,7 @@ function pantallaAcceso() {
         if (!correo) return error(c, t("Escribe tu correo."));
         if (!N.correoValido(correo)) return error(c, t("Ese correo no está bien escrito."));
         if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
+        if (casillas.falta()) return error(c, casillas.falta());
         ocupado(c, async () => {
           const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo, numero: num, idioma: idioma.valor(), enLista: ($("[data-c=lista]", c) as HTMLInputElement).checked });
           if (r.yaExiste) {

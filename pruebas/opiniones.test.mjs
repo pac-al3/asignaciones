@@ -75,7 +75,8 @@ test("opiniones: si falta un secreto o falla el correo, no dice que se ha enviad
 });
 test("opiniones: ni teléfono ni correo a la vista en lo que se publica", () => {
   for (const f of ["src/config.ts", "js/config.js", "src/app.ts", "js/app.js", "nube/opiniones.ts"]) {
-    const s = readFileSync(new URL("../" + f, import.meta.url), "utf8");
+    // 1.0.195: el único correo público es el de contacto de Atril, que dio el dueño para esto
+    const s = readFileSync(new URL("../" + f, import.meta.url), "utf8").replaceAll("\"atril.app.oficial@gmail.com\"", "");
     assert.doesNotMatch(s, /(?<!\d)(34)?[67]\d{8}(?!\d)/, f);
     assert.doesNotMatch(s, /mailto:|wa\.me\/\$\{|[\w.]+@(gmail|hotmail|outlook|yahoo|icloud)\./i, f);
   }
