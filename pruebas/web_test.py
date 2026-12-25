@@ -2615,16 +2615,12 @@ async def discursos_congregaciones(b):
         await ctx.close()
 
 
-def pdf_hub():
-    """Un PDF inventado, con la forma de la lista de reuniones de JW Hub."""
-    from reportlab.pdfgen import canvas
-    m = io.BytesIO(); c = canvas.Canvas(m); y = 780
-    for n in ("Aldea - Sur", "Aldea - Norte"):
-        for x in (n, "Lunes, 19:30", "Domingo, 10:00", "Calle Falsa, 1", "46999 Villa"):
-            c.drawString(50, y, x)
-            if x == n: c.drawString(400, y, "Español")
-            y -= 20
-    c.save(); return m.getvalue()
+async def pdf_hub(b):
+    """Un PDF inventado, con la forma de la lista de reuniones de JW Hub (lo imprime el navegador: GitHub no tiene reportlab)."""
+    pg = await b.new_page()
+    await pg.set_content("".join(f"<p style='display:flex;justify-content:space-between'><b>{n}</b><span>Español</span></p><p>Lunes, 19:30</p><p>Domingo, 10:00</p><p>Calle Falsa, 1</p><p>46999 Villa</p>" for n in ("Aldea - Sur", "Aldea - Norte")))
+    r = await pg.pdf(format="A4"); await pg.close()
+    return r
 
 
 async def mapa_congregaciones(b):
@@ -2643,7 +2639,7 @@ async def mapa_congregaciones(b):
         await pg.goto(WEB + "index.html#discursos/oradores"); await pg.wait_for_timeout(500)
         await pg.click("[data-a=nueva-cong]"); await pg.locator(".velo button").filter(has_text="Desde un PDF").first.click()
         async with pg.expect_file_chooser() as fc: await pg.locator(".velo button").filter(has_text="Elegir PDF").click()
-        await (await fc.value).set_files({"name": "hub.pdf", "mimeType": "application/pdf", "buffer": pdf_hub()}); await pg.locator(".cong-revisar .check").first.wait_for(timeout=15000)
+        await (await fc.value).set_files({"name": "hub.pdf", "mimeType": "application/pdf", "buffer": await pdf_hub(b)}); await pg.locator(".cong-revisar .check").first.wait_for(timeout=15000)
         cajas = await pg.evaluate("[...document.querySelectorAll('.cong-revisar .check')].map(c=>[c.children[0].offsetWidth,c.children[1].offsetWidth,c.scrollWidth<=c.clientWidth])")
         comprobar(len(cajas) == 2 and all(a < 30 and t > 200 and ok for a, t, ok in cajas), f"{ancho}px: la lista del PDF se revisa bien ({cajas})")
         await pg.locator(".velo .pie .acento").click(); await pg.wait_for_timeout(400)
