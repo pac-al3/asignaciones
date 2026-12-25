@@ -4407,4 +4407,8 @@ export const VA = {
   "Elige tu congregación.": "Tria la teua congregació.",
   "Tu congregación, de la lista": "La teua congregació, de la llista",
   "En «Congregación» el responsable elige la vuestra: primero el idioma y luego, por municipio, la congregación. Si no sale, se escribe.": "En «Congregació» el responsable tria la vostra: primer l'idioma i després, per municipi, la congregació. Si no ix, s'escriu.",
+  "Dónde está cada una, por idioma y municipio.": "On està cada una, per idioma i municipi.",
+  "El fondo del mapa no carga. Mira si tienes internet o si algo lo bloquea; los puntos están en su sitio.": "El fons del mapa no carrega. Mira si tens internet o si alguna cosa el bloqueja; els punts estan en el seu lloc.",
+  "El mapa de congregaciones, más a mano": "El mapa de congregacions, més a mà",
+  "En Discursos, «Mapa de congregaciones» está siempre en «¿Qué quieres hacer?». También con el botón «Mapa» de la pestaña Congregaciones.": "En Discursos, «Mapa de congregacions» està sempre en «Què vols fer?». També amb el botó «Mapa» de la pestanya Congregacions.",
 };

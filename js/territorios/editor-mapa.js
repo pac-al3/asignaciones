@@ -75,7 +75,9 @@ export async function leaflet() {
         l.rel = "stylesheet";
         l.href = base + "vendor/leaflet/leaflet.css";
         l.dataset.leaflet = "1";
+        const lista = new Promise((ok) => { l.onload = l.onerror = ok; setTimeout(ok, 4000); });
         document.head.appendChild(l);
+        await lista; // sin su estilo, el mapa se descoloca
     }
     if (!window.L || !window.L.map)
         await cargarScript(base + "vendor/leaflet/leaflet.js");

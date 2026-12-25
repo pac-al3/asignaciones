@@ -40,6 +40,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // para: a quién se le enseña («todo», «responsable» o las tareas; sin él, a todos): ver leToca en lo-mio.ts
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+  { desde: "1.0.194", pagina: "discursos", sel: ["[data-a=mapa]", "[data-a=abrir-opciones]", ".disc-seg"],
+    titulo: "El mapa de congregaciones, más a mano", texto: "En Discursos, «Mapa de congregaciones» está siempre en «¿Qué quieres hacer?». También con el botón «Mapa» de la pestaña Congregaciones." },
   { desde: "1.0.193", pagina: "mas", sel: ["[data-op=campana]"],
     titulo: "Avisos de versión nueva", texto: "En «Más › Avisos en este dispositivo», Atril también te manda una notificación cuando hay una versión nueva, aunque esté cerrada. Ahí mismo puedes quitarlo." },
   { desde: "1.0.192", pagina: "hermanos", para: "todo", sel: [".h-tarj", ".barra"],

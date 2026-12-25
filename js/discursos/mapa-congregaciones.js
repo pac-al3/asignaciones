@@ -79,9 +79,9 @@ const VACIA = { nombre: "", idioma: "", lugar: "", pais: "" };
 export async function abrirMapa() {
     const cuerpo = el(`<div class="cong-mapa"><div class="cong-filtros"><div class="segmento">${[["", t("Todas")], ["es", t("Castellano")], ["va", t("Valenciano")]].map(([v, x]) => `<button type="button" data-i="${v}">${v ? `<i style="--c:${COLORES[v]}"></i>` : ""}${esc(x)}</button>`).join("")}</div>
       <select aria-label="${esc(t("Municipio"))}"></select></div>
-    <div class="cong-lienzo"></div><p class="suave peq" role="status"></p></div>`);
+    <div class="cong-lienzo"></div><p class="cong-fondo" hidden>${esc(t("El fondo del mapa no carga. Mira si tienes internet o si algo lo bloquea; los puntos están en su sitio."))}</p><p class="suave peq" role="status"></p></div>`);
     const d = dialogo({ titulo: t("Mapa de congregaciones"), cuerpo, ancho: true, clase: "sin-foco cong-mapa-dlg" });
-    const caja = $(".cong-lienzo", cuerpo), aviso = $("[role=status]", cuerpo), municipio = $("select", cuerpo), abierto = () => d.velo.isConnected;
+    const caja = $(".cong-lienzo", cuerpo), aviso = $("[role=status]", cuerpo), fondo = $(".cong-fondo", cuerpo), municipio = $("select", cuerpo), abierto = () => d.velo.isConnected;
     let idioma = "";
     const delIdioma = () => paraElMapa().filter((c) => !idioma || c.idioma === idioma);
     const pintarFiltros = () => {
@@ -102,7 +102,23 @@ export async function abrirMapa() {
     if (!abierto())
         return;
     const mapa = Lf.map(caja).setView([39.47, -0.38], 9), grupo = Lf.featureGroup().addTo(mapa);
-    Lf.tileLayer(CAPAS.osm.urls[0], { maxZoom: 19, attribution: CAPAS.osm.atrib + " · GeoNames" }).addTo(mapa);
+    // si OpenStreetMap no responde, se prueba con otro mapa; los puntos salen igual
+    const poner = ([k, ...resto]) => {
+        const c = CAPAS[k], capa = Lf.tileLayer(c.urls[0], { maxZoom: 19, attribution: c.atrib + " · GeoNames" }).addTo(mapa);
+        let bien = false, mal = 0;
+        capa.on("tileload", () => { bien = true; });
+        capa.on("tileerror", () => {
+            if (bien || ++mal !== 3)
+                return;
+            if (resto.length) {
+                capa.remove();
+                poner(resto);
+            }
+            else
+                fondo.hidden = false;
+        });
+    };
+    poner(["osm", "calles", "esri_calles"]);
     let tocado = false, solo = false; // si ya lo está mirando, no se le mueve ni se le cierra lo abierto
     mapa.on("mousedown touchstart zoomstart popupopen", () => { if (!solo)
         tocado = true; });

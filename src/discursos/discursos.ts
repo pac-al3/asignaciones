@@ -80,6 +80,7 @@ function opcionesDiscursos(D: any): OpcionesLateral {
   const O: Record<string, Opcion> = {
     programar: { a: "programar", icono: "mas1", color: COLOR, titulo: t("Poner discurso"), texto: t("La fecha, el orador y el bosquejo."), fn: () => programar({}) },
     congregacion: { a: "congregacion", icono: "grupos", color: "#4a54a8", titulo: t("Añadir congregación"), texto: t("Las de alrededor, con sus oradores."), fn: () => comoAnadir() },
+    mapa: { a: "mapa", icono: "mapa", color: "#0f766e", titulo: t("Mapa de congregaciones"), texto: t("Dónde está cada una, por idioma y municipio."), fn: () => { void import("./mapa-congregaciones.js").then((M) => M.abrirMapa()); } },
     orador: { a: "orador", icono: "persona", color: "#2e6b78", titulo: t("Añadir oradores"), fn: anadirOradores },
     bosquejos: { a: "bosquejos", icono: "subir", color: "#2c5aa0", titulo: t("Añadir bosquejos"), texto: t("jwpub, PDF, Word, RTF o braille"), fn: anadirBosquejos },
     excel: { a: "excel", icono: "tabla", color: "#2c7a4b", titulo: t("Importar Excel"), texto: t("La lista de la congregación con quién tiene cada bosquejo"), fn: () => importarExcel(null) },
@@ -87,8 +88,8 @@ function opcionesDiscursos(D: any): OpcionesLateral {
     borrar: { a: "borrar", icono: "papelera", color: "#8b2824", titulo: t("Borrar bosquejos"), texto: t("Quitar los bosquejos y volver a empezar"), fn: borrarTodo },
   };
   // sin nada aún: los tres primeros pasos ya están en el centro de la pantalla
-  if (!D.lista.length && !D.oradores.length && !D.dados.length && !D.congs.length) return { ahora: null, cerca: [O.congregacion, O.orador, O.programar], resto: [] };
-  const hoy = L.hoyIso(), tambien = ["programar", "congregacion", "orador", "bosquejos"];
+  if (!D.lista.length && !D.oradores.length && !D.dados.length && !D.congs.length) return { ahora: null, cerca: [O.mapa, O.congregacion, O.orador, O.programar], resto: [] };
+  const hoy = L.hoyIso(), tambien = ["programar", "mapa", "congregacion", "orador", "bosquejos"];
   const paso = (titulo: string, texto: string, opcion: Opcion) => repartirOpciones(O, { titulo, texto, opcion }, tambien);
   if (!D.lista.length) return paso(t("Faltan los bosquejos"), t("Atril saca el número y el título de cada uno."), O.bosquejos);
   if (!D.oradores.length) return paso(t("Faltan los oradores"), t("Marca quién da discursos y qué bosquejos tiene."), O.orador);

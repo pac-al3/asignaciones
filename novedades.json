@@ -1,5 +1,9 @@
 {
   "versiones": {
+  "1.0.194": {
+   "es": ["En Discursos, «Mapa de congregaciones» está siempre a mano, en «¿Qué quieres hacer?». Si el mapa de fondo no responde, Atril prueba con otro."],
+   "va": ["En Discursos, «Mapa de congregacions» està sempre a mà, en «Què vols fer?». Si el mapa de fons no respon, Atril en prova un altre."]
+  },
   "1.0.193": {
    "es": ["Atril te manda una notificación cuando hay una versión nueva, aunque esté cerrada. Se activa en «Más › Avisos en este dispositivo».",
      "En el iPhone hace falta tener Atril en la pantalla de inicio. Si ya tenías los avisos activados, no tienes que hacer nada."],

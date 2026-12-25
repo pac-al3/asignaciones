@@ -2714,6 +2714,14 @@ async def mapa_congregaciones(b):
         await pg.click("[data-k=congregacion]"); await pg.click(".velo [data-v=va]"); await pg.click(".velo .cong-elige [data-n='Sueca - Xúquer']"); await pg.locator(".velo .pie .acento").click(); await pg.wait_for_timeout(300)
         r = await pg.evaluate("import('./js/store.js').then(S=>[S.datos.cfg.congregacion,S.datos.cfg.idioma_cong])")
         comprobar(r == ["Sueca - Xúquer", "va"] and "Sueca - Xúquer" in await pg.inner_text(".aj-cong"), f"{ancho}px: en Ajustes se elige la congregación de la lista ({r})")
+        # 1.0.194: el mapa, desde cualquier pestaña; y si no llega el fondo se prueba con otro y se dice
+        await ctx.unroute("https://tile.openstreetmap.org/**"); await ctx.route("https://tile.openstreetmap.org/**", lambda r: r.abort())
+        otros = []
+        for u in ("https://www.ign.es/**", "https://server.arcgisonline.com/**"):
+            await ctx.route(u, lambda r: (otros.append(r.request.url), asyncio.ensure_future(r.abort()))[1])
+        await pg.goto(WEB + "index.html#discursos/programa"); await pg.wait_for_timeout(500)
+        await pg.locator("[data-a=mapa]").first.dispatch_event("click"); await pg.wait_for_timeout(2500)
+        comprobar(await pg.locator(".cong-pin").count() > 20 and len(otros) > 3 and await pg.locator(".cong-fondo").is_visible(), f"{ancho}px: se abre desde «Próximos» y, sin fondo, salen los puntos y lo dice ({len(otros)})")
         comprobar(not err, f"sin errores ({err})"); await ctx.close()
 
 
