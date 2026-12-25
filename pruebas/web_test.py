@@ -2615,9 +2615,9 @@ async def discursos_congregaciones(b):
         await ctx.close()
 
 
-async def pdf_hub(b):
+async def pdf_hub(nav):
     """Un PDF inventado, con la forma de la lista de reuniones de JW Hub (lo imprime el navegador: GitHub no tiene reportlab)."""
-    pg = await b.new_page()
+    pg = await nav.new_page()
     await pg.set_content("".join(f"<p style='display:flex;justify-content:space-between'><b>{n}</b><span>Español</span></p><p>Lunes, 19:30</p><p>Domingo, 10:00</p><p>Calle Falsa, 1</p><p>46999 Villa</p>" for n in ("Aldea - Sur", "Aldea - Norte")))
     r = await pg.pdf(format="A4"); await pg.close()
     return r
