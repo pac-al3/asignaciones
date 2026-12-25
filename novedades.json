@@ -1,5 +1,13 @@
 {
   "versiones": {
+  "1.0.197": {
+   "es": [
+    "Si ya tienes cuenta e inicias sesión en otro dispositivo, o desde la pantalla de inicio del móvil, entras directo con tus permisos: ya no sale la bienvenida ni te pregunta qué vas a preparar."
+   ],
+   "va": [
+    "Si ja tens compte i inicies sessió en un altre dispositiu, o des de la pantalla d'inici del mòbil, entres directe amb els teus permisos: ja no ix la benvinguda ni et pregunta què prepararàs."
+   ]
+  },
   "1.0.196": {
    "es": ["Discursos: al invitar a un orador de otra congregación, Atril escribe el mensaje, listo para copiar o mandar por WhatsApp. Podéis cambiar ese mensaje a vuestro gusto y queda guardado.",
      "Discursos: «Apuntar discurso fuera» para cuando un orador vuestro va a otra congregación. Avisa si ese día ya tiene algo aquí.",

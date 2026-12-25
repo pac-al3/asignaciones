@@ -40,6 +40,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // para: a quién se le enseña («todo», «responsable» o las tareas; sin él, a todos): ver leToca en lo-mio.ts
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+  { desde: "1.0.197", pagina: "inicio", sel: ["#perfil-btn"],
+    titulo: "Con tu cuenta, entras directo", texto: "Si ya usabas Atril y entras en otro móvil u ordenador, o lo añades a la pantalla de inicio, ya no te pregunta qué vas a preparar: al iniciar sesión sale todo con tus permisos." },
   { desde: "1.0.196", pagina: "discursos", sel: ["[data-a=programar]", "[data-a=abrir-opciones]", ".disc-seg"],
     titulo: "Invitar a un orador", texto: "Al poner un discurso con un orador de otra congregación, toca «Invitarle a dar un discurso»: sale el mensaje ya escrito, con el día, la hora, el lugar y el bosquejo. Lo copias o lo abres en WhatsApp." },
   { desde: "1.0.196", pagina: "discursos", sel: ["[data-a=programar]", "[data-a=abrir-opciones]", ".disc-seg"],

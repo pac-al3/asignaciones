@@ -1276,7 +1276,8 @@ export const adminQuitar = (cong, usuario) => rpcAdmin("admin_quitar", { p_cong:
 export const adminPermisos = (cong, usuario, perfil, admin) => rpcAdmin("admin_permisos", { p_cong: cong, p_usuario: usuario, p_perfil: perfil, p_admin: !!admin });
 export const adminBorrarCuenta = (usuario) => rpcAdmin("admin_borrar_cuenta", { p_usuario: usuario });
 export const adminAutorizar = (correo, si) => rpcAdmin("admin_autorizar", { p_correo: limpiarCorreo(correo), p_si: !!si });
-/** Iniciar sesión. Devuelve {nombre} si entra en su congregación, o {falta: "aceptar", yo} si el responsable
+/** Iniciar sesión. `conocida` (1.0.197): esa cuenta ya había entrado antes en una congregación, así que no es nueva en Atril.
+ *  Devuelve {nombre} si entra en su congregación, o {falta: "aceptar", yo} si el responsable
  *  aún no la ha aceptado. */
 export async function iniciarSesion({ correo, contrasena }) {
     if (!correo || !contrasena)
@@ -1303,13 +1304,13 @@ export async function iniciarSesion({ correo, contrasena }) {
     suya.d = { ...aqui, ...(suya.d || {}) };
     if (cerrado && !aqui.priv)
         suya.d.recuperada = true;
-    const nuevas = cerrado || !ll?.priv;
+    const nuevas = cerrado || !ll?.priv, conocida = cerrado || !!ll?.cong;
     await prepararBuzon();
     if (nuevas)
         await guardarLlavero();
     const nombre = await entrarConLoQueTengo(correo);
     if (nombre !== null)
-        return { nombre };
+        return { nombre, conocida };
     if (llaveCuenta.d.pide) { // 1.0.91 pidió su congregación (antes había que esperar la aprobación): se crea ahora
         const codigo = await crearPedida();
         return { nombre: conf.nombre, codigo };

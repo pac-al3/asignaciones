@@ -650,12 +650,18 @@ async def desde_cero(b):
     comprobar(resto == [False, "Segunda", 0], f"ni el nombre ni los territorios de la primera quedan guardados ({resto})")
     await B.wait_for_timeout(2500)
     # en otro dispositivo, con su cuenta, entra en la última (la segunda), no en la primera
-    ctxc, C, ec = await pagina(b, datos=False, espacio=False, mock=True)
+    ctxc, C, ec = await pagina(b, datos=False, espacio=False, mock=True, modo=None)
     await a_iniciar_sesion(C); await C.fill("[data-c=correo]", cb); await C.fill("[data-c=clave]", "clave-de-b-1"); await C.click("button[type=submit]"); await C.wait_for_timeout(4000)
     nombre = await C.evaluate(nube % "return N.info().conf && N.info().conf.nombre")
     comprobar(nombre == "Segunda", f"al entrar con su cuenta va a la última congregación ({nombre})")
     n = await C.evaluate(cuantos)
     comprobar(n[0] == 0, f"y no recibe los hermanos de la primera ({n})")
+    # 1.0.197: con una cuenta que ya había entrado, en un dispositivo nuevo va directo, con sus permisos
+    comprobar(await C.locator(".bv, .guia, .velo").count() == 0 and await C.is_visible("#perfil-btn"), "1.0.197: entra directo, sin la bienvenida")
+    c = await C.evaluate("(async()=>{const S=await import('./js/store.js');return [S.datos.cfg.perfil,localStorage.getItem('asig.modo')]})()")
+    comprobar(c == ["todo", "normal"], f"con todos sus permisos ({c})")
+    await C.reload(); await C.wait_for_timeout(1500)
+    comprobar(await C.locator(".bv, .guia, .velo").count() == 0, "y al volver a abrir tampoco sale")
     await ctxc.close()
     # eliminar la cuenta desde el perfil
     await B.keyboard.press("Escape")

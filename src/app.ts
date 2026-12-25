@@ -831,7 +831,7 @@ function pantallaAcceso() {
           const r = await N.iniciarSesion({ correo, contrasena: clave });
           if (r.codigo) return creada(r.nombre, r.codigo);                       // 1.0.93 se quedó a medias al crearla: ya está
           if (r.recuperada) return esperar(correo, N.nombreCuenta(), false, true);   // su nombre ya está en la congregación
-          conNombre(() => (r.falta ? esperar(correo, N.nombreCuenta()) : dentro(r.nombre)));
+          conNombre(() => (r.falta ? esperar(correo, N.nombreCuenta()) : dentro(r.nombre, r.conocida)));
         });
       };
     }
@@ -869,11 +869,11 @@ function pantallaAcceso() {
           const r = await N.recuperarCuenta({ correo, contrasena: clave });
           if (r.codigo) return creada(r.nombre, r.codigo);
           if (r.recuperada) return esperar(correo, N.nombreCuenta(), false, true);   // su nombre ya está en la congregación
-          conNombre(() => (r.falta ? esperar(correo, N.nombreCuenta()) : dentro(r.nombre)));
+          conNombre(() => (r.falta ? esperar(correo, N.nombreCuenta()) : dentro(r.nombre, r.conocida)));
         });
       };
     }
-    const dentro = (nombre: any) => { toast(t("Ya estás en el espacio de {c}.", { c: nombre || t("tu congregación") })); hecho(); };
+    const dentro = (nombre: any, conocida: boolean = false) => { cuentaConocida = conocida; toast(t("Ya estás en el espacio de {c}.", { c: nombre || t("tu congregación") })); hecho(); };
     function cuenta() {
       repintar = cuenta;
       const c = montar(`${cabeza(t("Crea tu cuenta"), t("Después, el responsable de tu congregación te acepta y entras."))}
@@ -932,7 +932,7 @@ function pantallaAcceso() {
       let parar = false;
       const mirar = async () => {
         const nombre = await N.comprobarAceptado();
-        if (nombre !== null) { parar = true; dentro(nombre); }
+        if (nombre !== null) { parar = true; dentro(nombre, recuperada); }
         return nombre;
       };
       const vuelta = async () => {
@@ -962,7 +962,7 @@ function pantallaAcceso() {
         if (!completo(yo)) return error(c, t("Escribe tu nombre y tus apellidos."));
         ocupado(c, async () => {
           const nombre = await N.entrarConCodigo({ correo, codigo, yo, modo: quiereJuntar(c) ? "juntar" : "suyos" });
-          dentro(nombre);
+          dentro(nombre, recuperada);
         });
       };
     }
@@ -1019,6 +1019,13 @@ function pantallaAcceso() {
   });
 }
 
+/** 1.0.197 Ha iniciado sesión con una cuenta que ya había usado: en un dispositivo nuevo entra directo, sin la bienvenida. */
+let cuentaConocida = false;
+function entrarDirecto() {
+  if (!cuentaConocida || N.esperando() || S.datos.cfg.tutorial_visto) return;
+  if (!hayModo()) ponerModo("normal");         // el recomendado (se cambia en Ajustes)
+  Tutorial.marcarVisto();
+}
 /** La primera vez: la bienvenida y, si quiere, lo básico con el ejemplo. */
 async function estrenar() {
   const verBasico = await bienvenida();
@@ -1041,6 +1048,7 @@ registrarSW();
   await tieneAcceso();                         // el enlace antiguo con ?c= ya no basta: hay que estar en una congregación
   const codigoNuevo = N.activo() ? undefined : await pantallaAcceso();
   aplicarPermisos();
+  entrarDirecto();
   montarNavegacion();
   window.addEventListener("hashchange", pintar);
   pintar();

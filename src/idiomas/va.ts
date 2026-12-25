@@ -4497,4 +4497,6 @@ export const VA = {
   "Guardado. Desde ahora sale así.": "Guardat. Des d'ara ix així.",
   "El mensaje de invitación, a vuestro gusto": "El missatge d'invitació, al vostre gust",
   "Con «Cambiar el mensaje para siempre», al invitar a un orador, escribes el texto como queráis. Queda guardado para todos los oradores y para los que lleváis los discursos.": "Amb «Canviar el missatge per a sempre», en convidar un orador, escrius el text com vulgueu. Queda guardat per a tots els oradors i per als qui porteu els discursos.",
+  "Con tu cuenta, entras directo": "Amb el teu compte, entres directe",
+  "Si ya usabas Atril y entras en otro móvil u ordenador, o lo añades a la pantalla de inicio, ya no te pregunta qué vas a preparar: al iniciar sesión sale todo con tus permisos.": "Si ja usaves Atril i entres en un altre mòbil o ordinador, o l'afiges a la pantalla d'inici, ja no et pregunta què prepararàs: en iniciar sessió ix tot amb els teus permisos.",
 };
