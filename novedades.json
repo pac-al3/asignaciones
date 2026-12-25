@@ -1,5 +1,11 @@
 {
   "versiones": {
+  "1.0.192": {
+   "es": ["En la ficha de un hermano ya no están «Censurado» ni «Sacado». Quien estaba censurado sigue en la congregación, de momento sin asignaciones. Quien estaba sacado queda como «Se ha ido».",
+     "Al escribir notas, al guardar una copia y al avisar de un error, Atril recuerda cómo cuidar los datos de los hermanos."],
+   "va": ["En la fitxa d'un germà ja no estan «Censurat» ni «Expulsat». Qui estava censurat continua en la congregació, de moment sense assignacions. Qui estava expulsat queda com «Se n'ha anat».",
+     "En escriure notes, en guardar una còpia i en avisar d'un error, Atril recorda com cuidar les dades dels germans."]
+  },
   "1.0.191": {
    "es": ["Las congregaciones de alrededor ya están puestas en Discursos, agrupadas por municipio. Toca «Orador» para añadir los suyos.",
      "En el mapa salen todas desde el principio, también la tuya, y puedes ver solo un idioma o un municipio. Con el PDF de JW Hub, cada salón queda en su sitio exacto.",

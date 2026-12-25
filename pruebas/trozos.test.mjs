@@ -15,7 +15,7 @@ const copia = (/** @type {any} */ x) => structuredClone(x);
 const gente = () => ({ correcciones: { "Ana X": "Ana Prueba" }, dudosos: ["Pepe"], lista: [
   nuevoHermano("Ana Prueba", { sexo: "M", privilegio: "bautizada", telefono: "600000001", notas: "nota de Ana", no_con: ["Luis Prueba"], fuera: [["2027-01-01", "2027-01-05"]], conyuge: "Luis Prueba" }),
   nuevoHermano("Luis Prueba", { sexo: "H", privilegio: "anciano", telefono: "600000002", servicios: { audio: true }, puede: { presidente: false }, ppoc: ["1m"], ppoc_enc: false, discursos: "fuera", ayudante: false, etiquetas: ["azul"], grupo_campo: 3 }),
-  nuevoHermano("Eva Prueba", { sexo: "M", situacion: "censurado", telefono: "600000003", notas: "nota de Eva", activo: false }),
+  nuevoHermano("Eva Prueba", { sexo: "M", situacion: "se_fue", telefono: "600000003", notas: "nota de Eva", activo: false }),
 ] });
 /** Como un dispositivo: la base común y sus fichas. */
 function dispositivo(/** @type {string} */ perfil) {
@@ -75,7 +75,7 @@ test("solo territorios: teléfonos sí; notas, situación, privado y lo de las r
   assert.deepEqual(d.H.lista.map((/** @type {any} */ h) => h.nombre), ["Ana Prueba", "Luis Prueba"]);
   assert.equal(nombre(d, "Ana Prueba").telefono, "600000001");
   const txt = JSON.stringify([d.H, d.base]);
-  for (const x of ["nota de", "Eva", "censurado", "600000003", "azul", "audio", "no_con", "fuera\":\"", "presidente"]) assert.ok(!txt.includes(x), x);
+  for (const x of ["nota de", "Eva", "se_fue", "600000003", "azul", "audio", "no_con", "fuera\":\"", "presidente"]) assert.ok(!txt.includes(x), x);
 });
 test("quien no lleva los teléfonos no los recibe", () => {
   for (const p of ["reunion", "servicios", "discursos", "ppoc", "horas"]) assert.ok(!JSON.stringify(llenar(dispositivo(p), T.partirHermanos(gente(), nada, true)).base).includes("60000000"), p);
@@ -153,4 +153,19 @@ test("los ajustes: partir y juntar, y sin tocar los de este dispositivo", () => 
     for (const k of orden) T.ponerAjustes(otro, k, trozos[k], (x) => x === "perfil");
     assert.deepEqual(otro, { perfil: "todo", ...cfg });
   }
+});
+
+test("1.0.192 «Censurado» y «Sacado» desaparecen, también si llegan de un dispositivo sin poner al día", async () => {
+  const { quitarSituacionesViejas, GRUPOS, SITUACIONES } = await import("../js/comun/hermanos-reglas.js");
+  assert.deepEqual(SITUACIONES.map(([k]) => k), ["", "se_fue"]);
+  assert.equal(GRUPOS.length, 11);
+  const lista = [nuevoHermano("Ana", { situacion: "censurado" }), nuevoHermano("Luis", { situacion: "sacado" }), nuevoHermano("Eva", { situacion: "se_fue" }), nuevoHermano("Pau")];
+  assert.equal(quitarSituacionesViejas(lista), true);
+  assert.deepEqual(lista.map((h) => [h.situacion, h.activo]), [["", false], ["se_fue", true], ["se_fue", true], ["", true]]);
+  assert.equal(quitarSituacionesViejas(lista), false);
+  // su dispositivo, después de cambiarlo, sube a Ana con los demás y no deja la palabra en ningún trozo
+  /** @type {any} */ const H = { lista, correcciones: {}, dudosos: [] };
+  const trozos = T.partirHermanos(H, nada, true);
+  assert.ok(!/censurado|sacado/.test(JSON.stringify(trozos)));
+  assert.ok(trozos["her:base"].lista.some((/** @type {any} */ x) => x.nombre === "Ana"));
 });

@@ -673,7 +673,7 @@ export function oradoresDeTexto(txt) {
 /** Los oradores de la congregación según la ficha de cada hermano (h.discursos: "dentro" o "fuera"). */
 export function sumarHermanos(D, hermanos) {
     for (const h of hermanos) {
-        if (!h.discursos || h.situacion)
+        if (!h.discursos || h.situacion || h.activo === false)
             continue;
         if (!oradorDe(D, h.nombre))
             D.oradores.push({ id: "h-" + clave(h.nombre), nombre: h.nombre, cong: "", nums: [] });

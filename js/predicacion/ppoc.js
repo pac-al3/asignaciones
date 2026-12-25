@@ -23,7 +23,7 @@ const diaLargo = (i) => L.may((va() ? L.DIAS_VA : L.DIAS)[i]);
 const nomMes = (a, m) => `${L.may(L.mesTxt(m, idiomaActual()))} ${a}`;
 const horas = (s) => s.fin ? t("{a} a {b}", { a: s.ini || "", b: s.fin }) : s.ini || "";
 const dm = (f) => { const [, m, d] = f.split("-"); return `${Number(d)}/${Number(m)}`; };
-const hermanosDentro = () => S.datos.hermanos.lista.filter((h) => h.nombre && !h.situacion && h.privilegio !== "estudiante")
+const hermanosDentro = () => S.datos.hermanos.lista.filter((h) => h.nombre && !h.situacion && h.activo !== false && h.privilegio !== "estudiante")
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 /** Las franjas (día y mañana/tarde) de los turnos. */
 function franjas(P) {

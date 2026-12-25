@@ -80,11 +80,11 @@ export function grupos(cfg: Record<string, unknown>): GruposCampo {
     aux: g.aux && typeof g.aux === "object" ? g.aux : {} };
 }
 export const grupoDe = (h: Hermano) => Number(h && h.grupo_campo) || 0;
-/** El responsable (o encargado) de un grupo: el elegido; si no hay, el primer anciano o siervo del grupo. */
+/** El responsable (o encargado) de un grupo: el elegido; si no hay o de momento no tiene asignaciones (1.0.192), el primer anciano o siervo del grupo. */
 export function responsable(cfg: Record<string, unknown>, hermanos: Hermano[], n: number) {
   const r = grupos(cfg).resp[n];
-  if (r && !hermanos.some((h) => h.situacion && L.clave(h.nombre) === L.clave(r))) return r;
-  const hs = hermanos.filter((h) => grupoDe(h) === n && !h.situacion && h.sexo === "H");
+  if (r && !hermanos.some((h) => (h.situacion || h.activo === false) && L.clave(h.nombre) === L.clave(r))) return r;
+  const hs = hermanos.filter((h) => grupoDe(h) === n && !h.situacion && h.activo !== false && h.sexo === "H");
   const h = hs.find((x) => x.privilegio === "anciano") || hs.find((x) => x.privilegio === "siervo");
   return h ? h.nombre : "";
 }

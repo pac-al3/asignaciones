@@ -365,7 +365,7 @@ async def trozos(b):
     # al principio, como en un servidor o un dispositivo del responsable sin poner al día: los datos van enteros
     frenar = lambda r: r.fulfill(status=400, content_type="application/json", headers={"access-control-allow-origin": "*"}, body='{"message":"todavía no"}')
     await ctxa.route("**/rpc/separar_datos", frenar)
-    await A.evaluate(nube("""const l=S.datos.hermanos.lista;l[0].notas='NOTA-PRIVADA';l[0].telefono='600111222';l[1].situacion='censurado';l[1].notas='NOTA-DOS';l[2].no_con=[l[3].nombre];l[2].servicios={audio:true};
+    await A.evaluate(nube("""const l=S.datos.hermanos.lista;l[0].notas='NOTA-PRIVADA';l[0].telefono='600111222';l[1].situacion='se_fue';l[1].notas='NOTA-DOS';l[2].no_con=[l[3].nombre];l[2].servicios={audio:true};
       S.datos.cfg.discursos={lista:[{n:1,t:'Tema'}],oradores:[{nombre:'Orador Ejemplo',cong:'Otra'}],dados:[]};S.datos.cfg.terr_salon='SALON';S.datos.historial.push({fecha:'2026-01-07',parte:'Lectura',estudiante:l[2].nombre});S.guardar();S.guardarYa()"""))
     codigo = await A.evaluate(nube("return await N.crear({congregacion:'Ejemplo',yo:'Persona A',acceso:'prueba-acceso'})"))
     await A.reload(); await A.wait_for_timeout(2000)
@@ -404,7 +404,7 @@ async def trozos(b):
     # solo territorios
     comprobar(await C.evaluate(ahora) == "al-dia", "quien solo lleva territorios sigue al día")
     txt = await C.evaluate(guardado)
-    malas = [x for x in ("NOTA-", "censurado", "no_con", "Orador Ejemplo", antes[1]["nombre"] if antes[1].get("situacion") else "NOTA-") if x in txt]
+    malas = [x for x in ("NOTA-", "se_fue", "no_con", "Orador Ejemplo", antes[1]["nombre"] if antes[1].get("situacion") else "NOTA-") if x in txt]
     fuera = next(x["nombre"] for x in antes if x.get("situacion"))
     comprobar(not malas and fuera not in await C.evaluate(nube("return S.datos.hermanos.lista.map(h=>h.nombre)")), f"en su dispositivo no quedan notas, situaciones ni lo de otras tareas ({malas})")
     comprobar("600111222" in txt and "SALON" in txt, "pero sí los teléfonos y lo de los territorios")
@@ -3822,6 +3822,102 @@ async def grupos_congregacion(b):
         await ctx.close()
 
 
+async def situaciones(b):
+    print("\n== 1.0.192 Sin «Censurado» ni «Sacado», tampoco en lo ya guardado")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 820, 390):
+        ctx, pg, err = await pagina(b, ancho, modo="avanzado")
+        # como lo dejó una versión anterior: en la lista, en la papelera y en una copia automática
+        n1, n2 = await pg.evaluate("""async()=>{const S=await import('./js/store.js'),A=await import('./js/datos/avisos.js');
+          await A.copiaSemanal(true);S.guardarYa();const h=JSON.parse(localStorage['asig.hermanos']);const [a,b]=h.lista;a.situacion='censurado';b.situacion='sacado';
+          localStorage['asig.hermanos']=JSON.stringify(h);const p=structuredClone(b);p.nombre='Persona Borrada';
+          localStorage['asig.papelera']=JSON.stringify([{id:'x',ts:Date.now(),tipo:'hermano',titulo:p.nombre,datos:p}]);
+          delete localStorage['asig.situaciones'];
+          const bd=await new Promise(f=>{const r=indexedDB.open('atril-copias',1);r.onsuccess=()=>f(r.result)});
+          await new Promise(f=>{const t=bd.transaction('copias','readwrite'),s=t.objectStore('copias');s.getAll().onsuccess=e=>{for(const x of e.target.result){const o=JSON.parse(x.txt);o.hermanos.lista[0].situacion='censurado';s.put({...x,txt:JSON.stringify(o)})}};t.oncomplete=f});
+          bd.close();return [a.nombre,b.nombre]}""")
+        await pg.reload(); await pg.wait_for_timeout(6500)
+        r = await pg.evaluate("""async([a,b])=>{const S=await import('./js/store.js'),A=await import('./js/datos/avisos.js');const v=n=>{const h=S.datos.hermanos.lista.find(x=>x.nombre===n);return [h.situacion,h.activo]};
+          return {a:v(a),b:v(b),guardado:/censurado|sacado/.test(Object.values(localStorage).join()),copias:(await A.copiasAutomaticas()).map(c=>/"(censurado|sacado)"/.test(c.txt))}}""", [n1, n2])
+        comprobar(r["a"] == ["", False], f"{ancho}px: quien estaba censurado sigue, de momento sin asignaciones")
+        comprobar(r["b"][0] == "se_fue", f"{ancho}px: quien estaba sacado queda como «Se ha ido»")
+        comprobar(not r["guardado"] and r["copias"] and not any(r["copias"]), f"{ancho}px: no queda ni en el dispositivo, ni en la papelera, ni en las copias ({r})")
+        # y no vuelve a salir para nada, aunque lo tenga todo marcado y ya estuviera entre los oradores
+        sale = await pg.evaluate("""async n=>{const S=await import('./js/store.js'),L=await import('./js/logica.js'),C=await import('./js/discursos/congregaciones.js'),X=await import('./js/discursos/discursos-datos.js'),
+            P=await import('./js/predicacion/ppoc-logica.js'),G=await import('./js/comun/grupos-logica.js'),T=await import('./js/territorios/territorios-base.js');
+          const lista=S.datos.hermanos.lista,h=lista.find(x=>x.nombre===n),r=[];Object.assign(h,{sexo:'H',privilegio:'anciano',discursos:'fuera',grupo_campo:1,ppoc:['6m'],servicios:Object.fromEntries(L.CAPACIDADES.map(k=>[k,true])),puede:Object.fromEntries(L.PARTES.map(([k])=>[k,true]))});
+          for(const [k] of L.PARTES)if(L.puede(h,k,'P')||L.puede(h,k,'A'))r.push(k);
+          for(const k of L.CAPACIDADES)if(L.puedePuesto(h,k))r.push(k);
+          for(const k of ['entre','finde'])if(L.puedePresidir(h,k))r.push('preside '+k);
+          const D=X.normalizar({oradores:[{id:'o1',nombre:n,cong:'',nums:[1]}]});if(C.oradoresPara(D,'2027-01-10').some(x=>x.nombre===n))r.push('orador');
+          if(X.sumarHermanos(X.normalizar({}),lista).oradores.some(x=>x.nombre===n))r.push('oradores');
+          const cfg={grupos_campo:{n:1,resp:{1:n},aux:{}}};if(P.responsable(cfg,lista,1)===n||G.puedeLlevar(h)||G.conCargo(cfg,lista,'resp',1))r.push('grupo');
+          if(T.opcionesHermanos().includes('"'+n+'"'))r.push('territorios');return r}""", n1)
+        comprobar(sale == [], f"{ancho}px: no sale disponible para ninguna asignación ({sale})")
+        await pg.goto(WEB + "index.html#hermanos"); await pg.wait_for_timeout(600)
+        await pg.evaluate("async n=>{const S=await import('./js/store.js'),H=await import('./js/hermanos/hermanos.js');H.ficha(S.datos.hermanos.lista.find(x=>x.nombre===n))}", n2)
+        await pg.wait_for_timeout(400); await seccion_ficha(pg, "quien")
+        txt = await pg.inner_text(".velo .fi-sec")
+        comprobar("Se ha ido" in txt and "Censurado" not in txt and "Sacado" not in txt, f"{ancho}px: en la ficha, solo «En la congregación» y «Se ha ido»")
+        if cap:
+            await pg.get_by_text("Situación", exact=True).scroll_into_view_if_needed(); await pg.screenshot(path=f"{cap}/situacion-{ancho}.png")
+        await seccion_ficha(pg, "contacto")
+        comprobar("Nada de salud" in await pg.inner_text(".velo .fi-sec"), f"{ancho}px: las notas recuerdan qué no poner")
+        if cap:
+            await pg.screenshot(path=f"{cap}/notas-{ancho}.png")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth") and not err, f"{ancho}px: nada se sale y sin errores {err[:2]}")
+        if cap:
+            await pg.goto(WEB + "index.html#mas"); await pg.reload(); await pg.wait_for_timeout(900)
+            await pg.locator("[data-op=error]").first.click(); await pg.wait_for_timeout(500); await pg.screenshot(path=f"{cap}/aviso-{ancho}.png")
+        await ctx.close()
+
+
+async def situaciones_linea(b):
+    if not mock_listo():
+        print("Situaciones en línea: SALTADO (arranca antes: bash pruebas/nube/preparar.sh)")
+        return
+    print("\n== 1.0.192 Lo que mande un dispositivo sin poner al día también se corrige")
+    def nube(js):
+        return "(async()=>{const S=await import('./js/store.js'),N=await import('./js/nube.js');" + js + "})()"
+    ahora = nube("await N.ahora();await new Promise(f=>setTimeout(f,700));await N.ahora();return N.info().estado")
+    ctxa, A, ea = await pagina(b, datos=True, espacio=False, perfil="todo", mock=True)
+    # A hace de versión anterior: no quita las marcas, ni al abrir ni al subir
+    async def vieja(ruta):
+        r = await ruta.fetch(); t = await r.text()
+        assert "export function quitarSituacionesViejas(lista) {" in t
+        await ruta.fulfill(response=r, body=t.replace("export function quitarSituacionesViejas(lista) {", "export function quitarSituacionesViejas(lista) { return false;"))
+    await ctxa.route("**/comun/hermanos-reglas.js", vieja)
+    # sin el service worker, que serviría el archivo de verdad
+    await ctxa.add_init_script("ServiceWorkerContainer.prototype.register=()=>new Promise(()=>{})")
+    await A.evaluate("(async()=>{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister();for(const k of await caches.keys())await caches.delete(k)})()")
+    await A.reload(); await A.wait_for_timeout(700)
+    # las marcas ya están puestas cuando se crea el espacio y entra el otro
+    marcar = "const [a,b]=S.datos.hermanos.lista;a.situacion='censurado';b.situacion='sacado';S.guardar('hermanos');S.guardarYa();return [a.nombre,b.nombre]"
+    n1, n2 = await A.evaluate(nube("Object.assign(S.datos.hermanos.lista[0],{sexo:'H',privilegio:'anciano',telefono:'600111222',notas:'NOTA',activo:true,servicios:{microfonos:true}});" + marcar))
+    codigo = await A.evaluate(nube("return await N.crear({congregacion:'Ejemplo',yo:'Persona A',acceso:'prueba-acceso'})"))
+    await A.reload(); await A.wait_for_timeout(2000); await A.evaluate(ahora)
+    leer = """async([a,b])=>{const S=await import('./js/store.js'),L=await import('./js/logica.js');const t=S.datos.hermanos.lista;
+      const v=n=>{const l=t.filter(x=>x.nombre===n),h=l[0]||{};return [l.length,h.situacion,h.activo,h.telefono,h.notas,!!h.servicios?.microfonos,L.PARTES.some(([k])=>L.puede(h,k,'P'))||L.CAPACIDADES.some(k=>L.puedePuesto(h,k))||L.puedePresidir(h,'finde')]};
+      return [v(a),v(b),t.length]}"""
+    r = await A.evaluate(leer, [n1, n2])
+    comprobar(r[0][1] == "censurado" and r[1][1] == "sacado", f"el dispositivo sin poner al día tiene las dos marcas ({r[0][1]}, {r[1][1]})")
+    ctxb, B, eb = await pagina(b, datos=False, espacio=False, mock=True)
+    await B.evaluate(nube(f"await N.unirse({{codigo:'{codigo}',yo:'Persona B'}})"))
+    await A.evaluate(nube("await N.ahora();const m=N.info().miembros.find(x=>x.nombre==='Persona B');await N.ponerPermisos(m.usuario,'todo',false)"))
+    await B.reload(); await B.wait_for_timeout(1800)
+    for caso in ("al entrar uno nuevo", "si la vuelve a poner"):
+        if caso != "al entrar uno nuevo":
+            await A.evaluate(nube(marcar))
+        for P in (A, B, B, A):
+            await P.evaluate(ahora)
+        ra, rb = await A.evaluate(leer, [n1, n2]), await B.evaluate(leer, [n1, n2])
+        comprobar(ra == rb and ra[0][:3] == [1, "", False] and ra[1][:2] == [1, "se_fue"] and ra[2] == 50, f"{caso}: los dos dispositivos acaban igual y no falta nadie ({ra} · {rb})")
+        comprobar(not ra[0][6] and not ra[1][6], f"{caso}: ninguno de los dos sale para asignaciones")
+        comprobar(ra[0][3:6] == ["600111222", "NOTA", True], f"{caso}: conserva el teléfono, las notas y los servicios")
+    comprobar(not (ea + eb), f"sin errores {(ea + eb)[:2]}")
+    await ctxa.close(); await ctxb.close()
+
+
 async def permisos_hermanos(b):
     print("\n== 1.0.164 Cada uno ve de los hermanos solo lo de su tarea")
     cap = os.environ.get("ATRIL_CAPTURAS")
@@ -3835,7 +3931,7 @@ async def permisos_hermanos(b):
                 continue
             ctx, pg, err = await pagina(b, ancho, espacio=False, perfil=perfil, aislada=True)
             await pg.evaluate("""async(p)=>{const S=await import('./js/store.js');const l=S.datos.hermanos.lista;const h=l.find(x=>x.privilegio==='anciano');
-              h.notas='Nota privada';h.telefono='600000000';h.ppoc=['1m'];l[l.length-1].situacion='sacado';S.guardar('hermanos');S.guardarYa();
+              h.notas='Nota privada';h.telefono='600000000';h.ppoc=['1m'];l[l.length-1].situacion='se_fue';S.guardar('hermanos');S.guardarYa();
               localStorage.setItem('asig.nube',JSON.stringify({cong:'00000000-0000-0000-0000-000000000000',codigo:'AAAA-AAAA-AAAA-AAAA-AAAA',yo:'Prueba',admin:false,perfil:p}))}""", perfil)
             await pg.goto(WEB + "index.html#hermanos"); await pg.reload(); await pg.wait_for_timeout(900)
             nombre, fuera = await pg.evaluate("(async()=>{const S=await import('./js/store.js');const l=S.datos.hermanos.lista;return [l.find(x=>x.privilegio==='anciano').nombre,l.find(x=>x.situacion).nombre]})()")
@@ -4678,6 +4774,8 @@ PRUEBAS = {
     "quien_sale_tabla": quien_sale_tabla,
     "ficha_hermano": ficha_hermano,
     "permisos_hermanos": permisos_hermanos,
+    "situaciones": situaciones,
+    "situaciones_linea": situaciones_linea,
     "ppoc_solo": ppoc_solo,
     "grupos": grupos_congregacion,
     "copia_mapas": copia_mapas,
