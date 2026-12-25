@@ -4510,7 +4510,7 @@ async def mas_segun_tarea(b):
     PL = ["plantilla_es", "plantilla_va", "logo"]
     una = (sin("ajustes", "pdf", "copia", "papelera"), None)
     casos = {"reunion": una, "hojitas": una, "servicios": una, "reunion+hojitas": (sin("pdf", "copia", "papelera"), PL),
-             "todo": (TODO, PL), "responsable": (TODO, 8)}
+             "todo": (TODO, PL), "responsable": (TODO, 9)}
     for ancho in (1300, 390):
         for perfil, (esperado, filas) in casos.items():
             ctx, P, err = await con(ancho, "todo" if perfil == "responsable" else perfil, perfil == "responsable")
