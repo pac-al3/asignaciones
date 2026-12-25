@@ -195,6 +195,18 @@ async function carpeta() { try {
 catch {
     return null;
 } }
+/** 1.0.192 Las copias guardadas aquí tampoco se quedan con las situaciones que ya no existen (una vez por dispositivo). */
+async function repasarCopias() {
+    if (localStorage.getItem("asig.situaciones"))
+        return;
+    for (const c of await tx("copias", "readonly", (st) => pedir(st.getAll()))) {
+        const obj = JSON.parse(c.txt);
+        if (L.quitarSituacionesViejas(obj.hermanos?.lista || []))
+            await tx("copias", "readwrite", (st) => { st.put({ ...c, txt: JSON.stringify(obj) }); });
+    }
+    S.papelera(); // al leerla, también se pone al día
+    localStorage.setItem("asig.situaciones", "1");
+}
 /** 1.0.96 Al empezar de cero (congregación nueva o cuenta eliminada): fuera también las copias guardadas aquí. */
 export async function borrarCopiasAutomaticas() {
     await tx("copias", "readwrite", (st) => st.clear());
@@ -349,7 +361,7 @@ export async function seccionAutomatica(cerrarDialogo) {
 }
 /** Arranque: copia semanal y avisos, sin molestar. */
 export function montarAvisos() {
-    setTimeout(() => { copiaSemanal().catch((e) => S.registrarError(e, "copia automática")).then(() => { if (faltaPermiso)
+    setTimeout(() => { repasarCopias().catch((e) => S.registrarError(e, "repasar copias")).then(() => copiaSemanal()).catch((e) => S.registrarError(e, "copia automática")).then(() => { if (faltaPermiso)
         refrescar(); }); comprobarAvisos(); }, 4000);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible")
         comprobarAvisos(); });

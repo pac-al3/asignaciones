@@ -14,12 +14,12 @@ const mismo = (a: string, b: string) => !!a && L.clave(a) === L.clave(b);
 export const enCongregacion = (lista: Hermano[]) => lista.filter((h) => h.nombre && !h.situacion).sort((a, b) => a.nombre.localeCompare(b.nombre));
 /** Su grupo, o 0 si no tiene o el suyo ya no existe. */
 export const suGrupo = (cfg: Cfg, h: Hermano) => { const g = grupoDe(h); return g >= 1 && g <= grupos(cfg).n ? g : 0; };
-/** Pueden ser responsables o auxiliares los varones bautizados. */
-export const puedeLlevar = (h: Hermano) => !h.situacion && h.sexo === "H" && ["anciano", "siervo", "bautizado"].includes(h.privilegio || "");
-/** Quien tiene el cargo, si sigue en la congregación. */
+/** Pueden ser responsables o auxiliares los varones bautizados (1.0.192: si no están «De momento no»). */
+export const puedeLlevar = (h: Hermano) => !h.situacion && h.activo !== false && h.sexo === "H" && ["anciano", "siervo", "bautizado"].includes(h.privilegio || "");
+/** Quien tiene el cargo, si sigue en la congregación y puede tener asignaciones. */
 export function conCargo(cfg: Cfg, lista: Hermano[], cargo: Cargo, n: number): Hermano | null {
   const nombre = grupos(cfg)[cargo][n] || "";
-  return lista.find((h) => !h.situacion && mismo(h.nombre, nombre)) || null;
+  return lista.find((h) => !h.situacion && h.activo !== false && mismo(h.nombre, nombre)) || null;
 }
 /** El cargo de un hermano y en qué grupo, o null. */
 export function cargoDe(cfg: Cfg, h: Hermano): { cargo: Cargo; n: number } | null {

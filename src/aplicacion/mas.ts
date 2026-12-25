@@ -338,6 +338,7 @@ function copiaSeguridad() {
   const cuerpo = el(`<div>
     <p class="suave" style="margin:0 0 12px">${esc(t("Todo se guarda en este dispositivo. Con la copia puedes recuperarlo si cambias de móvil o pasarlo al ordenador (o al revés)."))}</p>
     <p class="suave peq">${esc(t("La copia manual incluye las imágenes de mapas de este dispositivo; las copias automáticas no."))}</p>
+    <p class="suave peq">${esc(t("Las copias llevan datos de los hermanos y no van cifradas: guárdalas donde solo entres tú."))}</p>
     <div style="display:grid;gap:10px">
       <button class="btn acento" data-a="guardar">${ico("descargar")}${esc(t("Guardar una copia"))}</button>
       <button class="btn" data-a="abrir">${ico("subir")}${esc(t("Abrir una copia o los datos de la app de Windows"))}</button>

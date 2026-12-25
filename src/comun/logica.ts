@@ -46,6 +46,7 @@ export {
   nuevoHermano,
   GRUPOS,
   SITUACIONES,
+  quitarSituacionesViejas,
   grupo,
   PARTES,
   PARTES_VA,

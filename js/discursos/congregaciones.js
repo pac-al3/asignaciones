@@ -353,7 +353,8 @@ export function chocaCong(D, nombre, cong) {
 /** Los oradores para una fecha: quien más tiempo lleva sin dar un discurso aquí, primero; quien no puede ese día, al final. */
 export function oradoresPara(D, f, menos = "") {
     const congs = new Map(X.congregaciones(D).map((c) => [L.clave(c.nombre), c]));
-    const l = X.paraElegir(D, { menos }).map((x) => {
+    const sinPartes = (n) => { const h = L.buscarHermano(S.datos.hermanos, n); return !!h && (!!h.situacion || h.activo === false); };
+    const l = X.paraElegir(D, { menos }).filter((x) => x.o.cong || !sinPartes(x.o.nombre)).map((x) => {
         const h = !x.o.cong && L.buscarHermano(S.datos.hermanos, x.o.nombre);
         const motivo = h && f && (L.fueraEntre(h, f) || !L.semanaDisponible(h, f)) ? t("Estará fuera ese día") : "";
         return { nombre: x.o.nombre, cong: x.o.cong || nombrePropio(), propio: !x.o.cong, idioma: x.o.cong ? congs.get(L.clave(x.o.cong))?.idioma || idiomaPropio() : idiomaPropio(), texto: motivo || cuandoTxt(x), motivo };
@@ -387,7 +388,7 @@ export function listaElegir(D, op) {
     // los ancianos y siervos que aún no están apuntados como oradores
     if (k)
         for (const h of S.datos.hermanos.lista)
-            if (!h.situacion && ["anciano", "siervo"].includes(h.privilegio || "") && L.clave(h.nombre).includes(k) && !X.oradorDe(D, h.nombre))
+            if (!h.situacion && h.activo !== false && ["anciano", "siervo"].includes(h.privilegio || "") && L.clave(h.nombre).includes(k) && !X.oradorDe(D, h.nombre))
                 l = [...l, { nombre: h.nombre, cong: nombrePropio(), propio: true, idioma: idiomaPropio(), texto: t("Aún no está entre los oradores"), motivo: "" }];
     for (const x of op.todos ? l : l.slice(0, 5))
         caja.appendChild(filaElegir(x, () => op.elegir(x.nombre)));

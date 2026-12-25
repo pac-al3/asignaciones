@@ -302,7 +302,8 @@ export type Elegible = { nombre: string; cong: string; propio: boolean; idioma: 
 /** Los oradores para una fecha: quien más tiempo lleva sin dar un discurso aquí, primero; quien no puede ese día, al final. */
 export function oradoresPara(D: X.DatosDiscursos, f: string, menos = ""): Elegible[] {
   const congs = new Map(X.congregaciones(D).map((c) => [L.clave(c.nombre), c]));
-  const l = X.paraElegir(D, { menos }).map((x): Elegible => {
+  const sinPartes = (n: string) => { const h = L.buscarHermano(S.datos.hermanos, n); return !!h && (!!h.situacion || h.activo === false); };
+  const l = X.paraElegir(D, { menos }).filter((x) => x.o.cong || !sinPartes(x.o.nombre)).map((x): Elegible => {
     const h = !x.o.cong && L.buscarHermano(S.datos.hermanos, x.o.nombre);
     const motivo = h && f && (L.fueraEntre(h, f) || !L.semanaDisponible(h, f)) ? t("Estará fuera ese día") : "";
     return { nombre: x.o.nombre, cong: x.o.cong || nombrePropio(), propio: !x.o.cong, idioma: x.o.cong ? congs.get(L.clave(x.o.cong))?.idioma || idiomaPropio() : idiomaPropio(), texto: motivo || cuandoTxt(x), motivo };
@@ -334,7 +335,7 @@ export function listaElegir(D: X.DatosDiscursos, op: { f: string; menos: string;
   let l = k ? todos.filter((x) => L.clave(x.nombre).includes(k) || L.clave(x.cong).includes(k)) : elegida === "todas" ? todos : elegida === "idioma" ? soloIdioma(todos)
     : elegida === "propia" ? todos.filter((x) => x.propio) : todos.filter((x) => !x.propio && igual(x.cong, elegida.slice(2)));
   // los ancianos y siervos que aún no están apuntados como oradores
-  if (k) for (const h of S.datos.hermanos.lista) if (!h.situacion && ["anciano", "siervo"].includes(h.privilegio || "") && L.clave(h.nombre).includes(k) && !X.oradorDe(D, h.nombre))
+  if (k) for (const h of S.datos.hermanos.lista) if (!h.situacion && h.activo !== false && ["anciano", "siervo"].includes(h.privilegio || "") && L.clave(h.nombre).includes(k) && !X.oradorDe(D, h.nombre))
     l = [...l, { nombre: h.nombre, cong: nombrePropio(), propio: true, idioma: idiomaPropio(), texto: t("Aún no está entre los oradores"), motivo: "" }];
   for (const x of op.todos ? l : l.slice(0, 5)) caja.appendChild(filaElegir(x, () => op.elegir(x.nombre)));
   if (l.length > 5 && !op.todos) {

@@ -30,6 +30,7 @@ archivos salvo que haga falta. En su congregación la usan varios: uno prepara l
    paso en el tutorial (`src/aplicacion/tutorial.ts`, con `desde: "<versión>"`). lo pidió el dueño: «tutorial de todo».
 5. No mandes WhatsApp ni nada a otras personas sin que el dueño lo pida en ese momento.
 6. Rellenar solo rellena huecos; «Repartir todo de nuevo» borra lo que falta por venir (siempre con Deshacer).
+7. **Situación de un hermano**: solo «En la congregación» o «Se ha ido» (1.0.192, protección de datos). No vuelvas a añadir «Censurado», «Sacado» ni el motivo.
 
 ## Cómo está hecho
 

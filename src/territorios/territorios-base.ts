@@ -32,5 +32,5 @@ export const hermanoDe = (n: string | null | undefined) => (n ? L.buscarHermano(
 
 // ---------------------------------------------------------------- entregar y devolver
 export function opcionesHermanos() {
-  return S.datos.hermanos.lista.filter((h) => !h.situacion).map((h) => `<option value="${esc(h.nombre)}">`).join("");
+  return S.datos.hermanos.lista.filter((h) => !h.situacion && h.activo !== false).map((h) => `<option value="${esc(h.nombre)}">`).join("");
 }

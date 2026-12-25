@@ -23,7 +23,7 @@ const SECCIONES = [
 /** El privilegio de uno solo, en el orden de L.GRUPOS. */
 const PRIV_FICHA = ["Anciano", "Siervo ministerial", "Bautizado", "No bautizado", "Sin clasificar", "Bautizada", "No bautizada", "Sin clasificar", "Estudiante de la Biblia"];
 const estado = { vista: "lista", filtro: "todos", etq: "", q: "", eligiendo: false, sel: new Set(), orden: "bloques", cerrados: new Set(), filtros: false, seccion: "quien" };
-const COLOR_GRUPO = ["#2c5aa0", "#2e6b78", "#2c7a4b", "#7a8a3a", "#6b6a66", "#a8507a", "#c07a9a", "#8a6a7a", "#a8770f", "#8c8c8c", "#8c8c8c", "#8c8c8c", "#8c8c8c"];
+const COLOR_GRUPO = ["#2c5aa0", "#2e6b78", "#2c7a4b", "#7a8a3a", "#6b6a66", "#a8507a", "#c07a9a", "#8a6a7a", "#a8770f", "#8c8c8c", "#8c8c8c"];
 // 1.0.88 en el móvil, los bloques de grupo con el nombre corto
 const CORTO = ["Ancianos", "Siervos", "Bautizados", "No bautizados", "Sin clasificar", "Bautizadas", "No bautizadas", "Sin clasificar",
     "Estudiantes", "De momento no"];
@@ -649,8 +649,7 @@ export function ficha(h, seccion) {
             if (!nuevo)
                 zona.appendChild(bloqueConyuge());
             zona.appendChild(bloqueEtiquetas());
-            zona.appendChild(grupoPildoras(t("Situación"), [["", t("En la congregación")], ["se_fue", t("Se ha ido")],
-                ["censurado", t("Censurado")], ["sacado", t("Sacado")]], x.situacion || "", (v) => { x.situacion = v; }));
+            zona.appendChild(grupoPildoras(t("Situación"), [["", t("En la congregación")], ["se_fue", t("Se ha ido")]], x.situacion || "", (v) => { x.situacion = v; }));
             if (!nuevo) {
                 const b = el(`<button class="btn enlace peligro peq" data-a="borrar-hermano">${esc(t("Eliminar de la lista"))}</button>`);
                 b.onclick = async () => {
@@ -737,7 +736,7 @@ export function ficha(h, seccion) {
             if (llevo("territorios"))
                 zona.appendChild(sinApp);
             if (A.todo)
-                zona.appendChild(campo("notas", t("Notas")));
+                zona.appendChild(campo("notas", t("Notas"), "text", t("Solo lo que haga falta para las asignaciones. Nada de salud ni de asuntos personales.")));
         }
     };
     pintar();
@@ -1036,8 +1035,7 @@ function cambiarVarios(hs, que, repintar) {
                 }]]);
         grupo(t("Asignaciones"), [[t("Disponible"), (h) => { h.activo = true; }], [t("De momento no"), (h) => { h.activo = false; }]]);
         grupo(t("Sala"), [[t("Ambas salas"), (h) => { h.solo_auxiliar = false; }], [t("Solo sala auxiliar"), (h) => { h.solo_auxiliar = true; }]]);
-        grupo(t("Situación"), [[t("En la congregación"), (h) => { h.situacion = ""; }], [t("Se ha ido"), (h) => { h.situacion = "se_fue"; }],
-            [t("Censurado"), (h) => { h.situacion = "censurado"; }], [t("Sacado"), (h) => { h.situacion = "sacado"; }]]);
+        grupo(t("Situación"), [[t("En la congregación"), (h) => { h.situacion = ""; }], [t("Se ha ido"), (h) => { h.situacion = "se_fue"; }]]);
     }
     const d = dialogo({ titulo: t("{n} seleccionados", { n: hs.length }), cuerpo });
 }

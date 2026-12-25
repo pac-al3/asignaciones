@@ -824,6 +824,7 @@ export function abrirFeedback(porError = false) {
     <textarea placeholder="${esc(t("Por ejemplo: al importar la Guía de marzo no salen las canciones…"))}"></textarea>
     <label class="check peq"><input type="checkbox" checked> ${esc(t("Incluir detalles técnicos (versión, móvil y errores; sin nombres de hermanos)"))}</label>
     <label class="campo op-contacto"><span>${esc(t("Tu nombre o tu correo, si quieres respuesta (opcional)"))}</span><input type="text" maxlength="120" autocomplete="email"></label>
+    <p class="suave peq op-aviso">${esc(t("Llega por correo a quien lleva Atril. No escribas nombres ni datos de otros hermanos."))}</p>
     <p class="op-estado peq" role="status" hidden></p>
   </div>`);
     let tipo = porError ? "error" : "idea";

@@ -47,6 +47,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 export const GUIA = [
     { desde: "1.0.193", pagina: "mas", sel: ["[data-op=campana]"],
         titulo: "Avisos de versión nueva", texto: "En «Más › Avisos en este dispositivo», Atril también te manda una notificación cuando hay una versión nueva, aunque esté cerrada. Ahí mismo puedes quitarlo." },
+    { desde: "1.0.192", pagina: "hermanos", para: "todo", sel: [".h-tarj", ".barra"],
+        titulo: "En la ficha, solo lo necesario", texto: "En «Situación» queda «En la congregación» o «Se ha ido». Si alguien no tiene asignaciones por un tiempo, márcalo en «Cuándo puede», sin decir por qué." },
     { desde: "1.0.191", pagina: "discursos/oradores", sel: [".mun-cab", ".mun-rejilla", ".cong-cab"],
         titulo: "Congregaciones, por municipio", texto: "Las de alrededor ya están puestas, agrupadas por municipio. Toca «Orador» para añadir los suyos. En «Mapa» están todas, también la tuya, y puedes ver solo un idioma o un municipio." },
     { desde: "1.0.191", pagina: "mas/ajustes", para: "responsable", sel: [".ajustes [data-k=congregacion]"],

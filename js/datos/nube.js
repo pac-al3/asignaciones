@@ -243,6 +243,15 @@ function ponerDocumento(clave, valor) {
         return "servicios";
     }
 }
+/** 1.0.192 «Censurado» y «Sacado» ya no existen, tampoco si los manda un dispositivo sin poner al día. Solo se cambia a quien
+ *  ha llegado entero: mientras la lista común lo tenga aún entre los demás, falta algún trozo suyo y se perderían sus datos. */
+function corregirSituaciones() {
+    if (!conf || S.enEjemplo() || codigoViejo || !puedoGuardar(separado() ? "her:base" : "hermanos"))
+        return;
+    const aMedias = new Set((separado() && previo("her:base")?.lista || []).map((x) => x.id));
+    if (L.quitarSituacionesViejas(S.datos.hermanos.lista.filter((h) => h.situacion && !aMedias.has(h.id))))
+        S.guardar("hermanos");
+}
 // ---------------------------------------------------------------- juntar cambios (base = última versión común)
 import { fusion, igual, volcar } from "./nube-fusion.js";
 export { fusion } from "./nube-fusion.js";
@@ -333,6 +342,7 @@ const textoError = (e) => {
 export async function arrancar() {
     if (!conf)
         return;
+    corregirSituaciones();
     try {
         cifra = await claveDe(conf.codigo);
         await sesion();
@@ -442,6 +452,7 @@ async function traer(todo = false) {
     if (!conf)
         return;
     await quitarLoQueNoVeo();
+    corregirSituaciones();
     if (conf.suyos && conf.perfil !== "pendiente") {
         delete conf.suyos;
         guardarConf();
@@ -509,6 +520,7 @@ async function subir() {
     }
     subiendo = (async () => {
         const c = await sesion();
+        corregirSituaciones();
         const locales = documentosLocales();
         // los trozos, al revés de como se reciben: la lista de quién hay, la última (así nadie se queda a medias)
         const turno = (k) => T.ORDEN.length - T.ORDEN.indexOf(k);

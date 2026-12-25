@@ -34,6 +34,8 @@ export function cargar() {
             datos[k] = k === "cfg" ? { ...datos.cfg, ...v } : v;
     }
     datos.hermanos.lista = (datos.hermanos.lista || []).map((h) => ({ ...L.CAMPOS_HERMANO, puede: {}, ...h }));
+    if (!localStorage.getItem("asig.nube") && L.quitarSituacionesViejas(datos.hermanos.lista))
+        guardar("hermanos"); // en línea: corregirSituaciones (nube.ts)
     datos.hermanos.correcciones ||= {};
     datos.hermanos.dudosos ||= [];
     datos.territorios = { ...T.vacio(), ...(datos.territorios || {}) };
@@ -333,6 +335,8 @@ export function papelera() {
         l = [];
     }
     const lim = Date.now() - 30 * 86400000;
+    if (L.quitarSituacionesViejas(l.filter((x) => x.tipo === "hermano").map((x) => x.datos)))
+        guardarPapelera(l);
     return l.filter((x) => x.ts > lim);
 }
 function guardarPapelera(l) {
@@ -385,6 +389,7 @@ export function restaurar(obj) {
         const h = obj.hermanos;
         datos.hermanos = { lista: (h.lista || h.hermanos || []).map((x) => ({ ...L.CAMPOS_HERMANO, puede: {}, ...x })),
             correcciones: h.correcciones || {}, dudosos: h.dudosos || [] };
+        L.quitarSituacionesViejas(datos.hermanos.lista);
     }
     if (obj.programas) {
         datos.programas = {};

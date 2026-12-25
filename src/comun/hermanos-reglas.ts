@@ -13,13 +13,20 @@ export function nuevoHermano(nombre: string, extra: Partial<Hermano> = {}): Herm
 }
 export const GRUPOS = ["Ancianos", "Siervos ministeriales", "Publicadores bautizados", "Publicadores no bautizados",
   "Hermanos sin clasificar", "Publicadoras bautizadas", "Publicadoras no bautizadas", "Hermanas sin clasificar",
-  "Estudiantes de la Biblia", "De momento sin asignaciones", "Se han ido de la congregación", "Censurados",
-  "Sacados de la congregación"];
-export const SITUACIONES = [["", "En la congregación"], ["se_fue", "Se ha ido"], ["censurado", "Censurado"],
-  ["sacado", "Sacado"]];
+  "Estudiantes de la Biblia", "De momento sin asignaciones", "Se han ido de la congregación"];
+export const SITUACIONES = [["", "En la congregación"], ["se_fue", "Se ha ido"]];
+/** 1.0.192 «Censurado» y «Sacado» ya no se guardan (protección de datos): el primero sigue en la congregación, de momento
+ *  sin asignaciones; el segundo queda como que se ha ido. Devuelve si ha cambiado algo. */
+export function quitarSituacionesViejas(lista: Array<{ situacion?: string; activo?: boolean }>) {
+  let cambio = false;
+  for (const h of lista) {
+    if (h.situacion === "censurado") { h.situacion = ""; h.activo = false; cambio = true; }
+    else if (h.situacion === "sacado") { h.situacion = "se_fue"; cambio = true; }
+  }
+  return cambio;
+}
 export function grupo(h: Hermano) {
-  const sit = h.situacion || "";
-  if (sit) return ({ se_fue: GRUPOS[10], censurado: GRUPOS[11], sacado: GRUPOS[12] } as Record<string, any>)[sit] || GRUPOS[10];
+  if (h.situacion) return GRUPOS[10]!;
   if (h.activo === false) return GRUPOS[9];
   const p = h.privilegio || "";
   if (p === "estudiante") return GRUPOS[8];
