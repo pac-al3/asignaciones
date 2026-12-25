@@ -6,6 +6,7 @@
 //   congs:    [{ id, nombre, idioma, lugar, pais }]   las congregaciones de alrededor (1.0.189); la propia no está
 //   dados:    [{ id, f, n, o }]                   fecha (AAAA-MM-DD), bosquejo y orador (dados y programados)
 //   salidas:  [{ id, f, o, cong, n }]             1.0.196: los de la propia que van a otra congregación (n: 0 si no se sabe)
+//   invitacion: { es, va }                        1.0.196: el mensaje para invitar, si la congregación ha cambiado el de Atril
 import { clave, deMes, DIAS, DIAS_VA, diasEntre, diaSemana, hoyIso, MESES, nombreCorto, partes } from "../comun/logica.js";
 import { filaCabecera, rolCab, limpiarNombre, pareceNombre } from "../comun/tablas.js";
 export const MESES_AVISO = 12; // si se dio hace menos de un año, se avisa
@@ -146,18 +147,29 @@ export function quitarCong(D, nombre) {
 // ---------------------------------------------------------------- 1.0.196 discursos en otras congregaciones e invitaciones
 /** Adónde va ese hermano a dar un discurso ese día (null si no sale). */
 export const salidaDe = (D, nombre, f) => (D.salidas || []).find((x) => x.f === f && !!nombre && clave(x.o) === clave(nombre)) || null;
-/** El texto para invitar a un orador de otra congregación. Lo que no se sabe (hora, lugar, bosquejo) no sale. */
+/** Los huecos del mensaje de invitación, con su nombre en cada idioma (valen los de los dos en cualquier mensaje). */
+export const HUECOS_INVITACION = { es: ["nombre", "congregación", "día", "hora", "lugar", "bosquejo"], va: ["nom", "congregació", "dia", "hora", "lloc", "esquema"] };
+/** El mensaje de Atril. Cada congregación puede guardar el suyo (cfg.discursos.invitacion). */
+export const INVITACION = {
+    es: "Querido hermano [nombre]:\n\nNos gustaría invitarte a dar un discurso público en nuestra congregación, [congregación].\n\nDía: [día]\nHora: [hora]\nLugar: [lugar]\nBosquejo: [bosquejo]\n\n¿Podrías venir ese día? Cuando lo sepas, contéstanos y lo organizamos.\n\nMuchas gracias y un abrazo.",
+    va: "Benvolgut germà [nom]:\n\nEns agradaria convidar-te a fer un discurs públic en la nostra congregació, [congregació].\n\nDia: [dia]\nHora: [hora]\nLloc: [lloc]\nEsquema: [esquema]\n\nPodries vindre eixe dia? Quan ho sàpies, contesta'ns i ho organitzem.\n\nMoltes gràcies i una abraçada.",
+};
+/** El texto para invitar a un orador de otra congregación. La línea de un dato que no se sabe (hora, lugar) no sale. */
 export function textoInvitacion(x) {
     const va = x.idioma === "va", d = partes(x.f), dia = `${(va ? DIAS_VA : DIAS)[diaSemana(x.f)]} ${d.d} ${va ? deMes(d.m, "va") : "de " + MESES[d.m - 1]}`;
-    const bosquejo = x.n ? `${x.n}${x.titulo ? `, «${x.titulo}»` : ""}` : "";
-    const datos = [`${va ? "Dia" : "Día"}: ${dia}`, x.hora ? `Hora: ${x.hora}` : "", x.lugar ? `${va ? "Lloc" : "Lugar"}: ${x.lugar}` : "",
-        bosquejo ? `${va ? "Esquema" : "Bosquejo"}: ${bosquejo}` : ""].filter(Boolean).join("\n");
-    const nombre = nombreCorto(x.nombre);
-    return va
-        ? [`Benvolgut germà ${nombre}:`, `Ens agradaria convidar-te a fer un discurs públic en la nostra congregació${x.cong ? `, ${x.cong}` : ""}.`, datos,
-            `${bosquejo ? "Podries vindre eixe dia?" : "Podries vindre eixe dia? Si pots, digues-nos quin discurs prefereixes fer."} Quan ho sàpies, contesta'ns i ho organitzem.`, "Moltes gràcies i una abraçada."].join("\n\n")
-        : [`Querido hermano ${nombre}:`, `Nos gustaría invitarte a dar un discurso público en nuestra congregación${x.cong ? `, ${x.cong}` : ""}.`, datos,
-            `${bosquejo ? "¿Podrías venir ese día?" : "¿Podrías venir ese día? Si puedes, dinos qué discurso prefieres dar."} Cuando lo sepas, contéstanos y lo organizamos.`, "Muchas gracias y un abrazo."].join("\n\n");
+    const valores = [nombreCorto(x.nombre), x.cong, dia, x.hora || "", x.lugar || "",
+        x.n ? `${x.n}${x.titulo ? `, «${x.titulo}»` : ""}` : va ? "el que preferisques" : "el que prefieras"];
+    const valor = (h) => { for (const l of Object.values(HUECOS_INVITACION)) {
+        const i = l.findIndex((k) => clave(k) === clave(h));
+        if (i >= 0)
+            return valores[i];
+    } return null; };
+    return (x.plantilla?.trim() || INVITACION[va ? "va" : "es"]).split("\n").flatMap((linea) => {
+        const solo = /^[^:[\]]*:\s*\[([^\]]+)\]\s*$/.exec(linea);
+        if (solo && valor(solo[1]) === "")
+            return [];
+        return [linea.replace(/(,\s*)?\[([^\]]+)\]/g, (todo, coma, h) => { const v = valor(h); return v === null ? todo : v && (coma || "") + v; })];
+    }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 /** El último discurso que dio aquí antes de una fecha y el próximo que tiene puesto (sin contar el de «menos»). */
 export function vecesDe(D, nombre, { hoy = hoyIso(), antesDe = "", menos = "" } = {}) {

@@ -3348,3 +3348,4 @@ html[data-tema="oscuro"] :is(.mun header, .mun-mas) { color: var(--pcl); } html[
 .disc-inv .rec-acc { flex-wrap: wrap; } .disc-inv .rec-acc .btn { flex: 1; justify-content: center; min-height: 44px; }
 .rec-fila.hecho .rec-txt { opacity: 1; } .rec-fila.hecho .rec-acc { margin-top: 8px; } .rec-si.puesto { background: #e7f6ec; border-color: #2c9a5a; color: #1d5c36; }
 html[data-tema="oscuro"] .rec-si.puesto { background: #1d3326; color: #d7efe0; }
+.disc-siempre { margin: 0 0 14px; } .disc-plantilla textarea { line-height: 1.45; resize: vertical; } .disc-huecos { display: flex; flex-wrap: wrap; gap: 6px; }

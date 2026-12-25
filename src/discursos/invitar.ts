@@ -19,6 +19,7 @@ export function invitar({ nombre, f, n = 0 }: { nombre: string; f: string; n?: n
     <label>${esc(t("Bosquejo"))}<select data-c="n"><option value="0">${esc(t("Que lo elija él"))}</option>${lista.map((b) => `<option value="${b.n}" ${b.n === n ? "selected" : ""}>${b.n}. ${esc(b.t)}</option>`).join("")}</select></label>
     <div class="cong-campo"><b>${esc(t("Idioma del mensaje"))}</b><div class="segmento">${[["es", "Castellano"], ["va", "Valenciano"]].map(([v, x]) => `<button type="button" data-v="${v}">${esc(t(x!))}</button>`).join("")}</div></div>
     <label>${esc(t("Mensaje (puedes cambiarlo)"))}<textarea data-c="txt" rows="12"></textarea></label>
+    <button type="button" class="btn peq disc-siempre" data-a="siempre">${ico("ajustes")}<span>${esc(t("Cambiar el mensaje para siempre"))}</span></button>
     <div class="rec-acc"><button type="button" class="btn acento" data-a="copiar">${ico("copia")}<span>${esc(t("Copiar mensaje"))}</span></button>
       <a class="btn" data-a="wa" target="_blank" rel="noopener">${ico("whatsapp")}<span>${esc(t("Abrir WhatsApp"))}</span></a></div></div>`);
   const campo = (k: string) => $(`[data-c=${k}]`, cuerpo) as ControlFormulario, txt = campo("txt"), wa = $("[data-a=wa]", cuerpo) as HTMLAnchorElement;
@@ -26,12 +27,13 @@ export function invitar({ nombre, f, n = 0 }: { nombre: string; f: string; n?: n
   const pinta = () => {
     $$("[data-v]", cuerpo).forEach((b) => { b.classList.toggle("activa", b.dataset.v === idioma); b.setAttribute("aria-pressed", String(b.dataset.v === idioma)); });
     const k = Number(campo("n").value);
-    if (campo("f").value) txt.value = X.textoInvitacion({ nombre, cong: S.datos.cfg.congregacion || "", f: campo("f").value, hora: campo("hora").value, lugar: campo("lugar").value.trim(), n: k, titulo: X.tituloDe(D, k), idioma });
+    if (campo("f").value) txt.value = X.textoInvitacion({ nombre, cong: S.datos.cfg.congregacion || "", f: campo("f").value, hora: campo("hora").value, lugar: campo("lugar").value.trim(), n: k, titulo: X.tituloDe(D, k), idioma, plantilla: datos().invitacion?.[idioma] });
     enlace();
   };
   $$("[data-v]", cuerpo).forEach((b) => b.onclick = () => { idioma = b.dataset.v!; pinta(); });
   for (const k of ["f", "hora", "lugar", "n"]) campo(k).onchange = pinta;
   txt.oninput = enlace;
+  $("[data-a=siempre]", cuerpo).onclick = () => cambiarPlantilla(idioma, pinta);
   /** La hora y la dirección, si aún no se sabían, quedan guardadas para la próxima. */
   const recordar = () => {
     const h = campo("hora").value, dir = campo("lugar").value.trim();
@@ -46,4 +48,25 @@ export function invitar({ nombre, f, n = 0 }: { nombre: string; f: string; n?: n
   };
   dialogo({ titulo: t("Invitar a {n}", { n: nombre }), cuerpo, clase: "disc-dlg sin-foco", pie: [{ texto: t("Cerrar"), valor: null }] });
   pinta();
+}
+
+/** El mensaje de siempre, el que sale para todos los oradores. Lo comparte toda la congregación. */
+function cambiarPlantilla(idioma: string, alGuardar: () => void) {
+  const suyo = datos().invitacion?.[idioma], deAtril = X.INVITACION[idioma]!;
+  const cuerpo = el(`<div class="disc-ver disc-plantilla"><p class="suave" style="margin-top:0">${esc(t("Escríbelo como quieras: saldrá así con todos los oradores, y lo verán también los demás que llevan los discursos."))}</p>
+    <textarea data-c="txt" rows="14" aria-label="${esc(t("Mensaje"))}"></textarea>
+    <p class="suave peq">${esc(t("Atril cambia lo que va entre corchetes por el dato de cada orador. Toca uno para ponerlo donde estés escribiendo:"))}</p>
+    <div class="disc-huecos">${X.HUECOS_INVITACION[idioma]!.map((h) => `<button type="button" class="btn peq" data-h="[${esc(h)}]">[${esc(h)}]</button>`).join("")}</div></div>`);
+  const txt = $("[data-c=txt]", cuerpo) as HTMLTextAreaElement;
+  txt.value = suyo || deAtril;
+  $$("[data-h]", cuerpo).forEach((b) => b.onclick = () => { txt.setRangeText(b.dataset.h!, txt.selectionStart, txt.selectionEnd, "end"); txt.focus(); });
+  dialogo({ titulo: t("El mensaje de siempre"), cuerpo, clase: "disc-dlg sin-foco", pie: [
+    { texto: t("Volver al de Atril"), accion: () => { txt.value = deAtril; } },
+    { texto: t("Guardar"), clase: "acento", accion: (d) => {
+      const v = txt.value.trim(), E: X.DatosDiscursos = datos(), todos = { ...(E.invitacion || {}) };
+      if (v && v !== deAtril) todos[idioma] = v; else delete todos[idioma];
+      E.invitacion = todos;
+      guardar(E); d.cerrar(); alGuardar();
+      toast(t("Guardado. Desde ahora sale así."));
+    } }] });
 }

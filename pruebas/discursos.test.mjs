@@ -80,12 +80,18 @@ test("1.0.196: el texto de la invitación lleva solo lo que se sabe, en castella
   const corto = X.textoInvitacion(x);
   assert.match(corto, /^Querido hermano Orador Prueba:/);
   assert.match(corto, /Día: domingo 17 de enero/);
-  assert.match(corto, /qué discurso prefieres/);
-  assert.doesNotMatch(corto, /Hora:|Lugar:|Bosquejo:|undefined|\n\n\n/);
+  assert.match(corto, /Bosquejo: el que prefieras/);
+  assert.doesNotMatch(corto, /Hora:|Lugar:|\[|undefined|\n\n\n/);
   const largo = X.textoInvitacion({ ...x, hora: "18:00", lugar: "Calle Inventada, 1", n: 12, titulo: "Tema 12" });
   assert.match(largo, /Hora: 18:00\nLugar: Calle Inventada, 1\nBosquejo: 12, «Tema 12»/);
   assert.doesNotMatch(largo, /prefieres/);
   assert.match(X.textoInvitacion({ ...x, idioma: "va" }), /^Benvolgut germà Orador Prueba:[\s\S]*Dia: diumenge 17 de gener/);
+});
+test("1.0.196: la congregación puede guardar su propio mensaje de invitación", () => {
+  const x = { nombre: "Orador Prueba", cong: "", f: "2027-01-17" };
+  assert.equal(D.textoInvitacion({ ...x, plantilla: "Hola, [NOMBRE].\nHora: [hora]\n¿Vienes el [dia] a las [hora]? [otra cosa]" }), "Hola, Orador Prueba.\n¿Vienes el domingo 17 de enero a las ? [otra cosa]");
+  assert.match(D.textoInvitacion(x), /en nuestra congregación\./, "sin nombre de congregación no queda la coma");
+  assert.equal(D.textoInvitacion({ ...x, plantilla: "  " }), D.textoInvitacion(x));
 });
 test("1.0.196: avisa si ese día el orador da un discurso en otra congregación", () => {
   const D = X.normalizar({ salidas: [{ id: "s", f: "2027-01-17", o: "Orador Prueba", cong: "Vecina", n: 0 }] });

@@ -4489,4 +4489,12 @@ export const VA = {
   "En los recordatorios, cuando te contesten, toca «Ha dicho que sí». Arriba ves cuántos faltan por contestar. Si alguien no puede, con «No puede» buscas a otro.": "En els recordatoris, quan et contesten, toca «Ha dit que sí». Dalt veus quants falten per contestar. Si algú no pot, amb «No pot» en busques un altre.",
   "Cambiar tu contraseña": "Canviar la teua contrasenya",
   "Aquí, en tu perfil, puedes cambiar la contraseña. Si un día la olvidas, en «Iniciar sesión» toca «He olvidado la contraseña» y te llega un código al correo.": "Ací, en el teu perfil, pots canviar la contrasenya. Si un dia l'oblides, en «Iniciar sessió» toca «He oblidat la contrasenya» i t'arriba un codi al correu.",
+  "Cambiar el mensaje para siempre": "Canviar el missatge per a sempre",
+  "Escríbelo como quieras: saldrá así con todos los oradores, y lo verán también los demás que llevan los discursos.": "Escriu-lo com vulgues: eixirà així amb tots els oradors, i el voran també els altres que porten els discursos.",
+  "Atril cambia lo que va entre corchetes por el dato de cada orador. Toca uno para ponerlo donde estés escribiendo:": "Atril canvia el que va entre claudàtors per la dada de cada orador. Toca'n un per a posar-lo on estigues escrivint:",
+  "El mensaje de siempre": "El missatge de sempre",
+  "Volver al de Atril": "Tornar al d'Atril",
+  "Guardado. Desde ahora sale así.": "Guardat. Des d'ara ix així.",
+  "El mensaje de invitación, a vuestro gusto": "El missatge d'invitació, al vostre gust",
+  "Con «Cambiar el mensaje para siempre», al invitar a un orador, escribes el texto como queráis. Queda guardado para todos los oradores y para los que lleváis los discursos.": "Amb «Canviar el missatge per a sempre», en convidar un orador, escrius el text com vulgueu. Queda guardat per a tots els oradors i per als qui porteu els discursos.",
 };

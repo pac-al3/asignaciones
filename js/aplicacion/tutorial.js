@@ -47,6 +47,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 export const GUIA = [
     { desde: "1.0.196", pagina: "discursos", sel: ["[data-a=programar]", "[data-a=abrir-opciones]", ".disc-seg"],
         titulo: "Invitar a un orador", texto: "Al poner un discurso con un orador de otra congregación, toca «Invitarle a dar un discurso»: sale el mensaje ya escrito, con el día, la hora, el lugar y el bosquejo. Lo copias o lo abres en WhatsApp." },
+    { desde: "1.0.196", pagina: "discursos", sel: ["[data-a=programar]", "[data-a=abrir-opciones]", ".disc-seg"],
+        titulo: "El mensaje de invitación, a vuestro gusto", texto: "Con «Cambiar el mensaje para siempre», al invitar a un orador, escribes el texto como queráis. Queda guardado para todos los oradores y para los que lleváis los discursos." },
     { desde: "1.0.196", pagina: "discursos", sel: ["[data-a=salida]", "[data-a=abrir-opciones]", ".disc-seg"],
         titulo: "Cuando un orador vuestro sale fuera", texto: "Con «Apuntar discurso fuera» dices quién va, qué día y a dónde. Atril te avisa si ese día ya tenía algo aquí y no le pondrá nada más." },
     { desde: "1.0.196", pagina: "hojitas", para: "hojitas", antes: abrirLateral, sel: [".lateral [data-a=recordar]"], despues: cerrarVentanas,
