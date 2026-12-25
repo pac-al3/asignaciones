@@ -93,12 +93,25 @@ export function anadirCong(D, c) {
     if (!nombre)
         return false;
     if (ya) {
+        // la dirección y el horario, siempre los últimos; si se han mudado, hay que volver a buscar el punto
+        if (c.dir && (c.dir !== ya.dir || c.cp !== ya.cp)) {
+            ya.dir = c.dir;
+            ya.cp = c.cp || "";
+            if (c.lugar)
+                ya.lugar = c.lugar;
+            delete ya.lat;
+            delete ya.lon;
+            delete ya.aprox;
+        }
+        if (c.horario)
+            ya.horario = c.horario;
         for (const k of ["idioma", "lugar", "pais"])
             if (c[k] && !ya[k])
                 ya[k] = c[k];
         return false;
     }
-    D.congs.push({ id: c.id || nuevoId(), nombre, idioma: c.idioma || "", lugar: c.lugar || "", pais: c.pais || "" });
+    D.congs.push({ id: c.id || nuevoId(), nombre, idioma: c.idioma || "", lugar: c.lugar || "", pais: c.pais || "",
+        ...(c.dir ? { dir: c.dir } : {}), ...(c.cp ? { cp: c.cp } : {}), ...(c.horario ? { horario: c.horario } : {}) });
     return true;
 }
 /** Cambia una congregación; si cambia de nombre, sus oradores van con ella. */
@@ -108,6 +121,11 @@ export function cambiarCong(D, viejo, c) {
         anadirCong(D, { nombre: viejo });
         x = congDe(D, viejo);
     }
+    if (c.lugar !== x.lugar) {
+        delete x.lat;
+        delete x.lon;
+        delete x.aprox;
+    } // otro sitio: hay que volver a buscarlo
     Object.assign(x, c);
     for (const o of D.oradores)
         if (o.cong && clave(o.cong) === clave(viejo))

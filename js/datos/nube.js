@@ -944,7 +944,7 @@ export async function crearCuentaYCongregacion({ correo, contrasena, congregacio
 // Quien no está en Atril crea su cuenta y su congregación y entra ya como responsable (1.0.93: sin aprobación).
 // El nombre de la congregación se apunta antes en el llavero (cifrado): si algo falla a medias, se termina al iniciar sesión.
 /** Crear cuenta y congregación. Devuelve {codigo} (el de invitación). */
-export async function pedirCongregacion({ correo, contrasena, congregacion, yo, numero = "", llevar = false }) {
+export async function pedirCongregacion({ correo, contrasena, congregacion, yo, numero = "", llevar = false, idioma = "" }) {
     congregacion = String(congregacion || "").trim();
     if (!congregacion)
         throw new Error("Escribe el nombre o el número de tu congregación.");
@@ -955,10 +955,12 @@ export async function pedirCongregacion({ correo, contrasena, congregacion, yo, 
     llaveCuenta.d.yo = yo;
     llaveCuenta.d.pide = congregacion;
     llaveCuenta.d.pideNum = numero;
+    llaveCuenta.d.pideIdioma = idioma;
     // 1.0.97: si esa congregación ya está en Atril, no se crea otra: hay que pedir al responsable que te acepte
     if (numero && !(await numeroLibre(numero))) {
         delete llaveCuenta.d.pide;
         delete llaveCuenta.d.pideNum;
+        delete llaveCuenta.d.pideIdioma;
         await guardarLlavero();
         return { yaExiste: true, numero };
     }
@@ -1050,6 +1052,8 @@ async function crearPedida(llevar = false) {
     if (!llevar)
         await vaciarDispositivo(); // 1.0.94: la congregación nueva empieza de cero (salvo que marque llevarse lo suyo)
     S.datos.cfg.congregacion = d.pide;
+    if (d.pideIdioma)
+        S.datos.cfg.idioma_cong = d.pideIdioma;
     S.guardar("cfg");
     S.guardarYa();
     const codigo = await crear({ congregacion: d.pide, yo: d.yo || "", numero: d.pideNum || "" });
@@ -1064,12 +1068,14 @@ async function crearPedida(llevar = false) {
             await borrarEspacio().catch(() => { });
             delete d.pide;
             delete d.pideNum;
+            delete d.pideIdioma;
             await guardarLlavero().catch(() => { });
             throw err;
         }
     }
     delete d.pide;
     delete d.pideNum;
+    delete d.pideIdioma;
     await guardarLlavero();
     return codigo;
 }

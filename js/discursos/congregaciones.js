@@ -4,7 +4,8 @@ import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
 import * as X from "./discursos-datos.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
-import { el, esc, ico, $, $$, toast, dialogo, confirmar, menuOpciones, conBarraAbajo } from "../comun/ui.js";
+import { listaCongregaciones } from "../comun/elegir-cong.js";
+import { el, esc, ico, $, $$, toast, dialogo, confirmar, menuOpciones, conBarraAbajo, elegirArchivo, cargando } from "../comun/ui.js";
 import { refrescar, ir } from "../app.js";
 import { datos, guardar, haceTxt, editarOrador, pegarOradores, oradoresDeArchivo, deMiCongregacion } from "./discursos.js";
 const COLOR = "#6d2e5b";
@@ -41,8 +42,12 @@ const abiertas = new Map();
 export function vistaCongregaciones(cont, D, estado) {
     const suyo = idiomaPropio(), otras = X.congregaciones(D, suyo);
     const cab = el(`<div class="carta gr-cab cong-cab"><input type="search" placeholder="${esc(t("Buscar congregación u orador"))}" aria-label="${esc(t("Buscar congregación u orador"))}" value="${esc(estado.q)}">
-    <button type="button" class="btn acento" data-a="nueva-cong">${ico("mas1")}<span>${esc(t("Añadir congregación"))}</span></button></div>`);
-    $("button", cab).onclick = () => anadirCongregacion();
+    <div class="cong-botones">${D.congs.length ? `<button type="button" class="btn" data-a="mapa-cong">${ico("mapa")}<span>${esc(t("Mapa"))}</span></button>` : ""}
+    <button type="button" class="btn acento" data-a="nueva-cong">${ico("mas1")}<span>${esc(t("Añadir congregación"))}</span></button></div></div>`);
+    $("[data-a=nueva-cong]", cab).onclick = () => comoAnadir();
+    const bm = $("[data-a=mapa-cong]", cab);
+    if (bm)
+        bm.onclick = () => { void import("./mapa-congregaciones.js").then((M) => M.abrirMapa()); };
     const zona = el(`<div></div>`), q = $("input", cab);
     const pinta = () => {
         const k = L.clave(estado.q);
@@ -132,8 +137,67 @@ function campos(c) {
     pinta();
     return { cuerpo, leer: () => ({ nombre: $("[data-c=nombre]", cuerpo).value.trim(), lugar: $("[data-c=lugar]", cuerpo).value.trim(), idioma }) };
 }
+export async function comoAnadir() {
+    const v = await menuOpciones(t("Añadir congregación"), [
+        { valor: "mano", icono: "texto", color: COLOR, titulo: t("Elegir de la lista o escribirla"), texto: t("Una congregación, con su población y su idioma.") },
+        { valor: "pdf", icono: "subir", color: "#2c7a4b", titulo: t("Desde un PDF de JW Hub"), texto: t("Muchas de golpe, con su dirección y su horario.") },
+    ]);
+    if (v === "mano")
+        anadirCongregacion();
+    else if (v === "pdf")
+        desdeHub();
+}
+/** 1.0.190 La lista de reuniones de JW Hub, guardada en PDF: se lee en el dispositivo y se revisa antes de añadirla. */
+function desdeHub() {
+    const cuerpo = el(`<div class="disc-ver"><ol class="cong-pasos"><li>${esc(t("Abre JW Hub y busca las reuniones de tu zona, en el idioma que quieras."))}</li>
+    <li>${esc(t("Baja hasta el final de la lista, imprime la página y elige «Guardar como PDF»."))}</li><li>${esc(t("Elige aquí ese PDF. Puedes elegir varios a la vez."))}</li></ol>
+    <a class="enlace" href="https://hub.jw.org/meetings/" target="_blank" rel="noopener">${esc(t("Abrir JW Hub"))}</a></div>`);
+    dialogo({ titulo: t("Desde un PDF de JW Hub"), cuerpo, clase: "disc-dlg", pie: [{ texto: t("Cancelar"), valor: null }, { texto: t("Elegir PDF"), clase: "acento", accion: async (d) => {
+                    const archivos = await elegirArchivo(".pdf,application/pdf", true);
+                    if (!archivos || !archivos.length)
+                        return;
+                    d.cerrar();
+                    const fin = cargando(t("Leyendo…"));
+                    let l = [];
+                    try {
+                        const [{ textoPdf }, { congregacionesDeHub }] = await Promise.all([import("../comun/leer-archivo.js"), import("./jw-hub.js")]);
+                        for (const a of archivos)
+                            for (const c of congregacionesDeHub(await textoPdf(new Uint8Array(await a.arrayBuffer()))))
+                                if (!l.some((x) => igual(x.nombre, c.nombre)))
+                                    l.push(c);
+                    }
+                    catch (e) {
+                        S.registrarError(e, "pdf de JW Hub");
+                    }
+                    fin();
+                    l = l.filter((c) => !igual(c.nombre, S.datos.cfg.congregacion || ""));
+                    if (l.length)
+                        revisarHub(l);
+                    else
+                        toast(t("En ese PDF no encuentro congregaciones. Tiene que ser la lista de reuniones de JW Hub."), { error: true });
+                } }] });
+}
+function revisarHub(l) {
+    const ya = datos().congs, nuevas = l.filter((c) => !ya.some((x) => igual(x.nombre, c.nombre))).length;
+    const cuerpo = el(`<div class="disc-ver"><p class="suave" style="margin-top:0">${esc(nuevas === l.length ? t("Quita la marca de las que no quieras.") : t("{n} ya están: se pone al día su dirección y su horario. Quita la marca de las que no quieras.", { n: l.length - nuevas }))}</p>
+    <div class="cong-revisar">${l.map((c, i) => `<label class="check"><input type="checkbox" data-i="${i}" checked><span><b>${esc(c.nombre)}</b><small class="suave">${esc([textoIdioma(c.idioma), c.lugar, c.horario].filter(Boolean).join(" · "))}</small></span></label>`).join("")}</div></div>`);
+    dialogo({ titulo: t("{n} congregaciones", { n: l.length }), cuerpo, clase: "disc-dlg sin-foco", pie: [{ texto: t("Cancelar"), valor: null }, { texto: t("Añadir"), clase: "acento", accion: (d) => {
+                    const E = datos(), accion = recordar(), si = $$("[data-i]", cuerpo).filter((x) => x.checked).map((x) => l[Number(x.dataset.i)]);
+                    for (const c of si)
+                        X.anadirCong(E, c);
+                    guardar(E);
+                    d.cerrar();
+                    refrescar();
+                    if (si.length)
+                        toast(t("Listo. En «Mapa» ves dónde está cada una."), { accion });
+                } }] });
+}
 export function anadirCongregacion() {
     const { cuerpo, leer } = campos({ nombre: "", lugar: "", idioma: idiomaPropio() });
+    const nombre = $("[data-c=nombre]", cuerpo), lista = listaCongregaciones(nombre, () => leer().idioma);
+    nombre.closest("label").after(lista.caja);
+    nombre.closest("label").before($("[data-v]", cuerpo).closest(".cong-campo")); // primero el idioma: manda en la lista
+    $$("[data-v]", cuerpo).forEach((b) => b.addEventListener("click", lista.pintar));
     dialogo({ titulo: t("Añadir congregación"), cuerpo, clase: "disc-dlg", pie: [{ texto: t("Cancelar"), valor: null }, { texto: t("Añadir"), clase: "acento", accion: (d) => {
                     const c = leer(), E = datos();
                     if (!c.nombre) {

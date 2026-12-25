@@ -2,7 +2,8 @@ import type { Dialogo, BotonDialogo } from "./ui.js";
 import type { Hermanos } from "../tipos/dominio.js";
 // Arranque de la app: datos, idioma, navegación, actualizaciones y avisos de errores.
 import * as S from "./store.js";
-import { t, ponerIdioma } from "./i18n.js";
+import { t, ponerIdioma, idiomaActual } from "./i18n.js";
+import { listaCongregaciones, segmentoIdioma, type IdiomaCong } from "./comun/elegir-cong.js";
 import { el, esc, ico, toast, dialogo, $, $$, ANCHO_MOVIL, ANCHO_BARRA, esMovil, conBarraAbajo, compactarBarra, soltarAcoplado, trasAtras } from "./ui.js";
 import { VERSION, ACCESO, OPINIONES, OPINIONES_LISTO } from "./config.js";
 import { paginaReunion } from "./reunion.js";
@@ -917,16 +918,23 @@ function pantallaAcceso() {
     /** Mi congregación no está en Atril: cuenta + congregación y entras ya como responsable (1.0.93, sin aprobación). */
     /** Mi congregación no está en Atril: cuenta + congregación y entras ya como responsable (1.0.93, sin aprobación).
      *  1.0.97: con el número oficial de la congregación; si ya está en Atril, no se crea otra. */
+    let idiomaCrear: IdiomaCong = idiomaActual() === "va" ? "va" : "es";
     function crear() {
       repintar = crear;
       const c = montar(`${cabeza(t("Crea tu congregación"), t("Entras al momento y serás el responsable: tú decides quién entra y qué hace cada uno."))}
         <form class="acceso-form" novalidate>
-          ${campo(t("Número de la congregación"), `<input data-c="num" type="text" inputmode="numeric" autocomplete="off" class="normal">`)}
+          <div class="ent-campo" data-z="idioma"><span>${esc(t("Idioma de la congregación"))}</span></div>
           ${campo(t("Nombre de la congregación"), `<input data-c="cong" type="text" autocomplete="off" class="normal">`)}
+          ${campo(t("Número de la congregación"), `<input data-c="num" type="text" inputmode="numeric" autocomplete="off" class="normal">`)}
           <a class="enlace peq" href="${HUB_JW}" target="_blank" rel="noopener">${esc(t("¿No sabes el número? Búscala en JW Hub"))}</a>
           ${campoYo()}${campoCorreo()}${campoClave(true)}
           <button class="btn acento" type="submit">${esc(t("Crear mi congregación"))}</button></form>
-        <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`, "num");
+        <button class="enlace peq" data-a="volver">${esc(t("Volver"))}</button>`);
+      // 1.0.190: las congregaciones del idioma elegido, para tocar la suya
+      const idioma = segmentoIdioma(idiomaCrear, () => { idiomaCrear = idioma.valor() as IdiomaCong; lista.pintar(); });
+      const lista = listaCongregaciones($("[data-c=cong]", c) as HTMLInputElement, idioma.valor);
+      $("[data-z=idioma]", c).appendChild(idioma.nodo);
+      $("[data-c=cong]", c).closest(".ent-campo")!.after(lista.caja);
       $("[data-a=volver]", c).onclick = portada;   // el nombre va siempre vacío: el que haya guardado aquí es de otra congregación
       $("form", c).onsubmit = (e: SubmitEvent) => {
         e.preventDefault();
@@ -938,7 +946,7 @@ function pantallaAcceso() {
         if (!N.correoValido(correo)) return error(c, t("Ese correo no está bien escrito."));
         if (clave.length < 8) return error(c, t("La contraseña tiene que tener al menos 8 letras o números."));
         ocupado(c, async () => {
-          const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo, numero: num });
+          const r = await N.pedirCongregacion({ correo, contrasena: clave, congregacion: cong, yo, numero: num, idioma: idioma.valor() });
           if (r.yaExiste) {
             toast(t("La congregación nº {n} ya está en Atril.", { n: N.limpiarNumero(num) }));
             return esperar(correo, yo, true);

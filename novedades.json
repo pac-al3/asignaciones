@@ -1,5 +1,15 @@
 {
   "versiones": {
+  "1.0.190": {
+   "es": ["Al crear una congregación, eliges castellano o valenciano y salen las congregaciones de ese idioma para tocar la tuya. Si no sale, escribes el nombre.",
+     "En Discursos puedes añadir de golpe las congregaciones de tu zona: guarda en PDF la lista de reuniones de JW Hub y elígela en «Añadir congregación». Entran con su idioma, su dirección y su horario.",
+     "«Mapa» enseña dónde está cada salón. Toca un punto y ves qué congregaciones se reúnen ahí y cuándo.",
+     "En «Más › Ajustes» dices si tu congregación es de habla castellana o valenciana."],
+   "va": ["En crear una congregació, tries castellà o valencià i ixen les congregacions d'eixe idioma per a tocar la teua. Si no ix, escrius el nom.",
+     "En Discursos pots afegir de colp les congregacions de la teua zona: guarda en PDF la llista de reunions de JW Hub i tria-la en «Afegir congregació». Entren amb el seu idioma, la seua adreça i el seu horari.",
+     "«Mapa» mostra on està cada sala. Toca un punt i veus quines congregacions es reunixen ací i quan.",
+     "En «Més › Ajustos» dius si la teua congregació és de parla castellana o valenciana."]
+  },
   "1.0.189": {
    "es": ["Discursos, por congregaciones: cada una tiene su tarjeta, como en Grupos, con sus oradores dentro. Añade las de alrededor con su población y su idioma, y pon sus oradores escribiéndolos, pegándolos o desde un archivo.",
      "Al elegir orador, en Discursos y en la Reunión fin de semana, ves de qué congregación es y cuánto hace que no da un discurso aquí. Salen primero los que más tiempo llevan.",

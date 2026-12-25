@@ -12,7 +12,7 @@ import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, $$, toast, dialogo, confirmar, mensaje, menuOpciones, elegirArchivo, leerBytes, cargando, conBarraAbajo } from "../comun/ui.js";
 import { conLateral, repartirOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import { refrescar, ir } from "../app.js";
-import { anadirCongregacion, apuntarCong, chocaCong, congDeOrador, cuandoTxt, listaElegir, nombrePropio, selectorCong, vistaCongregaciones } from "./congregaciones.js";
+import { apuntarCong, chocaCong, comoAnadir, congDeOrador, cuandoTxt, listaElegir, nombrePropio, selectorCong, vistaCongregaciones } from "./congregaciones.js";
 
 const estado = { pest: "programa", q: "", orden: "numero", todos: false };
 const COLOR = "#6d2e5b";
@@ -79,7 +79,7 @@ export function paginaDiscursos(cont: any, sub: string = "") {
 function opcionesDiscursos(D: any): OpcionesLateral {
   const O: Record<string, Opcion> = {
     programar: { a: "programar", icono: "mas1", color: COLOR, titulo: t("Poner discurso"), texto: t("La fecha, el orador y el bosquejo."), fn: () => programar({}) },
-    congregacion: { a: "congregacion", icono: "grupos", color: "#4a54a8", titulo: t("Añadir congregación"), texto: t("Las de alrededor, con sus oradores."), fn: () => anadirCongregacion() },
+    congregacion: { a: "congregacion", icono: "grupos", color: "#4a54a8", titulo: t("Añadir congregación"), texto: t("Las de alrededor, con sus oradores."), fn: () => comoAnadir() },
     orador: { a: "orador", icono: "persona", color: "#2e6b78", titulo: t("Añadir oradores"), fn: anadirOradores },
     bosquejos: { a: "bosquejos", icono: "subir", color: "#2c5aa0", titulo: t("Añadir bosquejos"), texto: t("jwpub, PDF, Word, RTF o braille"), fn: anadirBosquejos },
     excel: { a: "excel", icono: "tabla", color: "#2c7a4b", titulo: t("Importar Excel"), texto: t("La lista de la congregación con quién tiene cada bosquejo"), fn: () => importarExcel(null) },

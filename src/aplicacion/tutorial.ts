@@ -40,6 +40,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // para: a quién se le enseña («todo», «responsable» o las tareas; sin él, a todos): ver leToca en lo-mio.ts
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+  { desde: "1.0.190", pagina: "discursos/oradores", sel: ["[data-a=mapa-cong]", ".cong-cab", ".barra"],
+    titulo: "Las congregaciones, en un mapa", texto: "Con «Añadir congregación › Desde un PDF de JW Hub» entran todas las de tu zona de golpe. En «Mapa» sale un punto por salón: tócalo y ves qué congregaciones se reúnen ahí y cuándo." },
   { desde: "1.0.189", pagina: "discursos/oradores", sel: [".cong-cab", ".disc-seg", ".barra"],
     titulo: "Los oradores, por congregaciones", texto: "Cada congregación tiene su tarjeta, como en Grupos, con sus oradores dentro y cuánto hace que cada uno dio un discurso aquí. Con «Añadir congregación» pones las de alrededor: nombre, población e idioma." },
   { desde: "1.0.189", pagina: "discursos/oradores", sel: [".cong [data-a=anadir-a]", ".disc-seg", ".barra"],

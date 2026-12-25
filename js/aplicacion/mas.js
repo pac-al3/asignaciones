@@ -258,6 +258,7 @@ function ajustes(cont) {
     $("[data-a=atras]", cont).onclick = () => ir("mas");
     const f = el(`<div class="carta pad ajustes">
     <div class="fila"><span>${esc(t("Nombre de la congregación"))}</span><input type="text" data-k="congregacion" value="${esc(c.congregacion || "")}"></div>
+    <div class="fila"><span>${esc(t("Idioma de la congregación"))}</span><select data-k="idioma_cong"><option value="es">${esc(t("Castellano"))}</option><option value="va">${esc(t("Valenciano"))}</option></select></div>
     <div class="fila"><span>${esc(t("Reunión entre semana el"))}</span><select data-k="dia_reunion"></select></div>
     <div class="fila"><span>${esc(t("Reunión del fin de semana el"))}</span><select data-k="dia_finde"></select></div>
     <div class="fila"><span>${esc(t("Conduce siempre La Atalaya"))}</span><select data-k="conductor_atalaya"></select></div>
@@ -311,6 +312,9 @@ function ajustes(cont) {
         refrescar();
         toast(t("Guardado."));
     };
+    const idi = $("[data-k=idioma_cong]", f);
+    idi.value = (c.idioma_cong || c.idioma) === "va" ? "va" : "es";
+    idi.onchange = () => { c.idioma_cong = idi.value; S.guardar("cfg"); toast(t("Guardado.")); };
     const congre = /** @type {ControlFormulario} */ $("[data-k=congregacion]", f);
     congre.onchange = () => { c.congregacion = congre.value.trim(); S.guardar("cfg"); rehacerCabecera(); toast(t("Guardado.")); };
     for (const caja of $$("[data-f]", f)) {

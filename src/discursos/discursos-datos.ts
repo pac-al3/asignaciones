@@ -10,7 +10,9 @@ import { clave, diasEntre, hoyIso } from "../comun/logica.js";
 import { filaCabecera, rolCab, limpiarNombre, pareceNombre } from "../comun/tablas.js";
 
 export const MESES_AVISO = 12;          // si se dio hace menos de un año, se avisa
-export interface CongDisc { id: string; nombre: string; idioma: string; lugar: string; pais: string }
+export interface CongDisc { id: string; nombre: string; idioma: string; lugar: string; pais: string;
+  /** 1.0.190, de JW Hub: dirección y código postal del salón, horario y punto en el mapa (aprox: solo la población). */
+  dir?: string; cp?: string; horario?: string; lat?: number; lon?: number; aprox?: boolean }
 export interface Orador { id: string; nombre: string; cong: string; nums: number[] }
 export interface Dado { id: string; f: string; n: number; o: string }
 export interface DatosDiscursos { lista: Array<{ n: number; t: string }>; oradores: Orador[]; dados: Dado[]; congs: CongDisc[] }
@@ -81,14 +83,22 @@ export function congregaciones(D: DatosDiscursos, idioma = "") {
 export function anadirCong(D: DatosDiscursos, c: Partial<CongDisc> & { nombre: string }) {
   const nombre = c.nombre.trim(), ya = congDe(D, nombre);
   if (!nombre) return false;
-  if (ya) { for (const k of ["idioma", "lugar", "pais"] as const) if (c[k] && !ya[k]) ya[k] = c[k]!; return false; }
-  D.congs.push({ id: c.id || nuevoId(), nombre, idioma: c.idioma || "", lugar: c.lugar || "", pais: c.pais || "" });
+  if (ya) {
+    // la dirección y el horario, siempre los últimos; si se han mudado, hay que volver a buscar el punto
+    if (c.dir && (c.dir !== ya.dir || c.cp !== ya.cp)) { ya.dir = c.dir; ya.cp = c.cp || ""; if (c.lugar) ya.lugar = c.lugar; delete ya.lat; delete ya.lon; delete ya.aprox; }
+    if (c.horario) ya.horario = c.horario;
+    for (const k of ["idioma", "lugar", "pais"] as const) if (c[k] && !ya[k]) ya[k] = c[k]!;
+    return false;
+  }
+  D.congs.push({ id: c.id || nuevoId(), nombre, idioma: c.idioma || "", lugar: c.lugar || "", pais: c.pais || "",
+    ...(c.dir ? { dir: c.dir } : {}), ...(c.cp ? { cp: c.cp } : {}), ...(c.horario ? { horario: c.horario } : {}) });
   return true;
 }
 /** Cambia una congregación; si cambia de nombre, sus oradores van con ella. */
 export function cambiarCong(D: DatosDiscursos, viejo: string, c: { nombre: string; idioma: string; lugar: string }) {
   let x = congDe(D, viejo);
   if (!x) { anadirCong(D, { nombre: viejo }); x = congDe(D, viejo)!; }
+  if (c.lugar !== x.lugar) { delete x.lat; delete x.lon; delete x.aprox; }     // otro sitio: hay que volver a buscarlo
   Object.assign(x, c);
   for (const o of D.oradores) if (o.cong && clave(o.cong) === clave(viejo)) o.cong = c.nombre;
 }

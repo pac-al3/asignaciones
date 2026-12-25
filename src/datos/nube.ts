@@ -1,6 +1,6 @@
 import { nuevoCodigo, limpiarCodigo, codigoValido, huella, claveDe, b64, deB64, cifrarConClave, descifrarConClave, claveDeContrasena, nuevasLlaves, cerrarPara, abrirCon } from "./nube-cripto.js";
 export { nuevoCodigo, limpiarCodigo, codigoValido } from "./nube-cripto.js";
-type DatosCuenta = { cong?: string; codigo?: string; yo?: string; priv?: string; pub?: string; pide?: string; pideNum?: string };
+type DatosCuenta = { cong?: string; codigo?: string; yo?: string; priv?: string; pub?: string; pide?: string; pideNum?: string; pideIdioma?: string };
 // En línea: los datos de la congregación compartidos entre varios (Supabase), CIFRADOS en el dispositivo.
 // El servidor solo guarda texto ilegible; la clave sale del código de invitación, que nunca se sube.
 //
@@ -669,16 +669,16 @@ export async function crearCuentaYCongregacion({ correo, contrasena, congregacio
 // Quien no está en Atril crea su cuenta y su congregación y entra ya como responsable (1.0.93: sin aprobación).
 // El nombre de la congregación se apunta antes en el llavero (cifrado): si algo falla a medias, se termina al iniciar sesión.
 /** Crear cuenta y congregación. Devuelve {codigo} (el de invitación). */
-export async function pedirCongregacion({ correo, contrasena, congregacion, yo, numero = "", llevar = false }: { correo: any; contrasena: any; congregacion: any; yo: any; numero?: string; llevar?: boolean; }) {
+export async function pedirCongregacion({ correo, contrasena, congregacion, yo, numero = "", llevar = false, idioma = "" }: { correo: any; contrasena: any; congregacion: any; yo: any; numero?: string; llevar?: boolean; idioma?: string; }) {
   congregacion = String(congregacion || "").trim();
   if (!congregacion) throw new Error("Escribe el nombre o el número de tu congregación.");
   numero = limpiarNumero(numero);
   if (numero && !numeroValido(numero)) throw new Error("El número de la congregación son solo cifras.");
   await abrirCuentaNueva(correo, contrasena);
-  llaveCuenta!.d!.yo = yo; llaveCuenta!.d!.pide = congregacion; llaveCuenta!.d!.pideNum = numero;
+  llaveCuenta!.d!.yo = yo; llaveCuenta!.d!.pide = congregacion; llaveCuenta!.d!.pideNum = numero; llaveCuenta!.d!.pideIdioma = idioma;
   // 1.0.97: si esa congregación ya está en Atril, no se crea otra: hay que pedir al responsable que te acepte
   if (numero && !(await numeroLibre(numero))) {
-    delete llaveCuenta!.d!.pide; delete llaveCuenta!.d!.pideNum;
+    delete llaveCuenta!.d!.pide; delete llaveCuenta!.d!.pideNum; delete llaveCuenta!.d!.pideIdioma;
     await guardarLlavero();
     return { yaExiste: true, numero };
   }
@@ -746,18 +746,18 @@ async function vaciarDispositivo({ desactivarAvisos = false }: { desactivarAviso
 async function crearPedida(llevar: boolean = false) {
   const d = llaveCuenta!.d;
   if (!llevar) await vaciarDispositivo();   // 1.0.94: la congregación nueva empieza de cero (salvo que marque llevarse lo suyo)
-  S.datos.cfg.congregacion = d!.pide!; S.guardar("cfg"); S.guardarYa();
+  S.datos.cfg.congregacion = d!.pide!; if (d!.pideIdioma) S.datos.cfg.idioma_cong = d!.pideIdioma; S.guardar("cfg"); S.guardarYa();
   const codigo = await crear({ congregacion: d!.pide, yo: d!.yo || "", numero: d!.pideNum || "" });
   conf.cuenta = llaveCuenta!.correo; conf.priv = d!.priv; guardarConf();
   if (d!.pideNum) {
     try { await ponerNumero(d!.pideNum); }
     catch (err) {   // otro la creó justo a la vez: se deshace
       await borrarEspacio().catch(() => {});
-      delete d!.pide; delete d!.pideNum; await guardarLlavero().catch(() => {});
+      delete d!.pide; delete d!.pideNum; delete d!.pideIdioma; await guardarLlavero().catch(() => {});
       throw err;
     }
   }
-  delete d!.pide; delete d!.pideNum;
+  delete d!.pide; delete d!.pideNum; delete d!.pideIdioma;
   await guardarLlavero();
   return codigo;
 }
