@@ -63,6 +63,7 @@ test("versión nueva: avisa una sola vez, sin contenido y con la firma correcta"
   const llave = await crypto.subtle.importKey("raw", Buffer.from(clave, "base64url"), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
   for (const a of f.avisos) {
     assert.equal(a.body, undefined);
+    assert.equal(a.headers.Topic, undefined, "Apple contestó BadWebPushTopic el 26 dic 2026");
     const [, jwt, k] = a.headers.Authorization.match(/^vapid t=([^,]+), k=(.+)$/);
     assert.equal(k, clave);
     const [c, d, firma] = jwt.split(".");
@@ -82,6 +83,17 @@ test("versión nueva: sin horario ni tope al día, y se ve cómo fue el envío",
   assert.deepEqual([ultimo.version, ultimo.bien, ultimo.de, ultimo.fallos, apuntados], ["1.0.194", 1, 2, { "mozilla.com 410": 1 }, 1]);
   f.e.version = "1.0.195";
   assert.match((await f.pedir("?revisar=1")).hecho, /Avisada la 1\.0\.195/, "otra el mismo día también");
+});
+test("versión nueva: si no sale ningún aviso, se vuelve a intentar", async () => {
+  const f = montar();
+  await f.mandar({ direccion: VIEJO });
+  await f.pedir("?revisar=1");
+  f.e.version = "1.0.194";
+  assert.match((await f.pedir("?revisar=1")).hecho, /0 de 1/);
+  await f.mandar({ direccion: IPHONE });
+  const dos = await Promise.all([f.pedir("?revisar=1"), f.pedir("?revisar=1")]);
+  assert.equal(dos.filter((x) => /Avisada la 1\.0\.194: 1 de 1/.test(x.hecho)).length, 1, JSON.stringify(dos));
+  assert.match((await f.pedir("?revisar=1")).hecho, /Sin versión nueva/);
 });
 test("versión nueva: el aviso de prueba llega solo a quien lo pide y ya está apuntado", async () => {
   const f = montar();
