@@ -4509,4 +4509,6 @@ export const VA = {
   "Activar": "Activar",
   "Notificaciones, al entrar": "Notificacions, en entrar",
   "Al entrar por primera vez, Atril te pregunta si quieres activar las notificaciones. Si dijiste que no, o quieres quitarlas, está aquí, en «Avisos en este dispositivo».": "En entrar per primera vegada, Atril et pregunta si vols activar les notificacions. Si vas dir que no, o vols llevar-les, està ací, en «Avisos en este dispositiu».",
+  "Probar los avisos": "Provar els avisos",
+  "Con los avisos activados, toca aquí y luego «Mandarme un aviso de prueba». Llega por el mismo camino que los de verdad, también si cierras Atril: así sabes si te funcionan.": "Amb els avisos activats, toca ací i després «Enviar-me un avís de prova». Arriba pel mateix camí que els de veritat, també si tanques Atril: així saps si et funcionen.",
 };

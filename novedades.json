@@ -2,10 +2,12 @@
   "versiones": {
   "1.0.198": {
    "es": [
-    "Al entrar, Atril te pregunta si quieres activar las notificaciones. Solo una vez en cada dispositivo; después lo cambias en «Más › Avisos en este dispositivo»."
+    "Al entrar, Atril te pregunta si quieres activar las notificaciones. Solo una vez en cada dispositivo; después lo cambias en «Más › Avisos en este dispositivo».",
+    "«Mandarme un aviso de prueba» llega ahora por el mismo camino que los avisos de verdad: así sabes si te funcionan."
    ],
    "va": [
-    "En entrar, Atril et pregunta si vols activar les notificacions. Només una vegada en cada dispositiu; després ho canvies en «Més › Avisos en este dispositiu»."
+    "En entrar, Atril et pregunta si vols activar les notificacions. Només una vegada en cada dispositiu; després ho canvies en «Més › Avisos en este dispositiu».",
+    "«Enviar-me un avís de prova» arriba ara pel mateix camí que els avisos de veritat: així saps si et funcionen."
    ]
   },
   "1.0.197": {

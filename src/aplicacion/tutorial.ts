@@ -41,6 +41,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
   { desde: "1.0.198", pagina: "mas", sel: ["[data-op=campana]"],
+    titulo: "Probar los avisos", texto: "Con los avisos activados, toca aquí y luego «Mandarme un aviso de prueba». Llega por el mismo camino que los de verdad, también si cierras Atril: así sabes si te funcionan." },
+  { desde: "1.0.198", pagina: "mas", sel: ["[data-op=campana]"],
     titulo: "Notificaciones, al entrar", texto: "Al entrar por primera vez, Atril te pregunta si quieres activar las notificaciones. Si dijiste que no, o quieres quitarlas, está aquí, en «Avisos en este dispositivo»." },
   { desde: "1.0.197", pagina: "inicio", sel: ["#perfil-btn"],
     titulo: "Con tu cuenta, entras directo", texto: "Si ya usabas Atril y entras en otro móvil u ordenador, o lo añades a la pantalla de inicio, ya no te pregunta qué vas a preparar: al iniciar sesión sale todo con tus permisos." },
