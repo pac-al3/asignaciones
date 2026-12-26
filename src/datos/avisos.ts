@@ -34,7 +34,7 @@ async function apuntarTextos() {
   const c = await caches.open("atril-avisos");
   const antes = await c.match("version.json").then((r) => r?.json()).catch(() => null);
   await c.put("version.json", new Response(JSON.stringify({ avisada: antes?.avisada || "", activo: quiereVersion(),
-    hay: t("Hay una versión nueva de Atril"), abre: t("Ábrela para tener la {v}."), ya: t("Atril está al día"), tienes: t("Ya tienes la versión {v}.") }), { headers: { "Content-Type": "application/json" } }));
+    hay: t("Hay una versión nueva de Atril"), abre: t("Ábrela para tener la {v}."), ya: t("Atril se ha actualizado"), tienes: t("Ya tienes la versión {v}.") }), { headers: { "Content-Type": "application/json" } }));
 }
 /** Apunta este dispositivo para que le llegue el aviso con Atril cerrada (o lo borra). Devuelve si ha quedado apuntado. */
 export async function avisosDeVersion(): Promise<boolean> {
@@ -138,10 +138,13 @@ export async function configurarAvisos() {
   if (!puedeAvisar()) return mensaje(t("Avisos en este dispositivo"), t("Este navegador no puede mostrar avisos. En el iPhone, primero añade Atril a la pantalla de inicio."));
   const activo = avisosActivos();
   const ios = esIphone();
+  const recibido = activo && quiereVersion() ? await caches.open("atril-avisos").then((c) => c.match("recibido.json")).then((r) => r?.json()).catch(() => null) : null;
+  const cuando = recibido ? new Date(recibido.cuando) : null;
   const cuerpo = el(`<div>
     <p class="suave" style="margin:0 0 10px">${esc(t("Atril te avisa con una notificación cuando falta algo: el programa del mes, partes o servicios sin nadie, hojitas o recordatorios por mandar."))} ${esc(t("Y cuando hay una versión nueva, aunque Atril esté cerrada."))}</p>
     <p class="suave peq" style="margin:0 0 12px">${esc(ios ? t("En el iPhone, lo que falta sale cuando abres Atril.") : t("En Android, con Atril instalada, lo que falta sale aunque no la abras (una vez al día como mucho)."))}</p>
     ${activo ? `<label class="check" style="margin:0 0 12px"><input type="checkbox" data-c="version" ${quiereVersion() ? "checked" : ""}> ${esc(t("Avisarme también de las versiones nuevas"))}</label>` : ""}
+    ${cuando ? `<p class="suave peq" data-c="recibido" style="margin:0 0 12px">${esc(t("Último aviso recibido: {f}, a las {h}.", { f: cuando.toLocaleDateString(idiomaActual() === "va" ? "ca" : "es", { day: "numeric", month: "long" }), h: cuando.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) }))}</p>` : ""}
     <div style="display:grid;gap:10px">
       ${activo ? `<button class="btn" data-a="probar">${ico("campana")}${esc(t("Mandarme un aviso de prueba"))}</button>
         <button class="btn" data-a="quitar">${esc(t("Quitar los avisos"))}</button>`

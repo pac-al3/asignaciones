@@ -2155,6 +2155,17 @@ async def aviso_version(b):
         comprobar(pedidos[-1] == ("POST", {"direccion": "https://fcm.googleapis.com/fcm/send/prueba", "probar": True}), f"{ancho}px: el aviso de prueba sale del servidor, como el de verdad")
         llegado = await sw.evaluate("async () => { self.dichos = []; for (let i = 0; i < 2; i++) { let p; const e = new Event('push'); e.waitUntil = (x) => { p = x; }; self.dispatchEvent(e); await p; } return self.dichos.map((x) => x[0]); }")
         comprobar(llegado == ["Aviso de prueba", "Hay una versión nueva de Atril"], f"{ancho}px: se distingue el de prueba del de verdad ({llegado})")
+        # 1.0.201 sin conexión, o si algo falla al prepararlo, el aviso sale igual; y queda apuntado cuándo llegó
+        pasos = await sw.evaluate("""async () => { const llega = async () => { let p; const e = new Event('push'); e.waitUntil = (x) => { p = x; }; self.dispatchEvent(e); await p; };
+          self.dichos = []; const f = self.fetch, m = CacheStorage.prototype.open; const t0 = Date.now();
+          self.fetch = (u, o) => new Promise((_, mal) => o?.signal?.addEventListener('abort', () => mal(new Error('sin red')))); await llega(); const tarda = Date.now() - t0; self.fetch = f;
+          CacheStorage.prototype.open = async () => { throw new Error('bloqueado'); }; await llega(); CacheStorage.prototype.open = m;
+          return [self.dichos.map((x) => x[0]), tarda < 6000]; }""")
+        comprobar(pasos == [["Hay una versión nueva de Atril"] * 2, True], f"{ancho}px: sin conexión o con un fallo, el aviso sale igual ({pasos})")
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+        if await pg.locator(".velo").count(): await pg.reload(); await pg.wait_for_timeout(900)
+        await pg.click("[data-op=campana]"); await pg.wait_for_timeout(300)
+        comprobar("Último aviso recibido" in await pg.inner_text(".velo [data-c=recibido]"), f"{ancho}px: se ve cuándo llegó el último")
         await pg.uncheck(".velo [data-c=version]"); await pg.wait_for_timeout(600)
         comprobar(pedidos[-1] == ("POST", {"direccion": "https://fcm.googleapis.com/fcm/send/prueba", "quitar": True}), f"{ancho}px: al quitarlo se borra del servidor")
         await sw.evaluate("async () => { self.dichos = []; self.publicada = '9.0.2'; await avisarVersion(false); }")

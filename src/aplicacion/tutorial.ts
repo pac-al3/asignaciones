@@ -40,6 +40,8 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // para: a quién se le enseña («todo», «responsable» o las tareas; sin él, a todos): ver leToca en lo-mio.ts
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+  { desde: "1.0.201", pagina: "mas", sel: ["[data-op=campana]"],
+    titulo: "Saber si llegan los avisos", texto: "En «Más › Avisos en este dispositivo» ves cuándo llegó el último aviso a este móvil. Con «Mandarme un aviso de prueba» compruebas al momento si te funcionan." },
   { desde: "1.0.200", pagina: "territorios", sel: [".tb-salidas"],
     titulo: "Territorio para cada salida", texto: "Para cada salida de la congregación, Atril propone un territorio libre que está cerca y lleva tiempo sin hacerse. Toca «Entregar» y se apunta en el S-13 con su encargado y su fecha. Si prefieres otro, debajo tienes dos más." },
   { desde: "1.0.200", pagina: "territorios", sel: [".tb-salidas .tb-pie"],

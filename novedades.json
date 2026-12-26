@@ -1,5 +1,11 @@
 {
   "versiones": {
+  "1.0.201": {
+   "es": ["El aviso de versión nueva sale aunque el móvil tenga mala conexión en ese momento.",
+     "En «Más › Avisos en este dispositivo» ves cuándo llegó el último aviso."],
+   "va": ["L'avís de versió nova ix encara que el mòbil tinga mala connexió en eixe moment.",
+     "En «Més › Avisos en este dispositiu» veus quan va arribar l'últim avís."]
+  },
   "1.0.200": {
    "es": [
     "Territorio para cada salida: Atril une Predicación pública con los territorios y propone cuál hacer en cada salida de la congregación, uno libre que está cerca y lleva tiempo sin hacerse. Está en Territorios y debajo del mes de Predicación pública.",
