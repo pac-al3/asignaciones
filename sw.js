@@ -1,5 +1,5 @@
 // Guarda la app en el dispositivo para que abra al momento (y sin conexión) y avisa cuando hay versión nueva.
-const VERSION = "1.0.199";
+const VERSION = "1.0.200";
 const CACHE = "asignaciones-" + VERSION;
 const ARCHIVOS = [
   "js/servicios/servicios-base.js", "js/servicios/servicios-ajustes.js", "js/servicios/servicios-pdf.js",
@@ -7,7 +7,7 @@ const ARCHIVOS = [
   "js/comun/texto-fechas.js", "js/comun/modelo.js", "js/comun/hermanos-reglas.js", "js/comun/nombres.js",
   "js/comun/guia.js", "js/comun/guia-info.js", "js/comun/iconos-reunion.js", "js/comun/horario.js", "js/comun/en-hora.js", "js/comun/canciones.js", "js/comun/canciones-lista.js", "js/reunion/canciones-jw.js", "js/reunion/horas-partes.js", "js/reunion/ventana-pdf.js", "js/reunion/trata.js", "js/comun/reparto.js", "js/comun/asignaciones.js", "js/comun/planificacion.js", "js/comun/avisos-logica.js",
   "js/comun/reglas-servicios.js", "js/comun/reparto-reunion.js",
-  "js/datos/nube-cripto.js", "js/datos/contrasena.js", "js/predicacion/modelo.js", "js/predicacion/ppoc.js", "js/predicacion/ppoc-logica.js", "js/ppoc.js", "js/datos/nube-horas.js", "js/horas/horas-logica.js", "js/horas/piezas.js", "js/horas/mis-datos.js", "js/horas/mis-horas.js", "js/horas/horas-congregacion.js", "js/ppoc-logica.js",
+  "js/datos/nube-cripto.js", "js/datos/contrasena.js", "js/predicacion/modelo.js", "js/predicacion/ppoc.js", "js/predicacion/ppoc-logica.js", "js/predicacion/territorio-salida.js", "js/territorios/salidas-terr.js", "js/ppoc.js", "js/datos/nube-horas.js", "js/horas/horas-logica.js", "js/horas/piezas.js", "js/horas/mis-datos.js", "js/horas/mis-horas.js", "js/horas/horas-congregacion.js", "js/ppoc-logica.js",
   // Módulos organizados por función; las rutas antiguas siguen disponibles.
   "js/aplicacion/atajos.js", "js/aplicacion/buscar.js", "js/aplicacion/calendario.js", "js/aplicacion/ejemplo.js", "js/aplicacion/eventos.js",
   "js/aplicacion/agenda.js", "js/aplicacion/inicio.js", "js/aplicacion/lo-mio.js", "js/aplicacion/mas.js", "js/aplicacion/perfil.js", "js/aplicacion/preparar.js", "js/aplicacion/tema.js",

@@ -3363,3 +3363,14 @@ html[data-tema="oscuro"] .rec-si.puesto { background: #1d3326; color: #d7efe0; }
   .mr-va { justify-content: flex-start; padding: 7px 14px; font-size: 15px; } .mr-va > b { font-size: 17px; } .mr-va p { text-align: left; }
   .mr-pie .mr-sig.fin { width: auto; } .mr-pie .mr-sig.fin span { display: inline; }
 }
+/* 1.0.200 un territorio para cada salida */
+.terr-panel > .tb-salidas { grid-column: 1 / -1; } .ppoc .tb-salidas { margin-top: 12px; }
+.ts-lista { list-style: none; margin: 0; padding: 0; }
+.ts-fila { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; padding: 12px 0; } .ts-fila + .ts-fila { border-top: 1px solid var(--linea); } .ts-fila:first-child { padding-top: 0; }
+.ts-fila .terr-num { width: 50px; height: 44px; padding: 0; border: 0; background: color-mix(in srgb, #1f7a45 13%, var(--carta)); color: #1f7a45; font: inherit; font-size: 18px; font-weight: 700; } .ts-fila button.terr-num { cursor: pointer; }
+.ts-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; } .ts-por { margin-top: 2px; } .ts-fila.dado .ts-por { color: #1f7a45; font-weight: 600; }
+.ts-otros { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; } .ts-otros .pildora { padding: 5px 10px; font-size: 13px; }
+.ts-lugar { margin-bottom: 14px; } .ts-lugar input { width: 100%; margin-top: 6px; }
+.ppoc-terr { align-self: flex-start; padding: 1px 7px; border-radius: 7px; background: color-mix(in srgb, #1f7a45 14%, var(--carta)); color: #1f7a45; font-weight: 600; }
+html[data-tema="oscuro"] :is(.ts-fila .terr-num, .ts-fila.dado .ts-por, .ppoc-terr) { color: #9fdcb7; }
+@media (max-width: 600px) { .ts-fila { grid-template-columns: 50px minmax(0, 1fr); align-items: start; } .ts-dar { grid-column: 1 / -1; justify-content: center; min-height: 44px; margin-top: 4px; } .ts-otros .pildora { min-height: 38px; } }

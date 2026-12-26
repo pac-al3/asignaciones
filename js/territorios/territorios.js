@@ -16,6 +16,7 @@ import * as Sem from "../reunion/semanas.js";
 import * as Atras from "./terr-deshacer.js";
 import { empezarCampanaDialogo, importarKml, paginaPlano } from "./terr-plano.js";
 import * as T from "./terr.js";
+import { bloqueSalidas } from "./salidas-terr.js";
 export const mesesAviso = () => Number(cfg().terr_meses ?? 4);
 const fechaBonita = (iso) => (iso ? L.fechaCorta(iso, idiomaActual()) : "");
 function haceTxt(n) {
@@ -113,6 +114,9 @@ export function paginaTerritorios(cont, sub = "") {
     if (!bloqueCampana(panel, hoy))
         bloqueParaEntregar(panel, hoy, estados);
     bloqueVisita(panel, hoy);
+    const salidas = bloqueSalidas(hoy, L.masDias(hoy, 14));
+    if (salidas)
+        panel.appendChild(salidas);
     const bloqueLista = el(`<section class="terr-bloque terr-bloque-lista"><div class="tb-cab"><span class="tb-ico" style="--c:#6b4f2a">${ico("lista")}</span>
     <div class="esp"><h2>${esc(t("Todos los territorios"))}</h2><span class="suave peq">${esc(t("Toca uno para ver su ficha y su mapa."))}</span></div></div></section>`);
     cont.appendChild(bloqueLista);
@@ -232,7 +236,8 @@ async function crearVacios() {
                     refrescar();
                 } }] });
 }
-export function entregar(numero = null) {
+/** «para»: lo que ya se sabe al entregarlo para una salida de la congregación (1.0.200). */
+export function entregar(numero = null, para = null) {
     const hoy = L.hoyIso();
     const libres = T.sugeridos(D(), hoy);
     if (!libres.length) {
@@ -248,7 +253,7 @@ export function entregar(numero = null) {
       <span class="peq">${esc(t("Arriba, los que llevan más tiempo sin trabajarse."))}</span></label>
     <label class="campo" style="margin-top:10px"><span>${esc(t("¿A quién?"))}</span><input data-c="quien" list="terr-hermanos" autocomplete="off" placeholder="${esc(t("Nombre del hermano o la hermana"))}">
       <datalist id="terr-hermanos">${opcionesHermanos()}</datalist></label>
-    <label class="campo" style="margin-top:10px"><span>${esc(t("Fecha"))}</span><input type="date" data-c="fecha" value="${hoy}"></label>
+    <label class="campo" style="margin-top:10px"><span>${esc(t("Fecha"))}</span><input type="date" data-c="fecha" value="${para?.fecha || hoy}"></label>
     ${casillaGrupo()}
     <p class="suave peq" data-c="nota" style="margin:10px 0 0"></p></div>`);
     const sel = /** @type {HTMLSelectElement} */ $("[data-c=num]", cuerpo);
@@ -284,6 +289,8 @@ export function entregar(numero = null) {
         nota.textContent = h && h.sin_app ? t("No tiene la app: después te preparo el mapa para mandárselo por WhatsApp.")
             : t("Recuerda asignárselo también en Hourglass.");
     };
+    if (para)
+        quien.value = para.quien;
     quien.oninput = ponNota;
     ponNota();
     dialogo({ titulo: t("Entregar un territorio"), cuerpo, lateral: numero ? marcaFila(numero) : true, pie: [{ texto: t("Cancelar") }, { texto: t("Entregar"), clase: "acento", accion: (d) => {
@@ -302,6 +309,8 @@ export function entregar(numero = null) {
                     const avisar = leerCasillaGrupo(cuerpo);
                     Atras.antes(t("entregar el {n}", { n: T.numTxt(n) }));
                     const r = T.entregar(D(), n, h ? h.nombre : nombre, fecha);
+                    if (para)
+                        r.salida = para.salida;
                     guardar();
                     d.cerrar();
                     refrescar();

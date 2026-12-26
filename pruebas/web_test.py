@@ -4163,6 +4163,65 @@ async def permisos_hermanos(b):
             await ctx.close()
 
 
+async def territorio_salida(b):
+    print("\n== 1.0.200 Territorio para cada salida")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    preparar = """async()=>{const S=await import('./js/store.js');const T=await import('./js/terr.js');const L=await import('./js/logica.js');
+      const hoy=L.hoyIso(), D=T.vacio(), hs=S.datos.hermanos.lista, c=S.datos.cfg, meses={};
+      [[3,.004,.001,400],[8,.02,.01,300],[14,.003,.004,275],[22,.006,-.003,240],[27,-.02,.02,500],[31,-.004,.006,120],[35,.01,.012,30]].forEach(([n,a,o,d])=>{
+        const x=T.territorio(D,n), p=[39.47+a,-.376+o]; x.punto=p; x.ultima=L.masDias(hoy,-d); });
+      [2,5,9,12].forEach((n,i)=>{ const f=L.masDias(hoy,n), k=f.slice(0,7); (meses[k]||={salidas:[],festivos:[]}).salidas.push(
+        {id:'id'+i,turno:'sem',tipo:'salida_congregacion',f,ini:'10:00',fin:'',zona:i%2?'Plaza Mayor':'Salón del Reino',plazas:0,grupo:false,enc:hs[i].nombre,hs:[],grupos:i===2?[]:[i%3+1]}); });
+      c.grupos_campo={n:3}; c.terr_salon=[39.47,-.376];
+      c.ppoc={zonas:[],turnos:[],salidasCongregacion:[{id:'sem',dia:5,hora:'10:00',lugar:'Salón del Reino'}],juntos:false,notas:'',carritos:[],meses};
+      S.datos.territorios=D; S.guardar('territorios','cfg'); S.guardarYa();}"""
+    for ancho in (1300, 820, 390):
+        ctx, pg, err = await pagina(b, ancho)
+        await pg.evaluate(preparar)
+        await pg.goto(WEB + "index.html#territorios"); await pg.reload(); await pg.wait_for_timeout(900)
+        filas = pg.locator(".tb-salidas .ts-fila")
+        comprobar(await filas.count() == 4, f"{ancho}px: en Territorios, una propuesta para cada salida")
+        nums = [await filas.nth(i).locator(".terr-num").inner_text() for i in range(4)]
+        comprobar(len(set(nums)) == 4, f"{ancho}px: ninguno se repite ({nums})")
+        comprobar("Está cerca" in await filas.first.inner_text(), f"{ancho}px: dice por qué")
+        comprobar("Plaza Mayor" in await pg.inner_text(".tb-salidas .tb-pie"), f"{ancho}px: avisa del lugar que no sabe dónde está")
+        if cap:
+            await pg.locator(".tb-salidas").scroll_into_view_if_needed(); await pg.screenshot(path=f"{cap}/territorios-{ancho}.png")
+        await pg.click(".tb-salidas [data-a=lugares]"); await pg.wait_for_timeout(300)
+        lugar = pg.locator(".ts-lugar", has_text="Plaza Mayor")
+        await lugar.locator("select").select_option("*"); await lugar.locator("input").fill("no es un sitio")
+        await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(200)
+        comprobar(await lugar.count() == 1, f"{ancho}px: una ubicación que no se entiende no se guarda")
+        await lugar.locator("select").select_option("27")
+        if cap:
+            await pg.wait_for_timeout(4500); await pg.screenshot(path=f"{cap}/lugares-{ancho}.png")
+        await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(400)
+        comprobar(await filas.nth(1).locator(".terr-num").inner_text() == "27", f"{ancho}px: al decir dónde está la plaza, propone el de al lado")
+        n = await filas.first.locator(".terr-num").inner_text()
+        await filas.first.locator(".ts-dar").click(); await pg.wait_for_timeout(300)
+        quien = await pg.input_value(".velo [data-c=quien]")
+        comprobar(bool(quien) and await pg.input_value(".velo [data-c=num]") == str(int(n)), f"{ancho}px: «Entregar» ya trae el territorio y el encargado")
+        await pg.uncheck(".velo [data-c=grupo]"); await pg.click(".velo .pie .btn.acento"); await pg.wait_for_timeout(500)
+        comprobar(await filas.first.get_attribute("class") == "ts-fila dado" and quien in await filas.first.inner_text(), f"{ancho}px: queda entregado para esa salida")
+        await pg.evaluate("(async()=>{const S=await import('./js/store.js');S.guardarYa()})()")
+        await pg.goto(WEB + "index.html#ppoc/mes"); await pg.reload(); await pg.wait_for_timeout(900)
+        # el mes que se abre depende del día: se va al de la primera salida
+        if not await pg.locator(".ppoc-terr").count():
+            await pg.click("[data-a=ant]"); await pg.wait_for_timeout(400)
+        comprobar(await pg.locator(".ppoc-terr").first.inner_text() == f"Territorio {int(n)}", f"{ancho}px: en el mes de Predicación pública sale el territorio de esa salida")
+        comprobar(await pg.locator(".ppoc .tb-salidas").count() == 1, f"{ancho}px: y las propuestas, debajo del mes")
+        comprobar(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), f"{ancho}px: nada se sale de la pantalla")
+        if cap:
+            await pg.locator(".ppoc .tb-salidas").scroll_into_view_if_needed(); await pg.screenshot(path=f"{cap}/predicacion-{ancho}.png")
+        comprobar(not err, f"{ancho}px: sin errores {err[:2]}")
+        # quien lleva solo una de las dos cosas no ve nada nuevo
+        for tarea, pag in (("ppoc", "ppoc/mes"), ("territorios", "territorios")):
+            await pg.evaluate("async t=>{const S=await import('./js/store.js');S.datos.cfg.perfil=t;S.datos.cfg.perfiles=[t];S.guardar('cfg');S.guardarYa()}", tarea)
+            await pg.goto(WEB + "index.html#" + pag); await pg.reload(); await pg.wait_for_timeout(700)
+            comprobar(await pg.locator(".tb-salidas, .ppoc-terr").count() == 0, f"{ancho}px: solo con «{tarea}» no sale")
+        await ctx.close()
+
+
 async def ppoc_solo(b):
     print("\n== 1.0.181 Solo predicación pública: responsable que lo elige, y a cada uno lo que le toca")
     cap = os.environ.get("ATRIL_CAPTURAS")
@@ -5068,6 +5127,7 @@ async def contrasena(b):
 
 
 PRUEBAS = {
+    "territorio_salida": territorio_salida,
     "opiniones": opiniones,
     "horas": horas,
     "horas_linea": horas_linea,

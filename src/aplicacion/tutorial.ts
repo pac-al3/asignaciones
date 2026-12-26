@@ -40,6 +40,12 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // para: a quién se le enseña («todo», «responsable» o las tareas; sin él, a todos): ver leToca en lo-mio.ts
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+  { desde: "1.0.200", pagina: "territorios", sel: [".tb-salidas"],
+    titulo: "Territorio para cada salida", texto: "Para cada salida de la congregación, Atril propone un territorio libre que está cerca y lleva tiempo sin hacerse. Toca «Entregar» y se apunta en el S-13 con su encargado y su fecha. Si prefieres otro, debajo tienes dos más." },
+  { desde: "1.0.200", pagina: "territorios", sel: [".tb-salidas .tb-pie"],
+    titulo: "Dónde os reunís", texto: "Di una vez al lado de qué territorio está cada lugar de salida, y Atril sabrá cuáles están cerca. El Salón del Reino lo toma de las opciones de Territorios." },
+  { desde: "1.0.200", pagina: "ppoc", sel: [".tb-salidas"],
+    titulo: "El territorio, también en el mes", texto: "Debajo del mes están las propuestas para sus salidas, y el territorio entregado sale en la tarjeta de ese día. Solo lo ve quien lleva los territorios y la predicación pública." },
   { desde: "1.0.199", pagina: "modo", sel: [".mo-dos", ".barra"],
     titulo: "¿Vais en hora?", texto: "En el Modo reunión, toca «Empezar» en la primera canción y «Siguiente» en cada parte. Arriba verás si vais en hora o cuántos minutos tarde, a qué hora acabaríais y qué parte se puede acortar." },
   { desde: "1.0.199", pagina: "modo", sel: [".mo-suelen", ".mo-dos", ".barra"],

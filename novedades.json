@@ -1,5 +1,17 @@
 {
   "versiones": {
+  "1.0.200": {
+   "es": [
+    "Territorio para cada salida: Atril une Predicación pública con los territorios y propone cuál hacer en cada salida de la congregación, uno libre que está cerca y lleva tiempo sin hacerse. Está en Territorios y debajo del mes de Predicación pública.",
+    "Con «Entregar» queda apuntado en el S-13, con el encargado y la fecha de la salida, y el número sale en ese día del mes.",
+    "Para que acierte con la distancia, di una vez en «Dónde os reunís» al lado de qué territorio está cada lugar de salida. Solo lo ve quien lleva los territorios y la predicación pública."
+   ],
+   "va": [
+    "Territori per a cada eixida: Atril unix Predicació pública amb els territoris i proposa quin fer en cada eixida de la congregació, un de lliure que està prop i fa temps que no es fa. Està en Territoris i davall del mes de Predicació pública.",
+    "Amb «Lliurar» queda apuntat en el S-13, amb l'encarregat i la data de l'eixida, i el número ix en eixe dia del mes.",
+    "Perquè encerte amb la distància, digues una vegada en «On vos reuniu» al costat de quin territori està cada lloc d'eixida. Només ho veu qui porta els territoris i la predicació pública."
+   ]
+  },
   "1.0.199": {
    "es": [
     "Modo reunión: toca «Empezar» y verás en directo si vais en hora o cuántos minutos tarde, a qué hora acabaríais y qué parte se puede acortar.",

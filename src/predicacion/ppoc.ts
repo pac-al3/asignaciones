@@ -11,6 +11,7 @@ import { el, esc, ico, $, $$, toast, dialogo, confirmar, menuOpciones, esTactil 
 import { conLateral, repartirOpciones, type Opcion, type OpcionesLateral } from "../comun/lateral.js";
 import { refrescar, ir } from "../app.js";
 import { verPdf } from "../hojitas.js";
+import { bloqueSalidas, dadosDe } from "../territorios/salidas-terr.js";
 
 const estado = { a: 0, m: 0, pest: "mes", q: "", g: "", franja: "", vista: "dia" as "dia" | "tabla" };
 let deshacer: Predicacion | null = null;
@@ -190,6 +191,9 @@ function vistaMes(cont: HTMLElement, P: Predicacion, a: number, m: number) {
     cal.appendChild(sem);
   }
   cont.appendChild(cal);
+  // 1.0.200: qué territorio hacer en cada salida (solo si también lleva los territorios)
+  const dias = X.diasDelMes(a, m), terr = bloqueSalidas(dias[0], dias.at(-1)!);
+  if (terr) cont.appendChild(terr);
   const veces = X.vecesPorGrupo(mes, X.grupos(S.datos.cfg).n);
   if (veces) {
     const sin = veces.flatMap((n, i) => n ? [] : [i + 1]);
@@ -237,6 +241,8 @@ function elegirParejas(parejas: number[][], n: number, cambia: (l: number[][]) =
 const chipGrupos = (s: SalidaCampo | undefined) => s?.grupos ? `<span class="ppoc-quienes">${esc(quienesTxt(s))}</span>` : "";
 /** 1.0.158: a veces aún no se sabe dónde. */
 const lugarTxt = (l: string) => l || t("Lugar por decidir");
+/** 1.0.200: el territorio que ya se ha entregado para esa salida. */
+const chipTerritorio = (s: SalidaCampo) => { const l = dadosDe(s); return l.length ? `<span class="ppoc-terr">${esc(l.length === 1 ? t("Territorio {n}", { n: l[0] }) : t("Territorios {l}", { l: l.join(", ") }))}</span>` : ""; };
 /** Quién dirige: uno, o el de cada grupo con su lugar (1.0.149). */
 const encSalida = (s: SalidaCampo) => s.sitios?.length
   ? s.sitios.map((x) => `<span class="ppoc-sitio"><span>${esc(sitioTxt(x))} · <span class="${x.lugar ? "" : "ppoc-por-decidir"}">${esc(lugarTxt(x.lugar))}</span></span><span class="ppoc-enc ${x.enc ? "" : "falta"}">${esc(x.enc || t("Sin encargado"))}</span></span>`).join("")
@@ -265,7 +271,7 @@ function pildorasGrupos(valor: number[] | undefined, cambia: (v: number[] | unde
 const salidaTxt = (salida: SalidaCampo, aqui: boolean) => aqui ? t("Salida a las {hora}", { hora: salida.ini }) : t("Salida a las {hora} · {lugar}", { hora: salida.ini, lugar: salida.zona || t("Sin lugar") });
 function tarjeta(s: SalidaCampo, av: ReturnType<typeof X.avisos>, mes: ReturnType<typeof X.mesDe>) {
   if (s.tipo === "salida_congregacion") {
-    const b = el(`<button data-id="${esc(s.id)}" class="ppoc-sal ppoc-salida-congregacion"><span class="ppoc-hora">${esc(t("Salida de la congregación"))} · ${esc(s.ini)}</span>${chipGrupos(s)}${s.sitios?.length ? "" : `<span class="${s.zona ? "" : "ppoc-por-decidir"}">${esc(lugarTxt(s.zona))}</span>`}${encSalida(s)}</button>`);
+    const b = el(`<button data-id="${esc(s.id)}" class="ppoc-sal ppoc-salida-congregacion"><span class="ppoc-hora">${esc(t("Salida de la congregación"))} · ${esc(s.ini)}</span>${chipGrupos(s)}${s.sitios?.length ? "" : `<span class="${s.zona ? "" : "ppoc-por-decidir"}">${esc(lugarTxt(s.zona))}</span>`}${encSalida(s)}${chipTerritorio(s)}</button>`);
     b.onclick = () => editarSalida(s.id);
     return b;
   }
@@ -275,7 +281,7 @@ function tarjeta(s: SalidaCampo, av: ReturnType<typeof X.avisos>, mes: ReturnTyp
   const b = el(`<button data-id="${esc(s.id)}" class="ppoc-sal ${s.grupo ? "grupo" : ""}">
     <span class="ppoc-hora">${esc(horas(s))}${s.zona ? ` <span class="ppoc-zona">${esc(s.zona.toUpperCase())}</span>` : ""}</span>
     ${salida && (!aqui || salida.ini !== s.ini) ? `<span class="ppoc-resp">${esc(salidaTxt(salida, aqui))}</span>` : ""}
-    ${chipGrupos(salida)}
+    ${chipGrupos(salida)}${salida ? chipTerritorio(salida) : ""}
     ${s.grupo
       ? `${salida ? encSalida(salida) : ""}<span class="ppoc-resp">${esc(s.n_grupo ? t("Responsable grupo {n}", { n: s.n_grupo }) : t("Responsable del grupo"))}</span>${s.enc && (!aqui || L.clave(s.enc) !== L.clave(salida!.enc || "")) ? `<span class="${s.reunionEnZona && !salida ? "ppoc-enc" : "ppoc-h"}">${esc(s.enc)}</span>` : ""}`
       : salida ? encSalida(salida) : s.reunionEnZona ? `<span class="ppoc-enc ${sinEnc ? "falta" : ""}">${esc(s.enc || t("Sin encargado"))}</span>` : s.enc ? `<span class="ppoc-h">${esc(s.enc)}</span>` : ""}
