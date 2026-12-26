@@ -1033,7 +1033,11 @@ async function estrenar() {
   montarNavegacion();
   pintar();
   if (verBasico) await Tutorial.basico(misTareas());
+  await preguntarAvisos();
 }
+
+/** 1.0.198 Lo último al entrar, para quien es nuevo y para quien ya estaba: si quiere las notificaciones (una vez por dispositivo). */
+const preguntarAvisos = () => import("./avisos.js").then((A) => A.preguntarAvisos()).catch((e) => S.registrarError(e, "preguntar avisos"));
 
 // ---------------------------------------------------------------- arranque
 S.cargar();
@@ -1077,6 +1081,7 @@ registrarSW();
     const pasos = tuto.pasos.filter((p) => leToca(p, cambio));
     if (pasos.length) await Tutorial.mostrar(pasos);
   }
+  if (!N.esperando()) await preguntarAvisos();      // a quien espera el permiso, cuando se lo den
 })();
 // ---------------------------------------------------------------- en línea: el estado arriba y los cambios de los demás
 function montarChipNube() {

@@ -49,8 +49,10 @@ async def ruta_mock(route):
             raise
 
 
-async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False, modo="avanzado", web=WEB, aislada=False, notificaciones=False):
+async def pagina(b, ancho=1300, datos=True, espacio=True, perfil="todo", mock=False, modo="avanzado", web=WEB, aislada=False, notificaciones=False, preguntar=False):
     ctx = await b.new_context(viewport={"width": ancho, "height": 900})
+    if not preguntar:                           # 1.0.198: la pregunta de las notificaciones, solo en su prueba
+        await ctx.add_init_script("try { localStorage.setItem('asig.notif_preg', '1'); } catch {}")
     if notificaciones:
         await ctx.grant_permissions(["notifications"], origin=web.rstrip("/"))
         # Chromium sin interfaz informa «denied» en Notification.permission aun
@@ -663,6 +665,11 @@ async def desde_cero(b):
     await C.reload(); await C.wait_for_timeout(1500)
     comprobar(await C.locator(".bv, .guia, .velo").count() == 0, "y al volver a abrir tampoco sale")
     await ctxc.close()
+    # 1.0.198: si ese dispositivo puede avisar, solo se le pregunta por las notificaciones
+    ctxd, D, ed = await pagina(b, 390, datos=False, espacio=False, mock=True, modo=None, notificaciones=True, preguntar=True)
+    await a_iniciar_sesion(D); await D.fill("[data-c=correo]", cb); await D.fill("[data-c=clave]", "clave-de-b-1"); await D.click("button[type=submit]"); await D.wait_for_timeout(4000)
+    comprobar(await D.locator(".velo .pregunta-avisos").count() == 1 and await D.locator(".velo").count() == 1 and await D.locator(".bv, .guia").count() == 0, "1.0.198: entra directo y solo le pregunta por las notificaciones")
+    await ctxd.close()
     # eliminar la cuenta desde el perfil
     await B.keyboard.press("Escape")
     await B.evaluate("(async()=>{const S=await import('./js/store.js');S.datos.cfg.tutorial_visto='9.9.9';S.datos.cfg.perfil='todo';S.guardar('cfg');S.guardarYa()})()")
@@ -2066,6 +2073,51 @@ async def preparar(b):
         await pg.wait_for_timeout(3000)
         await pg.click("[data-op=copia]"); await pg.wait_for_timeout(900)
         comprobar(await pg.locator(".velo .copia-auto .ca-fila").count() >= 1, "copia automática de la semana")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+
+
+async def pregunta_avisos(b):
+    print("1.0.198 Al entrar se pregunta, una sola vez, si se quieren las notificaciones")
+    cual = ".velo .pregunta-avisos"
+    puestos = "[localStorage.getItem('asig.notif'), localStorage.getItem('asig.notif_preg')]"
+    permiso = "Object.defineProperty(Notification,'permission',{configurable:true,get:()=>localStorage.getItem('permiso')||'default'});Notification.requestPermission=async()=>{const p=localStorage.getItem('dira')||'granted';localStorage.setItem('permiso',p);return p}"
+    cap = os.environ.get("CAPTURAS")
+    for ancho, nom in ((1300, "pc"), (820, "tableta"), (390, "movil")):
+        # quien ya tiene Atril: al abrir, una vez
+        ctx, pg, err = await pagina(b, ancho, notificaciones=True, preguntar=True)
+        await ctx.add_init_script(permiso)
+        await pg.evaluate("localStorage.removeItem('asig.notif_preg')"); await pg.reload(); await pg.wait_for_timeout(1500)
+        comprobar(await pg.locator(cual).count() == 1 and await pg.locator(".velo").count() == 1, f"{ancho}px: a quien ya tiene Atril se le pregunta al abrir")
+        if cap: await pg.screenshot(path=f"{cap}/{nom}.png")
+        await pg.click(".velo .pie .btn:not(.acento)"); await pg.wait_for_timeout(300)
+        comprobar(await pg.evaluate(puestos) == [None, "1"], f"{ancho}px: con «Ahora no» no se activa nada")
+        await pg.reload(); await pg.wait_for_timeout(1500)
+        comprobar(await pg.locator(".velo").count() == 0, f"{ancho}px: y no vuelve a preguntar")
+        await pg.evaluate("location.hash='#mas'"); await pg.wait_for_timeout(500); await pg.click("[data-op=campana]"); await pg.wait_for_timeout(300)
+        comprobar(await pg.is_visible(".velo [data-a=activar]"), f"{ancho}px: sigue en «Más» para activarlas")
+        await pg.click(".velo [data-a=activar]"); await pg.wait_for_timeout(800)
+        comprobar(await pg.locator(".velo").count() == 0 and (await pg.evaluate(puestos))[0] == "1", f"{ancho}px: y desde ahí se activan")
+        # con los avisos puestos, o con el navegador bloqueándolos, no se pregunta
+        await pg.evaluate("localStorage.removeItem('asig.notif_preg')"); await pg.reload(); await pg.wait_for_timeout(1500)
+        comprobar(await pg.locator(".velo").count() == 0, f"{ancho}px: con los avisos ya activados no pregunta")
+        await pg.evaluate("localStorage.removeItem('asig.notif');localStorage.setItem('permiso','denied')"); await pg.reload(); await pg.wait_for_timeout(1500)
+        comprobar(await pg.locator(".velo").count() == 0, f"{ancho}px: si el navegador las tiene bloqueadas, tampoco")
+        # si en la pregunta del navegador dice que no, se explica y no quedan puestas
+        await pg.evaluate("localStorage.setItem('permiso','default');localStorage.setItem('dira','denied')"); await pg.reload(); await pg.wait_for_timeout(1500)
+        await pg.click(".velo .pie .acento"); await pg.wait_for_timeout(500)
+        comprobar("Sin el permiso" in await pg.inner_text(".velo") and (await pg.evaluate(puestos))[0] is None, f"{ancho}px: sin el permiso del navegador, lo dice y no quedan activadas")
+        comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
+        await ctx.close()
+        # quien es nuevo: después de la bienvenida
+        ctx, pg, err = await pagina(b, ancho, datos=False, modo=None, notificaciones=True, preguntar=True)
+        await ctx.add_init_script(permiso); await pg.reload(); await pg.wait_for_timeout(1000)
+        comprobar(await pg.locator(cual).count() == 0, f"{ancho}px: durante la bienvenida aún no pregunta")
+        await pg.click(".bv [data-a=todo]"); await pg.click(".bv [data-a=sig]"); await pg.click(".bv [data-a=sig]"); await pg.click(".bv [data-a=entrar]"); await pg.wait_for_timeout(700)
+        await pg.click(cual + " >> xpath=ancestor::*[contains(@class,'velo')] >> .pie .acento"); await pg.wait_for_timeout(1500)
+        comprobar(await pg.evaluate(puestos) == ["1", "1"] and "Avisos activados" in await pg.evaluate("window.avisosDePrueba"), f"{ancho}px: a quien es nuevo, al terminar la bienvenida, y con un toque quedan activadas")
+        await pg.reload(); await pg.wait_for_timeout(1500)
+        comprobar(await pg.locator(".velo, .bv, .guia").count() == 0, f"{ancho}px: y no vuelve a salir")
         comprobar(not err, "sin errores" + (f": {err[:2]}" if err else ""))
         await ctx.close()
 
@@ -5012,6 +5064,7 @@ PRUEBAS = {
     "diseno": diseno_servicios,
     "quitar_columnas": quitar_columnas,
     "aviso_version": aviso_version,
+    "pregunta_avisos": pregunta_avisos,
     "cada": cada_reunion,
     "salidas_reparto": salidas_reparto,
     "importar": importar,

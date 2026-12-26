@@ -1,7 +1,7 @@
 {
   "navegador-1": ["tutorial", "bienvenida", "diseno", "horas", "salidas_congregacion", "preferencias"],
   "navegador-2": ["movil", "movil_y_tableta", "territorios", "lateral", "modos", "salidas_linea", "ficha_hermano", "grupos", "copia_mapas", "situaciones", "legal"],
-  "navegador-3": ["tareas", "trata", "preparar", "aviso_version", "quitar_columnas", "permisos_hermanos", "ppoc_solo", "salidas_veces", "salidas_extras", "salidas_reparto", "lugares_distintos", "quien_sale_tabla"],
+  "navegador-3": ["tareas", "trata", "preparar", "aviso_version", "pregunta_avisos", "quitar_columnas", "permisos_hermanos", "ppoc_solo", "salidas_veces", "salidas_extras", "salidas_reparto", "lugares_distintos", "quien_sale_tabla"],
   "navegador-4": ["visita", "ahora", "coordinacion", "seguridad", "oracion_final_reunion", "bloques", "cada", "importar", "turnos_linea"],
   "navegador-5": ["revision", "semana", "modo", "modo_menu", "superintendente", "flujos_servicios", "pwa", "coordinar", "comodidad", "discursos", "plano", "mapa_congregaciones"],
   "navegador-6": ["iconos_deshacer", "equilibrio", "laterales", "reunion_orden", "finde", "reparto", "oradores", "congregaciones", "plantillas", "iconos_reunion", "horas_partes", "opiniones", "mas_segun_tarea", "ppoc", "matrimonios", "invitar"],

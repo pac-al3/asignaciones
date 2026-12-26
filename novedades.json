@@ -1,5 +1,13 @@
 {
   "versiones": {
+  "1.0.198": {
+   "es": [
+    "Al entrar, Atril te pregunta si quieres activar las notificaciones. Solo una vez en cada dispositivo; después lo cambias en «Más › Avisos en este dispositivo»."
+   ],
+   "va": [
+    "En entrar, Atril et pregunta si vols activar les notificacions. Només una vegada en cada dispositiu; després ho canvies en «Més › Avisos en este dispositiu»."
+   ]
+  },
   "1.0.197": {
    "es": [
     "Si ya tienes cuenta e inicias sesión en otro dispositivo, o desde la pantalla de inicio del móvil, entras directo con tus permisos: ya no sale la bienvenida ni te pregunta qué vas a preparar."

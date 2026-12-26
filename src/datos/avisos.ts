@@ -4,6 +4,7 @@ import * as S from "./store.js";
 import * as L from "../comun/logica.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { el, esc, ico, $, dialogo, toast, confirmar, mensaje } from "../comun/ui.js";
+import type { Dialogo } from "../ui.js";
 import { veo, rehacerCabecera, refrescar } from "../app.js";
 
 // ---------------------------------------------------------------- avisos
@@ -83,10 +84,44 @@ export async function comprobarAvisos() {
   } catch (e) { S.registrarError(e, "avisos"); }
 }
 
+const esIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+/** Pide el permiso del navegador y deja los avisos puestos. Hay que llamarla al tocar un botón (si no, el navegador no pregunta). */
+async function activarAvisos(): Promise<boolean> {
+  if ((await Notification.requestPermission()) !== "granted") {
+    mensaje(t("Avisos en este dispositivo"), t("Sin el permiso no puedo avisarte. Puedes darlo en los ajustes del navegador."));
+    return false;
+  }
+  localStorage.setItem("asig.notif", "1");
+  localStorage.removeItem("asig.notif_dia");
+  rehacerCabecera();
+  (async () => {                     // la primera vez, el service worker aún se está instalando: no se hace esperar a nadie
+    const reg = await navigator.serviceWorker.ready;
+    if (reg.periodicSync) await reg.periodicSync.register("atril-avisos", { minInterval: 12 * 3600 * 1000 }).catch(() => {});
+    await mostrar(t("Avisos activados"), t("Así te llegarán los avisos de Atril."), "atril-prueba");
+    await comprobarAvisos();
+  })().catch((e) => S.registrarError(e, "activar avisos"));
+  return true;
+}
+
+/** 1.0.198 Al entrar, se pregunta una sola vez en cada dispositivo si se quieren las notificaciones (después, en «Más»).
+ *  No sale si ya están puestas, si el navegador las tiene bloqueadas o si no puede avisar (en el iPhone, sin instalar). */
+export function preguntarAvisos(): Promise<void> {
+  if (!puedeAvisar() || avisosActivos() || Notification.permission === "denied" || localStorage.getItem("asig.notif_preg") || S.enEjemplo()
+    || document.querySelector("#capas .velo")) return Promise.resolve();
+  return new Promise((ok) => {
+    const cuerpo = el(`<div class="nueva-version pregunta-avisos"><div class="ico-grande">${ico("campana")}</div>
+      <h2>${esc(t("¿Quieres activar las notificaciones?"))}</h2>
+      <p class="suave" style="margin:8px 0 0">${esc(t("Atril te avisa cuando te falta algo por preparar y cuando hay una versión nueva."))}${esIphone() ? " " + esc(t("En el iPhone, lo que falta sale cuando abres Atril.")) : ""}</p>
+      <p class="suave peq" style="margin:10px 0 0">${esc(t("Lo puedes cambiar cuando quieras en «Más › Avisos en este dispositivo»."))}</p></div>`);
+    dialogo({ titulo: t("Notificaciones"), cuerpo, alCerrar: () => { localStorage.setItem("asig.notif_preg", "1"); ok(); },
+      pie: [{ texto: t("Ahora no") }, { texto: t("Activar"), icono: "campana", clase: "acento", accion: (d: Dialogo) => { const p = activarAvisos(); d.cerrar(); void p; } }] });
+  });
+}
+
 export async function configurarAvisos() {
   if (!puedeAvisar()) return mensaje(t("Avisos en este dispositivo"), t("Este navegador no puede mostrar avisos. En el iPhone, primero añade Atril a la pantalla de inicio."));
   const activo = avisosActivos();
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const ios = esIphone();
   const cuerpo = el(`<div>
     <p class="suave" style="margin:0 0 10px">${esc(t("Atril te avisa con una notificación cuando falta algo: el programa del mes, partes o servicios sin nadie, hojitas o recordatorios por mandar."))} ${esc(t("Y cuando hay una versión nueva, aunque Atril esté cerrada."))}</p>
     <p class="suave peq" style="margin:0 0 12px">${esc(ios ? t("En el iPhone, lo que falta sale cuando abres Atril.") : t("En Android, con Atril instalada, lo que falta sale aunque no la abras (una vez al día como mucho)."))}</p>
@@ -99,18 +134,7 @@ export async function configurarAvisos() {
   const d = dialogo({ titulo: t("Avisos en este dispositivo"), cuerpo });
   const b = (k: any) => $(`[data-a=${k}]`, cuerpo);
   if (b("activar")) b("activar").onclick = async () => {
-    const p = await Notification.requestPermission();
-    if (p !== "granted") return mensaje(t("Avisos en este dispositivo"), t("Sin el permiso no puedo avisarte. Puedes darlo en los ajustes del navegador."));
-    localStorage.setItem("asig.notif", "1");
-    localStorage.removeItem("asig.notif_dia");
-    try {
-      const reg = await navigator.serviceWorker.ready;
-      if (reg.periodicSync) await reg.periodicSync.register("atril-avisos", { minInterval: 12 * 3600 * 1000 });
-    } catch {}
-    d.cerrar();
-    await mostrar(t("Avisos activados"), t("Así te llegarán los avisos de Atril."), "atril-prueba");
-    comprobarAvisos();
-    rehacerCabecera();
+    if (await activarAvisos()) d.cerrar();
   };
   const version = cuerpo.querySelector<HTMLInputElement>("[data-c=version]");
   if (version) version.onchange = async () => {
@@ -124,6 +148,7 @@ export async function configurarAvisos() {
   if (b("probar")) b("probar").onclick = () => mostrar(t("Aviso de prueba"), t("Así te llegarán los avisos de Atril."), "atril-prueba");
   if (b("quitar")) b("quitar").onclick = async () => {
     localStorage.removeItem("asig.notif");
+    localStorage.setItem("asig.notif_preg", "1");      // los ha quitado: no se le vuelve a preguntar al entrar
     await avisosDeVersion();         // ya no los quiere: se borra también su dirección del servidor
     try { const reg = await navigator.serviceWorker.ready; if (reg.periodicSync) await reg.periodicSync.unregister("atril-avisos"); } catch {}
     try { await caches.delete("atril-avisos"); } catch {}
@@ -180,7 +205,7 @@ export async function borrarDatosAuxiliares({ desactivarAvisos = false }: { desa
   await (await import("../territorios/mapas.js")).borrarTodos();
   if ("caches" in window) await caches.delete("atril-avisos");
   if (desactivarAvisos) await tx("ajustes", "readwrite", (st: any) => st.clear());
-  if (desactivarAvisos) { localStorage.removeItem("asig.notif"); localStorage.removeItem("asig.notif_dia"); await avisosDeVersion(); localStorage.removeItem("asig.notif_version"); await caches.delete("atril-avisos"); }
+  if (desactivarAvisos) { localStorage.removeItem("asig.notif"); localStorage.removeItem("asig.notif_dia"); await avisosDeVersion(); localStorage.removeItem("asig.notif_version"); localStorage.removeItem("asig.notif_preg"); await caches.delete("atril-avisos"); }
   if (desactivarAvisos && "serviceWorker" in navigator) {
     try {
       const reg = await navigator.serviceWorker.getRegistration();

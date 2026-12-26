@@ -4451,4 +4451,12 @@ export const VA = {
     "Con «Cambiar el mensaje para siempre», al invitar a un orador, escribes el texto como queráis. Queda guardado para todos los oradores y para los que lleváis los discursos.": "Amb «Canviar el missatge per a sempre», en convidar un orador, escrius el text com vulgueu. Queda guardat per a tots els oradors i per als qui porteu els discursos.",
     "Con tu cuenta, entras directo": "Amb el teu compte, entres directe",
     "Si ya usabas Atril y entras en otro móvil u ordenador, o lo añades a la pantalla de inicio, ya no te pregunta qué vas a preparar: al iniciar sesión sale todo con tus permisos.": "Si ja usaves Atril i entres en un altre mòbil o ordinador, o l'afiges a la pantalla d'inici, ja no et pregunta què prepararàs: en iniciar sessió ix tot amb els teus permisos.",
+    "¿Quieres activar las notificaciones?": "Vols activar les notificacions?",
+    "Atril te avisa cuando te falta algo por preparar y cuando hay una versión nueva.": "Atril t'avisa quan et falta alguna cosa per preparar i quan hi ha una versió nova.",
+    "Lo puedes cambiar cuando quieras en «Más › Avisos en este dispositivo».": "Ho pots canviar quan vulgues en «Més › Avisos en este dispositiu».",
+    "Notificaciones": "Notificacions",
+    "Ahora no": "Ara no",
+    "Activar": "Activar",
+    "Notificaciones, al entrar": "Notificacions, en entrar",
+    "Al entrar por primera vez, Atril te pregunta si quieres activar las notificaciones. Si dijiste que no, o quieres quitarlas, está aquí, en «Avisos en este dispositivo».": "En entrar per primera vegada, Atril et pregunta si vols activar les notificacions. Si vas dir que no, o vols llevar-les, està ací, en «Avisos en este dispositiu».",
 };
