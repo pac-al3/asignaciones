@@ -1,4 +1,4 @@
-export const VERSION = "1.0.198";
+export const VERSION = "1.0.199";
 // Código de acceso: se guarda solo su huella (SHA-256 del código en mayúsculas y sin espacios).
 // Para cambiarlo: python3 -c "import hashlib;print(hashlib.sha256('NUEVO-CODIGO'.encode()).hexdigest())"
 export const ACCESO = "56a8cf54724387c98a3cde0a87c57d6a32c4930d366cbb65c731d37403a66556";
@@ -18,4 +18,4 @@ export const OPINIONES_LISTO = true;
 export const VERSION_NUEVA = `${NUBE_URL}/functions/v1/version-nueva`;
 // 1.0.195 Privacidad y condiciones: el correo de contacto, público, y la fecha de los textos (src/aplicacion/textos-legales.ts).
 export const CORREO_ATRIL = "atril.app.oficial@gmail.com";
-export const FECHA_TEXTOS = "2026-12-25";
+export const FECHA_TEXTOS = "2026-12-26";

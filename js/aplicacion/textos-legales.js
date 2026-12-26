@@ -21,7 +21,7 @@ const ES = {
         { l: [
                 "Tu cuenta: el correo, la contraseña (el servidor solo guarda una huella), tu nombre cifrado, tus permisos, tu última visita y qué textos aceptaste. Sirven para que puedas entrar y ver lo que te toca. Se usan porque aceptas las condiciones y das tu permiso.",
                 "La ficha de cada hermano: nombre, sexo, privilegio, grupo, cónyuge, teléfono, disponibilidad, qué puede hacer, lecciones, notas y si se ha ido de la congregación. Sirven para preparar los programas, avisar y repartir las tareas.",
-                "Programas, servicios, discursos (también los que se dan en otras congregaciones), turnos, territorios y horas: sirven para organizar la congregación y llevar sus registros.",
+                "Programas, servicios, discursos (también los que se dan en otras congregaciones), turnos, territorios, horas y cuánto duran las partes de la reunión: sirven para organizar la congregación y llevar sus registros.",
                 "«Mis horas»: sirve para que organices tu predicación. Va cifrado con tu llave y nadie más puede leerlo.",
                 "Los avisos de error y las sugerencias: lo que escribes y, si lo pones, tu nombre o tu correo. Sirven para arreglar el fallo y contestarte. Se usan con tu permiso, al enviarlos.",
                 "Las notificaciones, solo si las activas: la dirección de aviso que da tu navegador y la fecha, sin tu nombre ni tu congregación. Sirven para avisarte de que hay una versión nueva.",
@@ -133,7 +133,7 @@ const VA = {
         { l: [
                 "El teu compte: el correu, la contrasenya (el servidor només guarda una empremta), el teu nom xifrat, els teus permisos, la teua última visita i quins textos vas acceptar. Servixen perquè pugues entrar i veure el que et toca. S'usen perquè acceptes les condicions i dones el teu permís.",
                 "La fitxa de cada germà: nom, sexe, privilegi, grup, cònjuge, telèfon, disponibilitat, què pot fer, lliçons, notes i si se n'ha anat de la congregació. Servixen per a preparar els programes, avisar i repartir les tasques.",
-                "Programes, servicis, discursos (també els que es fan en altres congregacions), torns, territoris i hores: servixen per a organitzar la congregació i portar els seus registres.",
+                "Programes, servicis, discursos (també els que es fan en altres congregacions), torns, territoris, hores i quant duren les parts de la reunió: servixen per a organitzar la congregació i portar els seus registres.",
                 "«Les meues hores»: servix perquè organitzes la teua predicació. Va xifrat amb la teua clau i ningú més pot llegir-ho.",
                 "Els avisos d'error i els suggeriments: el que escrius i, si ho poses, el teu nom o el teu correu. Servixen per a arreglar la fallada i contestar-te. S'usen amb el teu permís, en enviar-los.",
                 "Les notificacions, només si les actives: l'adreça d'avís que dona el teu navegador i la data, sense el teu nom ni la teua congregació. Servixen per a avisar-te que hi ha una versió nova.",

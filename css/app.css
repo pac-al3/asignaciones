@@ -3349,3 +3349,17 @@ html[data-tema="oscuro"] :is(.mun header, .mun-mas) { color: var(--pcl); } html[
 .rec-fila.hecho .rec-txt { opacity: 1; } .rec-fila.hecho .rec-acc { margin-top: 8px; } .rec-si.puesto { background: #e7f6ec; border-color: #2c9a5a; color: #1d5c36; }
 html[data-tema="oscuro"] .rec-si.puesto { background: #1d3326; color: #d7efe0; }
 .disc-siempre { margin: 0 0 14px; } .disc-plantilla textarea { line-height: 1.45; resize: vertical; } .disc-huecos { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------------------------------------------------------------- 1.0.199 la reunión va en hora */
+.mr-va { --v: var(--verde); display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 14px; padding: 9px 18px; border-bottom: 1px solid var(--linea); background: color-mix(in srgb, var(--v) 11%, var(--carta)); font-size: 17px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.mr-va.tarde { --v: var(--naranja); } .mr-va.muy { --v: var(--rojo); } .mr-va.oculto { display: none; }
+.mr-va > b { color: var(--v); font-size: 19px; } .mr-va p { flex-basis: 100%; margin: 0; text-align: center; overflow-wrap: anywhere; } .mr-va p b { font-weight: 600; }
+.eh-res { margin: 0; font-size: 20px; font-weight: 700; color: var(--verde); } .eh-res.tarde { color: var(--naranja); }
+:is(.eh-fin, .mo-suelen) h3 { margin: 18px 0 6px; font-size: 16px; } :is(.eh-fin, .mo-suelen) p { margin: 0; }
+.eh-lista { margin: 0; padding: 0; list-style: none; } .eh-lista li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; padding: 9px 0; border-bottom: 1px solid var(--linea); } .eh-lista li:last-child { border-bottom: 0; }
+.eh-lista b { font-weight: 600; overflow-wrap: anywhere; } .eh-lista span { color: var(--suave); font-variant-numeric: tabular-nums; }
+.mo-suelen { max-width: 980px; margin-top: 16px; padding: 18px; } .mo-suelen h2 { font-size: 19px; }
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+  .mr-va { justify-content: flex-start; padding: 7px 14px; font-size: 15px; } .mr-va > b { font-size: 17px; } .mr-va p { text-align: left; }
+  .mr-pie .mr-sig.fin { width: auto; } .mr-pie .mr-sig.fin span { display: inline; }
+}

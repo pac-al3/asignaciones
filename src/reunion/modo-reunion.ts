@@ -9,6 +9,7 @@ import { htmlInfo } from "./trata.js";
 import { nombreCancion } from "./canciones-jw.js";
 import { agendaFinde } from "./finde.js";
 import * as Sem from "./semanas.js";
+import * as H from "../comun/en-hora.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { capaConAtras, dialogo, el, esc, ico, $, toast, type Dialogo } from "../comun/ui.js";
 
@@ -97,7 +98,7 @@ export function pedirHora(cual: Reunion, terminaA: (inicio: string) => string): 
   });
 }
 // ---------------------------------------------------------------- por dónde iba, si se sale y se vuelve a entrar
-type Sitio = { id: string; pasado: number; inicio: number | null; visto: number };
+type Sitio = { id: string; pasado: number; inicio: number | null; visto: number; hechos: Map<string, number>; marcha: Marcha | null };
 const sitios = new Map<string, Sitio>();
 const claveSitio = (mier: string, cual: Reunion) => `${mier}:${cual}`;
 /** Solo vale durante la misma reunión: a las tres horas se empieza de nuevo. */
@@ -120,6 +121,31 @@ export function datosReunion(mier: string, cual: Reunion): { items: ParteReunion
     horas: (h: string) => horario(s, h), anuncios: String((s as any).anuncios || "").split("\n").map((x) => x.trim()).filter(Boolean) };
 }
 
+// ---------------------------------------------------------------- 1.0.199 si van en hora
+/** Cuándo se tocó «Empezar» por primera vez y por dónde iba la reunión en ese momento (segundos desde el principio). */
+type Marcha = { empezo: number; iba: number };
+const minutosTxt = (n: number) => (n === 1 ? t("1 minuto") : t("{n} minutos", { n }));
+/** El momento en que empezaba la reunión: a su hora si es hoy; si no hay hora puesta (o se está ensayando), desde que se tocó «Empezar». */
+function origen(marcha: Marcha, fecha: string, hora: string): number {
+  const desde = marcha.empezo - marcha.iba * 1000;
+  if (!hora) return desde;
+  const puesta = new Date(`${fecha}T${hora}:00`).getTime();
+  return Math.abs(desde - puesta) <= 45 * 60e3 ? puesta : desde;
+}
+const NOMBRE_TIPO: Record<H.Tipo, () => string> = {
+  cancion: () => t("Canciones"), intro: () => t("Palabras de introducción"), discurso: () => t("Discurso de Tesoros de la Biblia"), perlas: () => t("Busquemos perlas escondidas"),
+  lectura: () => t("Lectura de la Biblia"), maestros: () => t("Seamos mejores maestros"), vida: () => t("Nuestra vida cristiana"), estudio: () => t("Estudio bíblico de la congregación"),
+  conclusion: () => t("Palabras de conclusión"), publico: () => t("Discurso público"), atalaya: () => t("Estudio de La Atalaya"), super: () => t("Discurso del superintendente"),
+};
+/** «Partes que suelen pasarse», con lo de las últimas reuniones. Vacío si aún no se ha medido ninguna. */
+export function htmlSuelen(cual: Reunion): string {
+  const r = H.suelenPasarse(S.datos.cfg.tiempos, cual);
+  if (!r.reuniones) return "";
+  if (r.reuniones < H.MINIMO) return `<p class="suave">${esc(t("Cuando lo hayáis usado en {n} reuniones, aquí verás qué partes suelen pasarse.", { n: H.MINIMO }))}</p>`;
+  if (!r.partes.length) return `<p>${esc(t("Ninguna parte suele pasarse."))}</p>`;
+  return `<ul class="eh-lista">${r.partes.map((x) => `<li><b>${esc(NOMBRE_TIPO[x.tipo]())}</b><span>${esc(t("{a} de {b} reuniones, unos {m} min de más", { a: x.veces, b: x.de, m: x.min }))}</span></li>`).join("")}</ul>`;
+}
+
 const mmss = (seg: any) => { const a = Math.abs(Math.round(seg)); return `${seg < 0 ? "−" : ""}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`; };
 
 export function abrirModoReunion(mier: string, cual: Reunion = "entre", alCerrar?: () => void) {
@@ -130,11 +156,15 @@ export function abrirModoReunion(mier: string, cual: Reunion = "entre", alCerrar
   const antes = sitioGuardado(mier, cual), alli = antes ? items.findIndex((x) => x.id === antes.id) : -1;
   let i = Math.max(0, alli), inicio: any = alli < 0 ? null : antes!.inicio, pasado = alli < 0 ? 0 : antes!.pasado, timer: any = null, trataAbierto = false;
   const dichos = new Set<string>();
+  // 1.0.199 lo que lleva cada parte (volver a una sigue por donde iba) y desde cuándo se mide la reunión
+  const hechos = new Map<string, number>(alli < 0 ? [] : antes!.hechos);
+  let marcha: Marcha | null = alli < 0 ? null : antes!.marcha, plan: H.Tramo[] = [], apuntado = false;
   const capa = el(`<div class="modo-r" role="dialog" aria-modal="true" aria-label="${esc(t("Modo reunión"))}">
     <div class="mr-arr"><div class="mr-tit"><b>${esc(cual === "finde" ? t("Reunión fin de semana") : t("Reunión entre semana"))}</b><span class="mr-fecha">${esc(reu.texto)}</span></div>
       <div class="mr-arr-bts"><button class="btn mr-horas" aria-label="${esc(t("Horas de cada parte"))}">${ico("reloj")}<span>${esc(t("Horas"))}</span></button>${reu.anuncios ? `<button class="btn mr-an" aria-label="${esc(t("Anuncios"))}">${ico("campana")}<span>${esc(t("Anuncios"))}</span><i class="mr-n oculto"></i></button>` : ""}
       <button class="btn mr-salir" aria-label="${esc(t("Cerrar"))}">✕</button></div></div>
     <button type="button" class="mr-ver-lista" aria-expanded="false"><span class="mr-cuantas"></span><span>${esc(t("Ver todas las partes"))}</span>${ico("abajo")}</button>
+    <div class="mr-va oculto" role="status"></div>
     <div class="mr-cuerpo"><aside class="mr-lista"></aside><main class="mr-parte"></main></div>
     <div class="mr-despues" aria-live="polite"></div>
     <div class="mr-pie"><button class="btn mr-ant" aria-label="${esc(t("Anterior"))}">${ico("izq")}<span>${esc(t("Anterior"))}</span></button>
@@ -146,7 +176,55 @@ export function abrirModoReunion(mier: string, cual: Reunion = "entre", alCerrar
   verLista.onclick = () => abrirLista(!capa.classList.contains("con-lista"));
   const lista = $(".mr-lista", capa), parte = $(".mr-parte", capa), go = $(".mr-go", capa), panel = $(".mr-panel", capa), despues = $(".mr-despues", capa);
   const segundos = () => pasado + (inicio ? (Date.now() - inicio) / 1000 : 0);
+  // ---- 1.0.199 si van en hora, cuánto y qué se puede acortar
+  const va = $(".mr-va", capa), bSig = $(".mr-sig", capa) as HTMLButtonElement;
+  const alDiaPlan = () => { plan = H.tramos(items, reu!.horas("00:00")); };
+  const desdeInicio = () => (Date.now() - origen(marcha!, reu!.fecha, horaInicio(cual))) / 1000;
+  const pintarVa = () => {
+    const k = plan.findIndex((x) => x.id === items[i].id);
+    let txt = "", clase = "";
+    if (marcha && k >= 0) {
+      const llevan = segundos(), tarde = H.retraso(plan[k], desdeInicio(), llevan), n = H.enMinutos(tarde), ultima = plan[plan.length - 1];
+      const d = new Date(origen(marcha, reu!.fecha, horaInicio(cual)) + (ultima.ini + ultima.dura + tarde) * 1000);
+      const acaba = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      clase = n >= 5 ? "muy" : n >= 1 ? "tarde" : "bien";
+      txt = `<b>${esc(n >= 1 ? t("Vais {m} tarde", { m: minutosTxt(n) }) : n <= -1 ? t("Vais {m} por delante", { m: minutosTxt(-n) }) : t("Vais en hora"))}</b><span>${esc(t("Acabaríais a las {h}", { h: acaba }))}</span>`;
+      if (n >= 2) {
+        const r = H.recortes(plan, k, llevan, n);
+        if (r.partes.length) txt += `<p>${esc(t("Se puede acortar:"))} ${r.partes.map((x) => `<b>${esc(x.id === plan[k].id ? t("esta parte") : x.tit)}</b> ${esc(t("({n} min)", { n: x.min }))}`).join(", ")}${r.faltan ? `. ${esc(t("Aun así, acabaríais {m} tarde.", { m: minutosTxt(r.faltan) }))}` : ""}</p>`;
+      }
+    }
+    // solo si cambia: quien usa un lector de pantalla no lo oye cada segundo
+    if (va.dataset.txt !== clase + txt) { va.dataset.txt = clase + txt; va.innerHTML = txt; va.className = `mr-va ${clase || "oculto"}`; }
+    const fin = i === items.length - 1 && !!marcha;
+    if (bSig.classList.contains("fin") !== fin) {
+      bSig.classList.toggle("fin", fin);
+      bSig.innerHTML = fin ? `<span>${esc(t("Terminar"))}</span>${ico("hecho")}` : `<span>${esc(t("Siguiente"))}</span>${ico("der")}`;
+      bSig.setAttribute("aria-label", t(fin ? "Terminar" : "Siguiente"));
+    }
+    bSig.disabled = i === items.length - 1 && !fin;
+  };
+  /** Guarda lo que ha durado cada parte, sin nombres. Solo el día de la reunión: un ensayo no cuenta, ni un reloj olvidado. */
+  const apuntar = (tarde: number) => {
+    apuntado = true;
+    if (reu!.fecha !== L.hoyIso() || tarde > 3600) return;
+    S.datos.cfg.tiempos = H.guardarMedida(S.datos.cfg.tiempos, mier, cual, H.medir(plan, hechos, tarde));
+    S.guardar("cfg");
+  };
+  const terminar = () => {
+    if (!marcha || !plan.length || document.querySelector(".velo")) return;
+    const ultima = plan[plan.length - 1], tarde = desdeInicio() - (ultima.ini + ultima.dura), n = H.enMinutos(tarde);
+    pasado = segundos(); inicio = null;
+    hechos.set(items[i].id, pasado);
+    apuntar(tarde); tic();
+    const hoy = H.pasadas(plan, hechos), suelen = htmlSuelen(cual);
+    dialogo({ titulo: t("Cómo ha ido de tiempo"), clase: "eh-fin", cuerpo: el(`<div><p class="eh-res ${n >= 1 ? "tarde" : "bien"}">${esc(n >= 1 ? t("Habéis acabado {m} tarde.", { m: minutosTxt(n) }) : n <= -1 ? t("Habéis acabado {m} antes.", { m: minutosTxt(-n) }) : t("Habéis acabado en hora."))}</p>
+      <h3>${esc(t("Hoy se han pasado"))}</h3>${hoy.length ? `<ul class="eh-lista">${hoy.map((x) => `<li><b>${esc(x.tit)}</b><span>${esc(t("{n} min de más", { n: x.min }))}</span></li>`).join("")}</ul>` : `<p>${esc(t("Ninguna parte se ha pasado."))}</p>`}
+      ${suelen ? `<h3>${esc(t("Suelen pasarse"))}</h3>${suelen}` : ""}</div>`),
+      pie: [{ texto: t("Volver"), valor: null }, { texto: t("Salir"), clase: "acento", accion: (d: Dialogo) => { d.cerrar(); cerrar(); } }] });
+  };
   const tic = () => {
+    pintarVa();
     const x = items[i], q = x.min * 60 - segundos();
     const r = $(".mr-reloj", parte);
     if (!r) return;
@@ -189,7 +267,6 @@ export function abrirModoReunion(mier: string, cual: Reunion = "entre", alCerrar
       $(".mr-lecc", parte).appendChild(b);
     }
     /** @type {HTMLButtonElement | ControlFormulario} */ ($(".mr-ant", capa) as HTMLButtonElement | ControlFormulario).disabled = i === 0;
-    /** @type {HTMLButtonElement | ControlFormulario} */ ($(".mr-sig", capa) as HTMLButtonElement | ControlFormulario).disabled = i === items.length - 1;
     const sig = loSiguiente(items, i);
     despues.classList.toggle("oculto", !sig.length);
     // al empezar una sección se anuncia con su nombre: «Tesoros de la Biblia» y, debajo, la parte y quién la hace
@@ -199,10 +276,23 @@ export function abrirModoReunion(mier: string, cual: Reunion = "entre", alCerrar
     tic();
     lista.querySelector(".activa")?.scrollIntoView({ block: "nearest" });
   };
-  const ir = (j: any) => { i = Math.max(0, Math.min(items.length - 1, j)); const corriendo = !!inicio; pasado = 0; inicio = corriendo ? Date.now() : null; pintar(); };
-  go.onclick = () => { if (inicio) { pasado = segundos(); inicio = null; } else inicio = Date.now(); tic(); };
+  const ir = (j: any) => {
+    if (segundos()) hechos.set(items[i].id, segundos());
+    i = Math.max(0, Math.min(items.length - 1, j));
+    pasado = hechos.get(items[i].id) || 0;
+    if (inicio) inicio = Date.now();
+    pintar();
+  };
+  go.onclick = () => {
+    if (inicio) { pasado = segundos(); inicio = null; }
+    else {
+      inicio = Date.now(); apuntado = false;
+      marcha ||= { empezo: inicio, iba: (plan.find((x) => x.id === items[i].id)?.ini || 0) + pasado };
+    }
+    tic();
+  };
   $(".mr-ant", capa).onclick = () => ir(i - 1);
-  $(".mr-sig", capa).onclick = () => ir(i + 1);
+  bSig.onclick = () => (bSig.classList.contains("fin") ? terminar() : ir(i + 1));
   const pintarAnuncios = () => {
     panel.innerHTML = `<div class="mr-panel-cab"><b>${esc(t("Anuncios"))}</b><button class="btn peq mr-cerrar-an">✕</button></div>`;
     if (!anuncios.length) panel.appendChild(el(`<p class="suave">${esc(t("No hay anuncios para esta semana. Se escriben en Reunión, debajo de la limpieza."))}</p>`));
@@ -222,7 +312,7 @@ export function abrirModoReunion(mier: string, cual: Reunion = "entre", alCerrar
     else if (await pedirHora(cual, (h) => reu!.horas(h).cancion3?.fin || "")) ponerVerHoras(cual, true);
     alDiaHoras(); pintar();
   };
-  alDiaHoras();
+  alDiaHoras(); alDiaPlan();
   // 1.0.177 Si alguien cambia el programa mientras está abierto (en este dispositivo o en otro), se pone al día sin perder la parte ni el reloj
   const numeroAnuncios = () => { const n = capa.querySelector(".mr-n"); if (n) { n.textContent = String(anuncios.length); n.classList.toggle("oculto", !anuncios.length); } };
   const huella = () => JSON.stringify([reu!.items, reu!.texto, reu!.anuncios, horaInicio(cual)]);
@@ -237,7 +327,7 @@ export function abrirModoReunion(mier: string, cual: Reunion = "entre", alCerrar
     items = nuevo.items; anuncios = nuevo.anuncios || [];
     i = j >= 0 ? j : Math.min(i, items.length - 1);
     $(".mr-fecha", capa).textContent = nuevo.texto;
-    numeroAnuncios(); alDiaHoras(); pintar();
+    numeroAnuncios(); alDiaHoras(); alDiaPlan(); pintar();
     if (!panel.classList.contains("oculto")) pintarAnuncios();
   };
   numeroAnuncios();
@@ -258,7 +348,10 @@ export function abrirModoReunion(mier: string, cual: Reunion = "entre", alCerrar
   const cerrar = () => {
     clearInterval(timer); document.removeEventListener("keydown", teclas); document.removeEventListener("visibilitychange", despierta);
     for (const ev of ["nube-cambio", "datos-guardados"]) window.removeEventListener(ev, alDia);
-    if ((i || segundos()) && i < items.length - 1) sitios.set(claveSitio(mier, cual), { id: items[i].id, pasado, inicio, visto: Date.now() }); else sitios.delete(claveSitio(mier, cual));
+    // si se sale en la última parte sin tocar «Terminar», se apunta igual
+    const ultima = plan[plan.length - 1];
+    if (marcha && !apuntado && ultima && items[i].id === ultima.id) { hechos.set(ultima.id, segundos()); apuntar(H.retraso(ultima, desdeInicio(), segundos())); }
+    if ((i || segundos()) && i < items.length - 1) sitios.set(claveSitio(mier, cual), { id: items[i].id, pasado, inicio, visto: Date.now(), hechos, marcha }); else sitios.delete(claveSitio(mier, cual));
     capa.remove(); soltar(); try { wake?.release(); } catch { /* nada */ }
     alCerrar?.();
   };

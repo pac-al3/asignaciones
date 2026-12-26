@@ -4675,6 +4675,60 @@ async def horas_partes(b):
         await ctx.close()
 
 
+async def en_hora(b):
+    print("La reunión va en hora: aviso en directo, qué acortar y qué suele pasarse (1.0.199)")
+    cap = os.environ.get("ATRIL_CAPTURAS")
+    for ancho in (1300, 820, 390):
+        ctx, P, errores = await pagina(b, ancho=ancho)
+        # el día y la hora de la reunión: se busca la primera semana con programa y se pone el reloj a su hora
+        fecha, mier = await P.evaluate("""async()=>{const S=await import('./js/store.js'),L=await import('./js/logica.js');const [a,m]=S.meses()[0],p=S.programa(a,m);
+          const s=p.semanas.find(x=>x.estudio&&!x.visita);S.datos.cfg.hora_reunion='19:30';S.guardar();S.guardarYa();return [L.diaReunion(s.fecha,s.visita,Number(S.datos.cfg.dia_reunion??2)),s.fecha]}""")
+        hora = lambda h: P.evaluate("([f,h])=>new Date(f+'T'+h).getTime()/1000", [fecha, h])
+        await P.clock.install(time=await hora("19:33:00")); await P.goto(WEB + "#modo"); await P.reload(); await P.wait_for_selector(".mo-carta")
+        await P.evaluate("m=>import('./js/modo-reunion.js').then(M=>M.abrirModoReunion(m))", mier); await P.wait_for_selector(".modo-r")
+        comprobar(not await P.locator(".mr-va").is_visible(), f"{ancho}px: sin empezar no dice nada")
+        await P.click(".mr-go"); txt = await P.inner_text(".mr-va")
+        comprobar("Vais 3 minutos tarde" in txt and "Se puede acortar" in txt and "Estudio" in txt and "(3 min)" in txt, f"{ancho}px: empieza 3 minutos tarde y dice qué acortar ({txt!r})")
+        await P.clock.fast_forward("05:00"); await P.click(".mr-sig"); await P.clock.fast_forward("01:00"); await P.click(".mr-sig")
+        await P.clock.fast_forward("12:00"); await P.wait_for_timeout(100)
+        comprobar("Vais 5 minutos tarde" in await P.inner_text(".mr-va"), f"{ancho}px: si una parte se pasa, se suma")
+        if cap:
+            await P.click(".mr-sig"); await P.screenshot(path=f"{cap}/en-directo-{ancho}.png"); await P.click(".mr-ant")
+        comprobar(await P.inner_text(".mr-reloj") == "−2:00", f"{ancho}px: volver a una parte sigue por donde iba")
+        comprobar(await P.evaluate("(m=>m.scrollWidth-m.clientWidth)(document.querySelector('.modo-r'))") <= 0, f"{ancho}px: cabe")
+        # al salir y volver, sigue; y a la hora prevista, en hora
+        await P.click(".mr-salir"); await P.evaluate("m=>import('./js/modo-reunion.js').then(M=>M.abrirModoReunion(m))", mier); await P.wait_for_selector(".modo-r")
+        comprobar("Vais 5 minutos tarde" in await P.inner_text(".mr-va"), f"{ancho}px: al volver a entrar sigue contando")
+        n = await P.locator(".mr-item").count()
+        durar = [int(x.rstrip("′")) for x in await P.locator(".mr-item .mr-min").all_text_contents()]
+        await P.click(".mr-sig")
+        for j in range(3, n - 1):                       # cada parte, su tiempo; el Estudio, 3 minutos más
+            await P.clock.fast_forward((durar[j] + (3 if durar[j] == 30 else 0)) * 60000); await P.click(".mr-sig")
+        comprobar(await P.locator(".mr-sig.fin").is_enabled() and await P.locator(".mr-sig.fin span").is_visible(), f"{ancho}px: en la última, «Terminar»")
+        await P.clock.fast_forward(4 * 60000); await P.click(".mr-sig"); await P.wait_for_selector(".eh-fin"); await P.wait_for_timeout(400)
+        txt = await P.inner_text(".eh-fin")
+        comprobar("minutos tarde" in txt and "2 min de más" in txt and "3 min de más" in txt and "3 reuniones" in txt, f"{ancho}px: al terminar dice cómo ha ido ({txt!r})")
+        if cap: await P.screenshot(path=f"{cap}/terminar-{ancho}.png")
+        await P.click(".eh-fin .pie .acento"); await P.wait_for_timeout(200)
+        g = await P.evaluate("m=>import('./js/store.js').then(S=>S.datos.cfg.tiempos[m].entre)", mier)
+        comprobar(120 <= g["p"]["discurso"][0] <= 122 and 180 <= g["p"]["estudio"][0] <= 182 and not await P.locator(".modo-r").count(), f"{ancho}px: se guarda por clase de parte, sin nombres ({g})")
+        # con tres reuniones, lo que suele pasarse
+        await P.evaluate("""async m=>{const S=await import('./js/store.js'),A=await import('./js/app.js');const t=S.datos.cfg.tiempos,x={r:240,p:{discurso:[90],perlas:[20],estudio:[250]}};
+          t['2020-01-01']={entre:x};t['2020-01-08']={entre:x};t['2020-01-15']={entre:{r:0,p:{estudio:[0],perlas:[0]}}};S.guardar('cfg');A.refrescar()}""", mier)
+        txt = await P.inner_text(".mo-suelen")
+        comprobar("Estudio bíblico" in txt and "3 de 4 reuniones" in txt and "Discurso de Tesoros" in txt and "perlas" not in txt, f"{ancho}px: y en la página, lo que suele pasarse ({txt!r})")
+        if cap: await P.locator(".mo-suelen").scroll_into_view_if_needed(); await P.screenshot(path=f"{cap}/suelen-{ancho}.png")
+        # un ensayo otro día: cuenta desde que se toca «Empezar» y no se guarda
+        await P.clock.set_system_time(await P.evaluate("f=>new Date(f+'T10:00').getTime()/1000-86400", fecha))
+        await P.evaluate("async m=>{const S=await import('./js/store.js');S.datos.cfg.tiempos={};(await import('./js/modo-reunion.js')).abrirModoReunion(m)}", mier); await P.wait_for_selector(".modo-r")
+        await P.click(".mr-go"); comprobar("Vais en hora" in await P.inner_text(".mr-va"), f"{ancho}px: un ensayo cuenta desde que se empieza")
+        for _ in range(n - 1): await P.click(".mr-sig")
+        await P.click(".mr-sig"); await P.wait_for_selector(".eh-fin"); await P.click(".eh-fin .pie .acento")
+        comprobar(await P.evaluate("import('./js/store.js').then(S=>Object.keys(S.datos.cfg.tiempos).length)") == 0, f"{ancho}px: y no se apunta")
+        comprobar(not errores, f"sin errores {errores}")
+        await ctx.close()
+
+
 async def modo_menu(b):
     print("Modo reunión en el menú, punto rojo y «Mis horas» para todos (1.0.177)")
     cap = os.environ.get("ATRIL_CAPTURAS")
@@ -5063,6 +5117,7 @@ PRUEBAS = {
     "iconos_reunion": iconos_reunion,
     "horas_partes": horas_partes,
     "modo_menu": modo_menu,
+    "en_hora": en_hora,
     "mas_segun_tarea": mas_segun_tarea,
     "plano": plano,
     "diseno": diseno_servicios,

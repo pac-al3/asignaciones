@@ -1,11 +1,11 @@
 // 1.0.177 «Modo reunión» en el menú: se elige la semana y se abre la reunión de entre semana o la del fin de semana.
-// Todo sale del programa, de Servicios y de Discursos: aquí no se guarda nada, solo la hora a la que empieza.
+// Todo sale del programa, de Servicios y de Discursos: aquí solo se guarda la hora a la que empieza y, desde la 1.0.199, lo que dura cada clase de parte.
 import * as L from "../comun/logica.js";
 import * as S from "../datos/store.js";
 import { esMovil, el, esc, ico, $ } from "../comun/ui.js";
 import { t, idiomaActual } from "../idiomas/i18n.js";
 import { ir, refrescar, veo, cambio } from "../app.js";
-import { abrirModoReunion, datosReunion, horaInicio, pedirHora, ponerVerHoras, sitioGuardado, verHoras } from "./modo-reunion.js";
+import { abrirModoReunion, datosReunion, horaInicio, htmlSuelen, pedirHora, ponerVerHoras, sitioGuardado, verHoras } from "./modo-reunion.js";
 import { abrirFinde, resumenFinde } from "./finde.js";
 import { navSemana } from "./reunion.js";
 import * as Sem from "./semanas.js";
@@ -88,5 +88,9 @@ export function paginaModo(cont) {
     for (const c of cuales)
         dos.appendChild(tarjeta(mier, c, c === principal));
     caja.appendChild(dos);
+    // 1.0.199 qué partes suelen pasarse, de las reuniones ya medidas
+    const suelen = cuales.map((c) => [c, htmlSuelen(c)]).filter(([, h]) => h);
+    if (suelen.length)
+        caja.appendChild(el(`<section class="carta mo-suelen"><h2>${esc(t("Partes que suelen pasarse"))}</h2>${suelen.map(([c, h]) => `<h3>${esc(c === "finde" ? t("Reunión fin de semana") : t("Reunión entre semana"))}</h3>${h}`).join("")}</section>`));
     cont.appendChild(caja);
 }

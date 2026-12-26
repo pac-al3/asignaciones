@@ -45,6 +45,10 @@ const listaReunion = siNoHay(".velo .leyenda", async () => { await parteReunion(
 // para: a quién se le enseña («todo», «responsable» o las tareas; sin él, a todos): ver leToca en lo-mio.ts
 // pagina: a qué pantalla se va · sel: qué se señala (el primero que se vea) · si no hay nada que señalar, el paso se salta
 export const GUIA = [
+    { desde: "1.0.199", pagina: "modo", sel: [".mo-dos", ".barra"],
+        titulo: "¿Vais en hora?", texto: "En el Modo reunión, toca «Empezar» en la primera canción y «Siguiente» en cada parte. Arriba verás si vais en hora o cuántos minutos tarde, a qué hora acabaríais y qué parte se puede acortar." },
+    { desde: "1.0.199", pagina: "modo", sel: [".mo-suelen", ".mo-dos", ".barra"],
+        titulo: "Las partes que suelen pasarse", texto: "En la última canción, toca «Terminar»: ves cómo ha ido de tiempo. Cuando lo hayáis usado en 3 reuniones, aquí saldrá qué partes suelen pasarse. Solo la clase de parte, sin nombres." },
     { desde: "1.0.198", pagina: "mas", sel: ["[data-op=campana]"],
         titulo: "Probar los avisos", texto: "Con los avisos activados, toca aquí y luego «Mandarme un aviso de prueba». Llega por el mismo camino que los de verdad, también si cierras Atril: así sabes si te funcionan." },
     { desde: "1.0.198", pagina: "mas", sel: ["[data-op=campana]"],

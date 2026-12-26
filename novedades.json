@@ -1,5 +1,15 @@
 {
   "versiones": {
+  "1.0.199": {
+   "es": [
+    "Modo reunión: toca «Empezar» y verás en directo si vais en hora o cuántos minutos tarde, a qué hora acabaríais y qué parte se puede acortar.",
+    "Al acabar, toca «Terminar» y verás qué partes se han pasado. Desde la tercera reunión, también cuáles suelen pasarse, sin nombres."
+   ],
+   "va": [
+    "Mode reunió: toca «Començar» i voràs en directe si aneu a l'hora o quants minuts tard, a quina hora acabaríeu i quina part es pot acurtar.",
+    "En acabar, toca «Acabar» i voràs quines parts s'han passat. Des de la tercera reunió, també quines solen passar-se, sense noms."
+   ]
+  },
   "1.0.198": {
    "es": [
     "Al entrar, Atril te pregunta si quieres activar las notificaciones. Solo una vez en cada dispositivo; después lo cambias en «Más › Avisos en este dispositivo».",
