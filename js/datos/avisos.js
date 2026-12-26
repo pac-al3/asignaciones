@@ -69,6 +69,26 @@ export async function avisosDeVersion() {
         return false;
     } // sin internet o el navegador no deja: queda el aviso en pantalla al abrir
 }
+/** Un aviso de prueba por el mismo camino que el de verdad (servidor y navegador). Devuelve si se ha enviado. */
+async function probarDeVerdad() {
+    try {
+        if (!(await avisosDeVersion()))
+            return false;
+        const c = await caches.open("atril-avisos");
+        await c.put("prueba.json", new Response(JSON.stringify({ cuando: Date.now(), titulo: t("Aviso de prueba"), texto: t("Así te llegarán los avisos de Atril.") }), { headers: { "Content-Type": "application/json" } }));
+        let r = await apuntar({ direccion: localStorage.getItem("asig.push"), probar: true });
+        if (r.status === 404) { // el servidor ya no lo tenía: se apunta otra vez
+            localStorage.removeItem("asig.push");
+            if (!(await avisosDeVersion()))
+                return false;
+            r = await apuntar({ direccion: localStorage.getItem("asig.push"), probar: true });
+        }
+        return r.ok && (await r.json()).hecho === "Enviado";
+    }
+    catch {
+        return false;
+    }
+}
 /** Al abrir Atril (y al volver a ella): un aviso al día con lo que falta, y deja apuntados los de los próximos días. */
 export async function comprobarAvisos() {
     if (!avisosActivos())
@@ -159,8 +179,18 @@ export async function configurarAvisos() {
             else
                 toast(t("Ya no te aviso de las versiones nuevas."));
         };
-    if (b("probar"))
-        b("probar").onclick = () => mostrar(t("Aviso de prueba"), t("Así te llegarán los avisos de Atril."), "atril-prueba");
+    const probar = cuerpo.querySelector("[data-a=probar]");
+    if (probar)
+        probar.onclick = async () => {
+            probar.disabled = true;
+            const enviado = quiereVersion() && await probarDeVerdad();
+            probar.disabled = false;
+            if (enviado)
+                return toast(t("Enviado. Te llega en unos segundos, también si cierras Atril."));
+            await mostrar(t("Aviso de prueba"), t("Así te llegarán los avisos de Atril."), "atril-prueba");
+            if (quiereVersion())
+                toast(t("Ahora mismo los avisos solo llegan con Atril abierta. Prueba otra vez dentro de un rato."));
+        };
     if (b("quitar"))
         b("quitar").onclick = async () => {
             localStorage.removeItem("asig.notif");

@@ -26,13 +26,14 @@ function montar(/** @type {Record<string, string>} */ secretos = SECRETOS) {
       llamadasBase.push(op.headers);
       const cuerpo = op.body ? JSON.parse(op.body) : null, eq = (/** @type {string} */ k) => (q.get(k) || "").replace(/^eq\./, "");
       if (u.pathname === "/rest/v1/ajustes") {
-        if (metodo === "POST") { if (!ajustes.has(cuerpo.clave)) ajustes.set(cuerpo.clave, cuerpo.valor); return new Response(null, { status: 201 }); }
+        if (metodo === "POST") { if (!ajustes.has(cuerpo.clave) || /merge/.test(op.headers.Prefer)) ajustes.set(cuerpo.clave, cuerpo.valor); return new Response(null, { status: 201 }); }
         if (metodo === "PATCH") { if (ajustes.get(eq("clave")) !== eq("valor")) return json([]); ajustes.set(eq("clave"), cuerpo.valor); return json([cuerpo]); }
         return json(ajustes.has(eq("clave")) ? [{ valor: ajustes.get(eq("clave")) }] : []);
       }
       if (metodo === "POST") { direcciones.add(cuerpo.direccion); return new Response(null, { status: 201 }); }
       if (metodo === "DELETE") { direcciones.delete(eq("direccion")); return new Response(null, { status: 204 }); }
       const desde = Number(q.get("offset") || 0);
+      if (q.has("direccion")) return json(direcciones.has(eq("direccion")) ? [{ direccion: eq("direccion") }] : []);
       return json([...direcciones].sort().slice(desde, desde + Number(q.get("limit"))).map((direccion) => ({ direccion })));
     }
     avisos.push({ url, ...op });
@@ -69,19 +70,29 @@ test("versión nueva: avisa una sola vez, sin contenido y con la firma correcta"
     assert.equal(JSON.parse(Buffer.from(d, "base64url").toString()).aud, new URL(a.url).origin);
   }
 });
-test("versión nueva: ni de noche ni dos veces el mismo día", async () => {
+test("versión nueva: sin horario ni tope al día, y se ve cómo fue el envío", async () => {
   const f = montar();
-  await f.mandar({ direccion: CHROME });
-  await f.pedir("?revisar=1");
+  f.ajustes.set("push_version", "1.0.193 2026-12-26");      // como la guardaba la primera función
+  await f.mandar({ direccion: CHROME }); await f.mandar({ direccion: VIEJO });
+  assert.equal((await f.pedir()).ultimo, null);
+  assert.equal((await f.pedir()).apuntados, 2);
   f.e.version = "1.0.194"; f.e.ahora = "2026-12-27T02:07:00Z";
-  assert.match((await f.pedir("?revisar=1")).hecho, /Pendiente/);
-  f.e.ahora = "2026-12-27T09:07:00Z";      // las 10 en España
-  assert.match((await f.pedir("?revisar=1")).hecho, /Avisada/);
-  f.e.version = "1.0.195"; f.e.ahora = "2026-12-27T15:07:00Z";
-  assert.match((await f.pedir("?revisar=1")).hecho, /Pendiente/);
-  f.e.ahora = "2026-12-28T09:07:00Z";
-  assert.match((await f.pedir("?revisar=1")).hecho, /Avisada la 1\.0\.195/);
-  assert.equal(f.avisos.length, 2);
+  assert.match((await f.pedir("?revisar=1")).hecho, /Avisada la 1\.0\.194: 1 de 2/);
+  const { ultimo, apuntados } = await f.pedir();
+  assert.deepEqual([ultimo.version, ultimo.bien, ultimo.de, ultimo.fallos, apuntados], ["1.0.194", 1, 2, { "mozilla.com 410": 1 }, 1]);
+  f.e.version = "1.0.195";
+  assert.match((await f.pedir("?revisar=1")).hecho, /Avisada la 1\.0\.195/, "otra el mismo día también");
+});
+test("versión nueva: el aviso de prueba llega solo a quien lo pide y ya está apuntado", async () => {
+  const f = montar();
+  assert.equal((await f.mandar({ direccion: CHROME, probar: true })).status, 404);
+  assert.equal(f.avisos.length, 0);
+  await f.mandar({ direccion: CHROME }); await f.mandar({ direccion: IPHONE });
+  assert.equal((await f.mandar({ direccion: IPHONE, probar: true })).status, 200);
+  assert.deepEqual(f.avisos.map((a) => a.url), [IPHONE]);
+  await f.mandar({ direccion: VIEJO });
+  const r = await f.mandar({ direccion: VIEJO, probar: true });
+  assert.deepEqual([r.status, (await r.json()).error], [502, "mozilla.com 410"]);
 });
 test("versión nueva: solo apunta direcciones de los navegadores y desde Atril", async () => {
   const f = montar();
