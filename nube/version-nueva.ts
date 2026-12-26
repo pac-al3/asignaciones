@@ -89,9 +89,13 @@ async function revisar(): Promise<string> {
   const version = await versionPublicada();
   const antes = await ajuste("push_version");      // la última avisada
   if (!antes) { await estrenar("push_version", version); return `Apuntada la ${version}`; }
-  if (numero(version) <= numero(antes.split(" ")[0])) return "Sin versión nueva";      // las primeras llevaban detrás el día
+  const nueva = numero(version) > numero(antes.split(" ")[0]);      // las primeras llevaban detrás el día
+  // si la última vez no salió ningún aviso, se vuelve a intentar
+  const ultimo = await ajuste("push_ultimo"), u = JSON.parse(ultimo || "null");
+  if (!nueva && !(u && u.version === version && u.de && !u.bien)) return "Sin versión nueva";
   // quien consigue cambiarlo es quien avisa: dos llamadas a la vez no avisan dos veces
-  const mia = await base(`ajustes?clave=eq.push_version&valor=eq.${encodeURIComponent(antes)}`, "PATCH", { valor: version }, "return=representation");
+  const [clave, valor, otro] = nueva ? ["push_version", antes, version] : ["push_ultimo", ultimo!, "null"];
+  const mia = await base(`ajustes?clave=eq.${clave}&valor=eq.${encodeURIComponent(valor)}`, "PATCH", { valor: otro }, "return=representation");
   if (!mia?.length) return "Ya se está avisando";
   const filas: { direccion: string }[] = [];
   for (;;) {       // Supabase entrega como mucho mil de cada vez
@@ -108,8 +112,6 @@ async function revisar(): Promise<string> {
     }
   }
   await base("ajustes?on_conflict=clave", "POST", { clave: "push_ultimo", valor: JSON.stringify({ version, cuando: new Date().toISOString(), bien, de: filas.length, fallos }) }, "resolution=merge-duplicates");
-  // si no ha salido ninguno, no se da por avisada: se vuelve a intentar en la próxima llamada
-  if (filas.length && !bien) await base("ajustes?clave=eq.push_version", "PATCH", { valor: antes });
   return `Avisada la ${version}: ${bien} de ${filas.length}`;
 }
 

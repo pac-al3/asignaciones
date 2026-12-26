@@ -91,7 +91,8 @@ test("versión nueva: si no sale ningún aviso, se vuelve a intentar", async () 
   f.e.version = "1.0.194";
   assert.match((await f.pedir("?revisar=1")).hecho, /0 de 1/);
   await f.mandar({ direccion: IPHONE });
-  assert.match((await f.pedir("?revisar=1")).hecho, /1 de 1/);
+  const dos = await Promise.all([f.pedir("?revisar=1"), f.pedir("?revisar=1")]);
+  assert.equal(dos.filter((x) => /Avisada la 1\.0\.194: 1 de 1/.test(x.hecho)).length, 1, JSON.stringify(dos));
   assert.match((await f.pedir("?revisar=1")).hecho, /Sin versión nueva/);
 });
 test("versión nueva: el aviso de prueba llega solo a quien lo pide y ya está apuntado", async () => {
