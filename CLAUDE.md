@@ -48,8 +48,8 @@ archivos salvo que haga falta. En su congregación la usan varios: uno prepara l
   nuevo va a «cfg:gen», que lo reciben todos y lo cambian reunión, hojitas, servicios y discursos.
 - `src/comun/canciones-lista.ts` (1.0.179): nombre y texto bíblico de cada canción; lo hace `herramientas/canciones.py` con lo de
   jw.org. De las más nuevas, la app busca sola el nombre (`src/reunion/canciones-jw.ts`).
-- `nube/version-nueva.ts` (1.0.193): notificación de versión nueva. Una tarea de Supabase la llama cada hora; avisa una vez al día
-  como mucho, de 10 a 21 h. Publicar la web no actualiza esta función: si cambia, el dueño la pega en Supabase.
+- `nube/version-nueva.ts` (1.0.193): notificación de versión nueva. Una tarea de Supabase la llama cada hora; avisa una vez por
+  versión, a cualquier hora (Félix no quiere horario). Tras publicar, llámala con `?revisar=1` y sale al momento. Publicar la web no actualiza esta función: si cambia, el dueño la pega en Supabase.
 - `nube/esquema.sql`: tablas y reglas (RLS) de Supabase. Si lo cambias, pruébalo con `pruebas/nube/preparar.sh` y
   dile al dueño que lo pegue en Supabase › SQL Editor.
 

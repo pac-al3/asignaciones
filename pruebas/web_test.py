@@ -2072,7 +2072,7 @@ async def aviso_version(b):
 
         async def funcion(ruta):
             pedidos.append((ruta.request.method, ruta.request.post_data_json if ruta.request.method == "POST" else None))
-            await ruta.fulfill(json={"clave": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM"})
+            await ruta.fulfill(json={"hecho": "Enviado", "clave": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM"})
         await ctx.route(SUPABASE + "/functions/v1/version-nueva", funcion)
         # sin internet, el navegador no puede dar una dirección de avisos de verdad
         await pg.evaluate("""() => { const d = 'https://fcm.googleapis.com/fcm/send/prueba'; let s = null;
@@ -2093,6 +2093,10 @@ async def aviso_version(b):
         comprobar(len(llegado) == 1 and "9.0.1" in llegado[0][1], f"{ancho}px: el aviso del servidor se enseña siempre")
         await pg.click("[data-op=campana]"); await pg.wait_for_timeout(300)
         comprobar(await pg.is_checked(".velo [data-c=version]"), f"{ancho}px: se ve que está puesto")
+        await pg.click(".velo [data-a=probar]"); await pg.wait_for_timeout(600)
+        comprobar(pedidos[-1] == ("POST", {"direccion": "https://fcm.googleapis.com/fcm/send/prueba", "probar": True}), f"{ancho}px: el aviso de prueba sale del servidor, como el de verdad")
+        llegado = await sw.evaluate("async () => { self.dichos = []; for (let i = 0; i < 2; i++) { let p; const e = new Event('push'); e.waitUntil = (x) => { p = x; }; self.dispatchEvent(e); await p; } return self.dichos.map((x) => x[0]); }")
+        comprobar(llegado == ["Aviso de prueba", "Hay una versión nueva de Atril"], f"{ancho}px: se distingue el de prueba del de verdad ({llegado})")
         await pg.uncheck(".velo [data-c=version]"); await pg.wait_for_timeout(600)
         comprobar(pedidos[-1] == ("POST", {"direccion": "https://fcm.googleapis.com/fcm/send/prueba", "quitar": True}), f"{ancho}px: al quitarlo se borra del servidor")
         await sw.evaluate("async () => { self.dichos = []; self.publicada = '9.0.2'; await avisarVersion(false); }")

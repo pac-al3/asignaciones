@@ -2551,6 +2551,8 @@ export const VA = {
     "Ábrela para tener la {v}.": "Obri-la per a tindre la {v}.",
     "Atril está al día": "Atril està al dia",
     "Ya tienes la versión {v}.": "Ja tens la versió {v}.",
+    "Enviado. Te llega en unos segundos, también si cierras Atril.": "Enviat. T'arriba en uns segons, també si tanques Atril.",
+    "Ahora mismo los avisos solo llegan con Atril abierta. Prueba otra vez dentro de un rato.": "Ara mateix els avisos només arriben amb Atril oberta. Prova una altra volta d'ací a una estona.",
     "Avisos de versión nueva": "Avisos de versió nova",
     "En «Más › Avisos en este dispositivo», Atril también te manda una notificación cuando hay una versión nueva, aunque esté cerrada. Ahí mismo puedes quitarlo.": "En «Més › Avisos en este dispositiu», Atril també t'envia una notificació quan hi ha una versió nova, encara que estiga tancada. Ací mateix pots llevar-ho.",
     "En Android, con Atril instalada, lo que falta sale aunque no la abras (una vez al día como mucho).": "En Android, amb Atril instal·lada, el que falta ix encara que no l'obrigues (una volta al dia com a molt).",

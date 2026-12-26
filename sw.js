@@ -71,6 +71,12 @@ async function avisarVersion(/** @type {boolean} */ siempre) {
   const c = await caches.open("atril-avisos");
   const r = await c.match("version.json");
   const d = r ? await r.json() : {};
+  const p = siempre ? await c.match("prueba.json") : undefined;
+  if (p) {                                            // «Mandarme un aviso de prueba»
+    const { cuando, titulo, texto } = await p.json();
+    await c.delete("prueba.json");
+    if (Date.now() - cuando < 120000) return trabajador.registration.showNotification(titulo, { body: texto, tag: "atril-prueba", icon: "iconos/icono-192.png", badge: "iconos/icono-192.png", data: { url: "./#inicio" } });
+  }
   const v = await versionPublicada();
   const nueva = !!v && numero(v) > numero(VERSION);
   if (!siempre && (!d.activo || !nueva || d.avisada === v)) return;
